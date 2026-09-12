@@ -6,6 +6,21 @@
     </div>
   </div>
 
+  <div class="segmented tabs" role="tablist">
+    @for (tab of tabs; track tab.id) {
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="activeTab() === tab.id"
+        [class.active]="activeTab() === tab.id"
+        (click)="activeTab.set(tab.id)"
+      >
+        {{ tab.titleKey | translate }}
+      </button>
+    }
+  </div>
+
+  @if (activeTab() === 'account') {
   <section class="card">
     <div class="card-head"><h2>{{ 'settings.account.title' | translate }}</h2></div>
     <div class="card-body form">
@@ -116,7 +131,9 @@
       </form>
     </div>
   </section>
+  }
 
+  @if (activeTab() === 'addDevice') {
   <section class="card">
     <div class="card-head"><h2>{{ 'settings.addDevice.title' | translate }}</h2></div>
     <div class="card-body">
@@ -150,7 +167,9 @@
       </form>
     </div>
   </section>
+  }
 
+  @if (activeTab() === 'language') {
   <section class="card">
     <div class="card-head"><h2>{{ 'settings.language.title' | translate }}</h2></div>
     <div class="card-body">
@@ -168,7 +187,9 @@
       </div>
     </div>
   </section>
+  }
 
+  @if (activeTab() === 'notifications') {
   <section class="card">
     <div class="card-head"><h2>{{ 'settings.notifications.title' | translate }}</h2></div>
     <div class="card-body">
@@ -212,7 +233,9 @@
       }
     </div>
   </section>
+  }
 
+  @if (activeTab() === 'deviceNames') {
   <section class="card">
     <div class="card-head"><h2>{{ 'settings.deviceNames.title' | translate }}</h2></div>
     <div class="card-body">
@@ -261,4 +284,5 @@
       }
     </div>
   </section>
+  }
 </div>

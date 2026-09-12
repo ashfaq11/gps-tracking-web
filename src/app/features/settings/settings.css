@@ -1,3 +1,11 @@
+/* One tab per functionality, replacing the old scroll-past-everything
+   layout -- reuses .segmented (already the language switcher's look)
+   rather than inventing a second tab style. */
+.tabs {
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
 .row {
   display: flex;
   align-items: flex-start;

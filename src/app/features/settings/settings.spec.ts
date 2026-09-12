@@ -162,6 +162,9 @@ describe('Settings — marker picker', () => {
     await setup(signal<Device[]>([device('868120303372333', 'truck')]));
 
     const fixture = TestBed.createComponent(Settings);
+    (fixture.componentInstance as unknown as { activeTab: { set: (v: string) => void } }).activeTab.set(
+      'deviceNames',
+    );
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -174,6 +177,9 @@ describe('Settings — marker picker', () => {
     await setup(devices);
 
     const fixture = TestBed.createComponent(Settings);
+    (fixture.componentInstance as unknown as { activeTab: { set: (v: string) => void } }).activeTab.set(
+      'deviceNames',
+    );
     fixture.detectChanges();
     await fixture.whenStable();
 

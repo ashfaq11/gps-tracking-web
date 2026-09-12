@@ -74,6 +74,21 @@ export class Settings {
     return Settings.LANGUAGE_LABEL_KEYS[lang];
   }
 
+  /**
+   * One tab per functionality instead of one long scrolling page -- each
+   * entry's label reuses that section's own title key, so a tab never needs
+   * a translation of its own.
+   */
+  protected static readonly TABS = [
+    { id: 'account', titleKey: 'settings.account.title' },
+    { id: 'addDevice', titleKey: 'settings.addDevice.title' },
+    { id: 'language', titleKey: 'settings.language.title' },
+    { id: 'notifications', titleKey: 'settings.notifications.title' },
+    { id: 'deviceNames', titleKey: 'settings.deviceNames.title' },
+  ] as const;
+  protected readonly tabs = Settings.TABS;
+  protected readonly activeTab = signal<(typeof Settings.TABS)[number]['id']>('account');
+
   protected readonly query = signal('');
   protected readonly refreshMs = signal(environment.refreshMs);
 
