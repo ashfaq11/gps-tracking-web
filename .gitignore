@@ -47,3 +47,5 @@ Thumbs.db
 .env
 .env.local
 /src/environments/env.generated.ts
+.vercel
+.env*
