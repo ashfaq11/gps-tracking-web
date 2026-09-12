@@ -425,11 +425,20 @@ const AVAILABLE_BASEMAPS: {
       background: transparent;
       border: 0;
       box-shadow: none;
-      color: #6366f1;
-      font-size: 0.625rem;
-      font-weight: 600;
+      color: #4338ca;
+      font-size: 0.6875rem;
+      font-weight: 700;
       padding: 0;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 3px rgba(255, 255, 255, 0.6);
+      /* A solid white outline, not a blur -- legible against Streets'
+         busy, varied-colour tiles (park green, road yellow, water blue),
+         where a soft shadow alone washed out depending on what was
+         underneath it. */
+      text-shadow:
+        -1px -1px 0 #fff,
+        1px -1px 0 #fff,
+        -1px 1px 0 #fff,
+        1px 1px 0 #fff,
+        0 1px 3px rgba(0, 0, 0, 0.5);
     }
 
     :host ::ng-deep .leaflet-tooltip.halt-label::before {
