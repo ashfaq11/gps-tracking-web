@@ -104,7 +104,9 @@ export class LiveMap {
     this.map()?.centreOnViewer();
   }
 
-  protected readonly poller = createPoller(() => this.store.refresh(), this.refreshMs);
+  // On by default: this is the live-tracking screen. Still one click away
+  // to turn off via the Auto toggle in the refresh bar.
+  protected readonly poller = createPoller(() => this.store.refresh(), this.refreshMs, true);
 
   constructor() {
     this.store.refresh();

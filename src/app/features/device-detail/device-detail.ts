@@ -43,12 +43,16 @@ import { DeviceSubscriptionPanel } from './device-subscription';
  */
 const WINDOWS = [
   { label: '1h', hours: 1 },
-  { label: '6h', hours: 6 },
-  { label: '24h', hours: 24 },
+  { label: '12h', hours: 12 },
+  { label: '1d', hours: 24 },
   { label: '7d', hours: 168 },
-  { label: 'All', hours: 0 },
   { label: 'Custom', hours: -1 },
 ];
+
+/** Custom exists for "what happened on Tuesday afternoon", not "give me the
+ * whole table" -- past this, the query is expensive and the chart/trail
+ * stop being readable anyway. */
+const CUSTOM_RANGE_MAX_DAYS = 30;
 
 /**
  * Every other timestamp in this app is displayed in Asia/Kolkata regardless
@@ -149,7 +153,7 @@ export class DeviceDetail {
   });
 
   protected readonly windows = WINDOWS;
-  protected readonly window = signal(WINDOWS[2]);
+  protected readonly window = signal(WINDOWS[0]);
   protected readonly limit = signal(500);
 
   /** Raw `datetime-local` strings the pickers show, only meaningful while
@@ -193,7 +197,16 @@ export class DeviceDetail {
     }
     const since = localInputToIso(this.fromLocal());
     const until = localInputToIso(this.toLocal());
-    return since && until && until < since ? 'The end of the range is before its start.' : null;
+    if (!since || !until) {
+      return null;
+    }
+    if (until < since) {
+      return 'The end of the range is before its start.';
+    }
+    if (Date.parse(until) - Date.parse(since) > CUSTOM_RANGE_MAX_DAYS * 24 * 3_600_000) {
+      return `Custom range cannot span more than ${CUSTOM_RANGE_MAX_DAYS} days.`;
+    }
+    return null;
   });
 
   /**
@@ -525,7 +538,7 @@ export class DeviceDetail {
     // this page happened to load, which is "never fetched at all" if this
     // was the first screen opened this session (see the constructor below).
     this.store.refresh();
-  }, this.refreshMs);
+  }, this.refreshMs, false); // off by default -- Refresh/Auto are right there if wanted
 
   constructor() {
     // Playback advances on animation frames rather than a timer, and by a
@@ -721,16 +734,23 @@ export class DeviceDetail {
   }
 
   /**
-   * Switching to Custom seeds the pickers from the window that was on screen,
-   * so the first thing the user sees is the range they were already looking
-   * at rather than two empty fields and no results.
+   * Switching to Custom seeds the pickers with today, IST midnight through
+   * now -- "what has this device done today" is the actual reason Custom
+   * gets reached for, not a continuation of whatever preset was on screen.
    */
   protected selectWindow(option: { label: string; hours: number }): void {
     if (option.hours === -1 && !this.fromLocal() && !this.toLocal()) {
-      const hours = this.window().hours;
-      const from = new Date(Date.now() - (hours > 0 ? hours : 24) * 3_600_000);
-      this.fromLocal.set(isoToLocalInput(from.toISOString()));
-      this.toLocal.set(isoToLocalInput(new Date().toISOString()));
+      const now = new Date();
+      // The same IST-wall-clock shift isoToLocalInput/localInputToIso use:
+      // move the instant forward by the offset, then read UTC fields back
+      // off it to get today's date *as IST sees it*, not this machine's.
+      const ist = new Date(now.getTime() + IST_OFFSET_MIN * 60_000);
+      const todayMidnightIst = new Date(
+        Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) -
+          IST_OFFSET_MIN * 60_000,
+      );
+      this.fromLocal.set(isoToLocalInput(todayMidnightIst.toISOString()));
+      this.toLocal.set(isoToLocalInput(now.toISOString()));
       // Seeded, not typed -- there is nothing here for Fetch to be
       // confirming, so this range takes effect immediately.
       this.applyCustomRange();

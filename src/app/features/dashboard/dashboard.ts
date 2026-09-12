@@ -172,7 +172,9 @@ export class Dashboard {
     }
   }
 
-  protected readonly poller = createPoller(() => this.load(), this.refreshMs);
+  // Off by default -- a plain browse should not keep polling in the
+  // background; Refresh and the Auto toggle are right there if wanted.
+  protected readonly poller = createPoller(() => this.load(), this.refreshMs, false);
 
   constructor() {
     this.load();

@@ -19,9 +19,19 @@ export interface Poller {
  * waiting a full interval to correct that is the wrong first impression.
  *
  * Must be called from an injection context; it cleans itself up on destroy.
+ *
+ * `initialEnabled` defaults to on. The live map passes true explicitly (it
+ * is the live-tracking screen -- auto-refresh is the point of it); other
+ * screens (dashboard, devices list, device-detail) pass false, so a plain
+ * browse does not keep polling in the background -- Refresh and the Auto
+ * toggle are still right there when it is actually wanted.
  */
-export function createPoller(task: () => void, intervalMs: Signal<number>): Poller {
-  const enabled = signal(true);
+export function createPoller(
+  task: () => void,
+  intervalMs: Signal<number>,
+  initialEnabled = true,
+): Poller {
+  const enabled = signal(initialEnabled);
   const visible = signal(!document.hidden);
   const destroyRef = inject(DestroyRef);
 
