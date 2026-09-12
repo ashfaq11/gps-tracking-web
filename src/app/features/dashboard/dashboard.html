@@ -33,11 +33,6 @@
       [accent]="true"
     />
     <app-stat-tile
-      [label]="'dash.tile.logged' | translate"
-      [value]="format(summary()?.fixes_total)"
-      [hint]="'dash.tile.logged.hint' | translate"
-    />
-    <app-stat-tile
       [label]="'dash.tile.recent' | translate"
       [value]="format(summary()?.fixes_recent)"
       [hint]="'dash.tile.recent.hint' | translate: { hours: summary()?.recent_window_hours ?? 24 }"
