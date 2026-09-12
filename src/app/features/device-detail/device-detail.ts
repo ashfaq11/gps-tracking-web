@@ -250,7 +250,7 @@ export class DeviceDetail {
    * where a journey is watchable and ends where it is a quick scan.
    */
   protected readonly speeds = [4, 8, 16, 60, 300, 1200, 3600];
-  protected readonly speed = signal(8);
+  protected readonly speed = signal(60);
   protected readonly latest = signal<Fix | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly loading = signal(false);
