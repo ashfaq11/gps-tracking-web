@@ -247,8 +247,8 @@ const AVAILABLE_BASEMAPS: {
     :host ::ng-deep .device-pin {
       display: grid;
       place-items: center;
-      width: 65px;
-      height: 65px;
+      width: calc(65px * var(--marker-scale, 1));
+      height: calc(65px * var(--marker-scale, 1));
       position: relative;
     }
 
@@ -258,8 +258,8 @@ const AVAILABLE_BASEMAPS: {
        it, and that traces the vehicle's own silhouette, not a shape of
        its own. */
     :host ::ng-deep .device-pin .disc {
-      width: 46px;
-      height: 46px;
+      width: calc(46px * var(--marker-scale, 1));
+      height: calc(46px * var(--marker-scale, 1));
       background: transparent;
       border: 0;
       display: grid;
@@ -268,8 +268,8 @@ const AVAILABLE_BASEMAPS: {
     }
 
     :host ::ng-deep .device-pin .veh {
-      width: 32px;
-      height: 32px;
+      width: calc(32px * var(--marker-scale, 1));
+      height: calc(32px * var(--marker-scale, 1));
       display: block;
       filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.18));
       transition: width 0.15s ease, height 0.15s ease, filter 0.15s ease;
@@ -281,13 +281,13 @@ const AVAILABLE_BASEMAPS: {
        silhouette, so the glow traces the actual logo shape rather than
        framing it in a circle. */
     :host ::ng-deep .device-pin.selected .disc {
-      width: 57px;
-      height: 57px;
+      width: calc(57px * var(--marker-scale, 1));
+      height: calc(57px * var(--marker-scale, 1));
     }
 
     :host ::ng-deep .device-pin.selected .veh {
-      width: 41px;
-      height: 41px;
+      width: calc(41px * var(--marker-scale, 1));
+      height: calc(41px * var(--marker-scale, 1));
       filter: drop-shadow(0 0 1.5px var(--pin-color)) drop-shadow(0 0 2.5px var(--pin-color))
         drop-shadow(0 3px 8px rgba(168, 85, 247, 0.55));
     }
@@ -298,8 +298,8 @@ const AVAILABLE_BASEMAPS: {
       position: absolute;
       top: 1px;
       right: 1px;
-      width: 22px;
-      height: 22px;
+      width: calc(22px * var(--marker-scale, 1));
+      height: calc(22px * var(--marker-scale, 1));
       border-radius: 50%;
       background: #6366f1;
       border: 1.5px solid #fff;
@@ -455,6 +455,11 @@ export class MapView implements OnDestroy {
   /** Refit the viewport whenever the content changes. Off once a user pans. */
   readonly autoFit = input(true);
   readonly zoom = input(13);
+  /** Multiplies every marker's size (65px box at 1). The dashboard's small
+   * "current location" card passes a smaller value than the full-screen
+   * live map -- vehicles that overlap and become unreadable in a compact
+   * view read fine once the map has real room. */
+  readonly markerScale = input(1);
 
   readonly markerClick = output<string>();
   readonly pointClick = output<number>();
@@ -1106,19 +1111,22 @@ export class MapView implements OnDestroy {
       ? `<span class="halted-badge" title="${escapeAttr(this.language.t('map.halted'))}"><i></i><i></i></span>`
       : '';
 
+    const scale = this.markerScale();
+    // Base box is 65px (the CSS's --marker-scale default of 1); Leaflet
+    // positions the marker off these numbers, not the CSS, so they have to
+    // scale in step with it by hand.
+    const boxSize = 65 * scale;
+
     return L.divIcon({
       className: '',
       html:
         `<div class="device-pin${current ? ' current' : ''}${selected ? ' selected' : ''}" ` +
-        `style="--pin-color:${pinColor}">` +
+        `style="--pin-color:${pinColor};--marker-scale:${scale}">` +
         `<span class="disc">${vehicleSvg(marker.icon ?? DEFAULT_VEHICLE_ICON, 0, false)}</span>${haltedBadge}` +
         `</div>`,
-      // 35% up from the original 48px box -- keep this in step with the
-      // .device-pin width/height above; Leaflet positions the marker off
-      // this, not the CSS.
-      iconSize: [65, 65],
-      iconAnchor: [32.5, 32.5],
-      popupAnchor: [0, -30],
+      iconSize: [boxSize, boxSize],
+      iconAnchor: [boxSize / 2, boxSize / 2],
+      popupAnchor: [0, -boxSize * (30 / 65)],
     });
   }
 }
@@ -1133,14 +1141,6 @@ function bearing(a: readonly [number, number], b: readonly [number, number]): nu
     Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(dLon);
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
-
-/**
- * A car seen from above, pointing north, rotated to the heading.
- *
- * Drawn rather than loaded: an icon font or a sprite would be another
- * request and another thing to cache-bust, and at this size the shape is a
- * silhouette plus two windows.
- */
 
 /**
  * Popups are built as DOM, not an HTML string: a device id is whatever a
