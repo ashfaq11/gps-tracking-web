@@ -1101,10 +1101,20 @@ export class MapView implements OnDestroy {
     // both are true, since it is the more deliberate, temporary signal.
     const pinColor = selected ? SELECTED_VIOLET : marker.halted ? HALTED_INDIGO : statusColor;
 
-    // Every vehicle draws flat, at its natural rest pose -- no rotation to
-    // heading, no directional arrow. `course_deg` is still shown as text in
-    // the popup (see device-markers.ts's `popup.heading` row); it no
-    // longer drives anything visual on the marker itself.
+    const hasCourse = marker.courseDeg !== null && marker.courseDeg !== undefined;
+    const course = hasCourse ? Math.round(marker.courseDeg!) : 0;
+    // A halted vehicle isn't heading anywhere, and a stale/offline device's
+    // course_deg can be hours or days old -- rotating to either presents
+    // old or meaningless data as a current fact, so only 'live'/'idle'
+    // fleet markers tilt. Always true for a `current`-kind marker
+    // (device-detail's pin and its trip-replay dot): `status` there is
+    // derived from the *shown* fix's own timestamp, always "stale" next to
+    // wall-clock now while replaying history, which would kill rotation
+    // through nearly an entire replay -- `halted` above already gates
+    // those correctly frame by frame.
+    const showHeading =
+      hasCourse && !marker.halted && (current || marker.status === 'live' || marker.status === 'idle');
+
     // On top of the disc recolouring above: the badge names the specific
     // reason (parked), the colour alone only says "something's different".
     const haltedBadge = marker.halted
@@ -1122,7 +1132,7 @@ export class MapView implements OnDestroy {
       html:
         `<div class="device-pin${current ? ' current' : ''}${selected ? ' selected' : ''}" ` +
         `style="--pin-color:${pinColor};--marker-scale:${scale}">` +
-        `<span class="disc">${vehicleSvg(marker.icon ?? DEFAULT_VEHICLE_ICON, 0, false)}</span>${haltedBadge}` +
+        `<span class="disc">${vehicleSvg(marker.icon ?? DEFAULT_VEHICLE_ICON, course, showHeading)}</span>${haltedBadge}` +
         `</div>`,
       iconSize: [boxSize, boxSize],
       iconAnchor: [boxSize / 2, boxSize / 2],
