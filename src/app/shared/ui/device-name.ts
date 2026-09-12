@@ -32,7 +32,15 @@ import { DeviceNames } from '../../core/device-names.service';
       </span>
     } @else {
       <span class="shown">
-        <span class="label" [class.unnamed]="!named()">{{ label() }}</span>
+        <span class="names">
+          <span class="label" [class.unnamed]="!named()">{{ label() }}</span>
+          @if (named()) {
+            <!-- A real name is given, not the id-as-name fallback below it
+                 -- only then is there something for a second line to add;
+                 for an unnamed device the label above already is the id. -->
+            <span class="id-sub">{{ deviceId() }}</span>
+          }
+        </span>
         @if (editable()) {
           <button
             type="button"
@@ -61,6 +69,13 @@ import { DeviceNames } from '../../core/device-names.service';
       min-width: 0;
     }
 
+    .names {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      line-height: 1.25;
+    }
+
     .label {
       overflow: hidden;
       text-overflow: ellipsis;
@@ -73,6 +88,18 @@ import { DeviceNames } from '../../core/device-names.service';
       font-family: var(--font-mono);
       font-size: 0.8125rem;
       color: var(--text-muted);
+    }
+
+    /* The real id, once a name means it is no longer the label above --
+       DeviceNames.hasName's own doc comment calls this out as the point:
+       "the id can be shown as secondary". */
+    .id-sub {
+      font-family: var(--font-mono);
+      font-size: 0.6875rem;
+      color: var(--text-faint);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .tiny {

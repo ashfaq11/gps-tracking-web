@@ -79,7 +79,7 @@ export const EN: Record<string, string> = {
     'this tab is closed.',
   'settings.deviceNames.title': 'Device names',
   'settings.deviceNames.hint':
-    'A nickname or driver name in place of the IMEI, shown everywhere the device appears. ' +
+    'A vehicle number, car name, or driver name in place of the IMEI, shown everywhere the device appears. ' +
     'Saved on the server, so everyone who can see this device sees the same name.',
   'settings.deviceNames.placeholder': 'Filter by name or device id…',
   'settings.language.title': 'Language',
@@ -372,7 +372,7 @@ export const EN: Record<string, string> = {
   'app.livePush': 'Positions are pushed the instant they arrive, not just on the poll interval',
   // --- Stragglers ---
   'settings.deviceNames.filterAria': 'Filter by name or device id',
-  'deviceName.placeholder': 'Nickname or driver',
+  'deviceName.placeholder': 'Vehicle/Car/Driver name',
   'map.halted': 'Halted',
   'map.haltedFor': 'Halted for {duration}',
   // --- Devices row actions ---
@@ -443,7 +443,7 @@ export const HI: Record<string, string> = {
     'जब भी आपका कोई दिखने वाला डिवाइस चलना शुरू करे या रुक जाए, सूचना पाएं — भले ही यह टैब बंद हो।',
   'settings.deviceNames.title': 'डिवाइस के नाम',
   'settings.deviceNames.hint':
-    'IMEI के स्थान पर एक उपनाम या चालक का नाम, जहाँ भी डिवाइस दिखे वहाँ दिखेगा। सर्वर पर सहेजा ' +
+    'IMEI के स्थान पर वाहन नंबर, कार का नाम या चालक का नाम, जहाँ भी डिवाइस दिखे वहाँ दिखेगा। सर्वर पर सहेजा ' +
     'जाता है, इसलिए यह डिवाइस देखने वाले सभी को एक जैसा दिखता है।',
   'settings.deviceNames.placeholder': 'नाम या डिवाइस आईडी से फ़िल्टर करें…',
   'settings.language.title': 'भाषा',
@@ -699,7 +699,7 @@ export const HI: Record<string, string> = {
   'app.livePush': 'स्थितियां आते ही तुरंत भेजी जाती हैं, केवल पोल अंतराल पर नहीं',
   // --- Stragglers ---
   'settings.deviceNames.filterAria': 'नाम या डिवाइस आईडी से फ़िल्टर करें',
-  'deviceName.placeholder': 'उपनाम या चालक',
+  'deviceName.placeholder': 'वाहन/कार/चालक का नाम',
   'map.halted': 'रुका हुआ',
   'map.haltedFor': '{duration} से रुका हुआ',
   // --- Devices row actions ---
@@ -771,7 +771,7 @@ export const KN: Record<string, string> = {
     'ಈ ಟ್ಯಾಬ್ ಮುಚ್ಚಿದ್ದರೂ ಸಹ.',
   'settings.deviceNames.title': 'ಸಾಧನದ ಹೆಸರುಗಳು',
   'settings.deviceNames.hint':
-    'IMEI ಬದಲಿಗೆ ಅಡ್ಡಹೆಸರು ಅಥವಾ ಚಾಲಕನ ಹೆಸರು, ಸಾಧನ ಕಾಣಿಸಿಕೊಳ್ಳುವ ಎಲ್ಲೆಡೆ ತೋರಿಸಲಾಗುತ್ತದೆ. ' +
+    'IMEI ಬದಲಿಗೆ ವಾಹನ ಸಂಖ್ಯೆ, ಕಾರಿನ ಹೆಸರು ಅಥವಾ ಚಾಲಕನ ಹೆಸರು, ಸಾಧನ ಕಾಣಿಸಿಕೊಳ್ಳುವ ಎಲ್ಲೆಡೆ ತೋರಿಸಲಾಗುತ್ತದೆ. ' +
     'ಸರ್ವರ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗುತ್ತದೆ, ಆದ್ದರಿಂದ ಈ ಸಾಧನವನ್ನು ನೋಡಬಹುದಾದ ಎಲ್ಲರಿಗೂ ಒಂದೇ ಹೆಸರು ಕಾಣುತ್ತದೆ.',
   'settings.deviceNames.placeholder': 'ಹೆಸರು ಅಥವಾ ಸಾಧನ ಐಡಿಯಿಂದ ಫಿಲ್ಟರ್ ಮಾಡಿ…',
   'settings.language.title': 'ಭಾಷೆ',
@@ -1027,7 +1027,7 @@ export const KN: Record<string, string> = {
   'app.livePush': 'ಸ್ಥಾನಗಳು ಬಂದ ಕ್ಷಣವೇ ಕಳುಹಿಸಲಾಗುತ್ತದೆ, ಕೇವಲ ಪೋಲ್ ಮಧ್ಯಂತರದಲ್ಲಿ ಅಲ್ಲ',
   // --- Stragglers ---
   'settings.deviceNames.filterAria': 'ಹೆಸರು ಅಥವಾ ಸಾಧನ ಐಡಿಯಿಂದ ಫಿಲ್ಟರ್ ಮಾಡಿ',
-  'deviceName.placeholder': 'ಅಡ್ಡಹೆಸರು ಅಥವಾ ಚಾಲಕ',
+  'deviceName.placeholder': 'ವಾಹನ/ಕಾರ್/ಚಾಲಕ ಹೆಸರು',
   'map.halted': 'ನಿಂತಿದೆ',
   'map.haltedFor': '{duration} ನಿಂತಿದೆ',
   // --- Devices row actions ---
@@ -1116,7 +1116,7 @@ export const MR: Record<string, string> = {
     'तुम्ही पाहू शकता असे डिव्हाइस चालू होते किंवा थांबते तेव्हा सूचना मिळवा -- हे टॅब बंद असतानाही.',
   'settings.deviceNames.title': 'डिव्हाइस नावे',
   'settings.deviceNames.hint':
-    'IMEI ऐवजी टोपणनाव किंवा चालकाचे नाव, डिव्हाइस दिसेल तिथे दाखवले जाते. सर्व्हरवर जतन केले जाते, ' +
+    'IMEI ऐवजी वाहन क्रमांक, कारचे नाव किंवा चालकाचे नाव, डिव्हाइस दिसेल तिथे दाखवले जाते. सर्व्हरवर जतन केले जाते, ' +
     'त्यामुळे हे डिव्हाइस पाहू शकणाऱ्या सर्वांना तेच नाव दिसते.',
   'settings.deviceNames.placeholder': 'नाव किंवा डिव्हाइस आयडीने फिल्टर करा…',
   'settings.language.title': 'भाषा',
@@ -1414,7 +1414,7 @@ export const MR: Record<string, string> = {
   'app.livePush': 'स्थाने येताच पाठवली जातात, फक्त पोल अंतरालावर नाही',
 
   'settings.deviceNames.filterAria': 'नाव किंवा डिव्हाइस आयडीने फिल्टर करा',
-  'deviceName.placeholder': 'टोपणनाव किंवा चालक',
+  'deviceName.placeholder': 'वाहन/कार/चालक नाव',
   'map.halted': 'थांबले',
   'map.haltedFor': '{duration} पासून थांबले',
 
@@ -1506,7 +1506,7 @@ export const TA: Record<string, string> = {
     'இந்த தாவல் மூடப்பட்டிருந்தாலும் கூட.',
   'settings.deviceNames.title': 'சாதனப் பெயர்கள்',
   'settings.deviceNames.hint':
-    'IMEI க்கு பதிலாக ஒரு புனைப்பெயர் அல்லது ஓட்டுநர் பெயர், சாதனம் தோன்றும் இடமெல்லாம் காட்டப்படும். ' +
+    'IMEI க்கு பதிலாக வாகன எண், கார் பெயர் அல்லது ஓட்டுநர் பெயர், சாதனம் தோன்றும் இடமெல்லாம் காட்டப்படும். ' +
     'சேவையகத்தில் சேமிக்கப்படுகிறது, எனவே இந்த சாதனத்தைப் பார்க்கக்கூடிய அனைவருக்கும் அதே பெயர் தெரியும்.',
   'settings.deviceNames.placeholder': 'பெயர் அல்லது சாதன ஐடி மூலம் வடிகட்டவும்…',
   'settings.language.title': 'மொழி',
@@ -1807,7 +1807,7 @@ export const TA: Record<string, string> = {
   'app.livePush': 'நிலைகள் வந்தவுடன் அனுப்பப்படுகின்றன, வாக்கெடுப்பு இடைவெளியில் மட்டுமல்ல',
 
   'settings.deviceNames.filterAria': 'பெயர் அல்லது சாதன ஐடி மூலம் வடிகட்டு',
-  'deviceName.placeholder': 'புனைப்பெயர் அல்லது ஓட்டுநர்',
+  'deviceName.placeholder': 'வாகனம்/கார்/ஓட்டுநர் பெயர்',
   'map.halted': 'நின்றது',
   'map.haltedFor': '{duration} நின்றது',
 
@@ -1900,7 +1900,7 @@ export const ML: Record<string, string> = {
     'ടാബ് അടച്ചിരുന്നാലും.',
   'settings.deviceNames.title': 'ഉപകരണ പേരുകൾ',
   'settings.deviceNames.hint':
-    'IMEI ക്ക് പകരം ഒരു വിളിപ്പേര് അല്ലെങ്കിൽ ഡ്രൈവറുടെ പേര്, ഉപകരണം കാണിക്കുന്നിടത്തെല്ലാം കാണിക്കും. ' +
+    'IMEI ക്ക് പകരം വാഹന നമ്പർ, കാർ പേര് അല്ലെങ്കിൽ ഡ്രൈവറുടെ പേര്, ഉപകരണം കാണിക്കുന്നിടത്തെല്ലാം കാണിക്കും. ' +
     'സെർവറിൽ സേവ് ചെയ്യുന്നു, അതിനാൽ ഈ ഉപകരണം കാണാൻ കഴിയുന്ന എല്ലാവർക്കും ഒരേ പേര് കാണാം.',
   'settings.deviceNames.placeholder': 'പേര് അല്ലെങ്കിൽ ഉപകരണ ഐഡി ഉപയോഗിച്ച് ഫിൽട്ടർ ചെയ്യുക…',
   'settings.language.title': 'ഭാഷ',
@@ -2201,7 +2201,7 @@ export const ML: Record<string, string> = {
   'app.livePush': 'സ്ഥാനങ്ങൾ എത്തിയ ഉടനെ അയക്കുന്നു, പോൾ ഇടവേളയിൽ മാത്രമല്ല',
 
   'settings.deviceNames.filterAria': 'പേര് അല്ലെങ്കിൽ ഉപകരണ ഐഡി ഉപയോഗിച്ച് ഫിൽട്ടർ ചെയ്യുക',
-  'deviceName.placeholder': 'വിളിപ്പേര് അല്ലെങ്കിൽ ഡ്രൈവർ',
+  'deviceName.placeholder': 'വാഹനം/കാർ/ഡ്രൈവർ പേര്',
   'map.halted': 'നിർത്തി',
   'map.haltedFor': '{duration} നിർത്തി',
 
@@ -2294,7 +2294,7 @@ export const UR: Record<string, string> = {
     'بند ہی کیوں نہ ہو۔',
   'settings.deviceNames.title': 'آلے کے نام',
   'settings.deviceNames.hint':
-    'IMEI کی بجائے ایک عرفی نام یا ڈرائیور کا نام، جہاں بھی آلہ ظاہر ہو دکھایا جائے گا۔ سرور پر ' +
+    'IMEI کی بجائے گاڑی نمبر، کار کا نام یا ڈرائیور کا نام، جہاں بھی آلہ ظاہر ہو دکھایا جائے گا۔ سرور پر ' +
     'محفوظ، اس لیے جو بھی اس آلے کو دیکھ سکتا ہے وہی نام دیکھتا ہے۔',
   'settings.deviceNames.placeholder': 'نام یا آلہ آئی ڈی سے فلٹر کریں…',
   'settings.language.title': 'زبان',
@@ -2591,7 +2591,7 @@ export const UR: Record<string, string> = {
   'app.livePush': 'مقامات آتے ہی بھیجے جاتے ہیں، صرف پول وقفے پر نہیں',
 
   'settings.deviceNames.filterAria': 'نام یا آلہ آئی ڈی سے فلٹر کریں',
-  'deviceName.placeholder': 'عرفی نام یا ڈرائیور',
+  'deviceName.placeholder': 'گاڑی/کار/ڈرائیور کا نام',
   'map.halted': 'رکا ہوا',
   'map.haltedFor': '{duration} سے رکا ہوا',
 
