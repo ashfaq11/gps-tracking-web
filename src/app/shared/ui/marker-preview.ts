@@ -26,7 +26,7 @@ import { VehicleIcon, vehicleSvg } from '../map/vehicle-icons';
       width: 28px;
       height: 28px;
       border-radius: 50%;
-      background: var(--bg-raised-2);
+      background: transparent;
       border: 1px solid var(--border-strong);
     }
 
