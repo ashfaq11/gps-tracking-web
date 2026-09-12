@@ -27,6 +27,7 @@ import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { environment } from '../../../environments/environment';
 import { MapView } from '../../shared/map/map';
 import { MapMarker, MapPin, MapPoint, MapTrack } from '../../shared/map/map.types';
+import { snapToRoad } from '../../shared/map/road-snap';
 import { DEFAULT_VEHICLE_ICON, VEHICLE_ICON_LABEL_KEYS } from '../../shared/map/vehicle-icons';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
@@ -261,8 +262,18 @@ export class DeviceDetail {
     [...this.history()].sort((a, b) => Date.parse(a.received_at) - Date.parse(b.received_at)),
   );
 
+  /** Straight-line-between-fixes points, always available immediately --
+   * the fallback while a road-snapped trail is (re)loading or unavailable. */
+  private readonly rawTrackPoints = computed(() =>
+    this.chronological().map((fix) => [fix.latitude, fix.longitude] as const),
+  );
+  /** Same trail, walked along the actual road network (see road-snap.ts).
+   * Null until a snap has succeeded for the fixes currently shown. */
+  private readonly snappedTrackPoints = signal<readonly (readonly [number, number])[] | null>(
+    null,
+  );
   protected readonly track = computed<MapTrack>(() => ({
-    points: this.chronological().map((fix) => [fix.latitude, fix.longitude] as const),
+    points: this.snappedTrackPoints() ?? this.rawTrackPoints(),
   }));
 
   /** The fix the replay head is on -- what the popup and telemetry describe. */
@@ -540,7 +551,40 @@ export class DeviceDetail {
     this.store.refresh();
   }, this.refreshMs, false); // off by default -- Refresh/Auto are right there if wanted
 
+  /** Fixes already snapped (or in flight), keyed by count + first/last fix
+   * id -- refresh polls rebuild `chronological()` as a new array on every
+   * tick even when nothing actually changed, and re-hitting OSRM every 15s
+   * for an identical trail would be wasteful and, worse, is exactly the
+   * kind of traffic pattern that gets a public server's IP rate-limited or
+   * blocked (the same lesson as the OSM tile server elsewhere in this app). */
+  private lastSnapKey = '';
+
   constructor() {
+    effect(() => {
+      const fixes = this.chronological();
+      const key = fixes.length
+        ? `${fixes.length}:${fixes[0].id}:${fixes[fixes.length - 1].id}`
+        : '';
+      if (key === this.lastSnapKey) {
+        return;
+      }
+      this.lastSnapKey = key;
+      // Straight lines immediately, so the trail is never blank while a
+      // (re)snap is in flight or if it never succeeds at all.
+      this.snappedTrackPoints.set(null);
+      if (fixes.length < 2) {
+        return;
+      }
+      const raw = this.rawTrackPoints();
+      void snapToRoad(raw).then((snapped) => {
+        // The fix set may have moved on while this was in flight; only
+        // apply a result that still matches what's currently shown.
+        if (snapped && key === this.lastSnapKey) {
+          this.snappedTrackPoints.set(snapped);
+        }
+      });
+    });
+
     // Playback advances on animation frames rather than a timer, and by a
     // fraction of a fix rather than a whole one. A timer stepping whole
     // fixes made the marker hop from point to point -- at any speed slow
