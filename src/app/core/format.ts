@@ -122,6 +122,13 @@ export function formatDurationMin(minutes: number): string {
   return parts.join(' ');
 }
 
+/** Strips everything but digits, live as someone types an IMEI -- these
+ * fields are never anything else, and rejecting a pasted dash or space
+ * beats a claim/signup round-trip failing on it later. */
+export function digitsOnly(value: string): string {
+  return value.replace(/\D+/g, '');
+}
+
 export function formatTimestamp(iso: string | null | undefined): string {
   const date = toDate(iso);
   return date

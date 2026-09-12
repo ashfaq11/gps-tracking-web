@@ -197,9 +197,11 @@
           class="mono"
           required
           autocomplete="off"
+          inputmode="numeric"
+          pattern="[0-9]*"
           [placeholder]="'devices.addDevice.imeiPlaceholder' | translate"
           [ngModel]="addDeviceId()"
-          (ngModelChange)="addDeviceId.set($event)"
+          (ngModelChange)="addDeviceId.set(digitsOnly($event))"
         />
       </label>
 

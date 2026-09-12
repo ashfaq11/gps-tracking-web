@@ -155,11 +155,13 @@
         <input
           name="claimDeviceId"
           class="device-search"
+          inputmode="numeric"
+          pattern="[0-9]*"
           [placeholder]="'settings.addDevice.placeholder' | translate"
           [attr.aria-label]="'settings.addDevice.title' | translate"
           required
           [ngModel]="claimDeviceId()"
-          (ngModelChange)="claimDeviceId.set($event)"
+          (ngModelChange)="claimDeviceId.set(digitsOnly($event))"
         />
         <button type="submit" class="primary" [disabled]="claiming() || !claimDeviceId().trim()">
           {{ (claiming() ? 'settings.addDevice.adding' : 'settings.addDevice.add') | translate }}

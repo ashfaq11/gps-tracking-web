@@ -18,6 +18,7 @@ import {
   VehicleIcon,
 } from '../../shared/map/vehicle-icons';
 import { createPoller } from '../../core/polling';
+import { digitsOnly } from '../../core/format';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { VehicleNotifications } from '../../core/vehicle-notifications.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
@@ -110,6 +111,8 @@ export class Settings {
   // already have reported a position, and first claim wins. See
   // api/routers/users.py's signup / claim_or_conflict.
   private readonly api = inject(ApiService);
+  /** IMEI is numeric only -- bound directly in the template. */
+  protected readonly digitsOnly = digitsOnly;
   protected readonly claimDeviceId = signal('');
   protected readonly claiming = signal(false);
   protected readonly claimError = signal<string | null>(null);

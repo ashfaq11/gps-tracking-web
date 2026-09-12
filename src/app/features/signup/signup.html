@@ -91,9 +91,11 @@
       <input
         name="deviceId"
         autocomplete="off"
+        inputmode="numeric"
+        pattern="[0-9]*"
         required
         [ngModel]="deviceId()"
-        (ngModelChange)="deviceId.set($event)"
+        (ngModelChange)="deviceId.set(digitsOnly($event))"
       />
       <span class="hint faint">{{ 'signup.deviceId.hint' | translate }}</span>
     </label>

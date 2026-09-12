@@ -5,7 +5,7 @@ import { forkJoin, of } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { formatNumber, formatSpeed, parseTime, statusOf } from '../../core/format';
+import { digitsOnly, formatNumber, formatSpeed, parseTime, statusOf } from '../../core/format';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceSubscriptionPanel } from '../device-detail/device-subscription';
 import { Language } from '../../core/language.service';
@@ -70,6 +70,8 @@ export class Devices {
   // already allows.
 
   protected readonly addDeviceOpen = signal(false);
+  /** IMEI is numeric only -- bound directly in the template. */
+  protected readonly digitsOnly = digitsOnly;
   protected readonly addDeviceId = signal('');
   protected readonly addDeviceName = signal('');
   protected readonly addDeviceUserId = signal<number | null>(null);

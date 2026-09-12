@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth.service';
+import { digitsOnly } from '../../core/format';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
 /**
@@ -24,6 +25,9 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 export class Signup {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+
+  /** IMEI is numeric only -- bound directly in the template. */
+  protected readonly digitsOnly = digitsOnly;
 
   protected readonly username = signal('');
   protected readonly password = signal('');
