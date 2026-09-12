@@ -1162,7 +1162,7 @@ export class MapView implements OnDestroy {
         `<div class="device-pin${current ? ' current' : ''}${selected ? ' selected' : ''}" ` +
         `style="--pin-color:${pinColor};--halo-color:${statusColor}">` +
         `<span class="halo"></span>${arrow}` +
-        `<span class="disc">${vehicleSvg(marker.icon ?? DEFAULT_VEHICLE_ICON, course, false)}</span>${haltedBadge}` +
+        `<span class="disc">${vehicleSvg(marker.icon ?? DEFAULT_VEHICLE_ICON, course, true)}</span>${haltedBadge}` +
         `</div>`,
       iconSize: [48, 48],
       iconAnchor: [24, 24],

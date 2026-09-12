@@ -139,8 +139,10 @@ const SHAPES: Record<VehicleIcon, string> = {
 /**
  * The marker glyph as an SVG string.
  *
- * Silhouettes stay upright so the icon remains clearly identifiable at any
- * heading, while the marker's outer directional arrow indicates course.
+ * Rotates with `course` (map.ts's `iconFor` passes `rotate: true`) so the
+ * vehicle itself visibly faces the way it is heading, matching the separate
+ * directional arrow drawn around it -- not just an arrow next to an
+ * always-upright silhouette.
  */
 export function vehicleSvg(icon: VehicleIcon, course = 0, rotate = false): string {
   const shape = SHAPES[icon] ?? SHAPES[DEFAULT_VEHICLE_ICON];
