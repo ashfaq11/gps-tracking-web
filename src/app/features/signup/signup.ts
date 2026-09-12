@@ -1,0 +1,70 @@
+import { Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+
+import { AuthService } from '../../core/auth.service';
+import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+
+/**
+ * Self-service onboarding: one form creates the account, claims the tracker
+ * by IMEI and signs the person in.
+ *
+ * There is no activation code -- see api/routers/users.py's signup for why
+ * that is safe (the device must already be reporting, and first claim
+ * wins) -- so the only thing this screen validates client-side is shape;
+ * every real rule (device unclaimed, username/email free) is the API's
+ * answer, surfaced verbatim through AuthService.signUp.
+ */
+@Component({
+  selector: 'app-signup',
+  imports: [FormsModule, RouterLink, TranslatePipe],
+  templateUrl: './signup.html',
+  styleUrls: ['../login/login.css', './signup.css'],
+})
+export class Signup {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  protected readonly username = signal('');
+  protected readonly password = signal('');
+  protected readonly confirmPassword = signal('');
+  protected readonly fullName = signal('');
+  protected readonly email = signal('');
+  protected readonly mobile = signal('');
+  protected readonly deviceId = signal('');
+  protected readonly error = signal<string | null>(null);
+  protected readonly submitting = signal(false);
+
+  protected submit(): void {
+    if (this.submitting()) {
+      return;
+    }
+    // Caught here, not left to the API: a typo in the confirmation field is
+    // the one mistake this form can actually see and the backend cannot --
+    // it never receives the second copy.
+    if (this.password() !== this.confirmPassword()) {
+      this.error.set('Passwords do not match.');
+      return;
+    }
+    this.submitting.set(true);
+    this.error.set(null);
+
+    this.auth
+      .signUp({
+        username: this.username().trim(),
+        password: this.password(),
+        full_name: this.fullName().trim() || null,
+        email: this.email().trim() || null,
+        mobile: this.mobile().trim() || null,
+        device_id: this.deviceId().trim(),
+      })
+      .subscribe((failure) => {
+        this.submitting.set(false);
+        if (failure) {
+          this.error.set(failure);
+          return;
+        }
+        void this.router.navigateByUrl('/dashboard');
+      });
+  }
+}

@@ -1,0 +1,216 @@
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+
+import { Router } from '@angular/router';
+
+import { environment } from '../../../environments/environment';
+import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
+import { User } from '../../core/models';
+import { DeviceNames } from '../../core/device-names.service';
+import { Lang } from '../../core/i18n';
+import { DeviceIcons } from '../../core/device-icons.service';
+import { LANGS, Language } from '../../core/language.service';
+import { MarkerPreview } from '../../shared/ui/marker-preview';
+import {
+  VEHICLE_ICONS,
+  VEHICLE_ICON_LABEL_KEYS,
+  VehicleIcon,
+} from '../../shared/map/vehicle-icons';
+import { createPoller } from '../../core/polling';
+import { TrackingStore, messageFor } from '../../core/tracking-store';
+import { VehicleNotifications } from '../../core/vehicle-notifications.service';
+import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { DeviceName } from '../../shared/ui/device-name';
+
+@Component({
+  selector: 'app-settings',
+  imports: [FormsModule, DeviceName, TranslatePipe,
+    MarkerPreview,
+  ],
+  templateUrl: './settings.html',
+  styleUrl: './settings.css',
+})
+export class Settings {
+  protected readonly notifications = inject(VehicleNotifications);
+  protected readonly store = inject(TrackingStore);
+  protected readonly language = inject(Language);
+  protected readonly names = inject(DeviceNames);
+
+  protected readonly icons = inject(DeviceIcons);
+  protected readonly markerIcons = VEHICLE_ICONS;
+  protected markerLabelKey(icon: VehicleIcon): string {
+    return VEHICLE_ICON_LABEL_KEYS[icon];
+  }
+
+  /**
+   * The device whose marker choice was just changed, so the row can flash a
+   * "Saved" confirmation. There is no server round-trip to wait on -- the
+   * write to DeviceIcons (and its localStorage backing) is already done by
+   * the time this runs -- but a `<select>` alone gives no feedback that
+   * anything happened, which read as "nothing saved" even though it did.
+   */
+  protected readonly justSaved = signal<string | null>(null);
+  private savedTimer?: ReturnType<typeof setTimeout>;
+
+  protected setIcon(deviceId: string, icon: VehicleIcon): void {
+    this.icons.set(deviceId, icon);
+    clearTimeout(this.savedTimer);
+    this.justSaved.set(deviceId);
+    this.savedTimer = setTimeout(() => this.justSaved.set(null), 1500);
+  }
+
+  protected readonly languages = LANGS;
+  private static readonly LANGUAGE_LABEL_KEYS: Record<Lang, string> = {
+    en: 'settings.language.english',
+    hi: 'settings.language.hindi',
+    kn: 'settings.language.kannada',
+    mr: 'settings.language.marathi',
+    ta: 'settings.language.tamil',
+    ml: 'settings.language.malayalam',
+    ur: 'settings.language.urdu',
+  };
+  protected languageLabelKey(lang: Lang): string {
+    return Settings.LANGUAGE_LABEL_KEYS[lang];
+  }
+
+  protected readonly query = signal('');
+  protected readonly refreshMs = signal(environment.refreshMs);
+
+  /** The visible fleet, filtered to whatever the search box has typed. Not
+   * the richer sort/filter from devices.ts: this list exists to find a
+   * device and rename it, not to triage the fleet. */
+  protected readonly devices = computed(() => {
+    const needle = this.query().trim().toLowerCase();
+    return this.store
+      .devices()
+      .filter((device) => this.names.matches(device.device_id, needle));
+  });
+
+  protected readonly poller = createPoller(() => this.store.refresh(), this.refreshMs);
+
+  // --- add a device (self-serve second vehicle) ---
+  //
+  // Same claim rules as signup, minus creating an account: the device must
+  // already have reported a position, and first claim wins. See
+  // api/routers/users.py's signup / claim_or_conflict.
+  private readonly api = inject(ApiService);
+  protected readonly claimDeviceId = signal('');
+  protected readonly claiming = signal(false);
+  protected readonly claimError = signal<string | null>(null);
+  protected readonly claimNotice = signal<string | null>(null);
+
+  protected claimDevice(): void {
+    const deviceId = this.claimDeviceId().trim();
+    if (!deviceId || this.claiming()) {
+      return;
+    }
+    this.claiming.set(true);
+    this.claimError.set(null);
+    this.api.claimDevice({ device_id: deviceId }).subscribe({
+      next: () => {
+        this.claiming.set(false);
+        this.claimDeviceId.set('');
+        this.claimNotice.set(`Added ${this.names.labelFor(deviceId)}.`);
+        this.store.refresh();
+      },
+      error: (error: unknown) => {
+        this.claiming.set(false);
+        this.claimError.set(messageFor(error));
+      },
+    });
+  }
+
+  // --- my account (self-service) ---
+  //
+  // PATCH /auth/me -- deliberately narrower than an admin's edit: no role,
+  // is_active or devices, so this can never touch anything but the caller's
+  // own name and contact details, or their own password.
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  protected readonly me = signal<User | null>(null);
+  protected readonly profileFullName = signal('');
+  protected readonly profileEmail = signal('');
+  protected readonly profileMobile = signal('');
+  protected readonly savingProfile = signal(false);
+  protected readonly profileError = signal<string | null>(null);
+  protected readonly profileNotice = signal<string | null>(null);
+
+  protected saveProfile(): void {
+    if (this.savingProfile()) {
+      return;
+    }
+    this.savingProfile.set(true);
+    this.profileError.set(null);
+    this.api
+      .updateMe({
+        full_name: this.profileFullName().trim() || null,
+        email: this.profileEmail().trim() || null,
+        mobile: this.profileMobile().trim() || null,
+      })
+      .subscribe({
+        next: (user) => {
+          this.savingProfile.set(false);
+          this.me.set(user);
+          this.auth.applyUser(user);
+          this.profileNotice.set('Saved.');
+        },
+        error: (error: unknown) => {
+          this.savingProfile.set(false);
+          this.profileError.set(messageFor(error));
+        },
+      });
+  }
+
+  protected readonly currentPassword = signal('');
+  protected readonly newPassword = signal('');
+  protected readonly confirmNewPassword = signal('');
+  protected readonly changingPassword = signal(false);
+  protected readonly passwordError = signal<string | null>(null);
+
+  protected readonly passwordMismatch = computed(
+    () => this.confirmNewPassword().length > 0 && this.newPassword() !== this.confirmNewPassword(),
+  );
+
+  protected changePassword(): void {
+    if (this.changingPassword() || this.passwordMismatch()) {
+      return;
+    }
+    this.changingPassword.set(true);
+    this.passwordError.set(null);
+    this.api
+      .updateMe({ current_password: this.currentPassword(), password: this.newPassword() })
+      .subscribe({
+        next: () => {
+          // The API just signed out every session on this account, this one
+          // included -- the token this tab is holding is already dead, so
+          // there is no "stay signed in" option; sign out locally too and
+          // send them to log in again with the new password.
+          this.auth.signOut().subscribe();
+          void this.router.navigateByUrl('/login');
+        },
+        error: (error: unknown) => {
+          this.changingPassword.set(false);
+          this.passwordError.set(messageFor(error));
+        },
+      });
+  }
+
+  constructor() {
+    this.store.refresh();
+    this.api.me().subscribe((user) => {
+      this.me.set(user);
+      this.profileFullName.set(user.full_name ?? '');
+      this.profileEmail.set(user.email ?? '');
+      this.profileMobile.set(user.mobile ?? '');
+    });
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.savedTimer));
+  }
+
+  /** The toggle click handler -- async because turning it on may prompt the
+   * browser's permission dialog, which only appears in response to a click. */
+  protected async toggleStartStop(): Promise<void> {
+    await this.notifications.setEnabled(!this.notifications.enabled());
+  }
+}

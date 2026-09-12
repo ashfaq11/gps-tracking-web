@@ -1,0 +1,79 @@
+.controls {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.controls input[type='search'] {
+  flex: 1;
+  min-width: 200px;
+  max-width: 340px;
+}
+
+.segmented button {
+  text-transform: capitalize;
+}
+
+.btn {
+  font-size: 0.75rem;
+  padding: 4px 10px;
+}
+
+/* Two actions per row: keep them on one line and right-aligned with the
+   numeric columns they sit beside. */
+td.actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.tiny {
+  padding: 2px 7px;
+  font-size: 0.6875rem;
+}
+
+/* --- add-device drawer ---------------------------------------------------
+   Same pattern as the Users page's edit drawer -- a side panel rather than a
+   modal box, so the table behind it stays visible. */
+
+.drawer-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 700;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 710;
+  width: min(420px, 100vw);
+  display: flex;
+  flex-direction: column;
+  border-radius: 0;
+  border-right: 0;
+  box-shadow: var(--shadow);
+  overflow-y: auto;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hint {
+  font-size: 0.75rem;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}

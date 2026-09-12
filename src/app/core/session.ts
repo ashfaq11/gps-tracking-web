@@ -1,0 +1,46 @@
+import { User } from './models';
+
+/**
+ * Who is signed in, and what they are allowed to see.
+ *
+ * Roles and scope both come from the API now -- this is a cache of what
+ * `/auth/login` returned, not the source of truth. The API re-checks the
+ * account on every request, so a session here that has gone stale (the
+ * account was deactivated, its devices changed) fails at the next call
+ * rather than granting anything.
+ */
+export type Role = 'admin' | 'user';
+
+/** 'all' is admin's reach; an array scopes a user to named devices. */
+export type DeviceScope = 'all' | readonly string[];
+
+export interface Session {
+  token: string;
+  userId: number;
+  username: string;
+  /** Set at signup or in Settings; null until someone bothers to fill it
+   * in, so callers fall back to username themselves. */
+  fullName: string | null;
+  role: Role;
+  scope: DeviceScope;
+  /** Epoch ms, from the API's own expiry. */
+  expiresAt: number;
+}
+
+export function isExpired(session: Session, now = Date.now()): boolean {
+  return session.expiresAt <= now;
+}
+
+/** Build a session from a sign-in response. */
+export function sessionFrom(token: string, expiresAt: string, user: User): Session {
+  return {
+    token,
+    userId: user.id,
+    username: user.username,
+    fullName: user.full_name,
+    role: user.role,
+    // An admin has no device rows precisely because it sees everything.
+    scope: user.role === 'admin' ? 'all' : [...user.devices],
+    expiresAt: Date.parse(expiresAt),
+  };
+}

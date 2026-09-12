@@ -1,0 +1,149 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+
+import { apiErrorInterceptor } from './api-error.interceptor';
+import { authInterceptor } from './auth.interceptor';
+import { AuthService } from './auth.service';
+import { User } from './models';
+import { environment } from '../../environments/environment';
+
+const API = `${environment.apiBaseUrl}/api/v1`;
+
+function user(overrides: Partial<User> = {}): User {
+  return {
+    id: 1,
+    username: 'admin',
+    full_name: null,
+    email: null,
+    mobile: null,
+    role: 'admin',
+    is_active: true,
+    devices: [],
+    created_at: '2026-09-08T09:00:00Z',
+    last_login_at: null,
+    ...overrides,
+  };
+}
+
+describe('AuthService', () => {
+  let auth: AuthService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        // The same interceptor chain as app.config, so the messages these
+        // tests assert on are the ones a component would really receive.
+        provideHttpClient(withInterceptors([apiErrorInterceptor, authInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    auth = TestBed.inject(AuthService);
+    http = TestBed.inject(HttpTestingController);
+    auth.signOut().subscribe();
+    http.match(() => true).forEach((r) => r.flush(null));
+  });
+
+  afterEach(() => http.verify());
+
+  /** Sign in and flush a successful response. */
+  function signIn(overrides: Partial<User> = {}, token = 'tok'): void {
+    auth.signIn(overrides.username ?? 'admin', 'password').subscribe();
+    http
+      .expectOne(`${API}/auth/login`)
+      .flush({ token, expires_at: '2099-01-01T00:00:00Z', user: user(overrides) });
+  }
+
+  it('signs an admin in with the whole fleet', () => {
+    signIn();
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(auth.isAdmin()).toBe(true);
+    expect(auth.current()?.scope).toBe('all');
+  });
+
+  it('scopes a user to the devices the API returned', () => {
+    signIn({ id: 2, username: 'dispatcher', role: 'user', devices: ['dev-a'] });
+
+    expect(auth.isAdmin()).toBe(false);
+    expect(auth.current()?.scope).toEqual(['dev-a']);
+    expect(auth.canSee('dev-a')).toBe(true);
+    expect(auth.canSee('dev-b')).toBe(false);
+  });
+
+  it('reports the API message when sign-in is refused', () => {
+    let result: string | null | undefined;
+    auth.signIn('admin', 'wrong').subscribe((message) => (result = message));
+
+    http
+      .expectOne(`${API}/auth/login`)
+      .flush({ detail: 'Incorrect username or password' }, { status: 401, statusText: 'No' });
+
+    expect(result).toBe('Incorrect username or password');
+    expect(auth.isAuthenticated()).toBe(false);
+  });
+
+  it('sends the token back to the API on sign-out', () => {
+    signIn();
+    auth.signOut().subscribe();
+
+    http.expectOne(`${API}/auth/logout`).flush(null);
+    expect(auth.isAuthenticated()).toBe(false);
+  });
+
+  it('signs out locally even when the API call fails', () => {
+    signIn();
+    auth.signOut().subscribe();
+
+    // Someone pressing "sign out" on a flaky connection must still end up
+    // signed out on this machine.
+    http.expectOne(`${API}/auth/logout`).error(new ProgressEvent('offline'));
+    expect(auth.isAuthenticated()).toBe(false);
+  });
+
+  it('drops a restored session the API no longer accepts', () => {
+    signIn();
+    let valid: boolean | undefined;
+    auth.verify().subscribe((result) => (valid = result));
+
+    http.expectOne(`${API}/auth/me`).flush(null, { status: 401, statusText: 'No' });
+
+    expect(valid).toBe(false);
+    expect(auth.isAuthenticated()).toBe(false);
+  });
+
+  it('refreshes the cached scope from a verify', () => {
+    signIn({ id: 2, username: 'dispatcher', role: 'user', devices: ['dev-a'] });
+    auth.verify().subscribe();
+
+    http
+      .expectOne(`${API}/auth/me`)
+      .flush(user({ id: 2, username: 'dispatcher', role: 'user', devices: ['dev-a', 'dev-b'] }));
+
+    expect(auth.canSee('dev-b')).toBe(true);
+  });
+
+  it('shows an admin every device', () => {
+    signIn();
+    expect(auth.visible([{ device_id: 'a' }, { device_id: 'b' }]).length).toBe(2);
+    expect(auth.canSee('anything')).toBe(true);
+  });
+
+  it('hides devices a scoped user was not assigned', () => {
+    signIn({ id: 2, username: 'dispatcher', role: 'user', devices: ['mine'] });
+
+    const filtered = auth.visible([{ device_id: 'mine' }, { device_id: 'not-mine' }]);
+    expect(filtered.map((d) => d.device_id)).toEqual(['mine']);
+  });
+
+  it('shows nobody anything once signed out', () => {
+    signIn();
+    auth.signOut().subscribe();
+    http.expectOne(`${API}/auth/logout`).flush(null);
+
+    // Fail closed: no session sees nothing, rather than everything.
+    expect(auth.visible([{ device_id: 'a' }])).toEqual([]);
+    expect(auth.canSee('a')).toBe(false);
+  });
+});

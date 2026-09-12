@@ -1,0 +1,72 @@
+import { DeviceStatus } from '../../core/models';
+import { VehicleIcon } from './vehicle-icons';
+
+export interface MapMarker {
+  id: string;
+  lat: number;
+  lng: number;
+  label: string;
+  status: DeviceStatus;
+  /**
+   * 'current' draws the standard current-location puck -- the blue dot with
+   * a white ring that every mapping app uses for "here". 'device' keeps the
+   * same shape but takes its fill from `status`, which is what the fleet map
+   * needs: with ten devices on screen, the colour has to say which of them
+   * is still reporting.
+   */
+  kind?: 'device' | 'current';
+  /** Heading in degrees, 0 = north. Null draws a plain dot instead of a cone. */
+  courseDeg?: number | null;
+  /**
+   * Which glyph to draw inside the disc. Omitted means the generic default,
+   * so a caller that does not care about vehicle types needs to pass
+   * nothing.
+   */
+  icon?: VehicleIcon;
+  /**
+   * True once the vehicle has read 0 km/h for longer than
+   * HALTED_THRESHOLD_MIN, independent of `status` -- a device can be Live
+   * (reporting every few seconds) while parked for hours. Drawn as a small
+   * badge rather than a recolour, so it never has to compete with status or
+   * selection for the disc's own colour.
+   */
+  halted?: boolean;
+  /** How long it has been halted, minutes -- shown as a permanent label
+   * next to the marker (see map.ts's syncMarkers) so it reads at a glance
+   * rather than only inside the popup. Ignored unless `halted` is true. */
+  haltedMinutes?: number | null;
+  /** Rows rendered in the popup, in order. Values are escaped as text. */
+  details?: readonly (readonly [string, string])[];
+}
+
+/** One historical fix, drawn as a small dot along the trail. */
+export interface MapPoint {
+  id: number;
+  lat: number;
+  lng: number;
+  /** Shown on hover. */
+  label?: string;
+  /** True for a fix taken while the vehicle was stopped -- drawn in the
+   * halted colour instead of the ordinary trail dot. */
+  halted?: boolean;
+  /** Set on exactly one point per stop (its middle fix) once the stop is
+   * past HALTED_THRESHOLD_MIN, so a permanent "Halted 12 min" label is
+   * drawn there -- every point in the stop is still coloured via `halted`
+   * above, but only one of them carries the label. */
+  haltedMinutes?: number | null;
+}
+
+/** A dropped pin -- the standard red teardrop for "this exact spot". */
+export interface MapPin {
+  id: number;
+  lat: number;
+  lng: number;
+  label: string;
+  details?: readonly (readonly [string, string])[];
+}
+
+export interface MapTrack {
+  points: readonly (readonly [number, number])[];
+  /** Falls back to the accent colour. */
+  color?: string;
+}

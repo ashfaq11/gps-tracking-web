@@ -1,0 +1,219 @@
+import { DeviceStatus, Fix } from './models';
+
+/**
+ * Fixed to IST regardless of the viewer's own timezone or the browser's
+ * default locale -- the fleet operates in India, so "3:00 PM" should mean
+ * the same instant on screen whether the person looking is in Mumbai or
+ * checking in from abroad. `_locale` governs digit grouping and date order
+ * (en-IN: DD/MM/YYYY; hi-IN: same, Hindi day/month names) and follows the
+ * selected UI language -- see language.service.ts.
+ *
+ * A plain module-level variable, not a signal: these functions are called as
+ * ordinary JS (e.g. `protected formatSpeed = formatSpeed`, assigned straight
+ * onto components for templates to call), often outside any Angular
+ * injection context, so they cannot inject the language signal directly.
+ * The app already re-renders every few seconds via its pollers, so a
+ * language switch is reflected within one refresh even without a signal.
+ */
+const TIMEZONE = 'Asia/Kolkata';
+let _locale = 'en-IN';
+
+export function setFormatLocale(locale: string): void {
+  _locale = locale;
+}
+
+/** Minutes since last_seen that separate the status buckets. */
+export const STATUS_THRESHOLDS_MIN = { live: 5, idle: 30, stale: 24 * 60 } as const;
+
+/**
+ * Minutes at 0 km/h before a still-reporting vehicle is called "Halted"
+ * rather than just "Live" -- a device can be perfectly live (reporting every
+ * few seconds) while the vehicle itself has been parked for hours, and that
+ * is a different fact than whether it is still switched on.
+ */
+export const HALTED_THRESHOLD_MIN = 10;
+
+export function minutesSince(iso: string | null | undefined, now = Date.now()): number | null {
+  const ms = parseTime(iso);
+  return ms === null ? null : (now - ms) / 60000;
+}
+
+/**
+ * Timestamps come back as ISO strings. Postgres/asyncpg values serialised by
+ * pydantic can arrive without a zone designator, which `Date` would read as
+ * local time and show as hours of drift -- the API stores UTC, so assume it.
+ */
+export function parseTime(iso: string | null | undefined): number | null {
+  if (!iso) {
+    return null;
+  }
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso);
+  const value = Date.parse(hasZone ? iso : `${iso}Z`);
+  return Number.isNaN(value) ? null : value;
+}
+
+export function toDate(iso: string | null | undefined): Date | null {
+  const ms = parseTime(iso);
+  return ms === null ? null : new Date(ms);
+}
+
+export function statusOf(lastSeen: string | null | undefined, now = Date.now()): DeviceStatus {
+  const minutes = minutesSince(lastSeen, now);
+  if (minutes === null) {
+    return 'offline';
+  }
+  if (minutes <= STATUS_THRESHOLDS_MIN.live) {
+    return 'live';
+  }
+  if (minutes <= STATUS_THRESHOLDS_MIN.idle) {
+    return 'idle';
+  }
+  if (minutes <= STATUS_THRESHOLDS_MIN.stale) {
+    return 'stale';
+  }
+  return 'offline';
+}
+
+export const STATUS_LABELS: Record<DeviceStatus, string> = {
+  live: 'Live',
+  idle: 'Idle',
+  stale: 'Stale',
+  offline: 'Offline',
+};
+
+/** "3 min ago" / "in 2 h". Short enough for a table cell. */
+export function relativeTime(iso: string | null | undefined, now = Date.now()): string {
+  const ms = parseTime(iso);
+  if (ms === null) {
+    return '--';
+  }
+  const seconds = Math.round((now - ms) / 1000);
+  const ago = seconds >= 0;
+  const abs = Math.abs(seconds);
+
+  const unit =
+    abs < 45 ? `${abs}s` :
+    abs < 3600 ? `${Math.round(abs / 60)} min` :
+    abs < 86400 ? `${Math.round(abs / 3600)} h` :
+    `${Math.round(abs / 86400)} d`;
+
+  if (abs < 5) {
+    return 'just now';
+  }
+  return ago ? `${unit} ago` : `in ${unit}`;
+}
+
+/** A bare span -- "12 min", "1 h 30 min", "2 d 3 h" -- for when the
+ * direction is already implied by the label ("Halted for …"), so "… ago"
+ * would be redundant. Breaks down into days/hours/minutes rather than
+ * rounding to the single largest unit: rounding a 90-minute stop to "2 h"
+ * (or a 69-minute one down to "1 h") throws away real precision on exactly
+ * the number people check this for. Zero-valued units are simply omitted,
+ * not printed as "0 h". */
+export function formatDurationMin(minutes: number): string {
+  const abs = Math.max(0, Math.round(minutes));
+  const days = Math.floor(abs / 1440);
+  const hours = Math.floor((abs % 1440) / 60);
+  const mins = abs % 60;
+  const parts: string[] = [];
+  if (days) parts.push(`${days} d`);
+  if (hours) parts.push(`${hours} h`);
+  if (mins || parts.length === 0) parts.push(`${mins} min`);
+  return parts.join(' ');
+}
+
+export function formatTimestamp(iso: string | null | undefined): string {
+  const date = toDate(iso);
+  return date
+    ? date.toLocaleString(_locale, { dateStyle: 'medium', timeStyle: 'medium', timeZone: TIMEZONE })
+    : '--';
+}
+
+export function formatClock(iso: string | null | undefined): string {
+  const date = toDate(iso);
+  return date ? date.toLocaleTimeString(_locale, { timeStyle: 'medium', timeZone: TIMEZONE }) : '--';
+}
+
+/** Six decimals is ~11 cm -- past what a consumer GPS module resolves. */
+export function formatCoords(lat: number, lon: number): string {
+  return `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+}
+
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
+
+export function compass(courseDeg: number | null | undefined): string {
+  if (courseDeg === null || courseDeg === undefined) {
+    return '--';
+  }
+  return COMPASS[Math.round((((courseDeg % 360) + 360) % 360) / 45) % 8];
+}
+
+export function formatCourse(courseDeg: number | null | undefined): string {
+  return courseDeg === null || courseDeg === undefined
+    ? '--'
+    : `${Math.round(courseDeg)}° ${compass(courseDeg)}`;
+}
+
+export function formatSpeed(kmh: number | null | undefined): string {
+  return kmh === null || kmh === undefined ? '--' : `${Math.round(kmh)} km/h`;
+}
+
+export function formatNumber(value: number | null | undefined): string {
+  return value === null || value === undefined ? '--' : value.toLocaleString(_locale);
+}
+
+/** Metres between two fixes, on a sphere. Good to ~0.5% at any distance we plot. */
+export function haversineMetres(a: Fix, b: Fix): number {
+  const R = 6371000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(b.latitude - a.latitude);
+  const dLon = toRad(b.longitude - a.longitude);
+  const lat1 = toRad(a.latitude);
+  const lat2 = toRad(b.latitude);
+  const h =
+    Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** Total path length of a trail, in km. Fixes may be in either time order. */
+export function trackDistanceKm(fixes: readonly Fix[]): number {
+  let metres = 0;
+  for (let i = 1; i < fixes.length; i++) {
+    metres += haversineMetres(fixes[i - 1], fixes[i]);
+  }
+  return metres / 1000;
+}
+
+export function formatDistanceKm(km: number): string {
+  return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(km < 10 ? 2 : 1)} km`;
+}
+
+/**
+ * The three "over this window" facts device-detail's stat grid shows
+ * (distance driven, fastest fix, % of fixes with a good GPS lock) -- shared
+ * so a fleet map's popup can show the same numbers for the same window
+ * without recomputing them its own way and risking the two disagreeing.
+ */
+export function trackSummary(fixes: readonly Fix[]): {
+  distance: string;
+  topSpeed: string;
+  gpsSignal: string;
+} {
+  return {
+    distance: formatDistanceKm(trackDistanceKm(fixes)),
+    topSpeed: formatSpeed(
+      fixes.reduce<number | null>(
+        (max, fix) => (fix.speed_kmh !== null && (max === null || fix.speed_kmh > max) ? fix.speed_kmh : max),
+        null,
+      ),
+    ),
+    gpsSignal: fixes.length
+      ? `${Math.round((fixes.filter((fix) => fix.gps_fixed !== false).length / fixes.length) * 100)}%`
+      : '--',
+  };
+}
+
+/** The fix a device took, preferring its own clock over our arrival time. */
+export function fixTime(fix: Fix): string {
+  return fix.fixed_at ?? fix.received_at;
+}

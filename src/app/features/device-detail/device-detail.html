@@ -1,0 +1,250 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <a class="back faint" routerLink="/devices">{{ 'detail.back' | translate }}</a>
+      <h1><app-device-name [deviceId]="deviceId()" /></h1>
+      <p class="mono faint id-line">{{ deviceId() }}</p>
+      <p class="sub row">
+        <app-status-badge [lastSeen]="latest()?.received_at ?? deviceRow()?.last_seen ?? null" />
+        <span class="faint">
+          {{ 'detail.lastFix' | translate }} {{ latest()?.received_at | relativeTime }}
+          @if (deviceRow(); as device) {
+            · {{ 'detail.fixesStored' | translate: { count: formatNumber(device.fix_count) } }}
+          }
+        </span>
+      </p>
+    </div>
+    <app-refresh-bar
+      [lastLoadedAt]="loadedAt()"
+      [loading]="loading()"
+      [auto]="poller.enabled()"
+      [intervalMs]="refreshMs()"
+      (refresh)="poller.runNow()"
+      (toggleAuto)="poller.toggle()"
+    />
+  </div>
+
+  @if (error(); as message) {
+    <p class="alert" role="alert">{{ message }}</p>
+  }
+
+  <div class="controls">
+    <div class="segmented">
+      @for (option of windows; track option.label) {
+        <button type="button" [class.active]="window().label === option.label" (click)="selectWindow(option)">
+          {{ option.label }}
+        </button>
+      }
+    </div>
+    @if (isCustom()) {
+      <!-- The pickers are a draft: typing here fetches nothing until Fetch
+           is clicked (see appliedRange in the component), so a half-typed
+           date is never sent as a query. Both always mean IST, regardless
+           of the browser's own timezone -- every other time in this app is
+           shown in IST too (see format.ts's TIMEZONE), and the picker would
+           be silently wrong on any machine not itself set to India time
+           otherwise. -->
+      <label class="field inline">
+        {{ 'detail.from' | translate }} (IST)
+        <input
+          type="datetime-local"
+          name="fromLocal"
+          [ngModel]="fromLocal()"
+          (ngModelChange)="fromLocal.set($event)"
+        />
+      </label>
+      <label class="field inline">
+        {{ 'detail.to' | translate }} (IST)
+        <input
+          type="datetime-local"
+          name="toLocal"
+          [ngModel]="toLocal()"
+          (ngModelChange)="toLocal.set($event)"
+        />
+      </label>
+      <button
+        type="button"
+        class="primary"
+        [disabled]="!!rangeError()"
+        [title]="rangeError() ?? ''"
+        (click)="applyCustomRange()"
+      >
+        {{ 'detail.fetch' | translate }}
+      </button>
+      @if (fromLocal() || toLocal()) {
+        <button type="button" class="link" (click)="clearCustomRange()">
+          {{ 'detail.clear' | translate }}
+        </button>
+      }
+    }
+    <label class="field inline">
+      {{ 'detail.maxResults' | translate }}
+      <!-- ngModel, not [value]: a plain [value] binding on a <select> is
+           undone when @for attaches its <option> children (the browser falls
+           back to the first one), and Angular's dirty check then sees no
+           change to re-apply -- so this showed 100 while the limit was 500. -->
+      <select name="limit" [ngModel]="limit()" (ngModelChange)="limit.set(+$event)">
+        @for (option of [100, 500, 1000]; track option) {
+          <option [value]="option">{{ option }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (rangeError(); as message) {
+    <p class="alert" role="alert">{{ message }}</p>
+  }
+
+  <div class="split">
+    <section class="card map-card">
+      <div class="replay">
+        <button
+          type="button"
+          class="play"
+          (click)="togglePlay()"
+          [disabled]="!chronological().length"
+          [attr.aria-label]="(playing() ? 'detail.pauseReplay' : 'detail.playReplay') | translate"
+        >
+          {{ playing() ? '❚❚' : '▶' }}
+        </button>
+
+        <input
+          class="scrubber"
+          type="range"
+          min="0"
+          [max]="chronological().length ? chronological().length - 1 : 0"
+          [value]="replayIndex() ?? (chronological().length ? chronological().length - 1 : 0)"
+          (input)="scrub(+$any($event.target).value)"
+          [disabled]="!chronological().length"
+          [attr.aria-label]="'detail.replayPosition' | translate"
+        />
+
+        <span class="clock mono">{{ replayClock() }}</span>
+
+        <div class="segmented">
+          @for (option of speeds; track option) {
+            <button
+              type="button"
+              [class.active]="speed() === option"
+              (click)="speed.set(option)"
+              [title]="'detail.realTime' | translate: { speed: option }"
+            >
+              {{ option }}×
+            </button>
+          }
+        </div>
+
+        <span class="clock faint">{{ replayDuration() }}</span>
+
+        @if (replayIndex() !== null) {
+          <button type="button" class="ghost" (click)="exitReplay()">{{ 'detail.live' | translate }}</button>
+        }
+      </div>
+
+      <app-map
+        [markers]="markers()"
+        [track]="track()"
+        [points]="points()"
+        [pin]="pin()"
+        [autoFit]="true"
+        (pointClick)="selectFix($event)"
+      />
+    </section>
+
+    <section class="stats">
+      @for (item of statCards(); track item.label) {
+        <div class="card stat">
+          <span class="label">{{ item.label | translate }}</span>
+          <span class="value">{{ item.value }}</span>
+        </div>
+      }
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>{{ 'detail.history' | translate }}</h2>
+      <div class="row">
+        @if (selectedFix(); as fix) {
+          <span class="badge pinned">
+            <span class="pin-swatch"></span>{{ 'detail.pinned' | translate }}
+            {{ fixTime(fix) | relativeTime }}
+          </span>
+          <button type="button" class="ghost" (click)="selectedFixId.set(null)">{{ 'detail.clear' | translate }}</button>
+        } @else {
+          <span class="faint">{{ 'detail.clickToPin' | translate }}</span>
+        }
+        <span class="faint">{{ 'detail.newestFirst' | translate: { count: historyRows().length } }}</span>
+      </div>
+    </div>
+    @if (!history().length) {
+      <div class="empty">
+        @if (loading()) {
+          <p>{{ 'detail.loadingHistory' | translate }}</p>
+        } @else {
+          <h3>{{ 'detail.empty.title' | translate }}</h3>
+          <p>{{ 'detail.empty.body' | translate }}</p>
+        }
+      </div>
+    } @else {
+      <div class="table-wrap scroll">
+        <table>
+          <thead>
+            <tr>
+              <th [title]="'detail.col.time.title' | translate">{{ 'detail.col.time' | translate }}</th>
+              <th>{{ 'detail.col.latitude' | translate }}</th>
+              <th>{{ 'detail.col.longitude' | translate }}</th>
+              <th class="num">{{ 'detail.col.speed' | translate }}</th>
+              <th class="num">{{ 'detail.col.heading' | translate }}</th>
+              <th class="num" [title]="'detail.col.satellites.title' | translate">
+                {{ 'detail.col.satellites' | translate }}
+              </th>
+              <th [title]="'detail.col.gpsSignal.title' | translate">
+                {{ 'detail.col.gpsSignal' | translate }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (fix of historyRows(); track fix.id) {
+              <tr
+                class="clickable"
+                [class.pinned]="selectedFixId() === fix.id"
+                (click)="selectFix(fix.id)"
+                (keydown.enter)="selectFix(fix.id)"
+                (keydown.space)="selectFix(fix.id)"
+                tabindex="0"
+                role="button"
+                [attr.aria-pressed]="selectedFixId() === fix.id"
+                [attr.aria-label]="'detail.showOnMap' | translate"
+              >
+                <td>
+                  {{ fixTime(fix) | relativeTime }}
+                  <br /><span class="faint delay-note">{{ formatTimestamp(fixTime(fix)) }}</span>
+                  @if (haltedNoteFor(fix.id); as halted) {
+                    <br /><span class="halted-note">{{ halted }}</span>
+                  }
+                </td>
+                <td class="mono">{{ fix.latitude.toFixed(6) }}</td>
+                <td class="mono">{{ fix.longitude.toFixed(6) }}</td>
+                <td class="num">{{ formatSpeed(fix.speed_kmh) }}</td>
+                <td class="num">{{ formatCourse(fix.course_deg) }}</td>
+                <td class="num">{{ fix.satellites ?? '--' }}</td>
+                <td>
+                  @if (fix.gps_fixed === false) {
+                    <span class="badge status-stale">
+                      <span class="dot"></span>{{ 'detail.weakSignal' | translate }}
+                    </span>
+                  } @else {
+                    <span class="faint">{{ 'detail.good' | translate }}</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <app-device-subscription [deviceId]="deviceId()" />
+</div>

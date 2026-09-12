@@ -1,0 +1,84 @@
+import { Injectable, effect, signal } from '@angular/core';
+
+import { DICTS, EN, Lang } from './i18n';
+import { setFormatLocale } from './format';
+
+const STORAGE_KEY = 'gps.lang';
+
+/**
+ * Dates and numbers stay in English/Western digits no matter which UI
+ * language is active -- fixed to en-IN (DD/MM/YYYY, Indian digit grouping)
+ * for everyone, not one Intl locale per language. Several of the scripts
+ * this app offers have their own native numeral systems (Urdu's Eastern
+ * Arabic-Indic digits chief among them), and `Intl` will render digits and
+ * date punctuation in the target language's own convention if asked to --
+ * exactly what a fleet-tracking dashboard does not want for an IMEI,
+ * a speed, or a timestamp someone might read out over the phone. Only the
+ * UI's own text (via `t()`, below) actually translates; see format.ts's
+ * TIMEZONE for why the timezone itself never varies either.
+ */
+const FORMAT_LOCALE = 'en-IN';
+
+/** Urdu is the one language here written right-to-left; every other
+ * language (including the Indic scripts) reads left-to-right. */
+const RTL_LANGS: ReadonlySet<Lang> = new Set(['ur']);
+
+/**
+ * UI language, same pattern as theme.service.ts: a signal, written to
+ * localStorage and to the root element's `lang` attribute, so a screen
+ * reader and the browser both know what is on screen.
+ */
+@Injectable({ providedIn: 'root' })
+export class Language {
+  readonly lang = signal<Lang>(restore());
+
+  constructor() {
+    effect(() => {
+      const lang = this.lang();
+      setFormatLocale(FORMAT_LOCALE);
+      document.documentElement.setAttribute('lang', lang);
+      document.documentElement.setAttribute('dir', RTL_LANGS.has(lang) ? 'rtl' : 'ltr');
+      try {
+        localStorage.setItem(STORAGE_KEY, lang);
+      } catch {
+        /* private browsing; the choice lasts for this tab */
+      }
+    });
+  }
+
+  set(lang: Lang): void {
+    this.lang.set(lang);
+  }
+
+  /** Looks a key up in the active dictionary. Falls back to English, then to
+   * the key itself, so a missing translation shows as visibly-wrong text
+   * rather than a blank space or a thrown error.
+   *
+   * `params` fill `{name}` placeholders. Counts and usernames have to sit
+   * inside the sentence because word order differs per language -- Kannada
+   * and Hindi both put the total before the subset, so splitting the string
+   * around the numbers would not translate. */
+  t(key: string, params?: Record<string, string | number>): string {
+    const template = DICTS[this.lang()][key] ?? EN[key] ?? key;
+    if (!params) {
+      return template;
+    }
+    return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+      name in params ? String(params[name]) : match,
+    );
+  }
+}
+
+/** Every language the UI ships, and the single source of truth for the
+ * settings switcher -- adding a dictionary to i18n.ts means adding it here
+ * once, not in each place that enumerates languages. */
+export const LANGS: readonly Lang[] = ['en', 'hi', 'kn', 'mr', 'ta', 'ml', 'ur'];
+
+function restore(): Lang {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return LANGS.includes(stored as Lang) ? (stored as Lang) : 'en';
+  } catch {
+    return 'en';
+  }
+}

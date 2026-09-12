@@ -1,0 +1,114 @@
+<div class="shell">
+  <form class="card panel" (ngSubmit)="submit()">
+    <div class="head">
+      <span class="mark" aria-hidden="true"></span>
+      <h1>GPS Tracking</h1>
+      <p class="muted">{{ 'signup.tagline' | translate }}</p>
+    </div>
+
+    @if (error(); as message) {
+      <p class="alert" role="alert">{{ message }}</p>
+    }
+
+    <label class="field">
+      {{ 'login.username' | translate }}
+      <input
+        name="username"
+        autocomplete="username"
+        autofocus
+        required
+        minlength="3"
+        [ngModel]="username()"
+        (ngModelChange)="username.set($event)"
+      />
+    </label>
+
+    <label class="field">
+      {{ 'login.password' | translate }}
+      <input
+        name="password"
+        type="password"
+        autocomplete="new-password"
+        required
+        minlength="8"
+        [ngModel]="password()"
+        (ngModelChange)="password.set($event)"
+      />
+      <span class="hint faint">{{ 'signup.password.hint' | translate }}</span>
+    </label>
+
+    <label class="field">
+      {{ 'signup.confirmPassword' | translate }}
+      <input
+        name="confirmPassword"
+        type="password"
+        autocomplete="new-password"
+        required
+        minlength="8"
+        [class.mismatch]="confirmPassword() && password() !== confirmPassword()"
+        [ngModel]="confirmPassword()"
+        (ngModelChange)="confirmPassword.set($event)"
+      />
+      @if (confirmPassword() && password() !== confirmPassword()) {
+        <span class="hint mismatch-hint">{{ 'signup.passwordMismatch' | translate }}</span>
+      }
+    </label>
+
+    <label class="field">
+      {{ 'signup.fullName' | translate }}
+      <input
+        name="fullName"
+        autocomplete="name"
+        [ngModel]="fullName()"
+        (ngModelChange)="fullName.set($event)"
+      />
+    </label>
+
+    <label class="field">
+      {{ 'signup.email' | translate }}
+      <input
+        name="email"
+        type="email"
+        autocomplete="email"
+        [ngModel]="email()"
+        (ngModelChange)="email.set($event)"
+      />
+    </label>
+
+    <label class="field">
+      {{ 'signup.mobile' | translate }}
+      <input
+        name="mobile"
+        type="tel"
+        autocomplete="tel"
+        [ngModel]="mobile()"
+        (ngModelChange)="mobile.set($event)"
+      />
+    </label>
+
+    <label class="field">
+      {{ 'signup.deviceId' | translate }}
+      <input
+        name="deviceId"
+        autocomplete="off"
+        required
+        [ngModel]="deviceId()"
+        (ngModelChange)="deviceId.set($event)"
+      />
+      <span class="hint faint">{{ 'signup.deviceId.hint' | translate }}</span>
+    </label>
+
+    <button
+      type="submit"
+      class="primary"
+      [disabled]="submitting() || !username() || !password() || password() !== confirmPassword() || !deviceId()"
+    >
+      {{ (submitting() ? 'signup.submitting' : 'signup.submit') | translate }}
+    </button>
+
+    <p class="footnote faint">
+      {{ 'signup.haveAccount' | translate }}
+      <a routerLink="/login">{{ 'signup.signInLink' | translate }}</a>
+    </p>
+  </form>
+</div>

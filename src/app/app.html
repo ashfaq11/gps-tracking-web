@@ -1,0 +1,140 @@
+@if (signedIn()) {
+  <!-- Only rendered on narrow screens, where the panel is a drawer. -->
+  <header class="topbar">
+    <button
+      type="button"
+      class="ghost icon-button"
+      (click)="panelOpen.set(!panelOpen())"
+      [attr.aria-expanded]="panelOpen()"
+      aria-controls="side-panel"
+      [attr.aria-label]="'app.toggleNav' | translate"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 6h18M3 12h18M3 18h18" />
+      </svg>
+    </button>
+    <span class="brand-name">GPS Tracking</span>
+  </header>
+
+  @if (panelOpen()) {
+    <button
+      type="button"
+      class="scrim"
+      (click)="panelOpen.set(false)"
+      [attr.aria-label]="'app.closeNav' | translate"
+    ></button>
+  }
+
+  <aside id="side-panel" class="panel" [class.open]="panelOpen()">
+    <a class="brand" routerLink="/dashboard">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">GPS Tracking</span>
+    </a>
+
+    <nav [attr.aria-label]="'app.mainNav' | translate">
+      @for (section of sections(); track section.titleKey) {
+        <p class="section-title">{{ section.titleKey | translate }}</p>
+        <ul>
+          @for (item of section.items; track item.path) {
+            <li>
+              <a
+                [routerLink]="item.path"
+                routerLinkActive="active"
+                [title]="item.hintKey | translate"
+                [attr.aria-label]="(item.labelKey | translate) + ' — ' + (item.hintKey | translate)"
+              >
+                <span class="icon" aria-hidden="true">
+                  @switch (item.icon) {
+                    @case ('grid') {
+                      <svg viewBox="0 0 24 24">
+                        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                      </svg>
+                    }
+                    @case ('pin') {
+                      <svg viewBox="0 0 24 24">
+                        <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z" />
+                        <circle cx="12" cy="10" r="2.5" />
+                      </svg>
+                    }
+                    @case ('list') {
+                      <svg viewBox="0 0 24 24">
+                        <path d="M9 6h12M9 12h12M9 18h12" />
+                        <circle cx="4.5" cy="6" r="1.3" />
+                        <circle cx="4.5" cy="12" r="1.3" />
+                        <circle cx="4.5" cy="18" r="1.3" />
+                      </svg>
+                    }
+                    @case ('users') {
+                      <svg viewBox="0 0 24 24">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                        <circle cx="9" cy="7" r="4" />
+                        <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+                      </svg>
+                    }
+                    @case ('gear') {
+                      <svg viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="3" />
+                        <path
+                          d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65
+                             1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65
+                             1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65
+                             1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6
+                             9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0
+                             9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65
+                             1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4
+                             9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                        />
+                      </svg>
+                    }
+                  }
+                </span>
+                <span class="label">{{ item.labelKey | translate }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    </nav>
+
+    <div class="panel-foot">
+      <span class="badge {{ apiState().cls }}" [title]="'app.apiHealth' | translate">
+        <span class="dot"></span>{{ apiState().label }}
+      </span>
+      @if (live()) {
+        <span
+          class="badge status-live"
+          [title]="'app.livePush' | translate"
+        >
+          <span class="dot"></span>Live
+        </span>
+      }
+
+      <div class="account">
+        <span class="who">
+          <span class="name" [title]="username()">{{ displayName() }}</span>
+          <span class="role">{{ role() }}</span>
+        </span>
+        <button
+          type="button"
+          class="ghost icon-button"
+          (click)="theme.next()"
+          [title]="themeButton().label + ' — click to change'"
+          [attr.aria-label]="themeButton().label + ', click to change'"
+        >
+          {{ themeButton().icon }}
+        </button>
+      </div>
+
+      <button type="button" class="sign-out" (click)="signOut()">
+        {{ 'nav.signOut' | translate }}
+      </button>
+    </div>
+  </aside>
+}
+
+<main [class.with-panel]="signedIn()">
+  <router-outlet />
+</main>

@@ -1,0 +1,113 @@
+<div class="layout">
+  <aside class="panel">
+    <div class="panel-head">
+      <div>
+        <h1>{{ 'map.title' | translate }}</h1>
+        <p class="sub faint">{{ 'map.shown' | translate: { count: markers().length } }}</p>
+      </div>
+    </div>
+
+    <div class="panel-controls">
+      <app-refresh-bar
+        [lastLoadedAt]="store.lastLoadedAt()"
+        [loading]="store.loading()"
+        [auto]="poller.enabled()"
+        [intervalMs]="refreshMs()"
+        (refresh)="poller.runNow()"
+        (toggleAuto)="poller.toggle()"
+      />
+      <button
+        type="button"
+        [class.active]="follow()"
+        (click)="follow.set(!follow())"
+        [attr.aria-pressed]="follow()"
+        [title]="'map.follow.title' | translate"
+      >
+        {{ 'map.follow' | translate }}
+      </button>
+
+      @if (viewer.supported) {
+        <button
+          type="button"
+          [class.active]="viewer.active()"
+          (click)="showMe()"
+          [attr.aria-pressed]="viewer.active()"
+          [title]="'dash.myLocation.title' | translate"
+        >
+          {{ 'dash.myLocation' | translate }}
+        </button>
+      }
+    </div>
+
+    @if (store.error(); as message) {
+      <p class="alert" role="alert">{{ message }}</p>
+    }
+
+    @if (viewer.error(); as message) {
+      <p class="alert" role="alert">{{ message }}</p>
+    }
+
+    @if (nearest(); as closest) {
+      <p class="nearest">
+        {{ 'map.nearest' | translate }}
+        <a [routerLink]="['/devices', closest.entry.device.device_id]">
+          {{ names.labelFor(closest.entry.device.device_id) }}
+        </a>
+        <span class="faint">{{ closest.km < 1 ? (closest.km * 1000 | number: '1.0-0') + ' m' : (closest.km | number: '1.1-1') + ' km' }} {{ 'map.away' | translate }}</span>
+      </p>
+    }
+
+    <ul class="device-list">
+      @for (entry of store.positioned(); track entry.device.device_id) {
+        <li>
+          <button
+            type="button"
+            class="device"
+            [class.selected]="selected() === entry.device.device_id"
+            (click)="select(entry.device.device_id)"
+          >
+            <app-device-name class="id" [deviceId]="entry.device.device_id" />
+            <app-status-badge [lastSeen]="entry.device.last_seen" />
+            <span class="meta faint">
+              {{ entry.device.last_seen | relativeTime }} · {{ entry.latest.speed_kmh ?? 0 }} km/h
+            </span>
+          </button>
+          <a class="open" [routerLink]="['/devices', entry.device.device_id]">{{ 'map.historyLink' | translate }}</a>
+        </li>
+      } @empty {
+        <li class="empty muted">
+          @if (store.hasLoaded()) {
+            {{ 'map.empty' | translate }}
+          } @else {
+            {{ 'map.loading' | translate }}
+          }
+        </li>
+      }
+    </ul>
+
+    @if (unplotted() > 0) {
+      <p class="footnote faint">
+        {{ 'map.unplotted' | translate: { count: unplotted() } }}
+      </p>
+    }
+  </aside>
+
+  <div class="map">
+    <app-map
+      [markers]="markers()"
+      [selectedId]="selected()"
+      [follow]="follow()"
+      [autoFit]="false"
+      [viewer]="viewer.position()"
+      (markerClick)="select($event)"
+    />
+
+    @if (selected(); as id) {
+      <div class="selection-chip">
+        <span class="swatch"></span>
+        <span class="mono">{{ names.labelFor(id) }}</span>
+        <button type="button" class="ghost" (click)="selected.set(null)">{{ 'dash.clear' | translate }}</button>
+      </div>
+    }
+  </div>
+</div>

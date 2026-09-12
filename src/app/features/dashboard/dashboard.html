@@ -1,0 +1,216 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1>{{ (summary()?.scoped ? 'dash.title.scoped' : 'dash.title.fleet') | translate }}</h1>
+      <p class="sub">
+        {{ (summary()?.scoped ? 'dash.sub.scoped' : 'dash.sub.fleet') | translate }}
+      </p>
+    </div>
+    <app-refresh-bar
+      [lastLoadedAt]="store.lastLoadedAt()"
+      [loading]="store.loading()"
+      [auto]="poller.enabled()"
+      [intervalMs]="refreshMs()"
+      (refresh)="poller.runNow()"
+      (toggleAuto)="poller.toggle()"
+    />
+  </div>
+
+  @if (store.error(); as message) {
+    <p class="alert" role="alert">{{ message }}</p>
+  }
+
+  <div class="tiles">
+    <app-stat-tile
+      [label]="'dash.tile.devices' | translate"
+      [value]="format(summary()?.devices_total ?? store.devices().length)"
+      [hint]="'dash.tile.devices.hint' | translate: { count: counts().live }"
+    />
+    <app-stat-tile
+      [label]="'dash.tile.active' | translate"
+      [value]="format(summary()?.devices_active)"
+      [hint]="'dash.tile.active.hint' | translate: { minutes: summary()?.active_window_minutes ?? 15 }"
+      [accent]="true"
+    />
+    <app-stat-tile
+      [label]="'dash.tile.logged' | translate"
+      [value]="format(summary()?.fixes_total)"
+      [hint]="'dash.tile.logged.hint' | translate"
+    />
+    <app-stat-tile
+      [label]="'dash.tile.recent' | translate"
+      [value]="format(summary()?.fixes_recent)"
+      [hint]="'dash.tile.recent.hint' | translate: { hours: summary()?.recent_window_hours ?? 24 }"
+    />
+    <app-stat-tile
+      [label]="'dash.tile.lastUpdate' | translate"
+      [value]="summary()?.last_fix_at | relativeTime"
+      [hint]="lastFixLabel()"
+    />
+  </div>
+
+  <section class="card map-card">
+    <div class="card-head">
+      <h2>{{ 'dash.currentLocation' | translate }}</h2>
+      <div class="row">
+        @if (viewer.supported) {
+          <button
+            type="button"
+            [class.active]="viewer.active()"
+            (click)="showMe()"
+            [attr.aria-pressed]="viewer.active()"
+            [title]="'dash.myLocation.title' | translate"
+          >
+            {{ 'dash.myLocation' | translate }}
+          </button>
+        }
+        <a routerLink="/map">{{ 'dash.fullMap' | translate }}</a>
+      </div>
+    </div>
+
+    @if (viewer.error(); as message) {
+      <p class="alert map-alert" role="alert">{{ message }}</p>
+    }
+
+    <div class="map-frame">
+      <app-map
+        [markers]="markers()"
+        [selectedId]="selected()"
+        [viewer]="viewer.position()"
+        [autoFit]="true"
+        (markerClick)="onMarkerClick($event)"
+      />
+
+      @if (store.hasLoaded() && !markers().length) {
+        <div class="map-empty muted">
+          <h3>{{ 'dash.map.empty.title' | translate }}</h3>
+          <p>{{ 'dash.map.empty.body' | translate }}</p>
+        </div>
+      }
+
+      @if (selected(); as id) {
+        <div class="selection-chip">
+          <span class="swatch"></span>
+          <span>{{ names.labelFor(id) }}</span>
+          <button type="button" (click)="openSelected()">{{ 'dash.history' | translate }}</button>
+          <button type="button" class="ghost" (click)="selected.set(null)">{{ 'dash.clear' | translate }}</button>
+        </div>
+      }
+    </div>
+
+    <div class="card-body map-foot faint">
+      {{ 'dash.map.foot' | translate: { count: markers().length } }}
+      @if (unplotted() > 0) {
+        {{ 'dash.map.unplotted' | translate: { count: unplotted() } }}
+      }
+    </div>
+  </section>
+
+  <div class="split">
+    <section class="card">
+      <div class="card-head">
+        <h2>{{ 'dash.positionsReceived' | translate }}</h2>
+        <div class="segmented">
+          @for (option of ranges; track option.label) {
+            <button
+              type="button"
+              [class.active]="range().label === option.label"
+              (click)="setRange(option)"
+            >
+              {{ option.label }}
+            </button>
+          }
+        </div>
+      </div>
+      <div class="card-body">
+        @if (chartError(); as message) {
+          <p class="alert" role="alert">{{ message }}</p>
+        }
+        <app-fixes-chart
+          [buckets]="buckets()"
+          [hours]="range().hours"
+          [bucketMinutes]="range().bucketMinutes"
+        />
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>{{ 'dash.fleetStatus' | translate }}</h2></div>
+      <div class="card-body statuses">
+        @for (entry of statusRows(); track entry.key) {
+          <div class="status-row">
+            <span class="badge status-{{ entry.key }}">
+              <span class="dot"></span>{{ entry.label | translate }}
+            </span>
+            <span class="faint hint">{{ entry.hint | translate }}</span>
+            <span class="count">{{ entry.count }}</span>
+          </div>
+        }
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>{{ 'dash.recentlySeen' | translate }}</h2>
+      <a routerLink="/devices">{{ 'dash.allDevices' | translate }}</a>
+    </div>
+
+    @if (!store.devices().length) {
+      <div class="empty">
+        @if (store.hasLoaded()) {
+          <h3>{{ 'dash.empty.title' | translate }}</h3>
+          @if (isAdmin()) {
+            <p>
+              {{ 'dash.empty.admin' | translate }}
+              <span class="mono">/api/v1/ingest/location</span>.
+            </p>
+          } @else {
+            <p>{{ 'dash.empty.user' | translate }}</p>
+          }
+        } @else {
+          <p>{{ 'dash.loadingDevices' | translate }}</p>
+        }
+      </div>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ 'dash.col.device' | translate }}</th>
+              <th>{{ 'dash.col.status' | translate }}</th>
+              <th>{{ 'dash.col.lastSeen' | translate }}</th>
+              <th>{{ 'dash.col.position' | translate }}</th>
+              <th class="num">{{ 'dash.col.speed' | translate }}</th>
+              <th class="num" [title]="'dash.col.points.title' | translate">
+                {{ 'dash.col.points' | translate }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (entry of recent(); track entry.device.device_id) {
+              <tr>
+                <td>
+                  <a [routerLink]="['/devices', entry.device.device_id]">
+                    <app-device-name [deviceId]="entry.device.device_id" />
+                  </a>
+                </td>
+                <td><app-status-badge [lastSeen]="entry.device.last_seen" /></td>
+                <td>{{ entry.device.last_seen | relativeTime }}</td>
+                <td class="mono faint">
+                  @if (entry.latest; as fix) {
+                    {{ fix.latitude.toFixed(5) }}, {{ fix.longitude.toFixed(5) }}
+                  } @else {
+                    --
+                  }
+                </td>
+                <td class="num">{{ formatSpeed(entry.latest?.speed_kmh) }}</td>
+                <td class="num">{{ formatNumber(entry.device.fix_count) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>

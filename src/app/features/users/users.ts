@@ -1,0 +1,329 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+
+import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
+import { DeviceNames } from '../../core/device-names.service';
+import { Language } from '../../core/language.service';
+import { Device, Role, User, UserCreate, UserUpdate } from '../../core/models';
+import { TrackingStore, messageFor } from '../../core/tracking-store';
+import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
+import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+
+type Filter = 'all' | 'active' | 'inactive';
+
+/** Translation keys, not literals -- the template pipes these through
+ * `| translate`, so a language switch repaints them without a reload. */
+const FILTER_LABEL_KEYS: Record<Filter, string> = {
+  all: 'users.filter.all',
+  active: 'users.filter.active',
+  inactive: 'users.filter.inactive',
+};
+
+/** The form behind both create and edit, so one shape serves both. */
+interface Draft {
+  username: string;
+  password: string;
+  fullName: string;
+  email: string;
+  mobile: string;
+  role: Role;
+  devices: string[];
+}
+
+const EMPTY: Draft = {
+  username: '',
+  password: '',
+  fullName: '',
+  email: '',
+  mobile: '',
+  role: 'user',
+  devices: [],
+};
+
+@Component({
+  selector: 'app-users',
+  imports: [FormsModule, RelativeTimePipe, TranslatePipe],
+  templateUrl: './users.html',
+  styleUrl: './users.css',
+})
+export class Users {
+  private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
+  protected readonly store = inject(TrackingStore);
+  protected readonly names = inject(DeviceNames);
+  private readonly language = inject(Language);
+
+  protected readonly users = signal<User[]>([]);
+  protected readonly loading = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly notice = signal<string | null>(null);
+  protected readonly query = signal('');
+  protected readonly filter = signal<Filter>('all');
+  protected readonly filters: readonly Filter[] = ['all', 'active', 'inactive'];
+  protected filterLabel = (option: Filter): string => FILTER_LABEL_KEYS[option];
+
+  /** null = closed, 'new' = create, a User = edit that account. */
+  protected readonly editing = signal<User | 'new' | null>(null);
+  protected readonly draft = signal<Draft>({ ...EMPTY });
+  protected readonly saving = signal(false);
+  protected readonly formError = signal<string | null>(null);
+
+  /** Which account is signing this session, so the UI can protect it. */
+  protected readonly myId = computed(() => this.auth.current()?.userId ?? null);
+
+  protected readonly activeAdmins = computed(
+    () => this.users().filter((user) => user.role === 'admin' && user.is_active).length,
+  );
+
+  protected readonly rows = computed(() => {
+    const needle = this.query().trim().toLowerCase();
+    const filter = this.filter();
+    return this.users().filter((user) => {
+      const matchesFilter =
+        filter === 'all' || (filter === 'active' ? user.is_active : !user.is_active);
+      const matchesQuery =
+        !needle ||
+        user.username.toLowerCase().includes(needle) ||
+        (user.full_name ?? '').toLowerCase().includes(needle) ||
+        (user.email ?? '').toLowerCase().includes(needle) ||
+        (user.mobile ?? '').toLowerCase().includes(needle);
+      return matchesFilter && matchesQuery;
+    });
+  });
+
+  /** Every device the admin could assign, newest activity first. */
+  protected readonly assignable = computed(() => this.store.devices());
+
+  /**
+   * assignable() only lists devices that have reported -- correct for "pick
+   * from the fleet", wrong for "onboard a tracker before it has been fitted
+   * yet". A device typed in manually and not yet reporting has no row
+   * there, so it is added to what the checklist renders (not to the fleet
+   * itself) purely so this admin can see and untick their own pending entry.
+   */
+  protected readonly pickerRows = computed(() => {
+    const known = new Set(this.assignable().map((d) => d.device_id));
+    const manual: Pick<Device, 'device_id' | 'owner_username'>[] = this.draft()
+      .devices.filter((id) => !known.has(id))
+      .map((device_id) => ({ device_id, owner_username: null }));
+    return [...manual, ...this.assignable()];
+  });
+
+  constructor() {
+    this.load();
+    // The device picker needs the fleet; the store may not have loaded yet
+    // if this page was opened directly.
+    if (!this.store.hasLoaded()) {
+      this.store.refresh();
+    }
+  }
+
+  protected load(): void {
+    this.loading.set(true);
+    this.api.users().subscribe({
+      next: (users) => {
+        this.users.set(users);
+        this.error.set(null);
+        this.loading.set(false);
+      },
+      error: (error: unknown) => {
+        this.error.set(messageFor(error));
+        this.loading.set(false);
+      },
+    });
+  }
+
+  // --- the form ---
+
+  protected startCreate(): void {
+    this.draft.set({ ...EMPTY });
+    this.manualDeviceId.set('');
+    this.formError.set(null);
+    this.editing.set('new');
+  }
+
+  protected startEdit(user: User): void {
+    this.draft.set({
+      username: user.username,
+      // Blank means "leave the password alone" -- an edit form that
+      // pre-fills a password box is either lying or leaking one.
+      password: '',
+      fullName: user.full_name ?? '',
+      email: user.email ?? '',
+      mobile: user.mobile ?? '',
+      role: user.role,
+      devices: [...user.devices],
+    });
+    this.manualDeviceId.set('');
+    this.formError.set(null);
+    this.editing.set(user);
+  }
+
+  protected cancel(): void {
+    this.editing.set(null);
+    this.formError.set(null);
+  }
+
+  protected toggleDevice(deviceId: string): void {
+    this.draft.update((draft) => ({
+      ...draft,
+      devices: draft.devices.includes(deviceId)
+        ? draft.devices.filter((id) => id !== deviceId)
+        : [...draft.devices, deviceId],
+    }));
+  }
+
+  // --- onboard a device that has never reported yet ---
+  //
+  // Pre-provisioning: registering an IMEI to a customer before the tracker
+  // is even installed, the same "device_id need not exist yet" reasoning
+  // subscriptions already rely on. Saving the form is what actually assigns
+  // and claims it (see UserRepository._replace_devices); this only adds the
+  // id to the checklist above.
+  protected readonly manualDeviceId = signal('');
+
+  protected addManualDevice(): void {
+    const deviceId = this.manualDeviceId().trim();
+    if (!deviceId) {
+      return;
+    }
+    this.draft.update((draft) =>
+      draft.devices.includes(deviceId) ? draft : { ...draft, devices: [...draft.devices, deviceId] },
+    );
+    this.manualDeviceId.set('');
+  }
+
+  protected patchDraft<K extends keyof Draft>(key: K, value: Draft[K]): void {
+    this.draft.update((draft) => ({ ...draft, [key]: value }));
+  }
+
+  protected save(): void {
+    const target = this.editing();
+    if (!target || this.saving()) {
+      return;
+    }
+    this.saving.set(true);
+    this.formError.set(null);
+
+    const draft = this.draft();
+    const done = (message: string) => (user: User) => {
+      this.saving.set(false);
+      this.editing.set(null);
+      this.notice.set(message);
+      this.auth.applyUser(user);
+      this.load();
+    };
+    const failed = (error: unknown) => {
+      this.saving.set(false);
+      this.formError.set(messageFor(error));
+    };
+
+    if (target === 'new') {
+      const body: UserCreate = {
+        username: draft.username.trim(),
+        password: draft.password,
+        full_name: draft.fullName.trim() || null,
+        email: draft.email.trim() || null,
+        mobile: draft.mobile.trim() || null,
+        role: draft.role,
+        devices: draft.devices,
+      };
+      this.api.createUser(body).subscribe({
+        next: done(this.language.t('users.notice.created', { username: body.username })),
+        error: failed,
+      });
+      return;
+    }
+
+    const body: UserUpdate = {
+      full_name: draft.fullName.trim() || null,
+      email: draft.email.trim() || null,
+      mobile: draft.mobile.trim() || null,
+      role: draft.role,
+      devices: draft.devices,
+    };
+    // Only send a password when one was typed, so saving an edit does not
+    // reset it -- and does not sign the account out for no reason.
+    if (draft.password) {
+      body.password = draft.password;
+    }
+    this.api.updateUser(target.id, body).subscribe({
+      next: done(this.language.t('users.notice.saved', { username: target.username })),
+      error: failed,
+    });
+  }
+
+  // --- deactivate / reactivate ---
+
+  /** Translation key for why this account cannot be switched off, or null
+   * when it can. A key rather than a sentence so the tooltip follows the
+   * language. */
+  protected blockedReason(user: User): string | null {
+    if (!user.is_active) {
+      return null;
+    }
+    if (user.id === this.myId()) {
+      return 'users.blocked.self';
+    }
+    if (user.role === 'admin' && this.activeAdmins() <= 1) {
+      return 'users.blocked.lastAdmin';
+    }
+    return null;
+  }
+
+  protected setActive(user: User, isActive: boolean): void {
+    this.error.set(null);
+    this.api.updateUser(user.id, { is_active: isActive }).subscribe({
+      next: () => {
+        this.notice.set(
+          this.language.t(
+            isActive ? 'users.notice.reactivated' : 'users.notice.deactivated',
+            { username: user.username },
+          ),
+        );
+        this.load();
+      },
+      error: (error: unknown) => this.error.set(messageFor(error)),
+    });
+  }
+
+  protected deviceLabel(deviceId: string): string {
+    return this.names.labelFor(deviceId);
+  }
+
+  // --- release a device (resale path) ---
+  //
+  // Ownership (device_claims), not the visibility this drawer edits
+  // (user_devices) -- releasing is what lets a different account claim the
+  // device next, e.g. the tracker was sold with the vehicle. Removing it
+  // from the checklist above only stops *this* account seeing it; it would
+  // still belong to them and block a new owner's signup.
+  protected readonly releasing = signal<string | null>(null);
+
+  protected releaseDevice(deviceId: string): void {
+    if (this.releasing()) {
+      return;
+    }
+    this.releasing.set(deviceId);
+    this.api.releaseDevice(deviceId).subscribe({
+      next: () => {
+        this.releasing.set(null);
+        this.notice.set(this.language.t('users.notice.released', { device: this.deviceLabel(deviceId) }));
+        // The drawer's checklist and the target row's device count both
+        // read `assignable`/`user.devices` -- reloading both keeps them
+        // honest rather than hand-patching two signals.
+        this.draft.update((draft) => ({
+          ...draft,
+          devices: draft.devices.filter((id) => id !== deviceId),
+        }));
+        this.store.refresh();
+        this.load();
+      },
+      error: (error: unknown) => {
+        this.releasing.set(null);
+        this.error.set(messageFor(error));
+      },
+    });
+  }
+}

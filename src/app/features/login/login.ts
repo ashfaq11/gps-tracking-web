@@ -1,0 +1,59 @@
+import { Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+
+import { AuthService } from '../../core/auth.service';
+import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { QUICK_LOGIN } from './quick-login-creds';
+
+@Component({
+  selector: 'app-login',
+  imports: [FormsModule, RouterLink, TranslatePipe],
+  templateUrl: './login.html',
+  styleUrl: './login.css',
+})
+export class Login {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  protected readonly username = signal('');
+  protected readonly password = signal('');
+  protected readonly error = signal<string | null>(null);
+  protected readonly submitting = signal(false);
+
+  /** Null in a production build -- see quick-login-creds.ts for why this is
+   * a swapped-out file rather than a runtime flag. */
+  protected readonly quickLoginCreds = QUICK_LOGIN;
+
+  protected quickLogin(role: 'admin' | 'user'): void {
+    const creds = this.quickLoginCreds?.[role];
+    if (!creds) {
+      return;
+    }
+    this.username.set(creds.username);
+    this.password.set(creds.password);
+    this.submit();
+  }
+
+  protected submit(): void {
+    if (this.submitting()) {
+      return;
+    }
+    this.submitting.set(true);
+    this.error.set(null);
+
+    this.auth.signIn(this.username(), this.password()).subscribe((failure) => {
+      this.submitting.set(false);
+      if (failure) {
+        this.error.set(failure);
+        // Clear only the password: making someone retype their username
+        // after a typo in the other field is pure friction.
+        this.password.set('');
+        return;
+      }
+      const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+      void this.router.navigateByUrl(returnUrl ?? '/dashboard');
+    });
+  }
+}

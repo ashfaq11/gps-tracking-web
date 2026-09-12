@@ -1,0 +1,264 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1>{{ 'settings.title' | translate }}</h1>
+      <p class="sub">{{ 'settings.subtitle' | translate }}</p>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="card-head"><h2>{{ 'settings.account.title' | translate }}</h2></div>
+    <div class="card-body form">
+      @if (profileError(); as message) {
+        <p class="alert" role="alert">{{ message }}</p>
+      }
+      @if (profileNotice(); as message) {
+        <p class="notice muted" role="status">
+          {{ message }}
+          <button type="button" class="ghost" (click)="profileNotice.set(null)">
+            {{ 'common.dismiss' | translate }}
+          </button>
+        </p>
+      }
+
+      <form (ngSubmit)="saveProfile()">
+        <label class="field">
+          {{ 'users.field.fullName' | translate }}
+          <input
+            name="profileFullName"
+            autocomplete="name"
+            [ngModel]="profileFullName()"
+            (ngModelChange)="profileFullName.set($event)"
+          />
+        </label>
+        <label class="field">
+          {{ 'users.field.email' | translate }}
+          <input
+            name="profileEmail"
+            type="email"
+            autocomplete="email"
+            [ngModel]="profileEmail()"
+            (ngModelChange)="profileEmail.set($event)"
+          />
+        </label>
+        <label class="field">
+          {{ 'users.field.mobile' | translate }}
+          <input
+            name="profileMobile"
+            type="tel"
+            autocomplete="tel"
+            [ngModel]="profileMobile()"
+            (ngModelChange)="profileMobile.set($event)"
+          />
+        </label>
+        <div class="form-actions">
+          <button type="submit" class="primary" [disabled]="savingProfile()">
+            {{ (savingProfile() ? 'common.saving' : 'common.save') | translate }}
+          </button>
+        </div>
+      </form>
+
+      <hr />
+
+      @if (passwordError(); as message) {
+        <p class="alert" role="alert">{{ message }}</p>
+      }
+
+      <form (ngSubmit)="changePassword()">
+        <label class="field">
+          {{ 'settings.account.currentPassword' | translate }}
+          <input
+            name="currentPassword"
+            type="password"
+            autocomplete="current-password"
+            required
+            [ngModel]="currentPassword()"
+            (ngModelChange)="currentPassword.set($event)"
+          />
+        </label>
+        <label class="field">
+          {{ 'settings.account.newPassword' | translate }}
+          <input
+            name="newPassword"
+            type="password"
+            autocomplete="new-password"
+            required
+            minlength="8"
+            [ngModel]="newPassword()"
+            (ngModelChange)="newPassword.set($event)"
+          />
+        </label>
+        <label class="field">
+          {{ 'settings.account.confirmPassword' | translate }}
+          <input
+            name="confirmNewPassword"
+            type="password"
+            autocomplete="new-password"
+            required
+            [class.mismatch]="passwordMismatch()"
+            [ngModel]="confirmNewPassword()"
+            (ngModelChange)="confirmNewPassword.set($event)"
+          />
+          @if (passwordMismatch()) {
+            <span class="hint mismatch-hint">{{ 'signup.passwordMismatch' | translate }}</span>
+          }
+        </label>
+        <p class="row-hint">{{ 'settings.account.passwordHint' | translate }}</p>
+        <div class="form-actions">
+          <button
+            type="submit"
+            class="primary"
+            [disabled]="changingPassword() || passwordMismatch() || !currentPassword() || !newPassword()"
+          >
+            {{ (changingPassword() ? 'settings.account.changing' : 'settings.account.changePassword') | translate }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>{{ 'settings.addDevice.title' | translate }}</h2></div>
+    <div class="card-body">
+      <p class="row-hint">{{ 'settings.addDevice.hint' | translate }}</p>
+
+      @if (claimError(); as message) {
+        <p class="notice alert" role="alert">{{ message }}</p>
+      }
+      @if (claimNotice(); as message) {
+        <p class="notice muted" role="status">
+          {{ message }}
+          <button type="button" class="ghost" (click)="claimNotice.set(null)">
+            {{ 'common.dismiss' | translate }}
+          </button>
+        </p>
+      }
+
+      <form class="row" (ngSubmit)="claimDevice()">
+        <input
+          name="claimDeviceId"
+          class="device-search"
+          [placeholder]="'settings.addDevice.placeholder' | translate"
+          [attr.aria-label]="'settings.addDevice.title' | translate"
+          required
+          [ngModel]="claimDeviceId()"
+          (ngModelChange)="claimDeviceId.set($event)"
+        />
+        <button type="submit" class="primary" [disabled]="claiming() || !claimDeviceId().trim()">
+          {{ (claiming() ? 'settings.addDevice.adding' : 'settings.addDevice.add') | translate }}
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>{{ 'settings.language.title' | translate }}</h2></div>
+    <div class="card-body">
+      <p class="row-hint">{{ 'settings.language.hint' | translate }}</p>
+      <div class="segmented">
+        @for (option of languages; track option) {
+          <button
+            type="button"
+            [class.active]="language.lang() === option"
+            (click)="language.set(option)"
+          >
+            {{ languageLabelKey(option) | translate }}
+          </button>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>{{ 'settings.notifications.title' | translate }}</h2></div>
+    <div class="card-body">
+      <div class="row">
+        <div class="row-text">
+          <p class="row-title">{{ 'settings.notifications.rowTitle' | translate }}</p>
+          <p class="row-hint">{{ 'settings.notifications.rowHint' | translate }}</p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          class="switch"
+          [attr.aria-checked]="notifications.active()"
+          [class.on]="notifications.active()"
+          [disabled]="!notifications.supported || notifications.busy()"
+          (click)="toggleStartStop()"
+        >
+          <span class="knob"></span>
+        </button>
+      </div>
+
+      @if (!notifications.supported) {
+        <p class="notice muted" role="status">
+          This browser does not support push notifications, so the switch
+          above has nothing to turn on.
+        </p>
+      } @else if (notifications.busy()) {
+        <p class="notice muted" role="status">Turning on…</p>
+      } @else if (notifications.error(); as message) {
+        <p class="notice alert" role="alert">{{ message }}</p>
+      } @else if (notifications.enabled() && notifications.permission() === 'denied') {
+        <p class="notice alert" role="alert">
+          Notifications are blocked for this site. Allow them in the browser's
+          site settings, then turn this back on.
+        </p>
+      } @else if (notifications.active()) {
+        <p class="notice muted" role="status">
+          On. This browser will get an alert whenever a device you can see
+          starts or stops moving.
+        </p>
+      }
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>{{ 'settings.deviceNames.title' | translate }}</h2></div>
+    <div class="card-body">
+      <p class="row-hint">{{ 'settings.deviceNames.hint' | translate }}</p>
+      <p class="row-hint">{{ 'settings.markers.hint' | translate }}</p>
+      <input
+        type="search"
+        class="device-search"
+        [placeholder]="'settings.deviceNames.placeholder' | translate"
+        [attr.aria-label]="'settings.deviceNames.filterAria' | translate"
+        [ngModel]="query()"
+        (ngModelChange)="query.set($event)"
+      />
+      @if (!devices().length) {
+        <p class="notice muted" role="status">
+          {{
+            (store.hasLoaded() ? 'devices.empty.noMatch.body' : 'devices.loading') | translate
+          }}
+        </p>
+      } @else {
+        <ul class="device-list">
+          @for (device of devices(); track device.device_id) {
+            <li>
+              <app-device-name [deviceId]="device.device_id" [editable]="true" />
+              <span class="marker-pick">
+                <app-marker-preview [icon]="icons.iconFor(device.device_id)" />
+                <select
+                  [ngModel]="icons.iconFor(device.device_id)"
+                  (ngModelChange)="setIcon(device.device_id, $event)"
+                  [name]="'marker-' + device.device_id"
+                  [attr.aria-label]="
+                    'settings.markers.aria' | translate: { device: names.labelFor(device.device_id) }
+                  "
+                >
+                  @for (option of markerIcons; track option) {
+                    <option [value]="option">{{ markerLabelKey(option) | translate }}</option>
+                  }
+                </select>
+                @if (justSaved() === device.device_id) {
+                  <span class="saved-tag" role="status">✓ {{ 'settings.markers.saved' | translate }}</span>
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </section>
+</div>

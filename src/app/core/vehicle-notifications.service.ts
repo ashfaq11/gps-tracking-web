@@ -1,0 +1,195 @@
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+
+import { ApiService } from './api.service';
+import { AuthService } from './auth.service';
+
+const STORAGE_KEY = 'gps.notifications.startStop';
+
+/** Mirrors the DOM's Notification.permission, plus a state for a browser
+ * (or an embedded WebView) with no Push API at all -- the setting must
+ * still be togglable there, it just can never turn on. */
+export type PermissionState = 'granted' | 'denied' | 'default' | 'unsupported';
+
+/**
+ * Real push notifications for "this vehicle started/stopped moving".
+ *
+ * "Moving" is `speed_kmh > 0` on a fix -- the only start/stop signal this
+ * system has. A real ignition line would be exact; a GPS speed reading can
+ * dither around zero at rest, so read this as "notify me about movement",
+ * not as ignition telemetry.
+ *
+ * Detection itself does not live here, or even in this app: two independent
+ * processes write positions (this API's ingest endpoint and the TCP
+ * gateway), so a Postgres trigger on `device_locations` is the only place
+ * that sees every insert from both and cannot drift (see sql/schema.sql's
+ * `notify_vehicle_motion`). A listener in the API process turns that into an
+ * actual push. What this service does is entirely client-side plumbing:
+ * register the service worker that can receive one, and tell the server
+ * which browsers to send them to.
+ *
+ * That split is also why this keeps working when the tab is closed or the
+ * phone is asleep -- a page's own script cannot receive a push; only a
+ * service worker can (see public/sw.js).
+ *
+ * The on/off preference is a personal, per-browser setting like the theme
+ * choice, so it lives in localStorage rather than the API -- but the
+ * *subscription* itself is server data (push.py needs somewhere to send to),
+ * which is the one way this differs from theme.service.ts's pattern.
+ */
+@Injectable({ providedIn: 'root' })
+export class VehicleNotifications {
+  private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
+
+  readonly supported =
+    typeof navigator !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    typeof window !== 'undefined' &&
+    'PushManager' in window &&
+    'Notification' in window;
+
+  readonly enabled = signal(restore());
+  readonly permission = signal<PermissionState>(this.currentPermission());
+  /** True while turning the switch on -- registering the worker and the
+   * subscription is a handful of round trips, not instant. */
+  readonly busy = signal(false);
+  readonly error = signal<string | null>(null);
+
+  /** Effectively on: the switch is flipped AND the browser will actually
+   * deliver one. */
+  readonly active = computed(() => this.enabled() && this.permission() === 'granted');
+
+  constructor() {
+    // A preference already on from a previous session should take effect on
+    // this sign-in too -- the server-side subscription is tied to the
+    // account, and it should exist whenever the account is.
+    effect(() => {
+      if (this.enabled() && this.permission() === 'granted' && this.auth.isAuthenticated()) {
+        void this.subscribe().catch(() => {
+          /* best-effort background refresh; setEnabled's own flow surfaces errors */
+        });
+      }
+    });
+  }
+
+  /**
+   * Turning this on must be called from a click handler, never from a
+   * constructor or an effect -- `Notification.requestPermission()` only
+   * shows the browser's prompt in direct response to user activation.
+   */
+  async setEnabled(value: boolean): Promise<void> {
+    this.error.set(null);
+    if (!value) {
+      this.enabled.set(false);
+      persist(false);
+      await this.unsubscribe();
+      return;
+    }
+
+    if (!this.supported) {
+      this.error.set('This browser does not support push notifications.');
+      return;
+    }
+
+    this.busy.set(true);
+    try {
+      const permission = await Notification.requestPermission();
+      this.permission.set(permission);
+      if (permission !== 'granted') {
+        this.error.set('Notifications were not allowed.');
+        return;
+      }
+      await this.subscribe();
+      this.enabled.set(true);
+      persist(true);
+    } catch (err) {
+      this.error.set(err instanceof Error ? err.message : 'Could not turn on notifications.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private async subscribe(): Promise<void> {
+    const registration = await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      const vapidKey = await firstValueFrom(this.api.vapidPublicKey());
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidKey.public_key),
+      });
+    }
+
+    const json = subscription.toJSON();
+    if (!json.endpoint || !json.keys?.['p256dh'] || !json.keys?.['auth']) {
+      throw new Error('The browser returned an incomplete push subscription.');
+    }
+    await firstValueFrom(
+      this.api.pushSubscribe({
+        endpoint: json.endpoint,
+        keys: { p256dh: json.keys['p256dh'], auth: json.keys['auth'] },
+      }),
+    );
+  }
+
+  private async unsubscribe(): Promise<void> {
+    if (!this.supported) {
+      return;
+    }
+    try {
+      const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+      const subscription = await registration?.pushManager.getSubscription();
+      if (!subscription) {
+        return;
+      }
+      // Tell the server first: if the browser-side unsubscribe below throws,
+      // the row is still gone rather than left pointing at a dead endpoint.
+      await firstValueFrom(this.api.pushUnsubscribe(subscription.endpoint));
+      await subscription.unsubscribe();
+    } catch {
+      /* Turning notifications off must not surface an error either way. */
+    }
+  }
+
+  private currentPermission(): PermissionState {
+    return this.supported ? Notification.permission : 'unsupported';
+  }
+}
+
+/**
+ * `PushManager.subscribe` wants the VAPID key as raw bytes, not base64.
+ *
+ * Built on an explicit `ArrayBuffer` rather than `Uint8Array.from(...)`:
+ * TypeScript's DOM types now distinguish a plain `ArrayBuffer` from the
+ * wider `ArrayBufferLike` (which also covers `SharedArrayBuffer`), and
+ * `applicationServerKey` only accepts the former.
+ */
+function urlBase64ToUint8Array(base64Url: string): Uint8Array<ArrayBuffer> {
+  const padding = '='.repeat((4 - (base64Url.length % 4)) % 4);
+  const base64 = (base64Url + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  const bytes = new Uint8Array(new ArrayBuffer(raw.length));
+  for (let i = 0; i < raw.length; i++) {
+    bytes[i] = raw.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function restore(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function persist(value: boolean): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, value ? '1' : '0');
+  } catch {
+    /* private browsing; the choice lasts for this tab */
+  }
+}

@@ -1,0 +1,836 @@
+import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+
+import { ApiService } from '../../core/api.service';
+import {
+  HALTED_THRESHOLD_MIN,
+  fixTime,
+  formatClock,
+  formatCoords,
+  formatCourse,
+  formatDistanceKm,
+  formatDurationMin,
+  formatNumber,
+  formatSpeed,
+  formatTimestamp,
+  parseTime,
+  relativeTime,
+  statusOf,
+  trackDistanceKm,
+} from '../../core/format';
+import { Fix } from '../../core/models';
+import { createPoller } from '../../core/polling';
+import { DeviceNames } from '../../core/device-names.service';
+import { Language } from '../../core/language.service';
+import { TrackingStore, messageFor } from '../../core/tracking-store';
+import { environment } from '../../../environments/environment';
+import { MapView } from '../../shared/map/map';
+import { MapMarker, MapPin, MapPoint, MapTrack } from '../../shared/map/map.types';
+import { DEFAULT_VEHICLE_ICON, VEHICLE_ICON_LABEL_KEYS } from '../../shared/map/vehicle-icons';
+import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
+import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { DeviceName } from '../../shared/ui/device-name';
+import { RefreshBar } from '../../shared/ui/refresh-bar';
+import { StatusBadge } from '../../shared/ui/status-badge';
+import { DeviceSubscriptionPanel } from './device-subscription';
+
+/**
+ * `hours: 0` means "everything", and `Custom` (hours: -1) hands the bounds to
+ * the two date pickers instead. The presets stay because they are what gets
+ * used minute to minute; the custom range is the escape hatch for "what
+ * happened on Tuesday afternoon".
+ */
+const WINDOWS = [
+  { label: '1h', hours: 1 },
+  { label: '6h', hours: 6 },
+  { label: '24h', hours: 24 },
+  { label: '7d', hours: 168 },
+  { label: 'All', hours: 0 },
+  { label: 'Custom', hours: -1 },
+];
+
+/**
+ * Every other timestamp in this app is displayed in Asia/Kolkata regardless
+ * of the viewer's own machine (see core/format.ts's TIMEZONE -- "checking in
+ * from abroad" should not change what time a fix reads as). The range picker
+ * has to agree, so "8:30" here always means 8:30 IST, not 8:30 in whatever
+ * zone the browser's OS happens to be set to.
+ *
+ * `new Date(datetimeLocalValue)` would have been wrong for exactly that
+ * reason: it interprets the string in the BROWSER's local zone. That is
+ * invisible and correct on a machine already set to IST, and silently wrong
+ * -- by the zone's own offset, not necessarily 5:30 -- on any other one,
+ * which is what made this look like it worked in testing and not for a
+ * real user. India has no daylight saving, so the offset below is exact and
+ * constant; nowhere else could get away with a hand-rolled fixed offset
+ * like this.
+ */
+const IST_OFFSET_MIN = 5 * 60 + 30;
+
+/** A `datetime-local` value ("2026-09-08T14:30"), always read as IST wall-clock. */
+function localInputToIso(value: string): string | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
+  if (!match) {
+    return undefined;
+  }
+  const [, year, month, day, hour, minute] = match.map(Number);
+  const utcMs =
+    Date.UTC(year, month - 1, day, hour, minute) - IST_OFFSET_MIN * 60_000;
+  return new Date(utcMs).toISOString();
+}
+
+/** The inverse, for seeding the pickers from a URL or a default -- always
+ * rendered as IST wall-clock, never the browser's own zone. */
+function isoToLocalInput(iso: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) {
+    return '';
+  }
+  // Shift the instant forward by the IST offset, then read it back with the
+  // UTC accessors: that reports IST wall-clock fields no matter what zone
+  // this browser's Date object would otherwise apply.
+  const ist = new Date(at.getTime() + IST_OFFSET_MIN * 60_000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return (
+    `${ist.getUTCFullYear()}-${pad(ist.getUTCMonth() + 1)}-${pad(ist.getUTCDate())}` +
+    `T${pad(ist.getUTCHours())}:${pad(ist.getUTCMinutes())}`
+  );
+}
+
+@Component({
+  selector: 'app-device-detail',
+  imports: [
+    FormsModule,
+    RouterLink,
+    MapView,
+    StatusBadge,
+    RefreshBar,
+    RelativeTimePipe,
+    DeviceName,
+    DeviceSubscriptionPanel,
+    TranslatePipe,
+  ],
+  templateUrl: './device-detail.html',
+  styleUrl: './device-detail.css',
+})
+export class DeviceDetail {
+  /** Bound from the :deviceId route param by withComponentInputBinding. */
+  readonly deviceId = input.required<string>();
+
+  private readonly api = inject(ApiService);
+  private readonly store = inject(TrackingStore);
+  private readonly names = inject(DeviceNames);
+  private readonly language = inject(Language);
+
+  /** The stat grid beside the map. Labels are translation keys; the template
+   * pipes them through `| translate` so they follow the language. */
+  protected readonly statCards = computed(() => {
+    const fix = this.latest();
+    const haltedMinutes = this.store.haltedMinutes(this.deviceId());
+    const halted = haltedMinutes !== null && haltedMinutes >= HALTED_THRESHOLD_MIN;
+    return [
+      { label: 'detail.stat.speed', value: formatSpeed(fix?.speed_kmh) },
+      {
+        label: 'detail.stat.halted',
+        value: halted ? formatDurationMin(haltedMinutes) : '--',
+      },
+      { label: 'detail.stat.heading', value: formatCourse(fix?.course_deg) },
+      { label: 'detail.stat.satellites', value: `${fix?.satellites ?? '--'}` },
+      { label: 'detail.stat.pointsShown', value: `${this.history().length}` },
+      { label: 'detail.stat.distance', value: this.distance() },
+      { label: 'detail.stat.topSpeed', value: this.topSpeed() },
+      { label: 'detail.stat.gpsSignal', value: this.fixQuality() },
+      {
+        label: 'detail.stat.position',
+        value: fix ? `${fix.latitude.toFixed(5)}, ${fix.longitude.toFixed(5)}` : '--',
+      },
+    ];
+  });
+
+  protected readonly windows = WINDOWS;
+  protected readonly window = signal(WINDOWS[2]);
+  protected readonly limit = signal(500);
+
+  /** Raw `datetime-local` strings the pickers show, only meaningful while
+   * Custom is selected. Editing these alone fetches nothing -- see
+   * `appliedRange` below -- so half-typing a range never fires a request
+   * for a date that is not what the operator meant yet. */
+  protected readonly fromLocal = signal('');
+  protected readonly toLocal = signal('');
+  protected readonly isCustom = computed(() => this.window().hours === -1);
+
+  /**
+   * What Fetch last applied, for the custom window only -- null means
+   * "nothing fetched yet" (draws as "everything", the harmless default,
+   * rather than guessing at a range the operator has not confirmed).
+   * `fromLocal`/`toLocal` can disagree with this at any moment; that is the
+   * whole point, since a draft edit must not reload on its own.
+   */
+  private readonly appliedRange = signal<{ since?: string; until?: string } | null>(null);
+
+  /** The bounds actually sent to the API. A preset is a rolling lower bound
+   * that always applies itself; a custom range only updates when Fetch (or
+   * Clear) says so. */
+  protected readonly range = computed<{ since?: string; until?: string }>(() => {
+    if (this.isCustom()) {
+      return this.appliedRange() ?? {};
+    }
+    const hours = this.window().hours;
+    return {
+      since: hours > 0 ? new Date(Date.now() - hours * 3_600_000).toISOString() : undefined,
+    };
+  });
+
+  /**
+   * Validated live against the pickers, not the applied range -- this is
+   * what disables Fetch, so an inverted draft is caught before it can be
+   * applied at all rather than after a wasted request.
+   */
+  protected readonly rangeError = computed(() => {
+    if (!this.isCustom()) {
+      return null;
+    }
+    const since = localInputToIso(this.fromLocal());
+    const until = localInputToIso(this.toLocal());
+    return since && until && until < since ? 'The end of the range is before its start.' : null;
+  });
+
+  /**
+   * A closed historical range cannot change, so polling it re-fetches an
+   * identical answer every 15 seconds. Auto-refresh stays available for the
+   * presets and for a half-open custom range, which can still grow.
+   */
+  protected readonly liveRange = computed(() => {
+    const { since, until } = this.range();
+    return !this.isCustom() || (!until && !since) || !until;
+  });
+  protected readonly refreshMs = signal(environment.refreshMs);
+
+  protected readonly history = signal<Fix[]>([]);
+  /** The history row the user clicked, dropped as a pin on the map. */
+  protected readonly selectedFixId = signal<number | null>(null);
+
+  /**
+   * Trip replay: a *fractional* position along `chronological`, or null when
+   * showing the live position. Every fleet product has this, and it is the
+   * only way to answer "where was it at 3pm" without reading coordinates off
+   * a table.
+   *
+   * Fractional, not an integer index, because a vehicle does not teleport
+   * between fixes. 2.4 means "40% of the way from fix 2 to fix 3", and the
+   * marker is drawn there -- so it slides along each segment of the trail
+   * instead of hopping from point to point once a second.
+   */
+  private readonly replayAt = signal<number | null>(null);
+
+  /** The whole fix the replay head is on or has just passed. */
+  protected readonly replayIndex = computed(() => {
+    const at = this.replayAt();
+    return at === null ? null : Math.floor(at);
+  });
+
+  protected readonly playing = signal(false);
+  /**
+   * Playback speed as a multiple of real time. Real time itself is useless
+   * here -- two hours of history would take two hours -- so the range starts
+   * where a journey is watchable and ends where it is a quick scan.
+   */
+  protected readonly speeds = [4, 8, 16, 60, 300, 1200, 3600];
+  protected readonly speed = signal(8);
+  protected readonly latest = signal<Fix | null>(null);
+  protected readonly error = signal<string | null>(null);
+  protected readonly loading = signal(false);
+  protected readonly loadedAt = signal<number | null>(null);
+
+  /** History arrives newest first; a trail has to be drawn oldest first. */
+  protected readonly chronological = computed(() =>
+    [...this.history()].sort((a, b) => Date.parse(a.received_at) - Date.parse(b.received_at)),
+  );
+
+  protected readonly track = computed<MapTrack>(() => ({
+    points: this.chronological().map((fix) => [fix.latitude, fix.longitude] as const),
+  }));
+
+  /** The fix the replay head is on -- what the popup and telemetry describe. */
+  protected readonly shownFix = computed(() => {
+    const index = this.replayIndex();
+    if (index === null) {
+      return this.latest();
+    }
+    return this.chronological()[index] ?? this.latest();
+  });
+
+  /**
+   * Exactly where to draw the marker: between two fixes while replaying,
+   * on the newest fix otherwise.
+   *
+   * The heading comes from the segment being travelled rather than the
+   * fix's own `course_deg`. Over a straight line between two points those
+   * agree, but the reported course is whatever the vehicle was doing at the
+   * instant of the fix -- using it would point the car off the line it is
+   * visibly sliding along.
+   */
+  protected readonly shownPoint = computed(() => {
+    const at = this.replayAt();
+    const fixes = this.chronological();
+    const live = this.latest();
+
+    if (at === null || fixes.length < 2) {
+      return live
+        ? { lat: live.latitude, lng: live.longitude, course: live.course_deg }
+        : null;
+    }
+
+    const index = Math.min(Math.floor(at), fixes.length - 1);
+    const from = fixes[index];
+    const to = fixes[index + 1];
+    if (!from) {
+      return live ? { lat: live.latitude, lng: live.longitude, course: live.course_deg } : null;
+    }
+    if (!to) {
+      return { lat: from.latitude, lng: from.longitude, course: from.course_deg };
+    }
+
+    const fraction = at - index;
+    return {
+      lat: from.latitude + (to.latitude - from.latitude) * fraction,
+      lng: from.longitude + (to.longitude - from.longitude) * fraction,
+      course: bearing(from.latitude, from.longitude, to.latitude, to.longitude),
+    };
+  });
+
+  protected readonly markers = computed<MapMarker[]>(() => {
+    const fix = this.shownFix();
+    const point = this.shownPoint();
+    if (!fix || !point) {
+      return [];
+    }
+    const icon = this.deviceRow()?.icon ?? DEFAULT_VEHICLE_ICON;
+    // Was missing entirely before -- this marker never carried halted state
+    // at all, unlike the fleet map's, so this page's own vehicle showed
+    // neither the indigo disc nor a "Halted" row no matter how long it had
+    // been stopped. store.haltedMinutes is the same derived-from-history
+    // value the fleet map already uses, not a second computation of it.
+    const haltedMinutes = this.store.haltedMinutes(fix.device_id);
+    const halted = haltedMinutes !== null && haltedMinutes >= HALTED_THRESHOLD_MIN;
+    return [
+      {
+        id: fix.device_id,
+        lat: point.lat,
+        lng: point.lng,
+        label: this.names.labelFor(fix.device_id),
+        status: statusOf(fix.received_at),
+        // One device on this screen, so its marker is "here" rather than
+        // one of many: the standard blue location puck, not a status colour.
+        kind: 'current',
+        icon,
+        courseDeg: point.course,
+        halted,
+        haltedMinutes,
+        details: [
+          [this.language.t('device.positionRecorded'), formatTimestamp(fixTime(fix))],
+          [this.language.t('popup.type'), this.language.t(VEHICLE_ICON_LABEL_KEYS[icon])],
+          ['Speed', formatSpeed(fix.speed_kmh)],
+          ['Heading', formatCourse(fix.course_deg)],
+          ['Position', formatCoords(fix.latitude, fix.longitude)],
+          ...(halted
+            ? ([[this.language.t('map.halted'), formatDurationMin(haltedMinutes)]] as const)
+            : []),
+        ],
+      },
+    ];
+  });
+
+  /**
+   * Every fix as a clickable dot. Capped: past a few hundred the dots merge
+   * into the line anyway, and the newest are the ones worth clicking.
+   */
+  /**
+   * Every stretch of consecutive 0 km/h fixes in the window shown, not just
+   * whichever one is happening right now -- a trip replay should show every
+   * stop it made, not only the one it is currently sitting in. `minutes` is
+   * the gap between the run's first and last fix, which slightly
+   * underestimates the true stop (it started somewhere between the last
+   * moving fix and this run's first, and likewise at the other end) by
+   * about one fix interval -- the same approximation `medianGapMs` already
+   * accepts elsewhere on this page.
+   *
+   * The one exception is the run that ends on the device's actual latest
+   * fix: if it stopped there and simply has not reported again, the stop
+   * keeps growing after that last ping, so bounding it by "last fix in the
+   * run" would freeze it (and, worse, hide it entirely for a device whose
+   * very last fix is its only stationary one -- a single fix is otherwise
+   * too little to call a "stop"). That run alone is measured against now.
+   */
+  private readonly stops = computed<{ fixes: Fix[]; minutes: number; midpoint: Fix }[]>(() => {
+    const stops: { fixes: Fix[]; minutes: number; midpoint: Fix }[] = [];
+    const latestId = this.latest()?.id;
+    let run: Fix[] = [];
+    const flush = (trailing: boolean) => {
+      const ongoing = trailing && run.length > 0 && run[run.length - 1].id === latestId;
+      if (run.length >= 2 || ongoing) {
+        const first = parseTime(fixTime(run[0]));
+        const last = ongoing ? Date.now() : parseTime(fixTime(run[run.length - 1]));
+        stops.push({
+          fixes: run,
+          minutes: first !== null && last !== null ? (last - first) / 60_000 : 0,
+          midpoint: run[Math.floor(run.length / 2)],
+        });
+      }
+      run = [];
+    };
+    for (const fix of this.chronological()) {
+      if ((fix.speed_kmh ?? 0) === 0) {
+        run.push(fix);
+      } else {
+        flush(false);
+      }
+    }
+    flush(true); // a still-ongoing stop, if the most recent fix is also stationary
+    return stops;
+  });
+
+  /**
+   * The history table's rows: every fix, except that a stop collapses down
+   * to just its first reading -- the moment it arrived and went stationary,
+   * which is what "Halted for 60 min" is describing the start of. Keeping
+   * the last reading instead read as a contradiction ("38 min ago... halted
+   * for 1 h?"): the row's own time is when THAT fix was taken, and a stop's
+   * defining moment is when it began, not its most recent confirmation that
+   * it was still going. The map trail (`points`, below) still carries every
+   * one of those fixes, since a replay does need each point on the path
+   * even when they overlap on screen.
+   */
+  protected readonly historyRows = computed<Fix[]>(() => {
+    const dropExceptFirst = new Set<number>();
+    for (const stop of this.stops()) {
+      for (const fix of stop.fixes.slice(1)) {
+        dropExceptFirst.add(fix.id);
+      }
+    }
+    return this.history().filter((fix) => !dropExceptFirst.has(fix.id));
+  });
+
+  protected readonly points = computed<MapPoint[]>(() => {
+    const halted = new Set<number>();
+    // Only a stop past the same threshold the live map badges gets a
+    // permanent label -- one per stop, on its middle fix, so a long stop's
+    // dozen stationary points do not each print their own copy of it.
+    //
+    // The one exception is the stop still going on right now: the device's
+    // own marker already sits at that position with its own "Halted for" label
+    // (map.ts's syncHaltedLabel), extended live to this instant. A stop that
+    // hasn't moved gives every one of its fixes the same coordinates, so a
+    // second permanent label from a trail dot would render right on top of
+    // the marker's -- two tooltips for one fact, reading as a duplicate.
+    const labelMinutes = new Map<number, number>();
+    const latestId = this.latest()?.id;
+    for (const stop of this.stops()) {
+      for (const fix of stop.fixes) {
+        halted.add(fix.id);
+      }
+      const isOngoing = stop.fixes[stop.fixes.length - 1]?.id === latestId;
+      if (stop.minutes >= HALTED_THRESHOLD_MIN && !isOngoing) {
+        labelMinutes.set(stop.midpoint.id, stop.minutes);
+      }
+    }
+
+    return this.history()
+      .slice(0, 400)
+      .map((fix) => ({
+        id: fix.id,
+        lat: fix.latitude,
+        lng: fix.longitude,
+        label: `${formatClock(fixTime(fix))} · ${formatSpeed(fix.speed_kmh)}`,
+        halted: halted.has(fix.id),
+        haltedMinutes: labelMinutes.get(fix.id) ?? null,
+      }));
+  });
+
+  protected readonly selectedFix = computed(
+    () => this.history().find((fix) => fix.id === this.selectedFixId()) ?? null,
+  );
+
+  protected readonly pin = computed<MapPin | null>(() => {
+    const fix = this.selectedFix();
+    if (!fix) {
+      return null;
+    }
+    // Was this fix part of a stop of at least HALTED_THRESHOLD_MIN? Pinning
+    // a row from the middle of a long halt is exactly when someone wants to
+    // know how long it sat there -- this was previously the one place on
+    // the page that showed a stationary fix without saying so.
+    const stop = this.stops().find((s) => s.fixes.some((f) => f.id === fix.id));
+    const haltedMinutes = stop && stop.minutes >= HALTED_THRESHOLD_MIN ? stop.minutes : null;
+    return {
+      id: fix.id,
+      lat: fix.latitude,
+      lng: fix.longitude,
+      label: formatTimestamp(fixTime(fix)),
+      details: [
+        ['Speed', formatSpeed(fix.speed_kmh)],
+        ['Heading', formatCourse(fix.course_deg)],
+        ['Satellites', fix.satellites?.toString() ?? '--'],
+        ['Position', formatCoords(fix.latitude, fix.longitude)],
+        ...(haltedMinutes !== null
+          ? ([[this.language.t('map.halted'), formatDurationMin(haltedMinutes)]] as const)
+          : []),
+      ],
+    };
+  });
+
+  protected readonly distance = computed(() =>
+    formatDistanceKm(trackDistanceKm(this.chronological())),
+  );
+
+  protected readonly topSpeed = computed(() =>
+    formatSpeed(
+      this.history().reduce<number | null>(
+        (max, fix) => (fix.speed_kmh !== null && (max === null || fix.speed_kmh > max) ? fix.speed_kmh : max),
+        null,
+      ),
+    ),
+  );
+
+  protected readonly fixQuality = computed(() => {
+    const fixes = this.history();
+    if (!fixes.length) {
+      return '--';
+    }
+    const good = fixes.filter((fix) => fix.gps_fixed !== false).length;
+    return `${Math.round((good / fixes.length) * 100)}%`;
+  });
+
+  protected readonly deviceRow = computed(() =>
+    this.store.devices().find((device) => device.device_id === this.deviceId()) ?? null,
+  );
+
+  /**
+   * Auto-refresh, suspended while a replay is on screen.
+   *
+   * Polling during playback fought it: every refresh rebuilt the history and
+   * the replay head lost its place, so the marker jumped back to the newest
+   * fix a few seconds into every play. A replay is a look at the past and
+   * nothing about it goes stale, so the poll can simply wait.
+   */
+  protected readonly poller = createPoller(() => {
+    if (this.replayIndex() !== null || !this.liveRange()) {
+      return;
+    }
+    this.load();
+    // deviceRow()/haltedMinutes() both read the shared store, not this
+    // page's own history fetch -- without this, icon, name, subscription
+    // state and halted_since all stay frozen at whatever they were when
+    // this page happened to load, which is "never fetched at all" if this
+    // was the first screen opened this session (see the constructor below).
+    this.store.refresh();
+  }, this.refreshMs);
+
+  constructor() {
+    // Playback advances on animation frames rather than a timer, and by a
+    // fraction of a fix rather than a whole one. A timer stepping whole
+    // fixes made the marker hop from point to point -- at any speed slow
+    // enough to follow, each hop was a visible teleport. Driving the
+    // position from elapsed time instead lets it travel the straight line
+    // between fixes, and the browser schedules the frames.
+    let frame: number | undefined;
+    const stop = () => {
+      if (frame !== undefined) {
+        cancelAnimationFrame(frame);
+        frame = undefined;
+      }
+    };
+    inject(DestroyRef).onDestroy(stop);
+
+    effect(() => {
+      const playing = this.playing();
+      const multiplier = this.speed();
+      const gapMs = this.medianGapMs();
+      stop();
+      if (!playing) {
+        return;
+      }
+
+      let previous = performance.now();
+      const step = (now: number) => {
+        const elapsed = now - previous;
+        previous = now;
+
+        const fixes = this.chronological();
+        const end = Math.max(0, fixes.length - 1);
+        // Elapsed wall-clock time becomes fix-time, then index units.
+        const advance = (elapsed * multiplier) / gapMs;
+        const next = (this.replayAt() ?? 0) + advance;
+
+        if (next >= end) {
+          this.replayAt.set(end);
+          this.playing.set(false);
+          return;
+        }
+        this.replayAt.set(next);
+        frame = requestAnimationFrame(step);
+      };
+      frame = requestAnimationFrame(step);
+    });
+
+    // Reload when the route id or the selected window changes -- the same
+    // component instance is reused when navigating between two devices.
+    //
+    // `key` -- not just "this effect ran" -- is what decides whether the
+    // replay head and any dropped pin get invalidated. An effect can be
+    // re-evaluated for reasons that leave its actual inputs unchanged (this
+    // one only reads deviceId/window/limit/range, but Angular is free to
+    // re-run it more often than that), and treating every run as "this is
+    // a different set of fixes now" wiped out a just-selected history row
+    // before `load()` even got a chance to confirm it was still there --
+    // wiped the replay position, and the trail's pin, for the exact same
+    // reason. `load()` already has its own careful "is the selection still
+    // in the new data" check; this only needs to catch a real transition.
+    let lastRangeKey: string | undefined;
+    effect(() => {
+      const id = this.deviceId();
+      const windowLabel = this.window().label;
+      this.limit();
+      const { since, until } = this.range();
+      const key = `${id}|${windowLabel}|${since ?? ''}|${until ?? ''}`;
+      if (key !== lastRangeKey) {
+        lastRangeKey = key;
+        // A genuinely different device or range is a different set of
+        // fixes, so the replay head and any dropped pin no longer refer to
+        // anything.
+        this.exitReplay();
+        this.selectedFixId.set(null);
+      }
+      this.load();
+    });
+
+    // deviceRow()/haltedMinutes() read the shared store, and this page
+    // never otherwise populates it -- opened directly (a bookmark, a
+    // reload, a shared link) rather than via Devices or the Dashboard
+    // first, `store.devices()` would be empty and everything derived from
+    // it (icon, name, subscription state, halted duration) silently fell
+    // back to nothing instead of this device's real values.
+    if (!this.store.hasLoaded()) {
+      this.store.refresh();
+    }
+  }
+
+  /**
+   * Typical milliseconds between fixes, measured from the data.
+   *
+   * Measured on `fixed_at` -- when the device took the fix -- not
+   * `received_at`. Arrival time says when the API accepted the row, and a
+   * backfilled history arrives in one burst: its `received_at` gaps are
+   * sub-millisecond, which made playback compute a stride of hundreds of
+   * fixes per frame and flash through an entire journey in under a second.
+   *
+   * The median ignores the outliers a device produces when it loses signal
+   * and reports an hour late, and the result is clamped so that a device
+   * with no usable clock cannot drive playback to either extreme.
+   */
+  private readonly medianGapMs = computed(() => {
+    const fixes = this.chronological();
+    const gaps: number[] = [];
+    for (let i = 1; i < fixes.length; i++) {
+      const previous = parseTime(fixTime(fixes[i - 1]));
+      const current = parseTime(fixTime(fixes[i]));
+      if (previous !== null && current !== null && current - previous > 0) {
+        gaps.push(current - previous);
+      }
+    }
+    if (!gaps.length) {
+      return 10_000;
+    }
+    gaps.sort((a, b) => a - b);
+    const median = gaps[Math.floor(gaps.length / 2)];
+    return Math.min(5 * 60_000, Math.max(1_000, median));
+  });
+
+  /** How long a full playback takes at the current speed. */
+  protected readonly replayDuration = computed(() => {
+    const seconds = Math.round(
+      (this.chronological().length * this.medianGapMs()) / this.speed() / 1000,
+    );
+    return seconds < 60 ? `${seconds}s` : `${Math.round(seconds / 60)} min`;
+  });
+
+  /** Trail up to the replay head, so the route draws itself as it plays. */
+  protected readonly replayProgress = computed(() => {
+    const index = this.replayIndex();
+    const fixes = this.chronological();
+    return index === null || !fixes.length ? 1 : (index + 1) / fixes.length;
+  });
+
+  protected readonly replayClock = computed(() => {
+    const fix = this.shownFix();
+    return fix ? formatTimestamp(fixTime(fix)) : '--';
+  });
+
+  protected scrub(value: number): void {
+    this.replayAt.set(value);
+    // Scrubbing is a deliberate look at one moment; keep it there.
+    this.playing.set(false);
+  }
+
+  protected togglePlay(): void {
+    const fixes = this.chronological();
+    if (!fixes.length) {
+      return;
+    }
+    if (this.playing()) {
+      this.playing.set(false);
+      return;
+    }
+    // Restarting from the end replays from the beginning.
+    const at = this.replayAt();
+    if (at === null || at >= fixes.length - 1) {
+      this.replayAt.set(0);
+    }
+    this.playing.set(true);
+  }
+
+  protected exitReplay(): void {
+    this.playing.set(false);
+    this.replayAt.set(null);
+  }
+
+  /** Click a row to pin it; click it again to clear. */
+  protected selectFix(id: number): void {
+    this.selectedFixId.update((current) => (current === id ? null : id));
+  }
+
+  protected formatSpeed = formatSpeed;
+  protected formatNumber = formatNumber;
+  protected formatCourse = formatCourse;
+  protected formatTimestamp = formatTimestamp;
+  protected fixTime = fixTime;
+
+  /**
+   * "Halted for 34 min" for a history row, only when that fix falls inside
+   * a stop of at least HALTED_THRESHOLD_MIN -- the same `stops` the trail's
+   * indigo dots and permanent labels already use, so the table and the map
+   * never disagree about which rows were part of a stop.
+   */
+  protected haltedNoteFor(fixId: number): string | null {
+    const stop = this.stops().find((s) => s.fixes.some((f) => f.id === fixId));
+    if (!stop || stop.minutes < HALTED_THRESHOLD_MIN) {
+      return null;
+    }
+    return this.language.t('map.haltedFor', { duration: formatDurationMin(stop.minutes) });
+  }
+
+  /**
+   * Switching to Custom seeds the pickers from the window that was on screen,
+   * so the first thing the user sees is the range they were already looking
+   * at rather than two empty fields and no results.
+   */
+  protected selectWindow(option: { label: string; hours: number }): void {
+    if (option.hours === -1 && !this.fromLocal() && !this.toLocal()) {
+      const hours = this.window().hours;
+      const from = new Date(Date.now() - (hours > 0 ? hours : 24) * 3_600_000);
+      this.fromLocal.set(isoToLocalInput(from.toISOString()));
+      this.toLocal.set(isoToLocalInput(new Date().toISOString()));
+      // Seeded, not typed -- there is nothing here for Fetch to be
+      // confirming, so this range takes effect immediately.
+      this.applyCustomRange();
+    }
+    this.window.set(option);
+  }
+
+  /** Fetch: apply whatever the pickers currently hold. The only place
+   * `appliedRange` is written from user input, so a half-typed date never
+   * reaches the API on its own. */
+  protected applyCustomRange(): void {
+    this.appliedRange.set({
+      since: localInputToIso(this.fromLocal()),
+      until: localInputToIso(this.toLocal()),
+    });
+  }
+
+  /** Clear acts at once rather than waiting for another Fetch click --
+   * emptying the pickers is unambiguous, unlike a partial edit. */
+  protected clearCustomRange(): void {
+    this.fromLocal.set('');
+    this.toLocal.set('');
+    this.appliedRange.set(null);
+  }
+
+  protected load(): void {
+    const deviceId = this.deviceId();
+    if (!deviceId) {
+      return;
+    }
+    // An inverted range is the user's typo, not a server error -- show it
+    // without spending a request, and leave the previous results on screen.
+    if (this.rangeError()) {
+      this.loading.set(false);
+      return;
+    }
+    this.loading.set(true);
+
+    const { since, until } = this.range();
+
+    this.api.history(deviceId, this.limit(), since, until).subscribe({
+      next: (fixes) => {
+        this.history.set(fixes);
+        // A pin from the previous window may not exist in this one.
+        if (!fixes.some((fix) => fix.id === this.selectedFixId())) {
+          this.selectedFixId.set(null);
+        }
+        // The replay head is an index into this list, so a reload that
+        // returned fewer rows has to bring it back into range -- but a
+        // refresh must not throw the user's position away. Changing device
+        // or window resets it explicitly, below.
+        this.replayAt.update((at) =>
+          at === null ? null : Math.min(at, Math.max(0, fixes.length - 1)),
+        );
+        // The newest row of the history is the latest fix; a separate
+        // /latest call would only repeat it. Fall back to /latest when the
+        // window is empty, so a long-quiet device still shows its last
+        // known position rather than an empty map.
+        if (fixes.length) {
+          this.latest.set(fixes[0]);
+          this.finish();
+        } else {
+          this.api.latest(deviceId).subscribe({
+            next: (fix) => {
+              this.latest.set(fix);
+              this.finish();
+            },
+            error: () => {
+              this.latest.set(null);
+              this.finish();
+            },
+          });
+        }
+      },
+      error: (error: unknown) => {
+        this.error.set(messageFor(error));
+        this.loading.set(false);
+      },
+    });
+  }
+
+  private finish(): void {
+    this.error.set(null);
+    this.loading.set(false);
+    this.loadedAt.set(Date.now());
+  }
+}
+
+/**
+ * Initial bearing from one point to another, degrees, 0 = north.
+ *
+ * The marker slides along the straight line between two fixes, so this is
+ * the direction it is actually travelling on screen.
+ */
+function bearing(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const rad = (deg: number) => (deg * Math.PI) / 180;
+  const dLon = rad(lon2 - lon1);
+  const y = Math.sin(dLon) * Math.cos(rad(lat2));
+  const x =
+    Math.cos(rad(lat1)) * Math.sin(rad(lat2)) -
+    Math.sin(rad(lat1)) * Math.cos(rad(lat2)) * Math.cos(dLon);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}

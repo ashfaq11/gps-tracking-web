@@ -1,0 +1,62 @@
+<div class="shell">
+  <form class="card panel" (ngSubmit)="submit()">
+    <div class="head">
+      <span class="mark" aria-hidden="true"></span>
+      <h1>GPS Tracking</h1>
+      <p class="muted">{{ 'login.tagline' | translate }}</p>
+    </div>
+
+    @if (error(); as message) {
+      <p class="alert" role="alert">{{ message }}</p>
+    }
+
+    <label class="field">
+      {{ 'login.username' | translate }}
+      <input
+        name="username"
+        autocomplete="username"
+        autofocus
+        required
+        [ngModel]="username()"
+        (ngModelChange)="username.set($event)"
+      />
+    </label>
+
+    <label class="field">
+      {{ 'login.password' | translate }}
+      <input
+        name="password"
+        type="password"
+        autocomplete="current-password"
+        required
+        [ngModel]="password()"
+        (ngModelChange)="password.set($event)"
+      />
+    </label>
+
+    <button type="submit" class="primary" [disabled]="submitting() || !username() || !password()">
+      {{ (submitting() ? 'login.signingIn' : 'login.signIn') | translate }}
+    </button>
+
+    @if (quickLoginCreds) {
+      <div class="quick-login">
+        <span class="quick-login-label">{{ 'login.quickLogin.title' | translate }}</span>
+        <div class="quick-login-row">
+          <button type="button" class="ghost" [disabled]="submitting()" (click)="quickLogin('admin')">
+            {{ 'login.quickLogin.admin' | translate }}
+          </button>
+          <button type="button" class="ghost" [disabled]="submitting()" (click)="quickLogin('user')">
+            {{ 'login.quickLogin.user' | translate }}
+          </button>
+        </div>
+      </div>
+    }
+
+    <p class="footnote faint">
+      {{ 'login.noAccount' | translate }}
+      <a routerLink="/signup">{{ 'login.signUpLink' | translate }}</a>
+    </p>
+  </form>
+
+  <p class="footnote faint">{{ 'login.footnote' | translate }}</p>
+</div>

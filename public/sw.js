@@ -1,0 +1,69 @@
+/**
+ * Push-only service worker.
+ *
+ * This app has no offline story and does not intend one -- a stale cache of
+ * a live GPS dashboard would be actively misleading. The only reason a
+ * service worker exists at all is that `push` events can only be received by
+ * one: it is the one part of Web Push that cannot live in a page's own
+ * script, because a page is not running when the notification it displays
+ * arrives.
+ *
+ * Deliberately not versioned or cache-busted the way an app-shell worker
+ * would be -- there is nothing here to invalidate.
+ */
+
+self.addEventListener('install', () => {
+  // Replace whatever old worker is waiting immediately; there is no cached
+  // content to lose by doing so.
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener('push', (event) => {
+  let payload = { title: 'Vehicle update', body: '' };
+  try {
+    if (event.data) {
+      payload = { ...payload, ...event.data.json() };
+    }
+  } catch {
+    // A push service is free to deliver plain text; fall back to it rather
+    // than dropping the notification.
+    payload.body = event.data ? event.data.text() : '';
+  }
+
+  const deviceId = payload.device_id;
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      tag: deviceId ? `vehicle-${deviceId}` : undefined,
+      // A repeat alert for the same vehicle replaces the last one rather
+      // than stacking, but should still draw the user's eye each time.
+      renotify: Boolean(deviceId),
+      data: { deviceId },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const deviceId = event.notification.data && event.notification.data.deviceId;
+  const url = deviceId ? `/devices/${encodeURIComponent(deviceId)}` : '/dashboard';
+
+  event.waitUntil(
+    (async () => {
+      const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of clientsList) {
+        // Reuse a tab that already has this app open rather than opening a
+        // second one on top of it.
+        if ('focus' in client) {
+          client.navigate(url);
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(url);
+    })(),
+  );
+});

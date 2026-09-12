@@ -1,0 +1,66 @@
+import { Routes } from '@angular/router';
+
+import { adminGuard, authGuard, guestGuard } from './core/auth.guard';
+
+/**
+ * Feature screens are lazy: the map pulls in Leaflet, which is most of the
+ * bundle, and someone who only reads the device list should not pay for it.
+ */
+export const routes: Routes = [
+  {
+    path: 'login',
+    canActivate: [guestGuard],
+    title: 'Sign in - GPS Tracking',
+    loadComponent: () => import('./features/login/login').then((m) => m.Login),
+  },
+  {
+    path: 'signup',
+    canActivate: [guestGuard],
+    title: 'Sign up - GPS Tracking',
+    loadComponent: () => import('./features/signup/signup').then((m) => m.Signup),
+  },
+  {
+    path: '',
+    canActivate: [authGuard],
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      {
+        path: 'dashboard',
+        title: 'Dashboard - GPS Tracking',
+        loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
+      },
+      {
+        path: 'map',
+        title: 'Live map - GPS Tracking',
+        loadComponent: () => import('./features/live-map/live-map').then((m) => m.LiveMap),
+      },
+      {
+        path: 'devices',
+        title: 'Devices - GPS Tracking',
+        loadComponent: () => import('./features/devices/devices').then((m) => m.Devices),
+      },
+      {
+        path: 'users',
+        canActivate: [adminGuard],
+        title: 'Users - GPS Tracking',
+        loadComponent: () => import('./features/users/users').then((m) => m.Users),
+      },
+      {
+        path: 'settings',
+        title: 'Settings - GPS Tracking',
+        loadComponent: () => import('./features/settings/settings').then((m) => m.Settings),
+      },
+      {
+        path: 'devices/:deviceId',
+        title: 'Device - GPS Tracking',
+        loadComponent: () =>
+          import('./features/device-detail/device-detail').then((m) => m.DeviceDetail),
+      },
+    ],
+  },
+  {
+    path: '**',
+    title: 'Not found - GPS Tracking',
+    loadComponent: () => import('./features/not-found/not-found').then((m) => m.NotFound),
+  },
+];

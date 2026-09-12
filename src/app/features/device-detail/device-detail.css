@@ -1,0 +1,218 @@
+.back {
+  font-size: 0.8125rem;
+}
+
+.page-head h1 {
+  margin: 2px 0;
+}
+
+.page-head .sub {
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+
+.controls {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.field.inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--text-faint);
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--text);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.map-card {
+  height: 440px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+
+.stat {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.stat .label {
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+  font-weight: 600;
+}
+
+.stat .value {
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.scroll {
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+@media (max-width: 900px) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+
+  .stats {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+}
+
+/* --- history rows as map selections -------------------------------------- */
+
+tr.clickable {
+  cursor: pointer;
+}
+
+tr.clickable:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* The pinned row is tinted the same red as the pin dropped on the map, so
+   the two are obviously the same thing. */
+tr.pinned td {
+  background: rgba(234, 67, 53, 0.14);
+}
+
+tr.pinned td:first-child {
+  box-shadow: inset 3px 0 0 #ea4335;
+}
+
+.badge.pinned {
+  color: #f4a09a;
+  background: rgba(234, 67, 53, 0.14);
+  border-color: rgba(234, 67, 53, 0.4);
+}
+
+.pin-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50% 50% 50% 0;
+  rotate: -45deg;
+  background: #ea4335;
+  flex: none;
+}
+
+.card-head .row {
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+
+/* --- trip replay --------------------------------------------------------- */
+
+.map-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.map-card app-map {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Sits above the map rather than over it: a control bar floating on the
+   canvas covers exactly the area a user pans. */
+.replay {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-raised-2);
+  flex: none;
+  /* Seven speed steps do not fit beside the scrubber on a laptop; wrapping
+     keeps the scrubber usable instead of crushing it to nothing. */
+  flex-wrap: wrap;
+}
+
+.replay .play {
+  width: 32px;
+  justify-content: center;
+  padding: 6px 0;
+  font-size: 0.75rem;
+}
+
+.replay .scrubber {
+  flex: 1;
+  min-width: 140px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.replay .clock {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.replay .segmented button {
+  padding: 4px 6px;
+  font-size: 0.7rem;
+}
+
+@media (max-width: 640px) {
+  .replay .clock {
+    display: none;
+  }
+}
+
+/* The IMEI stays visible under the name -- it is what the API, the gateway
+   and the hardware all use, so it has to be copyable even once a device is
+   called "Truck 12". */
+.id-line {
+  margin: 0;
+  font-size: 0.75rem;
+}
+
+/* Only shown when a fix arrived meaningfully after it was taken -- a note,
+   not a whole second column, since that gap is the exception. */
+.delay-note {
+  font-size: 0.75rem;
+}
+
+/* Same indigo as the map's halted disc/badge/label, so a row that was part
+   of a stop reads as the same fact wherever it shows up on this page. */
+.halted-note {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #6366f1;
+}

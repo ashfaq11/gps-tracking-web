@@ -1,0 +1,161 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import {
+  NavigationEnd,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
+
+import { AuthService } from './core/auth.service';
+import { Language } from './core/language.service';
+import { Theme } from './core/theme.service';
+import { TrackingStore } from './core/tracking-store';
+import { VehicleNotifications } from './core/vehicle-notifications.service';
+import { TranslatePipe } from './shared/pipes/translate.pipe';
+
+/** Keys into the icon set drawn in the template. */
+type IconName = 'grid' | 'pin' | 'list' | 'users' | 'gear';
+
+interface NavItem {
+  path: string;
+  labelKey: string;
+  icon: IconName;
+  hintKey: string;
+}
+
+interface NavSection {
+  titleKey: string;
+  adminOnly: boolean;
+  items: NavItem[];
+}
+
+/**
+ * The side panel's contents.
+ *
+ * Grouped rather than a flat list: watching the fleet and administering it
+ * are different jobs, and a "Users" link sitting beside "Live map" invites
+ * the wrong click. The admin group is hidden outright for a non-admin, since
+ * showing a link that answers 403 is worse than not showing it.
+ *
+ * Labels/hints are translation keys, not text -- resolved in the template
+ * via the `translate` pipe, so the panel updates when the language does.
+ */
+const NAV: NavSection[] = [
+  {
+    titleKey: 'nav.section.monitor',
+    adminOnly: false,
+    items: [
+      {
+        path: '/dashboard',
+        labelKey: 'nav.dashboard',
+        icon: 'grid',
+        hintKey: 'nav.dashboard.hint',
+      },
+      { path: '/map', labelKey: 'nav.liveMap', icon: 'pin', hintKey: 'nav.liveMap.hint' },
+      { path: '/devices', labelKey: 'nav.devices', icon: 'list', hintKey: 'nav.devices.hint' },
+    ],
+  },
+  {
+    titleKey: 'nav.section.administration',
+    adminOnly: true,
+    items: [
+      { path: '/users', labelKey: 'nav.users', icon: 'users', hintKey: 'nav.users.hint' },
+    ],
+  },
+  {
+    titleKey: 'nav.section.preferences',
+    adminOnly: false,
+    items: [
+      { path: '/settings', labelKey: 'nav.settings', icon: 'gear', hintKey: 'nav.settings.hint' },
+    ],
+  },
+];
+
+@Component({
+  selector: 'app-root',
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe],
+  templateUrl: './app.html',
+  styleUrl: './app.css',
+})
+export class App {
+  private readonly auth = inject(AuthService);
+  private readonly store = inject(TrackingStore);
+  private readonly router = inject(Router);
+  protected readonly theme = inject(Theme);
+  protected readonly language = inject(Language);
+  // Injected here, not just on the Settings page, so the watcher starts at
+  // app boot rather than waiting for someone to open a lazy-loaded route --
+  // a preference already on from a previous session must take effect
+  // immediately, not only after a visit to /settings. Language works the
+  // same way: the root `lang` attribute and date/number formatting must be
+  // right from the first render, not just after a Settings visit.
+  private readonly notifications = inject(VehicleNotifications);
+
+  protected readonly signedIn = this.auth.isAuthenticated;
+  protected readonly username = this.auth.username;
+  protected readonly displayName = this.auth.displayName;
+  protected readonly role = this.auth.role;
+  protected readonly isAdmin = this.auth.isAdmin;
+
+  /** Sections this account may actually reach. */
+  protected readonly sections = computed(() =>
+    NAV.filter((section) => !section.adminOnly || this.isAdmin()),
+  );
+
+  /**
+   * Whether the panel is open on a narrow screen. On a wide one it is always
+   * open and this does nothing.
+   */
+  protected readonly panelOpen = signal(false);
+
+  constructor() {
+    // Following a link on a phone should reveal the page it went to, not
+    // leave the panel covering it.
+    this.router.events.subscribe((event) => {
+      if (event instanceof NavigationEnd) {
+        this.panelOpen.set(false);
+      }
+    });
+  }
+
+  /** Header health pill: null until the first refresh answers. */
+  protected readonly health = this.store.health;
+  /** Whether the live-location socket is connected right now. */
+  protected readonly live = this.store.live;
+  protected readonly apiState = computed(() => {
+    const health = this.health();
+    if (!this.store.hasLoaded()) {
+      return { label: 'Connecting', cls: 'status-offline' };
+    }
+    if (this.store.error()) {
+      return { label: 'API unreachable', cls: 'status-stale' };
+    }
+    if (!health) {
+      return { label: 'API up', cls: 'status-idle' };
+    }
+    return health.database === 'ok'
+      ? { label: `DB ${health.backend}`, cls: 'status-live' }
+      : { label: 'DB unreachable', cls: 'status-stale' };
+  });
+
+  /** Icon and label for the current preference, in cycle order. */
+  protected readonly themeButton = computed(() => {
+    switch (this.theme.preference()) {
+      case 'light':
+        return { icon: '☀', label: 'Light theme' };
+      case 'dark':
+        return { icon: '☾', label: 'Dark theme' };
+      default:
+        return { icon: '◐', label: `System theme (${this.theme.resolved()})` };
+    }
+  });
+
+  protected signOut(): void {
+    // Navigate as soon as local state is cleared rather than waiting on the
+    // API: the token is already gone from this browser either way.
+    this.auth.signOut().subscribe();
+    this.store.clear();
+    void this.router.navigate(['/login']);
+  }
+}

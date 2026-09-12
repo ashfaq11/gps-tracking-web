@@ -1,0 +1,216 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+
+import { environment } from '../../environments/environment';
+import {
+  Device,
+  DeviceClaimRequest,
+  DeviceProfile,
+  DeviceProfileUpdate,
+  DeviceSubscription,
+  DeviceSubscriptionHistoryEntry,
+  DeviceSubscriptionUpdate,
+  Fix,
+  FixBucket,
+  Health,
+  IngestAccepted,
+  LocationIn,
+  LoginResponse,
+  PushSubscribeBody,
+  SelfUpdate,
+  SignupRequest,
+  StatsSummary,
+  User,
+  UserCreate,
+  UserUpdate,
+  VapidKey,
+} from './models';
+
+@Injectable({ providedIn: 'root' })
+export class ApiService {
+  private readonly http = inject(HttpClient);
+  private readonly base = `${environment.apiBaseUrl}/api/v1`;
+
+  health(): Observable<Health> {
+    return this.http.get<Health>(`${this.base}/health`);
+  }
+
+  summary(activeMinutes = 15, recentHours = 24): Observable<StatsSummary> {
+    const params = new HttpParams()
+      .set('active_minutes', activeMinutes)
+      .set('recent_hours', recentHours);
+    return this.http.get<StatsSummary>(`${this.base}/stats/summary`, { params });
+  }
+
+  fixesOverTime(hours = 24, bucketMinutes = 60): Observable<FixBucket[]> {
+    const params = new HttpParams()
+      .set('hours', hours)
+      .set('bucket_minutes', bucketMinutes);
+    return this.http.get<FixBucket[]>(`${this.base}/stats/fixes`, { params });
+  }
+
+  devices(): Observable<Device[]> {
+    return this.http.get<Device[]>(`${this.base}/devices`);
+  }
+
+  /**
+   * A device's display name and/or map marker -- cosmetic only, stored
+   * server-side so it is the same on every account that can see the device
+   * and on the live map for all of them, unlike the old per-browser
+   * localStorage version. Any signed-in account that can see the device may
+   * call this, not just an admin.
+   */
+  updateDeviceProfile(deviceId: string, body: DeviceProfileUpdate): Observable<DeviceProfile> {
+    return this.http.patch<DeviceProfile>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}`,
+      body,
+    );
+  }
+
+  latest(deviceId: string): Observable<Fix> {
+    return this.http.get<Fix>(`${this.base}/devices/${encodeURIComponent(deviceId)}/latest`);
+  }
+
+  /**
+   * `since` and `until` are both inclusive and both optional, so this serves a
+   * rolling window and a closed date range alike. Pass ISO strings in UTC --
+   * the API treats a naive timestamp as ambiguous.
+   */
+  history(deviceId: string, limit = 100, since?: string, until?: string): Observable<Fix[]> {
+    let params = new HttpParams().set('limit', limit);
+    if (since) {
+      params = params.set('since', since);
+    }
+    if (until) {
+      params = params.set('until', until);
+    }
+    return this.http.get<Fix[]>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/locations`,
+      { params },
+    );
+  }
+
+  /**
+   * Report a position over HTTP. GT06 trackers never take this path -- they
+   * speak binary to the TCP gateway -- so this exists for the simulator and
+   * for phone clients. The key is sent per call rather than held in an
+   * interceptor: the dashboard is a read-only app that happens to be able to
+   * write, and nothing else should carry the header by default.
+   */
+  ingest(body: LocationIn, apiKey: string): Observable<IngestAccepted> {
+    return this.http.post<IngestAccepted>(`${this.base}/ingest/location`, body, {
+      headers: { 'X-API-Key': apiKey },
+    });
+  }
+
+  // --- accounts ---
+  //
+  // The bearer token is attached by authInterceptor rather than passed in
+  // here: unlike the ingest key, every one of these calls needs it, and a
+  // screen should not be able to forget.
+
+  login(username: string, password: string): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>(`${this.base}/auth/login`, { username, password });
+  }
+
+  /**
+   * Create an account and claim a device with it in one call -- see
+   * api/routers/users.py's signup. Returns the same shape as login, so a
+   * successful signup can sign the person straight in.
+   */
+  signup(body: SignupRequest): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>(`${this.base}/auth/signup`, body);
+  }
+
+  /** A second (or third...) device for an account that already exists. */
+  claimDevice(body: DeviceClaimRequest): Observable<Device> {
+    return this.http.post<Device>(`${this.base}/devices/claim`, body);
+  }
+
+  /** Admin only -- hands a device back to nobody so a new owner can claim it. */
+  releaseDevice(deviceId: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/devices/${encodeURIComponent(deviceId)}/claim`);
+  }
+
+  logout(): Observable<void> {
+    return this.http.post<void>(`${this.base}/auth/logout`, {});
+  }
+
+  me(): Observable<User> {
+    return this.http.get<User>(`${this.base}/auth/me`);
+  }
+
+  /**
+   * Self-service profile editing -- see api/schemas.py's SelfUpdate for why
+   * this is narrower than UserUpdate. Changing the password signs out every
+   * session, this one included; the caller is responsible for reacting to
+   * that (see Settings' changePassword()).
+   */
+  updateMe(body: SelfUpdate): Observable<User> {
+    return this.http.patch<User>(`${this.base}/auth/me`, body);
+  }
+
+  users(): Observable<User[]> {
+    return this.http.get<User[]>(`${this.base}/users`);
+  }
+
+  createUser(body: UserCreate): Observable<User> {
+    return this.http.post<User>(`${this.base}/users`, body);
+  }
+
+  updateUser(userId: number, body: UserUpdate): Observable<User> {
+    return this.http.patch<User>(`${this.base}/users/${userId}`, body);
+  }
+
+  // --- device subscriptions ---
+  //
+  // Billing state on the device, not the account -- see api/routers/devices.py.
+  // Admin only; a non-admin's call 403s. installed_at and sim_expiry_date are
+  // informational and never hide a device, unlike subscription_end_date.
+
+  deviceSubscription(deviceId: string): Observable<DeviceSubscription> {
+    return this.http.get<DeviceSubscription>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/subscription`,
+    );
+  }
+
+  /** Omitting subscription_end_date in `body` renews on the default term (365 days). */
+  setDeviceSubscription(
+    deviceId: string,
+    body: DeviceSubscriptionUpdate,
+  ): Observable<DeviceSubscription> {
+    return this.http.put<DeviceSubscription>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/subscription`,
+      body,
+    );
+  }
+
+  /** Lifts metering entirely -- installed_at/sim_expiry_date are untouched. */
+  clearDeviceSubscription(deviceId: string): Observable<DeviceSubscription> {
+    return this.http.delete<DeviceSubscription>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/subscription`,
+    );
+  }
+
+  deviceSubscriptionHistory(deviceId: string): Observable<DeviceSubscriptionHistoryEntry[]> {
+    return this.http.get<DeviceSubscriptionHistoryEntry[]>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/subscription-history`,
+    );
+  }
+
+  // --- push notifications ---
+
+  /** Public by design -- see api/routers/push.py. No sign-in required. */
+  vapidPublicKey(): Observable<VapidKey> {
+    return this.http.get<VapidKey>(`${this.base}/push/vapid-public-key`);
+  }
+
+  pushSubscribe(body: PushSubscribeBody): Observable<void> {
+    return this.http.post<void>(`${this.base}/push/subscribe`, body);
+  }
+
+  pushUnsubscribe(endpoint: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/push/unsubscribe`, { endpoint });
+  }
+}

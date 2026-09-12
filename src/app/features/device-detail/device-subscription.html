@@ -1,0 +1,183 @@
+@if (auth.isAdmin() && showCard()) {
+  <section class="card subscription-card">
+    <div class="card-head">
+      <h2>{{ 'sub.title' | translate }}</h2>
+      @if (details() && !editing()) {
+        <div class="row">
+          <button type="button" class="ghost" (click)="renew()" [disabled]="saving()">
+            {{ 'sub.renew' | translate }}
+          </button>
+          <button type="button" (click)="startEdit()">{{ 'sub.edit' | translate }}</button>
+        </div>
+      }
+    </div>
+
+    @if (error(); as message) {
+      <p class="alert" role="alert">{{ message }}</p>
+    }
+
+    @if (loading() && !details()) {
+      <p class="faint">{{ 'sub.loading' | translate }}</p>
+    } @else if (details(); as d) {
+      <dl class="facts">
+        <div>
+          <dt>{{ 'sub.status' | translate }}</dt>
+          <dd>
+            @if (d.subscription_status === 'active') {
+              <span class="badge status-live"><span class="dot"></span>{{ 'sub.active' | translate }}</span>
+            } @else {
+              <span class="badge status-offline"><span class="dot"></span>{{ 'sub.expired' | translate }}</span>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'sub.expires' | translate }}</dt>
+          <dd>
+            @if (d.subscription_end_date) {
+              {{ formatTimestamp(d.subscription_end_date) }}
+            } @else {
+              <span class="faint">{{ 'sub.unmeteredNever' | translate }}</span>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'sub.installed' | translate }}</dt>
+          <dd>
+            @if (d.installed_at) {
+              {{ formatTimestamp(d.installed_at) }}
+            } @else {
+              <span class="faint">{{ 'sub.notRecorded' | translate }}</span>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'sub.simExpiry' | translate }}</dt>
+          <dd>
+            @if (d.sim_expiry_date) {
+              {{ formatTimestamp(d.sim_expiry_date) }}
+            } @else {
+              <span class="faint">{{ 'sub.notRecorded' | translate }}</span>
+            }
+          </dd>
+        </div>
+      </dl>
+
+      @if (d.subscription_end_date) {
+        <button type="button" class="ghost danger clear" [disabled]="saving()" (click)="clear()">
+          {{ 'sub.liftMetering' | translate }}
+        </button>
+      }
+
+      <button type="button" class="ghost history-toggle" (click)="toggleHistory()">
+        {{ (historyOpen() ? 'sub.hideHistory' : 'sub.showHistory') | translate }}
+      </button>
+
+      @if (historyOpen()) {
+        @if (!history().length) {
+          <p class="faint">{{ 'sub.noChanges' | translate }}</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>{{ 'sub.col.changed' | translate }}</th>
+                  <th>{{ 'sub.col.from' | translate }}</th>
+                  <th>{{ 'sub.col.to' | translate }}</th>
+                  <th>{{ 'sub.col.by' | translate }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (entry of history(); track entry.id) {
+                  <tr>
+                    <td>{{ entry.changed_at | relativeTime }}</td>
+                    <td>
+                      @if (entry.previous_end_date) {
+                        {{ formatTimestamp(entry.previous_end_date) }}
+                      } @else {
+                        <span class="faint">{{ 'sub.unmetered' | translate }}</span>
+                      }
+                    </td>
+                    <td>
+                      @if (entry.new_end_date) {
+                        {{ formatTimestamp(entry.new_end_date) }}
+                      } @else {
+                        <span class="faint">{{ 'sub.unmetered' | translate }}</span>
+                      }
+                    </td>
+                    <td>{{ entry.changed_by_username ?? '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    }
+  </section>
+}
+
+@if (editing()) {
+  <div class="drawer-scrim" (click)="cancel()"></div>
+  <aside class="drawer card" role="dialog" aria-modal="true" aria-labelledby="subscription-drawer-title">
+    <div class="card-head">
+      <h2 id="subscription-drawer-title">{{ 'sub.drawer.title' | translate }}</h2>
+      <button type="button" class="ghost" (click)="cancel()" [attr.aria-label]="'sub.close' | translate">✕</button>
+    </div>
+
+    <form class="card-body form" (ngSubmit)="save()">
+      @if (formError(); as message) {
+        <p class="alert" role="alert">{{ message }}</p>
+      }
+
+      <label class="field">
+        {{ 'sub.field.endDate' | translate }}
+        <input
+          type="datetime-local"
+          name="subscriptionEndDate"
+          [ngModel]="draft().subscriptionEndDate"
+          (ngModelChange)="patchDraft('subscriptionEndDate', $event)"
+        />
+        <span class="faint hint">
+          {{ 'sub.field.endDate.hint' | translate }}
+        </span>
+      </label>
+
+      <label class="field">
+        {{ 'sub.field.installed' | translate }}
+        <input
+          type="datetime-local"
+          name="installedAt"
+          [ngModel]="draft().installedAt"
+          (ngModelChange)="patchDraft('installedAt', $event)"
+        />
+        <span class="faint hint">
+          {{ 'sub.field.installed.hint' | translate }}
+        </span>
+      </label>
+
+      <label class="field">
+        {{ 'sub.field.sim' | translate }}
+        <input
+          type="datetime-local"
+          name="simExpiryDate"
+          [ngModel]="draft().simExpiryDate"
+          (ngModelChange)="patchDraft('simExpiryDate', $event)"
+        />
+        <span class="faint hint">
+          {{ 'sub.field.sim.hint' | translate }}
+        </span>
+      </label>
+
+      <p class="faint hint">
+        {{ 'sub.blankNote' | translate }}
+      </p>
+
+      <div class="form-actions">
+        <button type="button" class="ghost" (click)="cancel()">{{ 'sub.cancel' | translate }}</button>
+        <button type="submit" class="primary" [disabled]="saving()">
+          {{ (saving() ? 'sub.saving' : 'sub.save') | translate }}
+        </button>
+      </div>
+    </form>
+  </aside>
+}

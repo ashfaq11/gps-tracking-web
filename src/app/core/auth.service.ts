@@ -1,0 +1,199 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Observable, catchError, map, of, tap } from 'rxjs';
+
+import { ApiService } from './api.service';
+import { DeviceScope, Role, Session, isExpired, sessionFrom } from './session';
+import { SignupRequest, User } from './models';
+
+const STORAGE_KEY = 'gps.session';
+
+/**
+ * Sign-in for the dashboard.
+ *
+ * Accounts live in the API's database. This class holds the token the API
+ * issued and a cache of the account it belongs to, so the shell can render a
+ * name and the guards can answer synchronously.
+ *
+ * It is a cache, not an authority. The API resolves the token against
+ * storage on every request and re-checks `is_active`, so nothing here can
+ * grant access that the server would refuse: a deactivated account's next
+ * call fails no matter what this object still believes.
+ */
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly api = inject(ApiService);
+  private readonly session = signal<Session | null>(restore());
+
+  readonly current = this.session.asReadonly();
+  readonly isAuthenticated = computed(() => this.session() !== null);
+  readonly username = computed(() => this.session()?.username ?? null);
+  /** What to actually greet someone by -- their name if they've set one,
+   * their username otherwise. Falling further back to username inside the
+   * template would mean two different lookups; this is the one to use
+   * anywhere a person's name, not their login handle, is what belongs on
+   * screen. */
+  readonly displayName = computed(() => {
+    const session = this.session();
+    return session ? session.fullName || session.username : null;
+  });
+  readonly role = computed<Role | null>(() => this.session()?.role ?? null);
+  readonly isAdmin = computed(() => this.session()?.role === 'admin');
+  readonly token = computed(() => this.session()?.token ?? null);
+
+  /** Emits null on success, or a message to show the user. */
+  signIn(username: string, password: string): Observable<string | null> {
+    return this.api.login(username.trim(), password).pipe(
+      map((response) => {
+        this.start(sessionFrom(response.token, response.expires_at, response.user));
+        return null;
+      }),
+      catchError((error: unknown) => of(messageFor(error))),
+    );
+  }
+
+  /**
+   * Create an account and claim a device with it, then sign straight in --
+   * the API returns the same LoginResponse shape as /auth/login, so this is
+   * `signIn`'s body reused rather than duplicated.
+   *
+   * Emits null on success, or a message to show the user.
+   */
+  signUp(body: SignupRequest): Observable<string | null> {
+    return this.api.signup(body).pipe(
+      map((response) => {
+        this.start(sessionFrom(response.token, response.expires_at, response.user));
+        return null;
+      }),
+      catchError((error: unknown) => of(messageFor(error))),
+    );
+  }
+
+  /**
+   * Tell the API to forget the token, then drop it locally.
+   *
+   * Local state is cleared whether or not the call succeeds: someone
+   * pressing "sign out" on a flaky connection must still end up signed out
+   * on this machine.
+   */
+  signOut(): Observable<void> {
+    const hadToken = this.session() !== null;
+    this.session.set(null);
+    safeRemove();
+    return hadToken ? this.api.logout().pipe(catchError(() => of(void 0))) : of(void 0);
+  }
+
+  /**
+   * Confirm a restored token is still good, and refresh the cached account.
+   *
+   * Called at startup. A token in storage proves only that someone signed in
+   * once -- the account may have been deactivated or had its devices changed
+   * since, and the app should find that out before rendering a fleet.
+   */
+  verify(): Observable<boolean> {
+    if (!this.session()) {
+      return of(false);
+    }
+    return this.api.me().pipe(
+      tap((user) => this.applyUser(user)),
+      map(() => true),
+      catchError(() => {
+        this.session.set(null);
+        safeRemove();
+        return of(false);
+      }),
+    );
+  }
+
+  /** Refresh the cached account after an edit, without a new sign-in. */
+  applyUser(user: User): void {
+    const current = this.session();
+    if (!current || current.userId !== user.id) {
+      return;
+    }
+    this.start({
+      ...current,
+      username: user.username,
+      fullName: user.full_name,
+      role: user.role,
+      scope: user.role === 'admin' ? 'all' : [...user.devices],
+    });
+  }
+
+  /**
+   * Narrow a list to what the signed-in role may see. Admin gets it back
+   * untouched; a scoped user gets only their own devices. Screens call this
+   * instead of filtering themselves, so no screen can forget to.
+   */
+  visible<T extends { device_id: string }>(items: readonly T[]): T[] {
+    const scope = this.session()?.scope;
+    // No session sees nothing: canSee() has always answered false here, and
+    // falling through to "everything" would be a fail-open default.
+    if (!scope) {
+      return [];
+    }
+    if (scope === 'all') {
+      return [...items];
+    }
+    const allowed = new Set(scope);
+    return items.filter((item) => allowed.has(item.device_id));
+  }
+
+  canSee(deviceId: string): boolean {
+    const scope = this.session()?.scope;
+    if (!scope) {
+      return false;
+    }
+    return scope === 'all' || scope.includes(deviceId);
+  }
+
+  private start(session: Session): void {
+    this.session.set(session);
+    safeWrite(session);
+  }
+}
+
+/** Unwraps an ApiFailure into a sentence worth showing. */
+function messageFor(error: unknown): string {
+  const failure = error as { message?: string; status?: number };
+  if (failure?.status === 0) {
+    return 'Cannot reach the API. Is the service running?';
+  }
+  return failure?.message || 'Could not sign in.';
+}
+
+function restore(): Session | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      return null;
+    }
+    const session = JSON.parse(raw) as Session;
+    if (!session?.token || !session.username || !session.role || isExpired(session)) {
+      safeRemove();
+      return null;
+    }
+    return session;
+  } catch {
+    // Private-browsing modes throw on localStorage access; a signed-out
+    // dashboard is a better outcome than a blank screen.
+    return null;
+  }
+}
+
+function safeWrite(session: Session): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+  } catch {
+    /* session lives in memory for this tab only */
+  }
+}
+
+function safeRemove(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    /* nothing to clean up */
+  }
+}
+
+export type { DeviceScope };

@@ -1,0 +1,85 @@
+import { DestroyRef, Signal, computed, effect, inject, signal } from '@angular/core';
+
+export interface Poller {
+  /** False while the tab is hidden or polling is switched off. */
+  readonly running: Signal<boolean>;
+  readonly enabled: Signal<boolean>;
+  setEnabled(enabled: boolean): void;
+  toggle(): void;
+  /** Run the task now and restart the interval from this moment. */
+  runNow(): void;
+}
+
+/**
+ * Run `task` on an interval while the tab is visible.
+ *
+ * Polling a hidden tab is wasted requests against the API and a battery cost
+ * on a phone, so the timer stops on `visibilitychange` and the task runs once
+ * on the way back -- a dashboard that was hidden for an hour is stale, and
+ * waiting a full interval to correct that is the wrong first impression.
+ *
+ * Must be called from an injection context; it cleans itself up on destroy.
+ */
+export function createPoller(task: () => void, intervalMs: Signal<number>): Poller {
+  const enabled = signal(true);
+  const visible = signal(!document.hidden);
+  const destroyRef = inject(DestroyRef);
+
+  const onVisibility = () => {
+    const nowVisible = !document.hidden;
+    visible.set(nowVisible);
+    if (nowVisible && enabled()) {
+      task();
+    }
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+  destroyRef.onDestroy(() => document.removeEventListener('visibilitychange', onVisibility));
+
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let period = 0;
+  const stop = () => {
+    if (timer !== undefined) {
+      clearInterval(timer);
+      timer = undefined;
+    }
+  };
+  const restart = () => {
+    stop();
+    if (enabled() && visible() && period > 0) {
+      timer = setInterval(task, period);
+    }
+  };
+  destroyRef.onDestroy(stop);
+
+  effect(() => {
+    period = intervalMs();
+    // Read both so the effect re-runs when either changes.
+    enabled();
+    visible();
+    restart();
+  });
+
+  return {
+    running: computed(() => enabled() && visible()),
+    enabled: enabled.asReadonly(),
+    setEnabled: (value: boolean) => {
+      enabled.set(value);
+      if (value) {
+        task();
+      }
+    },
+    toggle: () => {
+      const next = !enabled();
+      enabled.set(next);
+      if (next) {
+        task();
+      }
+    },
+    runNow: () => {
+      task();
+      // Re-arm, so a manual refresh does not leave the next automatic one
+      // firing a fraction of a second later.
+      restart();
+    },
+  };
+}

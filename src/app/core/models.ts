@@ -1,0 +1,249 @@
+import { VehicleIcon } from '../shared/map/vehicle-icons';
+
+/**
+ * Mirrors the FastAPI response models. Regenerate by eye against
+ * /openapi.json when the API changes -- the two repos are not versioned
+ * together.
+ */
+
+/** Plain "active"/"expired" -- the pairing most fleet-tracking dashboards use. */
+export type SubscriptionStatus = 'active' | 'expired';
+
+export interface Device {
+  device_id: string;
+  /** Null for a device that has been named or claimed but has never
+   * actually reported a position -- see fix_count, which is 0 then too. */
+  last_seen: string | null;
+  fix_count: number;
+  /** Null/undefined means unmetered -- this device never expires. Admin-set. */
+  subscription_end_date?: string | null;
+  subscription_status?: SubscriptionStatus;
+  /** When the tracker was fitted and put into service. Informational only. */
+  installed_at?: string | null;
+  /** When the tracker's SIM/data plan runs out. Informational only. */
+  sim_expiry_date?: string | null;
+  /** Operator-set label. Null if never named -- fall back to device_id. */
+  name?: string | null;
+  /** Which vehicle shape this device draws on the map. Server-set, shared by
+   * every account that can see the device -- not per-browser. */
+  icon?: VehicleIcon;
+  /** Who has claimed this device. Null means unclaimed -- onboard it via
+   * the Users page or POST /devices/claim. */
+  owner_username?: string | null;
+  /** When this device was last seen moving (speed_kmh > 0), or its first
+   * fix ever if it has never moved. Meaningful only when the device's
+   * latest fix reads 0 km/h -- derived from history, not this browser's
+   * own memory, so it is right on a fresh page load too. */
+  halted_since?: string | null;
+}
+
+/** PATCH /devices/{id}. Any account that can see the device may call this --
+ * cosmetic only, unlike DeviceSubscriptionUpdate below. */
+export interface DeviceProfileUpdate {
+  /** Send `null` or `""` to clear the name back to showing the bare id. */
+  name?: string | null;
+  /** Omit to leave the current marker unchanged. */
+  icon?: VehicleIcon;
+}
+
+export interface DeviceProfile {
+  device_id: string;
+  name: string | null;
+  icon: VehicleIcon;
+}
+
+/** GET/PUT/DELETE /devices/{id}/subscription. Admin only. */
+export interface DeviceSubscription {
+  device_id: string;
+  subscription_end_date: string | null;
+  subscription_status: SubscriptionStatus;
+  installed_at: string | null;
+  sim_expiry_date: string | null;
+}
+
+/**
+ * Body for PUT /devices/{id}/subscription.
+ *
+ * `subscription_end_date` is a renewal field: omit it and the API defaults
+ * to 365 days from today. `installed_at`/`sim_expiry_date` are plain edit
+ * fields: omit either and its stored value is left exactly as it was.
+ */
+export interface DeviceSubscriptionUpdate {
+  subscription_end_date?: string;
+  installed_at?: string;
+  sim_expiry_date?: string;
+}
+
+/** One row from GET /devices/{id}/subscription-history, newest first. */
+export interface DeviceSubscriptionHistoryEntry {
+  id: number;
+  device_id: string;
+  previous_end_date: string | null;
+  new_end_date: string | null;
+  changed_by: number | null;
+  changed_by_username: string | null;
+  changed_at: string;
+}
+
+export interface Fix {
+  id: number;
+  device_id: string;
+  latitude: number;
+  longitude: number;
+  speed_kmh: number | null;
+  course_deg: number | null;
+  gps_fixed: boolean | null;
+  satellites: number | null;
+  fixed_at: string | null;
+  received_at: string;
+}
+
+export interface StatsSummary {
+  devices_total: number;
+  devices_active: number;
+  active_window_minutes: number;
+  fixes_total: number;
+  fixes_recent: number;
+  recent_window_hours: number;
+  last_fix_at: string | null;
+}
+
+export interface FixBucket {
+  bucket: string;
+  fixes: number;
+}
+
+export interface Health {
+  status: string;
+  backend: string;
+  database: string;
+}
+
+/** Body accepted by POST /ingest/location. */
+export interface LocationIn {
+  device_id: string;
+  latitude: number;
+  longitude: number;
+  speed_kmh?: number;
+  course_deg?: number;
+  gps_fixed?: boolean;
+  satellites?: number;
+  fixed_at?: string | null;
+}
+
+export interface IngestAccepted {
+  status: string;
+  device_id: string;
+}
+
+// --- dashboard accounts ----------------------------------------------------
+
+export type Role = 'admin' | 'user';
+
+/** An account as GET /users returns it. A password hash never leaves the API. */
+export interface User {
+  id: number;
+  username: string;
+  full_name: string | null;
+  /** Support/recovery handle. Unique across accounts. Not verified. */
+  email: string | null;
+  /** Contact number. Not verified. */
+  mobile: string | null;
+  role: Role;
+  is_active: boolean;
+  /** Devices this account may see. Empty for an admin, which sees all. */
+  devices: string[];
+  created_at: string;
+  last_login_at: string | null;
+}
+
+export interface UserCreate {
+  username: string;
+  password: string;
+  full_name?: string | null;
+  email?: string | null;
+  mobile?: string | null;
+  role: Role;
+  devices: string[];
+}
+
+/** Only the fields present are changed. */
+export interface UserUpdate {
+  full_name?: string | null;
+  email?: string | null;
+  mobile?: string | null;
+  role?: Role;
+  is_active?: boolean;
+  devices?: string[];
+  password?: string;
+}
+
+/**
+ * POST /auth/signup. Self-service: creates a plain `user` account and
+ * claims one device with it in the same call -- there is no activation
+ * code, so the API enforces "the device must already have reported" and
+ * "first claim wins" instead. See api/routers/users.py's signup.
+ */
+export interface SignupRequest {
+  username: string;
+  password: string;
+  full_name?: string | null;
+  email?: string | null;
+  mobile?: string | null;
+  device_id: string;
+}
+
+/** POST /devices/claim -- the same claim, for an account that already exists. */
+export interface DeviceClaimRequest {
+  device_id: string;
+}
+
+/**
+ * PATCH /auth/me. Deliberately narrower than UserUpdate: no role, is_active
+ * or devices, so an account can never promote, reactivate or re-scope
+ * itself. Setting `password` requires `current_password` -- proof the
+ * caller still knows it -- and signs out every session, this one included.
+ */
+export interface SelfUpdate {
+  full_name?: string | null;
+  email?: string | null;
+  mobile?: string | null;
+  current_password?: string;
+  password?: string;
+}
+
+export interface LoginResponse {
+  token: string;
+  expires_at: string;
+  user: User;
+}
+
+/** Error body shape from api/errors.py. */
+export interface ApiError {
+  detail: unknown;
+  request_id: string;
+}
+
+/**
+ * How recently a device reported, bucketed for display. Devices are never
+ * registered -- one appears the first time it sends data and simply goes
+ * quiet when it stops -- so "offline" is inferred from last_seen, not stored.
+ */
+export type DeviceStatus = 'live' | 'idle' | 'stale' | 'offline';
+
+/** A device paired with its most recent fix, as the map and lists want it. */
+export interface DeviceWithFix {
+  device: Device;
+  latest: Fix | null;
+}
+
+/** Mirrors api/schemas.py's VapidKeyOut. */
+export interface VapidKey {
+  public_key: string;
+}
+
+/** The shape `PushSubscription.toJSON()` returns, reshaped for the API. */
+export interface PushSubscribeBody {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}

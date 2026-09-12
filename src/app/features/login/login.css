@@ -1,0 +1,121 @@
+.shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  /* A faint horizon so the card is not floating on flat black. */
+  background:
+    radial-gradient(
+      900px 420px at 50% -10%,
+      color-mix(in srgb, var(--accent) 12%, transparent),
+      transparent 70%
+    ),
+    var(--bg);
+}
+
+.panel {
+  width: 100%;
+  max-width: 360px;
+  padding: 26px 24px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: var(--shadow);
+}
+
+.head {
+  text-align: center;
+  margin-bottom: 2px;
+}
+
+.head p {
+  margin: 4px 0 0;
+}
+
+.mark {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--live);
+  box-shadow: 0 0 0 5px rgba(52, 211, 153, 0.16);
+  margin-bottom: 12px;
+}
+
+.alert {
+  margin: 0;
+}
+
+button[type='submit'] {
+  justify-content: center;
+  margin-top: 4px;
+  padding: 9px 12px;
+}
+
+/* Dev/demo only -- see login.ts's isDev guard. A visibly distinct block
+   (dashed border, no accent colour) so it never reads as part of the real
+   sign-in form a production build would ship. */
+.quick-login {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.quick-login-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+  text-align: center;
+}
+
+.quick-login-row {
+  display: flex;
+  gap: 8px;
+}
+
+.quick-login-row button {
+  flex: 1;
+  justify-content: center;
+  font-size: 0.8rem;
+}
+
+.hint,
+.footnote {
+  margin: 0;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.footnote {
+  max-width: 360px;
+}
+
+.hint {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: stretch;
+}
+
+.hint .account {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  justify-content: center;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+}
+
+.hint .account .note {
+  color: var(--text-faint);
+  margin-left: auto;
+}

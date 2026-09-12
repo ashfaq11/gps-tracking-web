@@ -1,0 +1,152 @@
+.layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  /* No top bar on a wide screen -- navigation is the side panel -- so the
+     map gets the whole viewport height. */
+  height: 100dvh;
+}
+
+@media (max-width: 860px) {
+  .layout {
+    height: calc(100dvh - var(--header-h));
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-right: 1px solid var(--border);
+  background: var(--bg-raised);
+  overflow-y: auto;
+}
+
+.panel-head .sub {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+}
+
+.panel-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.device-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.device-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.device {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  text-align: left;
+  padding: 8px 10px;
+  background: var(--bg-raised-2);
+  border-color: transparent;
+}
+
+/* The same violet the selected marker takes on the map, so the row and the
+   pin are obviously the same vehicle. */
+.device.selected {
+  border-color: #a855f7;
+  background: color-mix(in srgb, #a855f7 14%, transparent);
+}
+
+.device.selected .id {
+  color: #c084fc;
+}
+
+.id {
+  font-size: 0.8125rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meta {
+  grid-column: 1 / -1;
+  font-size: 0.75rem;
+}
+
+.open {
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.footnote {
+  font-size: 0.75rem;
+  margin: 0;
+}
+
+.map {
+  position: relative;
+}
+
+@media (max-width: 860px) {
+  .layout {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .panel {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .map {
+    height: 60dvh;
+  }
+}
+
+/* Names which vehicle is selected without making the viewer hunt the list. */
+.selection-chip {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 450; /* over Leaflet's panes, under the app header */
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+  font-size: 0.8125rem;
+}
+
+.selection-chip .swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #a855f7;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #a855f7 30%, transparent);
+  flex: none;
+}
+
+.nearest {
+  margin: 0;
+  font-size: 0.8125rem;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  align-items: baseline;
+}

@@ -1,0 +1,234 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1>{{ 'devices.title' | translate }}</h1>
+      <p class="sub">
+        {{
+          'devices.subtitle'
+            | translate: { shown: rows().length, total: store.devices().length }
+        }}
+      </p>
+    </div>
+    <div class="row">
+      @if (isAdmin()) {
+        <button type="button" class="primary" (click)="openAddDevice()">
+          {{ 'devices.addDevice.button' | translate }}
+        </button>
+      }
+      <app-refresh-bar
+        [lastLoadedAt]="store.lastLoadedAt()"
+        [loading]="store.loading()"
+        [auto]="poller.enabled()"
+        [intervalMs]="refreshMs()"
+        (refresh)="poller.runNow()"
+        (toggleAuto)="poller.toggle()"
+      />
+    </div>
+  </div>
+
+  @if (store.error(); as message) {
+    <p class="alert" role="alert">{{ message }}</p>
+  }
+
+  <div class="controls">
+    <input
+      type="search"
+      [placeholder]="'devices.filterPlaceholder' | translate"
+      [attr.aria-label]="'devices.filterAria' | translate"
+      [ngModel]="query()"
+      (ngModelChange)="query.set($event)"
+    />
+    <div class="segmented">
+      @for (option of filters; track option) {
+        <button
+          type="button"
+          [class.active]="statusFilter() === option"
+          (click)="statusFilter.set(option)"
+        >
+          {{ filterLabel(option) }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <section class="card">
+    @if (!rows().length) {
+      <div class="empty">
+        @if (!store.hasLoaded()) {
+          <p>{{ 'devices.loading' | translate }}</p>
+        } @else if (store.devices().length) {
+          <h3>{{ 'devices.empty.noMatch.title' | translate }}</h3>
+          <p>{{ 'devices.empty.noMatch.body' | translate }}</p>
+        } @else {
+          <h3>{{ 'devices.empty.none.title' | translate }}</h3>
+          <p>{{ 'devices.empty.none.body' | translate }}</p>
+        }
+      </div>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="sortable" (click)="sortBy('device')">
+                {{ 'devices.col.device' | translate }} {{ indicator('device') }}
+              </th>
+              <th>{{ 'devices.col.id' | translate }}</th>
+              <th>{{ 'devices.col.status' | translate }}</th>
+              <th class="sortable" (click)="sortBy('lastSeen')">
+                {{ 'devices.col.lastSeen' | translate }} {{ indicator('lastSeen') }}
+              </th>
+              <th>{{ 'devices.col.position' | translate }}</th>
+              <th class="num sortable" (click)="sortBy('speed')">
+                {{ 'devices.col.speed' | translate }} {{ indicator('speed') }}
+              </th>
+              <th class="num" [title]="'devices.col.satellites.title' | translate">
+                {{ 'devices.col.satellites' | translate }}
+              </th>
+              <th
+                class="num sortable"
+                (click)="sortBy('fixes')"
+                [title]="'devices.col.points.title' | translate"
+              >
+                {{ 'devices.col.points' | translate }} {{ indicator('fixes') }}
+              </th>
+              @if (isAdmin()) {
+                <th>{{ 'devices.col.owner' | translate }}</th>
+              }
+              <th class="num">{{ 'devices.col.actions' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (entry of rows(); track entry.device.device_id) {
+              <tr>
+                <td><app-device-name [deviceId]="entry.device.device_id" [editable]="true" /></td>
+                <td>
+                  <a class="mono faint" [routerLink]="['/devices', entry.device.device_id]">
+                    {{ entry.device.device_id }}
+                  </a>
+                </td>
+                <td><app-status-badge [lastSeen]="entry.device.last_seen" /></td>
+                <td>
+                  {{ entry.device.last_seen | relativeTime }}
+                </td>
+                <td class="mono faint">
+                  @if (entry.latest; as fix) {
+                    {{ fix.latitude.toFixed(5) }}, {{ fix.longitude.toFixed(5) }}
+                  } @else {
+                    {{ 'devices.noPosition' | translate }}
+                  }
+                </td>
+                <td class="num">{{ formatSpeed(entry.latest?.speed_kmh) }}</td>
+                <td class="num">{{ entry.latest?.satellites ?? '--' }}</td>
+                <td class="num">{{ formatNumber(entry.device.fix_count) }}</td>
+                @if (isAdmin()) {
+                  <td>
+                    @if (entry.device.owner_username; as owner) {
+                      {{ owner }}
+                    } @else {
+                      <span class="badge status-offline">{{ 'devices.unclaimed' | translate }}</span>
+                      <button
+                        type="button"
+                        class="ghost tiny"
+                        (click)="openAddDevice(entry.device.device_id)"
+                      >
+                        {{ 'devices.addDevice.assign' | translate }}
+                      </button>
+                    }
+                  </td>
+                }
+                <td class="num actions">
+                  @if (isAdmin()) {
+                    <button
+                      type="button"
+                      (click)="editSubscription(entry.device.device_id)"
+                      [title]="'devices.editSubscription.title' | translate"
+                    >
+                      {{ 'devices.editSubscription' | translate }}
+                    </button>
+                  }
+                  <a class="btn" [routerLink]="['/devices', entry.device.device_id]">
+                    {{ 'devices.track' | translate }}
+                  </a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>
+
+@if (subscriptionTarget(); as deviceId) {
+  <app-device-subscription
+    [deviceId]="deviceId"
+    [showCard]="false"
+    [autoEdit]="true"
+    (closed)="subscriptionTarget.set(null)"
+  />
+}
+
+@if (addDeviceOpen()) {
+  <div class="drawer-scrim" (click)="closeAddDevice()"></div>
+  <aside class="drawer card" role="dialog" aria-modal="true" aria-labelledby="add-device-title">
+    <div class="card-head">
+      <h2 id="add-device-title">{{ 'devices.addDevice.title' | translate }}</h2>
+      <button type="button" class="ghost" (click)="closeAddDevice()" [attr.aria-label]="'users.close' | translate">
+        ✕
+      </button>
+    </div>
+
+    <form class="card-body form" (ngSubmit)="submitAddDevice()">
+      @if (addDeviceError(); as message) {
+        <p class="alert" role="alert">{{ message }}</p>
+      }
+      <p class="faint hint">{{ 'devices.addDevice.hint' | translate }}</p>
+
+      <label class="field">
+        {{ 'devices.addDevice.imei' | translate }}
+        <input
+          name="deviceId"
+          class="mono"
+          required
+          autocomplete="off"
+          [placeholder]="'devices.addDevice.imeiPlaceholder' | translate"
+          [ngModel]="addDeviceId()"
+          (ngModelChange)="addDeviceId.set($event)"
+        />
+      </label>
+
+      <label class="field">
+        {{ 'devices.addDevice.name' | translate }}
+        <input
+          name="deviceName"
+          autocomplete="off"
+          [placeholder]="'devices.addDevice.namePlaceholder' | translate"
+          [ngModel]="addDeviceName()"
+          (ngModelChange)="addDeviceName.set($event)"
+        />
+      </label>
+
+      <label class="field">
+        {{ 'devices.addDevice.user' | translate }}
+        <select
+          name="assignTo"
+          [ngModel]="addDeviceUserId()"
+          (ngModelChange)="addDeviceUserId.set($event === '' ? null : +$event)"
+        >
+          <option value="">{{ 'devices.addDevice.userPlaceholder' | translate }}</option>
+          @for (user of assignableUsers(); track user.id) {
+            <option [value]="user.id">{{ user.username }}</option>
+          }
+        </select>
+        <span class="faint hint">{{ 'devices.addDevice.userHint' | translate }}</span>
+      </label>
+
+      <div class="form-actions">
+        <button type="button" class="ghost" (click)="closeAddDevice()">{{ 'users.cancel' | translate }}</button>
+        <button type="submit" class="primary" [disabled]="addDeviceSaving()">
+          {{ (addDeviceSaving() ? 'devices.addDevice.adding' : 'devices.addDevice.submit') | translate }}
+        </button>
+      </div>
+    </form>
+  </aside>
+}

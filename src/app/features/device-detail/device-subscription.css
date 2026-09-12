@@ -1,0 +1,78 @@
+.subscription-card {
+  margin-top: 16px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+  margin: 0 0 14px;
+}
+
+.facts dt {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.badge {
+  text-transform: capitalize;
+}
+
+.clear {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+}
+
+.clear:not(:disabled):hover {
+  background: var(--danger-soft);
+}
+
+.history-toggle {
+  margin-left: 8px;
+}
+
+/* --- the edit drawer, same pattern as features/users --------------------- */
+
+.drawer-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 700;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 710;
+  width: min(420px, 100vw);
+  display: flex;
+  flex-direction: column;
+  border-radius: 0;
+  border-right: 0;
+  box-shadow: var(--shadow);
+  overflow-y: auto;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hint {
+  font-size: 0.75rem;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
