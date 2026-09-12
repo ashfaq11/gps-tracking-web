@@ -139,10 +139,11 @@ const SHAPES: Record<VehicleIcon, string> = {
 /**
  * The marker glyph as an SVG string.
  *
- * Rotates with `course` (map.ts's `iconFor` passes `rotate: true`) so the
- * vehicle itself visibly faces the way it is heading, matching the separate
- * directional arrow drawn around it -- not just an arrow next to an
- * always-upright silhouette.
+ * `rotate` is supported (drawn side-on, front to the east at rest -- see
+ * the wheel/light coordinates in SHAPES -- so a compass course needs a -90
+ * correction before it's applied) but map.ts's `iconFor` currently always
+ * passes `false`: every marker draws flat at its rest pose, not rotated to
+ * heading.
  */
 export function vehicleSvg(icon: VehicleIcon, course = 0, rotate = false): string {
   const shape = SHAPES[icon] ?? SHAPES[DEFAULT_VEHICLE_ICON];

@@ -275,28 +275,6 @@ const AVAILABLE_BASEMAPS: {
       transition: width 0.15s ease, height 0.15s ease, filter 0.15s ease;
     }
 
-    /* Full-size wrapper: rotating this spins the arrow about the marker
-       centre, which is the point being reported. */
-    :host ::ng-deep .device-pin .dir {
-      position: absolute;
-      inset: 0;
-      z-index: 1;
-      pointer-events: none;
-    }
-
-    :host ::ng-deep .device-pin .dir i {
-      position: absolute;
-      top: 1px;
-      left: 50%;
-      translate: -50% 0;
-      width: 0;
-      height: 0;
-      border-left: 8px solid transparent;
-      border-right: 8px solid transparent;
-      border-bottom: 12px solid var(--pin-color);
-      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
-    }
-
     /* Bigger and violet: findable at a glance among ten markers. The
        highlight is stacked drop-shadows on the glyph itself, not a box or
        ring around it -- each shadow is a soft copy of the vehicle's own
@@ -1114,36 +1092,14 @@ export class MapView implements OnDestroy {
     const statusColor = current
       ? CURRENT_BLUE
       : (STATUS_COLORS[marker.status] ?? STATUS_COLORS['offline']);
-    // Selection and halted both recolour the disc and the arrow -- selection
-    // wins when both are true, since it is the more deliberate, temporary
-    // signal. Either way the halo keeps the true status colour, so a
-    // selected or halted device never hides whether it is still live.
+    // Selection and halted both recolour the disc -- selection wins when
+    // both are true, since it is the more deliberate, temporary signal.
     const pinColor = selected ? SELECTED_VIOLET : marker.halted ? HALTED_INDIGO : statusColor;
 
-    const hasCourse = marker.courseDeg !== null && marker.courseDeg !== undefined;
-    const course = hasCourse ? Math.round(marker.courseDeg!) : 0;
-    // A halted vehicle isn't heading anywhere -- its last course_deg is
-    // wherever it happened to be pointed the moment it stopped, not a
-    // direction it's still facing with intent. The same is true, worse,
-    // for a stale/offline device: its course_deg can be hours or days old
-    // (a device with no recent report at all still shows its last-ever
-    // reading), so rotating to it presents ancient data as a current fact.
-    // Only 'live'/'idle' -- recent enough that the heading is still
-    // plausibly true right now -- actually shows the tilt. Skipped for a
-    // `current`-kind marker (device-detail's single pin and its trip
-    // replay dot): `status` there is derived from the *shown* fix's own
-    // timestamp, which is always "stale" relative to wall-clock now while
-    // replaying history -- that would kill rotation for almost an entire
-    // replay, when what actually matters there is only whether that one
-    // frame itself was mid-halt, which `halted` above already answers.
-    const showHeading =
-      hasCourse && !marker.halted && (current || marker.status === 'live' || marker.status === 'idle');
-
-    // Both the arrow and the car turn with the heading. The arrow lives in a
-    // full-size wrapper so it rotates about the marker's centre -- rotating
-    // the arrow itself would swing it around its own tip and drift off the
-    // vehicle.
-    const arrow = showHeading ? `<span class="dir" style="rotate:${course}deg"><i></i></span>` : '';
+    // Every vehicle draws flat, at its natural rest pose -- no rotation to
+    // heading, no directional arrow. `course_deg` is still shown as text in
+    // the popup (see device-markers.ts's `popup.heading` row); it no
+    // longer drives anything visual on the marker itself.
     // On top of the disc recolouring above: the badge names the specific
     // reason (parked), the colour alone only says "something's different".
     const haltedBadge = marker.halted
@@ -1155,8 +1111,7 @@ export class MapView implements OnDestroy {
       html:
         `<div class="device-pin${current ? ' current' : ''}${selected ? ' selected' : ''}" ` +
         `style="--pin-color:${pinColor}">` +
-        `${arrow}` +
-        `<span class="disc">${vehicleSvg(marker.icon ?? DEFAULT_VEHICLE_ICON, course, showHeading)}</span>${haltedBadge}` +
+        `<span class="disc">${vehicleSvg(marker.icon ?? DEFAULT_VEHICLE_ICON, 0, false)}</span>${haltedBadge}` +
         `</div>`,
       // 35% up from the original 48px box -- keep this in step with the
       // .device-pin width/height above; Leaflet positions the marker off
