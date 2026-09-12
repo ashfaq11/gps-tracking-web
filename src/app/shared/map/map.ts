@@ -1146,12 +1146,20 @@ export class MapView implements OnDestroy {
     const course = hasCourse ? Math.round(marker.courseDeg!) : 0;
     // A halted vehicle isn't heading anywhere -- its last course_deg is
     // wherever it happened to be pointed the moment it stopped, not a
-    // direction it's still facing with intent, so showing it rotated (or
-    // turning to catch up whenever a fresh reading nudges the old bearing)
-    // reads as a stale/jittery arrow rather than a parked vehicle. Applies
-    // equally on the live map and in device-detail's trip replay, both of
-    // which build their markers through this same function.
-    const showHeading = hasCourse && !marker.halted;
+    // direction it's still facing with intent. The same is true, worse,
+    // for a stale/offline device: its course_deg can be hours or days old
+    // (a device with no recent report at all still shows its last-ever
+    // reading), so rotating to it presents ancient data as a current fact.
+    // Only 'live'/'idle' -- recent enough that the heading is still
+    // plausibly true right now -- actually shows the tilt. Skipped for a
+    // `current`-kind marker (device-detail's single pin and its trip
+    // replay dot): `status` there is derived from the *shown* fix's own
+    // timestamp, which is always "stale" relative to wall-clock now while
+    // replaying history -- that would kill rotation for almost an entire
+    // replay, when what actually matters there is only whether that one
+    // frame itself was mid-halt, which `halted` above already answers.
+    const showHeading =
+      hasCourse && !marker.halted && (current || marker.status === 'live' || marker.status === 'idle');
 
     // Both the arrow and the car turn with the heading. The arrow lives in a
     // full-size wrapper so it rotates about the marker's centre -- rotating
