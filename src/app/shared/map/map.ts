@@ -1144,12 +1144,20 @@ export class MapView implements OnDestroy {
 
     const hasCourse = marker.courseDeg !== null && marker.courseDeg !== undefined;
     const course = hasCourse ? Math.round(marker.courseDeg!) : 0;
+    // A halted vehicle isn't heading anywhere -- its last course_deg is
+    // wherever it happened to be pointed the moment it stopped, not a
+    // direction it's still facing with intent, so showing it rotated (or
+    // turning to catch up whenever a fresh reading nudges the old bearing)
+    // reads as a stale/jittery arrow rather than a parked vehicle. Applies
+    // equally on the live map and in device-detail's trip replay, both of
+    // which build their markers through this same function.
+    const showHeading = hasCourse && !marker.halted;
 
     // Both the arrow and the car turn with the heading. The arrow lives in a
     // full-size wrapper so it rotates about the marker's centre -- rotating
     // the arrow itself would swing it around its own tip and drift off the
     // vehicle.
-    const arrow = hasCourse ? `<span class="dir" style="rotate:${course}deg"><i></i></span>` : '';
+    const arrow = showHeading ? `<span class="dir" style="rotate:${course}deg"><i></i></span>` : '';
     // On top of the disc recolouring above: the badge names the specific
     // reason (parked), the colour alone only says "something's different".
     const haltedBadge = marker.halted
@@ -1162,7 +1170,7 @@ export class MapView implements OnDestroy {
         `<div class="device-pin${current ? ' current' : ''}${selected ? ' selected' : ''}" ` +
         `style="--pin-color:${pinColor};--halo-color:${statusColor}">` +
         `<span class="halo"></span>${arrow}` +
-        `<span class="disc">${vehicleSvg(marker.icon ?? DEFAULT_VEHICLE_ICON, course, hasCourse)}</span>${haltedBadge}` +
+        `<span class="disc">${vehicleSvg(marker.icon ?? DEFAULT_VEHICLE_ICON, course, showHeading)}</span>${haltedBadge}` +
         `</div>`,
       // 35% up from the original 48px box -- keep this in step with the
       // .device-pin width/height above; Leaflet positions the marker off
