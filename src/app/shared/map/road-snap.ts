@@ -16,9 +16,23 @@
  */
 
 const OSRM = 'https://router.project-osrm.org';
-/** The public Match API accepts up to ~100 coordinates comfortably; beyond
- * that, downsample rather than risk a request it rejects outright. */
-const MAX_WAYPOINTS = 100;
+/**
+ * The public Match server rejects a request outright (`code: "TooBig"`)
+ * past a small coordinate count -- confirmed by hand against this exact
+ * server: 10 succeeds, 11 already fails. Not documented anywhere, and not
+ * the "~100" a naive reading of OSRM's own docs would suggest; a private
+ * OSRM instance would likely allow far more, but this app targets the free
+ * public one. Long trails are therefore walked in overlapping batches of
+ * this size rather than sent as one request.
+ */
+const MAX_PER_REQUEST = 10;
+/** Hard cap on total waypoints handed to matching at all, applied by
+ * downsampling before batching -- bounds a long trail (hundreds of fixes
+ * over a multi-day window) to a sane number of sequential requests rather
+ * than one per ~9 fixes, which would both be slow and risk the public
+ * server rate-limiting or blocking this app the way the tile server
+ * already has (see [[vercel-deployment-setup]]/map.ts's Streets fallback). */
+const MAX_TOTAL_WAYPOINTS = 120;
 
 /** Evenly downsample to at most `max` points, always keeping the first and
  * last -- losing the endpoints would clip the trail's start/end. */
@@ -34,36 +48,77 @@ function downsample<T>(points: readonly T[], max: number): T[] {
   return out;
 }
 
-/**
- * `points` as [lat, lon] pairs, oldest first. Returns a denser [lat, lon]
- * route along real roads, or null if it couldn't be matched.
- */
-export async function snapToRoad(
+async function matchBatch(
   points: readonly (readonly [number, number])[],
 ): Promise<[number, number][] | null> {
-  // Nothing to snap a single point to, and OSRM's Match API itself
-  // requires at least two.
-  if (points.length < 2) {
-    return null;
-  }
-
-  const sampled = downsample(points, MAX_WAYPOINTS);
-  const coords = sampled.map(([lat, lon]) => `${lon},${lat}`).join(';');
+  const coords = points.map(([lat, lon]) => `${lon},${lat}`).join(';');
   const url = `${OSRM}/match/v1/driving/${coords}?overview=full&geometries=geojson`;
-
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
     if (!response.ok) {
       return null;
     }
     const body = await response.json();
-    const geometry = body?.matchings?.[0]?.geometry?.coordinates;
-    if (!Array.isArray(geometry) || geometry.length < 2) {
+    if (body?.code !== 'Ok') {
       return null;
     }
-    // GeoJSON is [lon, lat]; this app is [lat, lon] everywhere else.
-    return geometry.map(([lon, lat]: [number, number]) => [lat, lon]);
+    // A match can split into more than one matching when the fixes don't
+    // form one confident path (a gap too large to bridge) -- concatenating
+    // every leg still draws something road-following for each one, rather
+    // than discarding the whole batch over one weak segment.
+    const matchings = body?.matchings;
+    if (!Array.isArray(matchings) || matchings.length === 0) {
+      return null;
+    }
+    const out: [number, number][] = [];
+    for (const matching of matchings) {
+      const coordinates = matching?.geometry?.coordinates;
+      if (Array.isArray(coordinates)) {
+        // GeoJSON is [lon, lat]; this app is [lat, lon] everywhere else.
+        for (const [lon, lat] of coordinates) {
+          out.push([lat, lon]);
+        }
+      }
+    }
+    return out.length >= 2 ? out : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * `points` as [lat, lon] pairs, oldest first. Returns a denser [lat, lon]
+ * route along real roads, or null if none of it could be matched.
+ */
+export async function snapToRoad(
+  points: readonly (readonly [number, number])[],
+): Promise<[number, number][] | null> {
+  if (points.length < 2) {
+    return null;
+  }
+
+  const capped = downsample(points, MAX_TOTAL_WAYPOINTS);
+  const out: [number, number][] = [];
+  let anySucceeded = false;
+
+  // Overlapping by one point at each batch boundary keeps the road
+  // geometry continuous there instead of a small gap or jump between two
+  // independently-matched batches.
+  for (let start = 0; start < capped.length - 1; start += MAX_PER_REQUEST - 1) {
+    const batch = capped.slice(start, start + MAX_PER_REQUEST);
+    if (batch.length < 2) {
+      break;
+    }
+    const snapped = await matchBatch(batch);
+    if (snapped) {
+      out.push(...snapped);
+      anySucceeded = true;
+    } else {
+      // This stretch couldn't be matched -- fall back to its own straight
+      // line rather than dropping it (and the geometry after it) entirely.
+      out.push(...batch.map(([lat, lon]): [number, number] => [lat, lon]));
+    }
+  }
+
+  return anySucceeded ? out : null;
 }
