@@ -129,6 +129,16 @@ export class DeviceName {
   readonly deviceId = input.required<string>();
   /** Only Settings sets this; every other screen is display-only. */
   readonly editable = input(false);
+  /**
+   * Set where a caller already shows the raw id right next to this
+   * component (devices.html's separate ID column, device-detail.html's
+   * id-line under the heading) -- an unnamed device would otherwise show
+   * that identical id twice, once as this component's own id-as-name
+   * fallback and once in the caller's own id text right beside it. With
+   * this set, an unnamed device shows a plain dash here instead, since the
+   * id is already visible.
+   */
+  readonly idShownElsewhere = input(false);
 
   private readonly names = inject(DeviceNames);
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
@@ -136,7 +146,9 @@ export class DeviceName {
   protected readonly editing = signal(false);
   protected readonly draft = signal('');
 
-  protected readonly label = computed(() => this.names.labelFor(this.deviceId()));
+  protected readonly label = computed(() =>
+    !this.named() && this.idShownElsewhere() ? '—' : this.names.labelFor(this.deviceId()),
+  );
   protected readonly named = computed(() => this.names.hasName(this.deviceId()));
 
   protected start(): void {

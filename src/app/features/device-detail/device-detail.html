@@ -2,7 +2,7 @@
   <div class="page-head">
     <div>
       <a class="back faint" routerLink="/devices">{{ 'detail.back' | translate }}</a>
-      <h1><app-device-name [deviceId]="deviceId()" /></h1>
+      <h1><app-device-name [deviceId]="deviceId()" [idShownElsewhere]="true" /></h1>
       <p class="mono faint id-line">{{ deviceId() }}</p>
       <p class="sub row">
         <app-status-badge [lastSeen]="latest()?.received_at ?? deviceRow()?.last_seen ?? null" />

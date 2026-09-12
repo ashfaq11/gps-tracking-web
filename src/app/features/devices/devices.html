@@ -100,7 +100,13 @@
           <tbody>
             @for (entry of rows(); track entry.device.device_id) {
               <tr>
-                <td><app-device-name [deviceId]="entry.device.device_id" [editable]="true" /></td>
+                <td>
+                  <app-device-name
+                    [deviceId]="entry.device.device_id"
+                    [editable]="true"
+                    [idShownElsewhere]="true"
+                  />
+                </td>
                 <td>
                   <a class="mono faint" [routerLink]="['/devices', entry.device.device_id]">
                     {{ entry.device.device_id }}
