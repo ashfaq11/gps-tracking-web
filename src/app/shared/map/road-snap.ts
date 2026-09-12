@@ -98,16 +98,34 @@ export async function snapToRoad(
   }
 
   const capped = downsample(points, MAX_TOTAL_WAYPOINTS);
-  const out: [number, number][] = [];
-  let anySucceeded = false;
 
   // Overlapping by one point at each batch boundary keeps the road
   // geometry continuous there instead of a small gap or jump between two
   // independently-matched batches.
+  const starts: number[] = [];
   for (let start = 0; start < capped.length - 1; start += MAX_PER_REQUEST - 1) {
+    starts.push(start);
+  }
+  // A trailing batch left with only a couple of points (whenever the total
+  // doesn't divide evenly by the stride) gives OSRM too little signal to
+  // confidently match -- it fails with "NoMatch" far more often than a
+  // full-size batch would, which is exactly what left 868120303372074's
+  // trail with an unsnapped straight stretch at its very end. Folding it
+  // into a full-size final batch (more overlap with the previous one, which
+  // is harmless -- concatenated geometries just repeat a few points) gives
+  // it the same context a normal batch gets instead.
+  const MIN_BATCH = Math.ceil(MAX_PER_REQUEST / 2);
+  if (starts.length > 1 && capped.length - starts[starts.length - 1] < MIN_BATCH) {
+    starts[starts.length - 1] = Math.max(0, capped.length - MAX_PER_REQUEST);
+  }
+
+  const out: [number, number][] = [];
+  let anySucceeded = false;
+
+  for (const start of starts) {
     const batch = capped.slice(start, start + MAX_PER_REQUEST);
     if (batch.length < 2) {
-      break;
+      continue;
     }
     const snapped = await matchBatch(batch);
     if (snapped) {

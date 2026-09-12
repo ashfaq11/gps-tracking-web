@@ -135,7 +135,7 @@ export class DeviceName {
    * id-line under the heading) -- an unnamed device would otherwise show
    * that identical id twice, once as this component's own id-as-name
    * fallback and once in the caller's own id text right beside it. With
-   * this set, an unnamed device shows a plain dash here instead, since the
+   * this set, an unnamed device shows nothing here instead, since the
    * id is already visible.
    */
   readonly idShownElsewhere = input(false);
@@ -147,7 +147,7 @@ export class DeviceName {
   protected readonly draft = signal('');
 
   protected readonly label = computed(() =>
-    !this.named() && this.idShownElsewhere() ? '—' : this.names.labelFor(this.deviceId()),
+    !this.named() && this.idShownElsewhere() ? '' : this.names.labelFor(this.deviceId()),
   );
   protected readonly named = computed(() => this.names.hasName(this.deviceId()));
 
