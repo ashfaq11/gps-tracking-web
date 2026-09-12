@@ -264,8 +264,8 @@ export const EN: Record<string, string> = {
   'devices.track': 'Track',
   // --- Device detail ---
   'detail.back': '← Devices',
-  'detail.lastFix': 'Last fix',
-  'detail.fixesStored': '{count} fixes stored',
+  'detail.lastFix': 'Last position',
+  'detail.fixesStored': '{count} positions stored',
   'detail.from': 'From',
   'detail.to': 'To',
   'detail.fetch': 'Fetch',
@@ -302,7 +302,7 @@ export const EN: Record<string, string> = {
   'detail.col.satellites.title': 'Number of GPS satellites used for this fix',
   'detail.col.gpsSignal': 'GPS signal',
   'detail.col.gpsSignal.title': 'Whether the device had a reliable GPS lock',
-  'detail.showOnMap': 'Show this fix on the map',
+  'detail.showOnMap': 'Show this position on the map',
   'detail.weakSignal': 'Weak signal',
   'detail.good': 'Good',
   // --- Subscription panel ---
@@ -609,8 +609,8 @@ export const HI: Record<string, string> = {
   'devices.track': 'ट्रैक करें',
   // --- Device detail ---
   'detail.back': '← डिवाइस',
-  'detail.lastFix': 'अंतिम फ़िक्स',
-  'detail.fixesStored': '{count} फ़िक्स संग्रहीत',
+  'detail.lastFix': 'अंतिम स्थान',
+  'detail.fixesStored': '{count} स्थान संग्रहीत',
   'detail.from': 'से',
   'detail.to': 'तक',
   'detail.fetch': 'लाएं',
@@ -647,7 +647,7 @@ export const HI: Record<string, string> = {
   'detail.col.satellites.title': 'इस फ़िक्स के लिए उपयोग किए गए GPS उपग्रहों की संख्या',
   'detail.col.gpsSignal': 'GPS सिग्नल',
   'detail.col.gpsSignal.title': 'क्या डिवाइस के पास विश्वसनीय GPS लॉक था',
-  'detail.showOnMap': 'इस फ़िक्स को मानचित्र पर दिखाएं',
+  'detail.showOnMap': 'इस स्थान को मानचित्र पर दिखाएं',
   'detail.weakSignal': 'कमज़ोर सिग्नल',
   'detail.good': 'अच्छा',
   // --- Subscription panel ---
@@ -937,8 +937,8 @@ export const KN: Record<string, string> = {
   'devices.track': 'ಟ್ರ್ಯಾಕ್ ಮಾಡಿ',
   // --- Device detail ---
   'detail.back': '← ಸಾಧನಗಳು',
-  'detail.lastFix': 'ಕೊನೆಯ ಫಿಕ್ಸ್',
-  'detail.fixesStored': '{count} ಫಿಕ್ಸ್‌ಗಳು ಸಂಗ್ರಹವಾಗಿವೆ',
+  'detail.lastFix': 'ಕೊನೆಯ ಸ್ಥಾನ',
+  'detail.fixesStored': '{count} ಸ್ಥಾನಗಳು ಸಂಗ್ರಹವಾಗಿವೆ',
   'detail.from': 'ಇಂದ',
   'detail.to': 'ವರೆಗೆ',
   'detail.fetch': 'ಪಡೆಯಿರಿ',
@@ -975,7 +975,7 @@ export const KN: Record<string, string> = {
   'detail.col.satellites.title': 'ಈ ಫಿಕ್ಸ್‌ಗಾಗಿ ಬಳಸಿದ GPS ಉಪಗ್ರಹಗಳ ಸಂಖ್ಯೆ',
   'detail.col.gpsSignal': 'GPS ಸಿಗ್ನಲ್',
   'detail.col.gpsSignal.title': 'ಸಾಧನಕ್ಕೆ ವಿಶ್ವಾಸಾರ್ಹ GPS ಲಾಕ್ ಇತ್ತೇ',
-  'detail.showOnMap': 'ಈ ಫಿಕ್ಸ್ ಅನ್ನು ನಕ್ಷೆಯಲ್ಲಿ ತೋರಿಸಿ',
+  'detail.showOnMap': 'ಈ ಸ್ಥಾನವನ್ನು ನಕ್ಷೆಯಲ್ಲಿ ತೋರಿಸಿ',
   'detail.weakSignal': 'ದುರ್ಬಲ ಸಿಗ್ನಲ್',
   'detail.good': 'ಉತ್ತಮ',
   // --- Subscription panel ---
