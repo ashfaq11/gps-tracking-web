@@ -368,6 +368,21 @@ td {
   white-space: nowrap;
 }
 
+/* A long device name (dashboard's "Recently seen", the devices table) would
+   otherwise force this column -- and with it the whole table -- wider than
+   the viewport instead of truncating; app-device-name's own ellipsis CSS
+   only takes effect once something actually bounds its width. Tighter on a
+   phone-width screen, where every column is competing for room. */
+td app-device-name {
+  max-width: 220px;
+}
+
+@media (max-width: 600px) {
+  td app-device-name {
+    max-width: 120px;
+  }
+}
+
 th {
   font-size: 0.75rem;
   text-transform: uppercase;

@@ -56,6 +56,15 @@
   border-bottom: 1px solid var(--border);
 }
 
+/* app-device-name truncates internally with an ellipsis, but only once
+   something bounds its width -- without this it just keeps the row from
+   wrapping ("Chennai-Bengaluru Multi-Stop" pushing .marker-pick onto its
+   own line instead of the name itself shortening) on a narrow screen. */
+.device-list li app-device-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* The pencil is always visible here -- this list exists to rename things,
    so hiding the affordance until hover (the in-context default) would just
    make the one screen built for the job harder to use than the others. */
