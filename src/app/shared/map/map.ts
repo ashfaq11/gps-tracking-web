@@ -102,14 +102,9 @@ const BASEMAPS = [
      * level 16 instead, so zooming in goes soft rather than blank.
      */
     maxNativeZoom: 16,
-    // The light-theme default. Streets (below) has real place/road labels
-    // and reads more like Google Maps, but it's raw tile.openstreetmap.org
-    // -- OSM's usage policy disallows production/heavy use and it actively
-    // blocks traffic it flags (hit "Access denied" from it directly while
-    // testing this app's Vercel deployment). This Esri layer needs no key
-    // and carries no such restriction, so it's the safer thing to show by
-    // default; Streets stays one click away in the layer switcher.
-    theme: 'light' as const,
+    // Not the light-theme default -- Streets (below) is, by request; this
+    // stays selectable for the plainer, data-overlay look.
+    theme: null,
   },
   {
     name: 'Dark',
@@ -131,11 +126,13 @@ const BASEMAPS = [
     attribution: '&copy; OpenStreetMap contributors',
     maxZoom: 19,
     maxNativeZoom: 19,
-    // Not the default (see Light above) -- kept selectable for the real
-    // place/road labels people expect after "why doesn't this show
-    // villages/cities like Google Maps" (the Canvas basemap deliberately
-    // doesn't have them).
-    theme: null,
+    // The light-theme default -- real place/road labels, reads like Google
+    // Maps. Raw tile.openstreetmap.org: OSM's usage policy disallows
+    // production/heavy use and it actively blocks traffic it flags (hit
+    // "Access denied" from it directly while testing this app's Vercel
+    // deployment) -- worth a paid provider (MapTiler etc., see .env's
+    // MAP_TILE_* vars) if this app gets real production traffic.
+    theme: 'light' as const,
   },
   {
     name: 'Satellite',
