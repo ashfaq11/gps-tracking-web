@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import {
   NavigationEnd,
   Router,
@@ -8,11 +8,19 @@ import {
 } from '@angular/router';
 
 import { AuthService } from './core/auth.service';
+import { DeviceNames } from './core/device-names.service';
 import { Language } from './core/language.service';
 import { Theme } from './core/theme.service';
 import { TrackingStore } from './core/tracking-store';
 import { VehicleNotifications } from './core/vehicle-notifications.service';
 import { TranslatePipe } from './shared/pipes/translate.pipe';
+
+interface MotionToast {
+  id: number;
+  deviceId: string;
+  moving: boolean;
+  text: string;
+}
 
 /** Keys into the icon set drawn in the template. */
 type IconName = 'grid' | 'pin' | 'list' | 'users' | 'gear';
@@ -91,6 +99,7 @@ export class App {
   // same way: the root `lang` attribute and date/number formatting must be
   // right from the first render, not just after a Settings visit.
   private readonly notifications = inject(VehicleNotifications);
+  private readonly names = inject(DeviceNames);
 
   protected readonly signedIn = this.auth.isAuthenticated;
   protected readonly username = this.auth.username;
@@ -109,6 +118,17 @@ export class App {
    */
   protected readonly panelOpen = signal(false);
 
+  /**
+   * In-app toasts for a device crossing stopped/moving, straight from
+   * `store.motionEvents()` -- no service worker, no browser permission, no
+   * push service in the loop, so it works the instant the poll that already
+   * runs (including the one on page load) sees the change. See
+   * VehicleNotifications for the OS-push version of the same event, which
+   * needs all of those and keeps working when this tab is closed.
+   */
+  protected readonly toasts = signal<MotionToast[]>([]);
+  private toastSeq = 0;
+
   constructor() {
     // Following a link on a phone should reveal the page it went to, not
     // leave the panel covering it.
@@ -117,6 +137,22 @@ export class App {
         this.panelOpen.set(false);
       }
     });
+
+    effect(() => {
+      for (const event of this.store.motionEvents()) {
+        const id = this.toastSeq++;
+        const label = this.names.labelFor(event.deviceId);
+        const text = event.moving
+          ? `${label} started moving${event.speedKmh ? ` — ${event.speedKmh} km/h` : ''}`
+          : `${label} stopped`;
+        this.toasts.update((list) => [...list, { id, deviceId: event.deviceId, moving: event.moving, text }]);
+        setTimeout(() => this.dismissToast(id), 6000);
+      }
+    });
+  }
+
+  protected dismissToast(id: number): void {
+    this.toasts.update((list) => list.filter((toast) => toast.id !== id));
   }
 
   /** Header health pill: null until the first refresh answers. */

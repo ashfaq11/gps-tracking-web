@@ -23,6 +23,18 @@ export interface DashboardSummary extends StatsSummary {
 }
 
 /**
+ * A device's latest fix crossing the stopped/moving line between one poll
+ * and the next -- the client-side echo of the server's `notify_vehicle_motion`
+ * trigger (sql/schema.sql), for an in-app toast rather than a push message.
+ */
+export interface MotionEvent {
+  deviceId: string;
+  moving: boolean;
+  speedKmh: number | null;
+  at: number;
+}
+
+/**
  * Fleet-wide state, shared by the dashboard, the device list and the map.
  *
  * One store rather than a fetch per screen: all three want the same devices
@@ -50,6 +62,7 @@ export class TrackingStore {
   private readonly loadingState = signal(false);
   private readonly errorState = signal<string | null>(null);
   private readonly loadedAt = signal<number | null>(null);
+  private readonly motionEventsState = signal<MotionEvent[]>([]);
 
   constructor() {
     // The socket already only ever receives fixes for devices this account
@@ -83,6 +96,10 @@ export class TrackingStore {
   readonly error = this.errorState.asReadonly();
   readonly lastLoadedAt = this.loadedAt.asReadonly();
   readonly hasLoaded = computed(() => this.loadedAt() !== null);
+  /** The devices that just crossed stopped/moving on the most recent poll.
+   * Replaced (not accumulated) each time -- a consumer wanting a running
+   * toast list watches this and keeps its own history. */
+  readonly motionEvents = this.motionEventsState.asReadonly();
 
   /** Devices paired with their latest fix, for the map and the list. */
   readonly fleet = computed<DeviceWithFix[]>(() => {
@@ -186,6 +203,8 @@ export class TrackingStore {
       return;
     }
 
+    const previous = this.latestByDevice();
+
     forkJoin(
       visible.map((device) =>
         this.api.latest(device.device_id).pipe(
@@ -203,9 +222,40 @@ export class TrackingStore {
         }
         this.latestByDevice.set(next);
         this.loadingState.set(false);
+        this.detectMotionChanges(previous, next);
       },
       error: () => this.loadingState.set(false),
     });
+  }
+
+  /**
+   * Client-side echo of the server's own `notify_vehicle_motion` trigger
+   * (sql/schema.sql) -- a device whose latest fix crosses the
+   * stopped/moving line (speed_kmh 0 vs >0) between one poll and the next
+   * gets an in-app toast. Independent of the push-notification pipeline
+   * (VehicleNotifications/sw.js), which needs a service worker, granted
+   * browser permission and a reachable push service to work at all; this
+   * needs nothing but the poll that already happens on every refresh --
+   * including the one that fires right when the page loads. A device with
+   * no prior fix is skipped, same as the SQL trigger: nothing to compare
+   * it to yet.
+   */
+  private detectMotionChanges(previous: Record<string, Fix>, next: Record<string, Fix>): void {
+    const events: MotionEvent[] = [];
+    for (const [deviceId, fix] of Object.entries(next)) {
+      const before = previous[deviceId];
+      if (!before) {
+        continue;
+      }
+      const wasMoving = (before.speed_kmh ?? 0) > 0;
+      const isMoving = (fix.speed_kmh ?? 0) > 0;
+      if (wasMoving !== isMoving) {
+        events.push({ deviceId, moving: isMoving, speedKmh: fix.speed_kmh ?? null, at: Date.now() });
+      }
+    }
+    if (events.length) {
+      this.motionEventsState.set(events);
+    }
   }
 
   /**

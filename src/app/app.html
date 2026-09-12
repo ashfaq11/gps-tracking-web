@@ -138,3 +138,16 @@
 <main [class.with-panel]="signedIn()">
   <router-outlet />
 </main>
+
+@if (toasts().length) {
+  <div class="toast-stack" role="status" aria-live="polite">
+    @for (toast of toasts(); track toast.id) {
+      <div class="toast" [class.moving]="toast.moving">
+        <span>{{ toast.text }}</span>
+        <button type="button" class="toast-dismiss" (click)="dismissToast(toast.id)" aria-label="Dismiss">
+          ✕
+        </button>
+      </div>
+    }
+  </div>
+}
