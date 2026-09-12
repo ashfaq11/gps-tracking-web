@@ -38,6 +38,11 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
+      // Every real-world push implementation sets these -- without an
+      // icon, some platforms fall back to a generic/blank one rather than
+      // failing outright, but it is cheap enough to always supply one.
+      icon: '/favicon.ico',
+      badge: '/favicon.ico',
       tag: deviceId ? `vehicle-${deviceId}` : undefined,
       // A repeat alert for the same vehicle replaces the last one rather
       // than stacking, but should still draw the user's eye each time.

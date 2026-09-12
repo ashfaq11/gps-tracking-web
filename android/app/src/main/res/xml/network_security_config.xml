@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The API this app talks to (see .env's API_BASE_URL_PROD for Android builds)
+  is plain HTTP, no TLS. Android 9+ blocks cleartext traffic by default, so
+  without this every request from the WebView would fail outright. Scoped to
+  just that one host rather than a blanket cleartextTrafficPermitted="true"
+  on the whole app.
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">13.205.155.148</domain>
+    </domain-config>
+</network-security-config>
