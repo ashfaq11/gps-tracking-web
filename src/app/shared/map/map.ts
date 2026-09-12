@@ -1147,6 +1147,7 @@ function bearing(a: readonly [number, number], b: readonly [number, number]): nu
  * tracker sent us, and it should never be able to reach innerHTML.
  */
 function popupFor(marker: {
+  id?: string;
   label: string;
   lat: number;
   lng: number;
@@ -1172,8 +1173,28 @@ function popupFor(marker: {
     root.appendChild(list);
   }
 
+  // History before Share: seeing where it's been is the more common next
+  // step than sending this one spot to someone else. Omitted for the
+  // dropped pin (no `id` -- it is a coordinate, not a device with history).
+  if (marker.id) {
+    root.appendChild(historyLink(marker.id));
+  }
   root.appendChild(shareButton(marker.lat, marker.lng, marker.label));
   return root;
+}
+
+/**
+ * A link into device-detail's full history (range picker, replay, chart) --
+ * a real `<a href>`, same reasoning as shareButton: this popup is plain DOM
+ * outside Angular's router, so there is no routerLink to bind here, and a
+ * genuine link navigates reliably regardless.
+ */
+function historyLink(deviceId: string): HTMLAnchorElement {
+  const link = document.createElement('a');
+  link.href = `/devices/${encodeURIComponent(deviceId)}`;
+  link.className = 'popup-share';
+  link.textContent = '📖 History';
+  return link;
 }
 
 /**
