@@ -623,6 +623,26 @@ export class MapView implements OnDestroy {
         maxNativeZoom: basemap.maxNativeZoom,
         attribution: basemap.attribution,
       });
+      // Streets is raw tile.openstreetmap.org, which actively blocks
+      // traffic it flags (confirmed "Access denied" from it directly while
+      // testing this app's own deployment) -- a run of failed tiles while
+      // it's the active basemap falls back to Light (Esri, key-less, no
+      // such policy) rather than leaving the map showing broken/missing
+      // tiles with no way out short of the layer switcher. One blip alone
+      // doesn't trigger it; a real block fails many tiles in a row.
+      if (basemap.name === 'Streets') {
+        let failures = 0;
+        tiles.on('tileerror', () => {
+          failures++;
+          if (failures >= 5 && this.currentBase === 'Streets') {
+            console.warn('Streets basemap tiles failing to load (likely blocked) -- falling back to Light.');
+            this.forceBasemap('Light');
+          }
+        });
+        tiles.on('tileload', () => {
+          failures = 0;
+        });
+      }
       // Esri's Canvas basemaps ship their place names as a separate
       // transparent layer, so the two travel together as one choice.
       this.baseLayers[basemap.name] = basemap.labels
@@ -751,6 +771,22 @@ export class MapView implements OnDestroy {
     this.baseLayers[wanted]?.addTo(map);
     this.currentBase = wanted;
     this.applyingTheme = false;
+  }
+
+  /**
+   * Switches the active basemap unconditionally -- unlike applyThemeBasemap,
+   * ignores userPickedBase, since a layer that's actually broken (blocked
+   * tile server) should not stay selected just because someone chose it
+   * deliberately before it started failing.
+   */
+  private forceBasemap(name: string): void {
+    const map = this.map;
+    if (!map || name === this.currentBase || !this.baseLayers[name]) {
+      return;
+    }
+    this.baseLayers[this.currentBase]?.remove();
+    this.baseLayers[name].addTo(map);
+    this.currentBase = name;
   }
 
   private syncMarkers(): void {
