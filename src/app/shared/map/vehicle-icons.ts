@@ -146,9 +146,20 @@ const SHAPES: Record<VehicleIcon, string> = {
  */
 export function vehicleSvg(icon: VehicleIcon, course = 0, rotate = false): string {
   const shape = SHAPES[icon] ?? SHAPES[DEFAULT_VEHICLE_ICON];
+  // The artwork is drawn side-on, front to the east (see the wheel/light
+  // coordinates in SHAPES) -- not top-down facing north the way the outer
+  // directional arrow is. Rotating it by the raw compass course would turn
+  // its roofline toward the heading, not its actual front; -90 corrects for
+  // that fixed rest pose before the compass rotation is applied.
+  //
+  // `rotate` alone gates this, not `course`'s truthiness -- a heading of
+  // exactly due north is `course === 0`, which must still rotate (to -90,
+  // facing the silhouette north) rather than being mistaken for "no course
+  // data" and left in its unrotated, east-facing rest pose.
+  const facing = course - 90;
   return (
     `<svg class="veh veh-${icon}" viewBox="0 0 24 24" aria-hidden="true"` +
-    `${rotate && course ? ` style="rotate:${course}deg"` : ''}>` +
+    `${rotate ? ` style="rotate:${facing}deg"` : ''}>` +
     shape +
     '</svg>'
   );
