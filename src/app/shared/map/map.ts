@@ -639,7 +639,15 @@ export class MapView implements OnDestroy {
   }
 
   private async init(): Promise<void> {
-    const L = await import('leaflet');
+    // Leaflet ships as UMD, not ESM. Its .d.ts describes named exports
+    // (`L.map`, `L.tileLayer`, ...), so this typechecks either way -- but
+    // the production build's chunk for a *dynamic* import of it exposes
+    // only `{ default: <the UMD object> }`, no named exports, while `ng
+    // serve`'s dev bundling flattens it onto the namespace object directly.
+    // Unwrapped, the prod build throws "e.map is not a function" the
+    // moment the map tries to render -- caught here instead of per-build.
+    const mod = await import('leaflet');
+    const L = (mod as unknown as { default?: typeof mod }).default ?? mod;
     this.leaflet = L;
 
     const map = L.map(this.canvas().nativeElement, {
