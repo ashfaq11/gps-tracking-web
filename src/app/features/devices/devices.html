@@ -72,7 +72,6 @@
               <th class="sortable" (click)="sortBy('device')">
                 {{ 'devices.col.device' | translate }} {{ indicator('device') }}
               </th>
-              <th>{{ 'devices.col.id' | translate }}</th>
               <th>{{ 'devices.col.status' | translate }}</th>
               <th class="sortable" (click)="sortBy('lastSeen')">
                 {{ 'devices.col.lastSeen' | translate }} {{ indicator('lastSeen') }}
@@ -101,15 +100,8 @@
             @for (entry of rows(); track entry.device.device_id) {
               <tr>
                 <td>
-                  <app-device-name
-                    [deviceId]="entry.device.device_id"
-                    [editable]="true"
-                    [idShownElsewhere]="true"
-                  />
-                </td>
-                <td>
-                  <a class="mono faint" [routerLink]="['/devices', entry.device.device_id]">
-                    {{ entry.device.device_id }}
+                  <a [routerLink]="['/devices', entry.device.device_id]">
+                    <app-device-name [deviceId]="entry.device.device_id" [editable]="true" />
                   </a>
                 </td>
                 <td><app-status-badge [lastSeen]="entry.device.last_seen" /></td>
