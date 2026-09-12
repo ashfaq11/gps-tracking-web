@@ -250,8 +250,8 @@ const AVAILABLE_BASEMAPS: {
     :host ::ng-deep .device-pin {
       display: grid;
       place-items: center;
-      width: 48px;
-      height: 48px;
+      width: 65px;
+      height: 65px;
       position: relative;
     }
 
@@ -261,8 +261,8 @@ const AVAILABLE_BASEMAPS: {
        it, and that traces the vehicle's own silhouette, not a shape of
        its own. */
     :host ::ng-deep .device-pin .disc {
-      width: 34px;
-      height: 34px;
+      width: 46px;
+      height: 46px;
       background: transparent;
       border: 0;
       display: grid;
@@ -271,8 +271,8 @@ const AVAILABLE_BASEMAPS: {
     }
 
     :host ::ng-deep .device-pin .veh {
-      width: 24px;
-      height: 24px;
+      width: 32px;
+      height: 32px;
       display: block;
       filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.18));
       transition: width 0.15s ease, height 0.15s ease, filter 0.15s ease;
@@ -282,8 +282,8 @@ const AVAILABLE_BASEMAPS: {
        a coin, so it reads as a tint rather than another circle. */
     :host ::ng-deep .device-pin .halo {
       position: absolute;
-      inset: 4px;
-      border-radius: 9px;
+      inset: 5px;
+      border-radius: 12px;
       background: var(--halo-color);
       opacity: 0.25;
       z-index: 0;
@@ -310,9 +310,9 @@ const AVAILABLE_BASEMAPS: {
       translate: -50% 0;
       width: 0;
       height: 0;
-      border-left: 6px solid transparent;
-      border-right: 6px solid transparent;
-      border-bottom: 9px solid var(--pin-color);
+      border-left: 8px solid transparent;
+      border-right: 8px solid transparent;
+      border-bottom: 12px solid var(--pin-color);
       filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
     }
 
@@ -322,13 +322,13 @@ const AVAILABLE_BASEMAPS: {
        silhouette, so the glow traces the actual logo shape rather than
        framing it in a circle. */
     :host ::ng-deep .device-pin.selected .disc {
-      width: 42px;
-      height: 42px;
+      width: 57px;
+      height: 57px;
     }
 
     :host ::ng-deep .device-pin.selected .veh {
-      width: 30px;
-      height: 30px;
+      width: 41px;
+      height: 41px;
       filter: drop-shadow(0 0 1.5px var(--pin-color)) drop-shadow(0 0 2.5px var(--pin-color))
         drop-shadow(0 3px 8px rgba(168, 85, 247, 0.55));
     }
@@ -345,8 +345,8 @@ const AVAILABLE_BASEMAPS: {
       position: absolute;
       top: 1px;
       right: 1px;
-      width: 16px;
-      height: 16px;
+      width: 22px;
+      height: 22px;
       border-radius: 50%;
       background: #6366f1;
       border: 1.5px solid #fff;
@@ -360,8 +360,8 @@ const AVAILABLE_BASEMAPS: {
 
     :host ::ng-deep .device-pin .halted-badge i {
       display: block;
-      width: 1.5px;
-      height: 6px;
+      width: 2px;
+      height: 8px;
       background: #fff;
       border-radius: 1px;
       font-style: normal;
@@ -1164,9 +1164,12 @@ export class MapView implements OnDestroy {
         `<span class="halo"></span>${arrow}` +
         `<span class="disc">${vehicleSvg(marker.icon ?? DEFAULT_VEHICLE_ICON, course, hasCourse)}</span>${haltedBadge}` +
         `</div>`,
-      iconSize: [48, 48],
-      iconAnchor: [24, 24],
-      popupAnchor: [0, -22],
+      // 35% up from the original 48px box -- keep this in step with the
+      // .device-pin width/height above; Leaflet positions the marker off
+      // this, not the CSS.
+      iconSize: [65, 65],
+      iconAnchor: [32.5, 32.5],
+      popupAnchor: [0, -30],
     });
   }
 }
