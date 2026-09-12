@@ -46,9 +46,7 @@ const PIN_RED = '#ea4335';
  *
  * Violet because the four status colours already take green, amber, orange
  * and grey, and current-location takes blue -- a selection drawn in any of
- * those would read as a status. The status hue is not thrown away: it moves
- * to the halo ring around the marker, so a selected device still says
- * whether it is reporting.
+ * those would read as a status.
  */
 const SELECTED_VIOLET = '#a855f7';
 
@@ -58,8 +56,7 @@ const SELECTED_VIOLET = '#a855f7';
  * Below selection in priority (a selected device still shows violet, its
  * own more deliberate, temporary signal) but above ordinary status: the
  * whole point is that "parked" should be visible without having to spot a
- * small badge first. The halo ring is untouched either way, so a halted
- * device still says whether it is live, idle or offline.
+ * small badge first.
  */
 const HALTED_INDIGO = '#6366f1';
 
@@ -244,9 +241,9 @@ const AVAILABLE_BASEMAPS: {
     /* Marker styles are global-ish by necessity: Leaflet appends icon
        elements outside this component's DOM, so emulated encapsulation
        attributes never reach them. */
-    /* The vehicle marker: the bare vehicle glyph itself, a heading arrow
-       outside it, and a soft halo behind it -- no ring or disc framing the
-       icon in its resting state; the vehicle's own shape is the marker. */
+    /* The vehicle marker: the bare vehicle glyph itself and a heading arrow
+       outside it -- no ring, disc or wash framing the icon in its resting
+       state; the vehicle's own shape is the marker. */
     :host ::ng-deep .device-pin {
       display: grid;
       place-items: center;
@@ -276,22 +273,6 @@ const AVAILABLE_BASEMAPS: {
       display: block;
       filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.18));
       transition: width 0.15s ease, height 0.15s ease, filter 0.15s ease;
-    }
-
-    /* A soft status-colour wash behind the glyph -- a rounded square, not
-       a coin, so it reads as a tint rather than another circle. */
-    :host ::ng-deep .device-pin .halo {
-      position: absolute;
-      inset: 5px;
-      border-radius: 12px;
-      background: var(--halo-color);
-      opacity: 0.25;
-      z-index: 0;
-    }
-
-    :host ::ng-deep .device-pin.current .halo {
-      inset: 0;
-      opacity: 0.22;
     }
 
     /* Full-size wrapper: rotating this spins the arrow about the marker
@@ -331,12 +312,6 @@ const AVAILABLE_BASEMAPS: {
       height: 41px;
       filter: drop-shadow(0 0 1.5px var(--pin-color)) drop-shadow(0 0 2.5px var(--pin-color))
         drop-shadow(0 3px 8px rgba(168, 85, 247, 0.55));
-    }
-
-    /* The status colour stays readable as a wider ring behind the disc. */
-    :host ::ng-deep .device-pin.selected .halo {
-      inset: 0;
-      opacity: 0.35;
     }
 
     /* A parked-vehicle badge, corner-mounted so it never has to share the
@@ -1179,8 +1154,8 @@ export class MapView implements OnDestroy {
       className: '',
       html:
         `<div class="device-pin${current ? ' current' : ''}${selected ? ' selected' : ''}" ` +
-        `style="--pin-color:${pinColor};--halo-color:${statusColor}">` +
-        `<span class="halo"></span>${arrow}` +
+        `style="--pin-color:${pinColor}">` +
+        `${arrow}` +
         `<span class="disc">${vehicleSvg(marker.icon ?? DEFAULT_VEHICLE_ICON, course, showHeading)}</span>${haltedBadge}` +
         `</div>`,
       // 35% up from the original 48px box -- keep this in step with the
