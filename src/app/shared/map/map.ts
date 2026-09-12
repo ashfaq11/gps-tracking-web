@@ -466,22 +466,24 @@ const AVAILABLE_BASEMAPS: {
       background: rgba(255, 255, 255, 0.14);
     }
 
-    /* The halted-duration label -- a small pill under the marker, in the
-       same indigo as the pause badge on the disc so the two read as one
-       fact rather than two separate indicators. */
+    /* The halted-duration label -- just the duration text under the marker,
+       in the same indigo as the pause badge on the disc so the two read as
+       one fact rather than two separate indicators. Transparent and small:
+       the badge on the disc already carries the "halted" signal, so this
+       is a quiet caption, not a second badge competing with the map. */
     :host ::ng-deep .leaflet-tooltip.halt-label {
-      background: #6366f1;
-      border: 1.5px solid #fff;
-      color: #fff;
-      font-size: 0.6875rem;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+      color: #6366f1;
+      font-size: 0.625rem;
       font-weight: 600;
-      padding: 2px 6px;
-      border-radius: 999px;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+      padding: 0;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 3px rgba(255, 255, 255, 0.6);
     }
 
     :host ::ng-deep .leaflet-tooltip.halt-label::before {
-      border-bottom-color: #6366f1;
+      display: none;
     }
   `,
 })
@@ -877,7 +879,10 @@ export class MapView implements OnDestroy {
       }
       return;
     }
-    const text = this.language.t('map.haltedFor', { duration: formatDurationMin(minutes) });
+    // Just the duration, not the full "Halted for X" sentence -- the badge
+    // on the disc already says *that* it's halted; the on-map label only
+    // needs to add *how long*, and a short label reads better at map scale.
+    const text = formatDurationMin(minutes);
     const tooltip = pin.getTooltip();
     if (tooltip) {
       tooltip.setContent(text);
@@ -1003,9 +1008,7 @@ export class MapView implements OnDestroy {
         // permanent label instead of a hover-only one, so every stop the
         // trip made is visible on the trail at a glance, not just the one
         // happening right now.
-        const text = this.language.t('map.haltedFor', {
-          duration: formatDurationMin(point.haltedMinutes),
-        });
+        const text = formatDurationMin(point.haltedMinutes);
         dot.bindTooltip(text, { permanent: true, direction: 'top', className: 'halt-label' });
       } else {
         dot.bindTooltip(point.label ?? '', { direction: 'top' });
