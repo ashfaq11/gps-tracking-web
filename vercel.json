@@ -2,6 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "outputDirectory": "dist/web/browser",
   "rewrites": [
+    { "source": "/api/:path*", "destination": "http://13.205.155.148:8000/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

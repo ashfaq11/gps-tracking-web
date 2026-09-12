@@ -18,7 +18,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULTS = {
   API_BASE_URL: '',
   API_PROXY_TARGET: 'http://127.0.0.1:8000',
-  API_BASE_URL_PROD: 'https://your-api.vercel.app',
+  API_BASE_URL_PROD: '',
   REFRESH_MS: '600000',
   MAP_TILE_NAME: '',
   MAP_TILE_URL: '',
