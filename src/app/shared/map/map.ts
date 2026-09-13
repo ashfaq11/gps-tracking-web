@@ -272,6 +272,32 @@ const AVAILABLE_BASEMAPS: {
       transition: width 0.15s ease, height 0.15s ease, filter 0.15s ease;
     }
 
+    /* A small heading caret above the vehicle, reinforcing the icon's own
+       rotation rather than replacing it -- the top-down artwork already
+       shows direction (windshield/headlights vs taillights), but a second,
+       simpler cue reads faster at a glance across a busy fleet map. Full-size
+       wrapper: rotating this spins the caret about the marker's centre,
+       which is the point being reported, rather than around its own tip. */
+    :host ::ng-deep .device-pin .dir {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    :host ::ng-deep .device-pin .dir i {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      translate: -50% 0;
+      width: 0;
+      height: 0;
+      border-left: calc(8px * var(--marker-scale, 1)) solid transparent;
+      border-right: calc(8px * var(--marker-scale, 1)) solid transparent;
+      border-bottom: calc(12px * var(--marker-scale, 1)) solid var(--pin-color);
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+    }
+
     /* Bigger and violet: findable at a glance among ten markers. The
        highlight is stacked drop-shadows on the glyph itself, not a box or
        ring around it -- each shadow is a soft copy of the vehicle's own
@@ -1157,6 +1183,9 @@ export class MapView implements OnDestroy {
     const showHeading =
       hasCourse && !marker.halted && (current || marker.status === 'live' || marker.status === 'idle');
 
+    // Both the caret and the icon turn with the heading -- see the .dir
+    // comment above for why the wrapper, not the caret itself, rotates.
+    const arrow = showHeading ? `<span class="dir" style="rotate:${course}deg"><i></i></span>` : '';
     // On top of the disc recolouring above: the badge names the specific
     // reason (parked), the colour alone only says "something's different".
     const haltedBadge = marker.halted
@@ -1174,6 +1203,7 @@ export class MapView implements OnDestroy {
       html:
         `<div class="device-pin${current ? ' current' : ''}${selected ? ' selected' : ''}" ` +
         `style="--pin-color:${pinColor};--marker-scale:${scale}">` +
+        `${arrow}` +
         `<span class="disc">${vehicleSvg(marker.icon ?? DEFAULT_VEHICLE_ICON, course, showHeading)}</span>${haltedBadge}` +
         `</div>`,
       iconSize: [boxSize, boxSize],
