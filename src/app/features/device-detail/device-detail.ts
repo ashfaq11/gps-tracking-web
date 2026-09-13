@@ -14,6 +14,7 @@ import {
   formatNumber,
   formatSpeed,
   formatTimestamp,
+  haversineMetres,
   parseTime,
   relativeTime,
   statusOf,
@@ -54,6 +55,26 @@ const WINDOWS = [
  * whole table" -- past this, the query is expensive and the chart/trail
  * stop being readable anyway. */
 const CUSTOM_RANGE_MAX_DAYS = 30;
+
+/**
+ * Two consecutive fixes this close together are the same parking spot, not
+ * travel. Measured rather than read off `speed_kmh`, because a tracker at
+ * rest reports a jittery 1-3 km/h as often as a clean zero, and a halt that
+ * only *sometimes* counts as one would play back inconsistently.
+ */
+const PARKED_RADIUS_M = 20;
+
+/**
+ * The longest a replay will dwell on a single halt, however many fixes the
+ * vehicle emitted while it sat there.
+ *
+ * A parked tracker still heartbeats -- every 30 minutes on the GT06 units
+ * here -- and playback gave each of those fixes the same screen time as a
+ * fix from a vehicle doing 60 km/h. An overnight stop then swallowed the
+ * entire replay: the marker sat motionless while the clock ran, which reads
+ * as playback being broken rather than as a van parked outside a depot.
+ */
+const PARKED_DWELL_MS = 5_000;
 
 /**
  * Every other timestamp in this app is displayed in Asia/Kolkata regardless
@@ -131,7 +152,17 @@ export class DeviceDetail {
   /** The stat grid beside the map. Labels are translation keys; the template
    * pipes them through `| translate` so they follow the language. */
   protected readonly statCards = computed(() => {
-    const fix = this.latest();
+    // The replay head's fix, not the newest one -- shownFix falls back to
+    // latest() whenever a replay is not running, so the live reading is
+    // unchanged. Reading latest() directly left every per-fix card frozen
+    // at the live value for the whole of a playback: the marker slid along
+    // the trail while the speed, heading and coordinates beside it never
+    // moved, which reads as a replay that is not working at all.
+    //
+    // The aggregate cards below (distance, top speed, points shown, GPS
+    // signal) describe the whole window rather than one fix, and the halt
+    // is a live state, so those stay as they are.
+    const fix = this.shownFix();
     const haltedMinutes = this.store.haltedMinutes(this.deviceId());
     const halted = haltedMinutes !== null && haltedMinutes >= HALTED_THRESHOLD_MIN;
     return [
@@ -602,8 +633,7 @@ export class DeviceDetail {
 
     effect(() => {
       const playing = this.playing();
-      const multiplier = this.speed();
-      const gapMs = this.medianGapMs();
+      const costs = this.segmentCostsMs();
       stop();
       if (!playing) {
         return;
@@ -616,9 +646,43 @@ export class DeviceDetail {
 
         const fixes = this.chronological();
         const end = Math.max(0, fixes.length - 1);
-        // Elapsed wall-clock time becomes fix-time, then index units.
-        const advance = (elapsed * multiplier) / gapMs;
-        const next = (this.replayAt() ?? 0) + advance;
+        const at = this.replayAt() ?? 0;
+        // Elapsed wall-clock time becomes a fraction of the segment the
+        // head is on. Per-segment rather than one global rate, because a
+        // parked stretch is deliberately crossed faster than a moving one
+        // -- see segmentCostsMs.
+        //
+        // A frame that spans a segment boundary spends its whole budget at
+        // the rate of the segment it started in. At 60fps that is a ~16ms
+        // misattribution against segments of at least tens of ms, and it
+        // does not accumulate: the next frame reads the new segment's cost.
+        const index = Math.min(Math.floor(at), costs.length - 1);
+        const cost = costs[index];
+
+        // A free segment is a halt at one end of the window -- skip the
+        // whole run of them in this one frame rather than a segment per
+        // frame, so the jump is instant however many fixes it holds. The
+        // run is walked here rather than precomputed because the head can
+        // also arrive inside one by being dragged there on the scrubber.
+        if (cost === 0) {
+          let skip = index;
+          while (skip < costs.length && costs[skip] === 0) {
+            skip++;
+          }
+          // All-free means there is no journey here, only a parked
+          // vehicle: let the normal end-of-playback path stop it.
+          if (skip >= costs.length) {
+            this.replayAt.set(end);
+            this.playing.set(false);
+            return;
+          }
+          this.replayAt.set(skip);
+          frame = requestAnimationFrame(step);
+          return;
+        }
+
+        const advance = elapsed / cost;
+        const next = at + advance;
 
         if (next >= end) {
           this.replayAt.set(end);
@@ -704,11 +768,67 @@ export class DeviceDetail {
     return Math.min(5 * 60_000, Math.max(1_000, median));
   });
 
+  /**
+   * Wall-clock milliseconds playback spends crossing each segment
+   * `i -> i+1`, so a halt cannot eat the whole replay.
+   *
+   * Moving segments keep the old uniform cost -- one median gap, divided by
+   * the speed multiplier. A *run* of consecutive parked segments is instead
+   * given one shared budget of at most PARKED_DWELL_MS, split between them,
+   * so the marker crosses a five-minute wait and an eight-hour one in the
+   * same few seconds.
+   *
+   * The cap only ever shortens: `Math.min` against the natural cost means a
+   * high multiplier, where a halt is already quicker than the cap, is left
+   * exactly as it was. Nothing here stretches a halt to fill five seconds.
+   */
+  private readonly segmentCostsMs = computed<number[]>(() => {
+    const fixes = this.chronological();
+    const natural = this.medianGapMs() / this.speed();
+    const costs = new Array<number>(Math.max(0, fixes.length - 1)).fill(natural);
+
+    let runStart: number | null = null;
+    const closeRun = (end: number) => {
+      if (runStart === null) {
+        return;
+      }
+      const length = end - runStart;
+      // A halt at either end of the window costs nothing at all. Neither is
+      // part of the journey: they are however long the vehicle happened to
+      // be sat there before the period being watched began, and however
+      // long it has been sat there since. Seconds spent on them are seconds
+      // watching a motionless marker either side of everything that
+      // actually happened -- so playback starts where the vehicle starts
+      // and ends where it stops.
+      //
+      // A halt *within* the journey is a real event and stays visible, but
+      // capped as a whole and shared out: the marker crosses the entire
+      // stop in five seconds, not five seconds per fix in it.
+      const atEdge = runStart === 0 || end === costs.length;
+      const perSegment = atEdge ? 0 : Math.min(natural * length, PARKED_DWELL_MS) / length;
+      costs.fill(perSegment, runStart, end);
+      runStart = null;
+    };
+
+    for (let i = 0; i < costs.length; i++) {
+      if (haversineMetres(fixes[i], fixes[i + 1]) <= PARKED_RADIUS_M) {
+        runStart ??= i;
+      } else {
+        closeRun(i);
+      }
+    }
+    closeRun(costs.length);
+
+    return costs;
+  });
+
   /** How long a full playback takes at the current speed. */
   protected readonly replayDuration = computed(() => {
-    const seconds = Math.round(
-      (this.chronological().length * this.medianGapMs()) / this.speed() / 1000,
-    );
+    const costs = this.segmentCostsMs();
+    // Summed rather than derived from the fix count: halts are compressed,
+    // so the two no longer agree and the label should say what playback
+    // will actually do.
+    const seconds = Math.round(costs.reduce((total, cost) => total + cost, 0) / 1000);
     return seconds < 60 ? `${seconds}s` : `${Math.round(seconds / 60)} min`;
   });
 

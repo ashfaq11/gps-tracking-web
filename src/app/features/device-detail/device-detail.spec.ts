@@ -663,3 +663,190 @@ describe('DeviceDetail — pinning a row far from the current position', () => {
     expect(pin?.lng).toBe(73.965026);
   });
 });
+
+/**
+ * Playback pacing over a halt.
+ *
+ * A parked tracker keeps reporting, and every one of those fixes used to
+ * cost the same screen time as a fix from a moving vehicle -- so a long
+ * stop ate the entire replay while the marker sat still.
+ */
+describe('DeviceDetail — playback over a halt', () => {
+  const START = Date.parse('2026-09-10T06:00:00.000Z');
+
+  function fix(index: number, atMs: number, lat: number, lon: number, speed: number): Fix {
+    const iso = new Date(atMs).toISOString();
+    return {
+      id: index,
+      device_id: 'dev-a',
+      latitude: lat,
+      longitude: lon,
+      speed_kmh: speed,
+      course_deg: 90,
+      gps_fixed: true,
+      satellites: 11,
+      fixed_at: iso,
+      received_at: iso,
+    };
+  }
+
+  /**
+   * Builds a history out of legs. `drive` moves; `park` sits still at
+   * wherever the previous leg left off, reporting every 30 minutes -- the
+   * heartbeat that dominates a real tracker's day and, with it, the median
+   * gap the pacing is derived from.
+   */
+  function build(legs: readonly { kind: 'drive' | 'park'; count: number }[]): Fix[] {
+    const fixes: Fix[] = [];
+    let at = START;
+    let lat = 12.97;
+    let lon = 77.59;
+    let id = 0;
+
+    for (const leg of legs) {
+      for (let i = 0; i < leg.count; i++) {
+        if (leg.kind === 'drive') {
+          lat += 0.001;
+          lon += 0.001;
+          at += 10_000;
+          fixes.push(fix(id++, at, lat, lon, 48));
+        } else {
+          at += 30 * 60_000;
+          // Same spot, give or take the metre or two a GPS wanders at
+          // rest, and a speed that is sometimes jittery rather than zero.
+          fixes.push(fix(id++, at, lat + (i % 2) * 0.00001, lon, i % 3 === 0 ? 2 : 0));
+        }
+      }
+    }
+    return fixes.reverse();   // the API answers newest first
+  }
+
+  async function setup(fixes: Fix[]) {
+    const fakeApi = { history: () => of(fixes), latest: () => of(null) };
+    const fakeStore = {
+      devices: signal([]),
+      hasLoaded: () => true,
+      refresh: () => {},
+      haltedMinutes: () => null,
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [DeviceDetail],
+      providers: [
+        provideRouter([]),
+        { provide: ApiService, useValue: fakeApi },
+        { provide: TrackingStore, useValue: fakeStore },
+        { provide: DeviceNames, useValue: { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null } },
+        { provide: Language, useValue: { t: (key: string) => key } },
+      ],
+    })
+      .overrideComponent(DeviceDetail, {
+        remove: { imports: [MapView, DeviceSubscriptionPanel] },
+        add: { imports: [StubMap, StubSubscription] },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(DeviceDetail);
+    fixture.componentRef.setInput('deviceId', 'dev-a');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    return fixture.componentInstance as unknown as {
+      segmentCostsMs: () => number[];
+      replayDuration: () => string;
+      speed: { set: (v: number) => void };
+      chronological: () => Fix[];
+    };
+  }
+
+  const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
+
+  it('crosses a halt inside the journey in at most five seconds', async () => {
+    // drive, stop for ten hours, drive on again.
+    const component = await setup(build([
+      { kind: 'drive', count: 5 },
+      { kind: 'park', count: 20 },
+      { kind: 'drive', count: 5 },
+    ]));
+    const costs = component.segmentCostsMs();
+
+    // The halt starts at the segment leaving the last moving fix -- that
+    // one already goes nowhere -- so 20 parked fixes give segments 4..23.
+    const parked = sum(costs.slice(4, 24));
+    expect(parked).toBeLessThanOrEqual(5000);
+    // Not collapsed to nothing either -- a stop mid-journey is a real
+    // event and should still read as a pause.
+    expect(parked).toBeGreaterThan(4000);
+  });
+
+  it('spends nothing on a halt the window opens on', async () => {
+    const component = await setup(build([
+      { kind: 'park', count: 20 },
+      { kind: 'drive', count: 5 },
+    ]));
+    const costs = component.segmentCostsMs();
+
+    // However long it was sat there before the window began, none of it is
+    // the journey -- playback starts where the vehicle starts.
+    // 20 parked fixes, so segments 0..18 sit still and segment 19 is the
+    // one that finally drives away.
+    expect(sum(costs.slice(0, 19))).toBe(0);
+    expect(costs[19]).toBeGreaterThan(0);
+  });
+
+  it('spends nothing on a halt the window ends on', async () => {
+    const component = await setup(build([
+      { kind: 'drive', count: 5 },
+      { kind: 'park', count: 20 },
+    ]));
+    const costs = component.segmentCostsMs();
+
+    expect(sum(costs.slice(4))).toBe(0);
+    expect(costs[0]).toBeGreaterThan(0);
+  });
+
+  it('leaves moving segments at their natural pace', async () => {
+    const component = await setup(build([
+      { kind: 'drive', count: 5 },
+      { kind: 'park', count: 20 },
+      { kind: 'drive', count: 5 },
+    ]));
+    const costs = component.segmentCostsMs();
+
+    // The median gap is clamped to five minutes, so at 60x each moving
+    // segment is five seconds of playback -- unchanged by any of this.
+    for (const cost of costs.slice(0, 4)) {
+      expect(cost).toBeCloseTo(5000, 0);
+    }
+  });
+
+  it('reports the compressed duration, not the fix count times the gap', async () => {
+    const component = await setup(build([
+      { kind: 'drive', count: 5 },
+      { kind: 'park', count: 20 },
+      { kind: 'drive', count: 5 },
+    ]));
+
+    // 9 moving segments at 5s + a halt capped at 5s = 50s. Before any of
+    // this the same history took nearly two and a half minutes, almost all
+    // of it parked.
+    expect(component.replayDuration()).toBe('50s');
+  });
+
+  it('never stretches a halt that is already quicker than the cap', async () => {
+    const component = await setup(build([
+      { kind: 'drive', count: 5 },
+      { kind: 'park', count: 20 },
+      { kind: 'drive', count: 5 },
+    ]));
+
+    // At 3600x every segment costs well under the cap, so the halt is
+    // crossed at its natural pace and Math.min changes nothing.
+    component.speed.set(3600);
+    const costs = component.segmentCostsMs();
+    const natural = 300_000 / 3600;
+    for (const cost of costs.slice(0, 25)) {
+      expect(cost).toBeCloseTo(natural, 5);
+    }
+  });
+});
