@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { Router } from '@angular/router';
@@ -91,24 +91,13 @@ export class Settings {
   protected readonly activeTab = signal<(typeof Settings.TABS)[number]['id']>('account');
 
   /**
-   * Whether the section menu is expanded. Only consulted on a narrow
-   * screen, where the menu collapses to just the current section's name
-   * (the full list would otherwise push the settings themselves off the
-   * first screen); the CSS keeps it permanently open on a wide one, where
-   * it is the left-hand column and there is room for all of it.
+   * Which section to show, from the `section` query parameter -- bound
+   * straight to this input by withComponentInputBinding (see
+   * app.config.ts). The side panel's Settings sub-items are ordinary links
+   * carrying it, so each one is its own URL: shareable, and Back steps
+   * between sections the way it does everywhere else.
    */
-  protected readonly navOpen = signal(false);
-
-  protected readonly activeTabTitleKey = computed(
-    () => Settings.TABS.find((tab) => tab.id === this.activeTab())?.titleKey ?? '',
-  );
-
-  /** Picking a section closes the collapsed menu behind it, so the content
-   * is what you are looking at afterwards rather than the list again. */
-  protected selectTab(id: (typeof Settings.TABS)[number]['id']): void {
-    this.activeTab.set(id);
-    this.navOpen.set(false);
-  }
+  readonly section = input<string | undefined>(undefined);
 
   protected readonly query = signal('');
   protected readonly refreshMs = signal(environment.refreshMs);
@@ -236,6 +225,15 @@ export class Settings {
   }
 
   constructor() {
+    // Only a recognised section wins -- a hand-typed or stale ?section=
+    // leaves whatever was showing rather than blanking the page.
+    effect(() => {
+      const wanted = Settings.TABS.find((tab) => tab.id === this.section());
+      if (wanted) {
+        this.activeTab.set(wanted.id);
+      }
+    });
+
     this.store.refresh();
     this.api.me().subscribe((user) => {
       this.me.set(user);

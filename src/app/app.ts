@@ -26,11 +26,21 @@ interface MotionToast {
 /** Keys into the icon set drawn in the template. */
 type IconName = 'grid' | 'pin' | 'list' | 'users' | 'gear';
 
+/** A section of the Settings page, reached as a sub-item of the Settings
+ * link rather than from a second menu inside the page itself. */
+interface NavChild {
+  /** Matches a Settings tab id; travels as `?section=`. */
+  section: string;
+  labelKey: string;
+}
+
 interface NavItem {
   path: string;
   labelKey: string;
   icon: IconName;
   hintKey: string;
+  /** Shown indented beneath this item while it is the open one. */
+  children?: NavChild[];
 }
 
 interface NavSection {
@@ -76,7 +86,22 @@ const NAV: NavSection[] = [
     titleKey: 'nav.section.preferences',
     adminOnly: false,
     items: [
-      { path: '/settings', labelKey: 'nav.settings', icon: 'gear', hintKey: 'nav.settings.hint' },
+      {
+        path: '/settings',
+        labelKey: 'nav.settings',
+        icon: 'gear',
+        hintKey: 'nav.settings.hint',
+        // Labels reuse each section's own title key, so a sub-item never
+        // needs a translation of its own (same trick the page's headings
+        // already use).
+        children: [
+          { section: 'account', labelKey: 'settings.account.title' },
+          { section: 'addDevice', labelKey: 'settings.addDevice.title' },
+          { section: 'language', labelKey: 'settings.language.title' },
+          { section: 'notifications', labelKey: 'settings.notifications.title' },
+          { section: 'deviceNames', labelKey: 'settings.deviceNames.title' },
+        ],
+      },
     ],
   },
 ];
@@ -114,6 +139,23 @@ export class App {
     NAV.filter((section) => !section.adminOnly || this.isAdmin()),
   );
 
+  /** The current URL, kept as a signal so the panel can react to it --
+   * routerLinkActive handles the parent links, but sub-items also need to
+   * know *which* section is open, which lives in a query parameter. */
+  private readonly url = signal(this.router.url);
+
+  /** Sub-items expand only while their parent's page is the one open, so
+   * the panel is a flat list everywhere else. */
+  protected childrenVisible(item: NavItem): boolean {
+    return !!item.children?.length && this.url().split('?')[0] === item.path;
+  }
+
+  /** Which Settings section the URL is pointing at; the page itself
+   * defaults to Account when the parameter is missing, so this matches. */
+  protected readonly openSection = computed(
+    () => this.router.parseUrl(this.url()).queryParams['section'] ?? 'account',
+  );
+
   /**
    * Whether the panel is open on a narrow screen. On a wide one it is always
    * open and this does nothing.
@@ -139,6 +181,7 @@ export class App {
     this.router.events.subscribe((event) => {
       if (event instanceof NavigationEnd) {
         this.panelOpen.set(false);
+        this.url.set(event.urlAfterRedirects);
       }
     });
 

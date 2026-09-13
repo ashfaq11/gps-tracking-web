@@ -93,6 +93,26 @@
                 </span>
                 <span class="label">{{ item.labelKey | translate }}</span>
               </a>
+
+              <!-- Sub-items (Settings' sections), shown only while that
+                   page is the open one -- see childrenVisible(). Each is an
+                   ordinary link carrying ?section=, so the page it opens is
+                   a real URL rather than in-page state. -->
+              @if (childrenVisible(item)) {
+                <ul class="sub-nav">
+                  @for (child of item.children; track child.section) {
+                    <li>
+                      <a
+                        [routerLink]="item.path"
+                        [queryParams]="{ section: child.section }"
+                        [class.active]="openSection() === child.section"
+                      >
+                        {{ child.labelKey | translate }}
+                      </a>
+                    </li>
+                  }
+                </ul>
+              }
             </li>
           }
         </ul>

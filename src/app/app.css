@@ -94,6 +94,28 @@ nav a:focus-visible {
   outline-offset: -2px;
 }
 
+/* Settings' sections, indented under it. Lighter than a top-level row --
+   these are where you already are, not somewhere else to go. */
+.sub-nav {
+  margin: 2px 0 6px;
+  padding-left: 22px;
+  border-left: 1px solid var(--border);
+  margin-left: 12px;
+}
+
+.sub-nav a {
+  padding: 6px 8px;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  border-left: 0;
+}
+
+.sub-nav a.active {
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .icon {
   display: grid;
   place-items: center;

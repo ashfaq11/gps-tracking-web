@@ -6,38 +6,6 @@
     </div>
   </div>
 
-  <div class="settings-layout">
-    <nav class="settings-nav" [class.open]="navOpen()">
-      <!-- Narrow screens only (hidden by CSS on a wide one): collapses the
-           list down to the section you are actually in. -->
-      <button
-        type="button"
-        class="nav-toggle"
-        [attr.aria-expanded]="navOpen()"
-        (click)="navOpen.set(!navOpen())"
-      >
-        <span>{{ activeTabTitleKey() | translate }}</span>
-        <span class="chev" aria-hidden="true">{{ navOpen() ? '▴' : '▾' }}</span>
-      </button>
-
-      <div class="nav-items" role="tablist">
-        @for (tab of tabs; track tab.id) {
-          <button
-            type="button"
-            role="tab"
-            class="nav-item"
-            [attr.aria-selected]="activeTab() === tab.id"
-            [class.active]="activeTab() === tab.id"
-            (click)="selectTab(tab.id)"
-          >
-            {{ tab.titleKey | translate }}
-          </button>
-        }
-      </div>
-    </nav>
-
-    <div class="settings-content">
-
   @if (activeTab() === 'account') {
   <section class="card">
     <div class="card-head"><h2>{{ 'settings.account.title' | translate }}</h2></div>
@@ -320,7 +288,4 @@
     </div>
   </section>
   }
-
-    </div>
-  </div>
 </div>
