@@ -6,6 +6,10 @@ import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 
 import { App } from './app';
+import { DeviceNames } from './core/device-names.service';
+import { NativeNotifications } from './core/native-notifications.service';
+import { MotionEvent, TrackingStore } from './core/tracking-store';
+import { VehicleNotifications } from './core/vehicle-notifications.service';
 import { AuthService } from './core/auth.service';
 import { LiveSocket } from './core/live-socket.service';
 import { Fix, User } from './core/models';
@@ -119,5 +123,111 @@ describe('App', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(badge()?.textContent).toContain('Live');
+  });
+});
+
+/**
+ * Motion announcements, isolated from the poll that normally produces them.
+ *
+ * The store, the names and both notification services are faked here so a
+ * batch of motion events can be handed to the component directly -- what is
+ * under test is what App does with a batch, not how one is detected (that
+ * is tracking-store.spec.ts's job).
+ */
+describe('App motion announcements', () => {
+  let motionEvents: ReturnType<typeof signal<MotionEvent[]>>;
+  let deviceLabels: ReturnType<typeof signal<Record<string, string>>>;
+  let notify: ReturnType<typeof vi.fn>;
+
+  const batch = (moving: boolean): MotionEvent[] => [
+    { deviceId: 'dev-a', moving, speedKmh: moving ? 18 : 0, at: Date.now() },
+  ];
+
+  beforeEach(async () => {
+    motionEvents = signal<MotionEvent[]>([]);
+    deviceLabels = signal<Record<string, string>>({ 'dev-a': 'Truck 1' });
+    notify = vi.fn().mockResolvedValue(undefined);
+
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: LiveSocket,
+          useValue: { fixes$: new Subject<Fix>().asObservable(), connected: signal(false) },
+        },
+        {
+          provide: TrackingStore,
+          useValue: {
+            motionEvents,
+            clear: () => {},
+            error: signal(null),
+            hasLoaded: signal(true),
+            health: signal(null),
+            live: signal(false),
+          },
+        },
+        {
+          // labelFor reads a signal, exactly as the real one reads
+          // store.devices() -- which is what made this effect re-run.
+          provide: DeviceNames,
+          useValue: { labelFor: (id: string) => deviceLabels()[id] ?? id },
+        },
+        { provide: NativeNotifications, useValue: { supported: true, notify, requestPermission: vi.fn() } },
+        { provide: VehicleNotifications, useValue: { active: () => true } },
+      ],
+    }).compileComponents();
+  });
+
+  it('announces a batch of motion events once', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+
+    motionEvents.set(batch(true));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify.mock.calls[0][1]).toContain('Truck 1');
+  });
+
+  it('does not re-announce the same batch when the device list changes', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+
+    motionEvents.set(batch(true));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(notify).toHaveBeenCalledTimes(1);
+
+    // What a poll does: the device list is rebuilt, so anything reading it
+    // gets a fresh value. The motion batch has not changed, so nothing
+    // should fire -- this used to replay the batch on every single refresh.
+    deviceLabels.set({ 'dev-a': 'Truck 1' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    deviceLabels.set({ 'dev-a': 'Truck 1 (renamed)' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('still announces the next genuine batch', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+
+    motionEvents.set(batch(true));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    motionEvents.set(batch(false));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(notify.mock.calls[1][0]).toBe('Vehicle stopped');
   });
 });

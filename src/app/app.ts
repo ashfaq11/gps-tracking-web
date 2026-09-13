@@ -12,7 +12,7 @@ import { DeviceNames } from './core/device-names.service';
 import { Language } from './core/language.service';
 import { NativeNotifications } from './core/native-notifications.service';
 import { Theme } from './core/theme.service';
-import { TrackingStore } from './core/tracking-store';
+import { MotionEvent, TrackingStore } from './core/tracking-store';
 import { VehicleNotifications } from './core/vehicle-notifications.service';
 import { TranslatePipe } from './shared/pipes/translate.pipe';
 
@@ -174,6 +174,9 @@ export class App {
    */
   protected readonly toasts = signal<MotionToast[]>([]);
   private toastSeq = 0;
+  /** The last batch of motion events already turned into toasts, held by
+   * identity so the same one is never announced twice. */
+  private lastAnnounced: readonly MotionEvent[] | null = null;
 
   constructor() {
     // Following a link on a phone should reveal the page it went to, not
@@ -190,32 +193,55 @@ export class App {
     void this.nativeNotifications.requestPermission();
 
     effect(() => {
-      for (const event of this.store.motionEvents()) {
-        const id = this.toastSeq++;
-        const label = this.names.labelFor(event.deviceId);
-        const text = event.moving
-          ? `${label} started moving${event.speedKmh ? ` — ${event.speedKmh} km/h` : ''}`
-          : `${label} stopped`;
-        this.toasts.update((list) => [...list, { id, deviceId: event.deviceId, moving: event.moving, text }]);
-        setTimeout(() => this.dismissToast(id), 6000);
-        // Same event, the Android-tray version -- see NativeNotifications'
-        // own doc comment for why this exists alongside VehicleNotifications
-        // (Web Push) rather than replacing it. Gated on the Settings switch
-        // the same way the web path is: without this, turning notifications
-        // off changed nothing on Android, since nothing else consults the
-        // preference on that path.
-        // untracked: this effect must re-run for new motion events only.
-        // Reading `active()` as a dependency would re-run it whenever the
-        // switch is flipped, replaying the same (unchanged) event list and
-        // duplicating every toast on screen.
-        if (untracked(() => this.notifications.active())) {
-          void this.nativeNotifications.notify(
-            event.moving ? 'Vehicle started moving' : 'Vehicle stopped',
-            text,
-          );
-        }
+      const batch = this.store.motionEvents();
+      // The store *replaces* this list and never clears it, so the last
+      // batch stays readable forever -- which makes any extra run of this
+      // effect a replay of notifications the user already saw. That is not
+      // hypothetical: announce() below reads the device's label, which
+      // reads store.devices(), which `refresh()` rebuilds on every poll.
+      // As a tracked dependency that re-fired every past motion event once
+      // per refresh, for as long as the app stayed open.
+      //
+      // So the batch is the only thing read tracked, and announcing happens
+      // untracked. The identity check is the belt to that braces: it makes
+      // a replay impossible even if some later edit lets another signal
+      // back into the dependency set.
+      if (batch === this.lastAnnounced) {
+        return;
       }
+      this.lastAnnounced = batch;
+      untracked(() => this.announce(batch));
     });
+  }
+
+  /** Turn one batch of motion events into toasts, and on Android into
+   * notifications. Called untracked -- see the effect above. */
+  private announce(events: readonly MotionEvent[]): void {
+    // Read once per batch rather than per event: the switch cannot
+    // meaningfully change midway through a synchronous loop.
+    const notifyOs = this.notifications.active();
+
+    for (const event of events) {
+      const id = this.toastSeq++;
+      const label = this.names.labelFor(event.deviceId);
+      const text = event.moving
+        ? `${label} started moving${event.speedKmh ? ` — ${event.speedKmh} km/h` : ''}`
+        : `${label} stopped`;
+      this.toasts.update((list) => [...list, { id, deviceId: event.deviceId, moving: event.moving, text }]);
+      setTimeout(() => this.dismissToast(id), 6000);
+      // Same event, the Android-tray version -- see NativeNotifications'
+      // own doc comment for why this exists alongside VehicleNotifications
+      // (Web Push) rather than replacing it. Gated on the Settings switch
+      // the same way the web path is: without this, turning notifications
+      // off changed nothing on Android, since nothing else consults the
+      // preference on that path.
+      if (notifyOs) {
+        void this.nativeNotifications.notify(
+          event.moving ? 'Vehicle started moving' : 'Vehicle stopped',
+          text,
+        );
+      }
+    }
   }
 
   protected dismissToast(id: number): void {
