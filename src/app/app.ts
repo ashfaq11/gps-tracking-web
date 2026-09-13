@@ -7,6 +7,7 @@ import {
   RouterOutlet,
 } from '@angular/router';
 
+import { AndroidBack } from './core/android-back.service';
 import { AuthService } from './core/auth.service';
 import { DeviceNames } from './core/device-names.service';
 import { Language } from './core/language.service';
@@ -126,6 +127,7 @@ export class App {
   // right from the first render, not just after a Settings visit.
   private readonly notifications = inject(VehicleNotifications);
   private readonly nativeNotifications = inject(NativeNotifications);
+  protected readonly androidBack = inject(AndroidBack);
   private readonly names = inject(DeviceNames);
 
   protected readonly signedIn = this.auth.isAuthenticated;
@@ -191,6 +193,17 @@ export class App {
     // A no-op on web; on Android this is what makes the OS permission
     // prompt appear, once, at launch rather than on the first motion event.
     void this.nativeNotifications.requestPermission();
+
+    // Android's Back gesture. The drawer is the only thing that covers the
+    // screen, and it is this component's state, so closing it is the one
+    // piece the service cannot do for itself.
+    this.androidBack.start(() => {
+      if (!this.panelOpen()) {
+        return false;
+      }
+      this.panelOpen.set(false);
+      return true;
+    });
 
     effect(() => {
       const batch = this.store.motionEvents();

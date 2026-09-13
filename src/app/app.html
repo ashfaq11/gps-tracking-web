@@ -159,6 +159,14 @@
   <router-outlet />
 </main>
 
+@if (androidBack.confirmingExit()) {
+  <!-- Android's own convention, and the only feedback that explains why the
+       first Back appeared to do nothing at the first screen. -->
+  <div class="exit-hint" role="status" aria-live="polite">
+    {{ 'app.pressBackAgain' | translate }}
+  </div>
+}
+
 @if (toasts().length) {
   <div class="toast-stack" role="status" aria-live="polite">
     @for (toast of toasts(); track toast.id) {

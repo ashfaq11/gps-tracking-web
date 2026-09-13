@@ -331,3 +331,23 @@ main.with-panel {
     animation: none;
   }
 }
+
+/* --- Android: "press Back again to exit" ---------------------------------- */
+
+/* Bottom-centre, where Android's own transient messages appear, rather than
+   up with the motion toasts -- this is about the gesture just made, not
+   about a vehicle. */
+.exit-hint {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 2000;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  color: #f8fafc;
+  font-size: 0.8125rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
