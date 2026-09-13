@@ -199,7 +199,12 @@ export class VehicleNotifications {
   }
 
   private async unsubscribe(): Promise<void> {
-    if (!this.supported) {
+    // `supported` alone is not enough to reach for `navigator.serviceWorker`
+    // -- it is true in the packaged app, which has no service worker either.
+    // setEnabled already skips this on native; this is the belt to that
+    // braces, since the same confusion between "the switch works" and "the
+    // browser APIs exist" is what blanked the app once already.
+    if (!this.supported || this.onNative) {
       return;
     }
     try {
@@ -218,7 +223,23 @@ export class VehicleNotifications {
   }
 
   private currentPermission(): PermissionState {
-    return this.supported ? Notification.permission : 'unsupported';
+    // Android's WebView has no `Notification` global whatsoever -- not a
+    // denied permission, the constructor simply does not exist. `supported`
+    // is deliberately true there (the native path can show a real
+    // notification), so this must not reach for the DOM API on the strength
+    // of that flag: bare `Notification.permission` throws a ReferenceError,
+    // and since this runs in a field initializer of a root service built
+    // during the shell's construction, that ReferenceError takes the whole
+    // bootstrap with it -- a blank app with nothing in the console.
+    //
+    // 'default' is the honest answer for the packaged app: the constructor
+    // asks the OS through the plugin and corrects this a tick later.
+    if (this.onNative) {
+      return 'default';
+    }
+    return this.supported && typeof Notification !== 'undefined'
+      ? Notification.permission
+      : 'unsupported';
   }
 }
 

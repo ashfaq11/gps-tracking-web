@@ -167,6 +167,21 @@ describe('VehicleNotifications', () => {
       expect(service.onNative).toBe(true);
     });
 
+    it('constructs in a WebView that has no Notification global at all', () => {
+      // The real regression this guards: Android's WebView ships neither
+      // PushManager nor Notification, and `supported` is true on native, so
+      // a bare `Notification.permission` threw a ReferenceError out of a
+      // field initializer -- during the shell's construction, which meant a
+      // blank app and an empty console. Deleting the global here is what
+      // makes this test a WebView rather than a desktop browser.
+      delete (globalThis as unknown as { Notification?: unknown }).Notification;
+
+      const { service } = nativeService();
+
+      expect(service.permission()).toBe('default');
+      expect(service.active()).toBe(false);
+    });
+
     it('turns on via the OS prompt, without touching service workers or the server', async () => {
       const { native, service } = nativeService('granted');
 
