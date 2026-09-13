@@ -4,6 +4,7 @@ import { of } from 'rxjs';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
 import { PushSubscribeBody, VapidKey } from './models';
+import { NativeNotifications } from './native-notifications.service';
 import { VehicleNotifications } from './vehicle-notifications.service';
 
 const VAPID_KEY: VapidKey = { public_key: 'BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' };
@@ -136,5 +137,68 @@ describe('VehicleNotifications', () => {
     expect(service.supported).toBe(false);
     expect(service.error()).toContain('does not support');
     expect(subscribeCalls.length).toBe(0);
+  });
+
+  /**
+   * Inside the packaged Android app there is no PushManager at all, which
+   * used to leave the switch permanently disabled ("this browser does not
+   * support push notifications") even though the app can show a real
+   * notification through the local-notifications plugin.
+   */
+  describe('on Android (native)', () => {
+    function nativeService(permission: 'granted' | 'denied' = 'granted') {
+      delete (window as unknown as { PushManager?: unknown }).PushManager;
+      const native = {
+        supported: true,
+        checkPermission: vi.fn().mockResolvedValue(permission),
+        requestPermission: vi.fn().mockResolvedValue(permission),
+        notify: vi.fn().mockResolvedValue(undefined),
+      };
+      TestBed.overrideProvider(NativeNotifications, {
+        useValue: native as unknown as NativeNotifications,
+      });
+      return { native, service: TestBed.inject(VehicleNotifications) };
+    }
+
+    it('is supported even though the WebView has no PushManager', () => {
+      const { service } = nativeService();
+
+      expect(service.supported).toBe(true);
+      expect(service.onNative).toBe(true);
+    });
+
+    it('turns on via the OS prompt, without touching service workers or the server', async () => {
+      const { native, service } = nativeService('granted');
+
+      await service.setEnabled(true);
+
+      expect(native.requestPermission).toHaveBeenCalled();
+      expect(service.enabled()).toBe(true);
+      expect(service.active()).toBe(true);
+      // No Web Push anywhere on this path.
+      expect(registerSpy).not.toHaveBeenCalled();
+      expect(subscribeCalls.length).toBe(0);
+    });
+
+    it('stays off when the OS prompt is refused', async () => {
+      const { service } = nativeService('denied');
+
+      await service.setEnabled(true);
+
+      expect(service.enabled()).toBe(false);
+      expect(service.active()).toBe(false);
+      expect(service.error()).toContain('not allowed');
+    });
+
+    it('turns back off without calling the server', async () => {
+      const { service } = nativeService('granted');
+      await service.setEnabled(true);
+
+      await service.setEnabled(false);
+
+      expect(service.enabled()).toBe(false);
+      expect(service.active()).toBe(false);
+      expect(unsubscribeCalls.length).toBe(0);
+    });
   });
 });

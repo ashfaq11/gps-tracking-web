@@ -6,19 +6,37 @@
     </div>
   </div>
 
-  <div class="segmented tabs" role="tablist">
-    @for (tab of tabs; track tab.id) {
+  <div class="settings-layout">
+    <nav class="settings-nav" [class.open]="navOpen()">
+      <!-- Narrow screens only (hidden by CSS on a wide one): collapses the
+           list down to the section you are actually in. -->
       <button
         type="button"
-        role="tab"
-        [attr.aria-selected]="activeTab() === tab.id"
-        [class.active]="activeTab() === tab.id"
-        (click)="activeTab.set(tab.id)"
+        class="nav-toggle"
+        [attr.aria-expanded]="navOpen()"
+        (click)="navOpen.set(!navOpen())"
       >
-        {{ tab.titleKey | translate }}
+        <span>{{ activeTabTitleKey() | translate }}</span>
+        <span class="chev" aria-hidden="true">{{ navOpen() ? '▴' : '▾' }}</span>
       </button>
-    }
-  </div>
+
+      <div class="nav-items" role="tablist">
+        @for (tab of tabs; track tab.id) {
+          <button
+            type="button"
+            role="tab"
+            class="nav-item"
+            [attr.aria-selected]="activeTab() === tab.id"
+            [class.active]="activeTab() === tab.id"
+            (click)="selectTab(tab.id)"
+          >
+            {{ tab.titleKey | translate }}
+          </button>
+        }
+      </div>
+    </nav>
+
+    <div class="settings-content">
 
   @if (activeTab() === 'account') {
   <section class="card">
@@ -176,14 +194,23 @@
     <div class="card-head"><h2>{{ 'settings.language.title' | translate }}</h2></div>
     <div class="card-body">
       <p class="row-hint">{{ 'settings.language.hint' | translate }}</p>
-      <div class="segmented">
+      <!-- One row per language rather than a segmented strip: seven of them
+           never fit across a phone, and the ones past the edge were simply
+           unreachable. -->
+      <div class="language-list" role="radiogroup" [attr.aria-label]="'settings.language.title' | translate">
         @for (option of languages; track option) {
           <button
             type="button"
+            role="radio"
+            class="language-row"
+            [attr.aria-checked]="language.lang() === option"
             [class.active]="language.lang() === option"
             (click)="language.set(option)"
           >
-            {{ languageLabelKey(option) | translate }}
+            <span>{{ languageLabelKey(option) | translate }}</span>
+            @if (language.lang() === option) {
+              <span class="tick" aria-hidden="true">✓</span>
+            }
           </button>
         }
       </div>
@@ -229,8 +256,14 @@
         </p>
       } @else if (notifications.active()) {
         <p class="notice muted" role="status">
-          On. This browser will get an alert whenever a device you can see
-          starts or stops moving.
+          @if (notifications.onNative) {
+            On. This phone will get a notification whenever a device you can
+            see starts or stops moving, as long as the app is open or
+            recently used.
+          } @else {
+            On. This browser will get an alert whenever a device you can see
+            starts or stops moving.
+          }
         </p>
       }
     </div>
@@ -287,4 +320,7 @@
     </div>
   </section>
   }
+
+    </div>
+  </div>
 </div>

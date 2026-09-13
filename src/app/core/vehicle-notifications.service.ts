@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
+import { NativeNotifications } from './native-notifications.service';
 
 const STORAGE_KEY = 'gps.notifications.startStop';
 
@@ -42,12 +43,28 @@ export class VehicleNotifications {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
 
+  private readonly native = inject(NativeNotifications);
+
+  /**
+   * Whether the switch can do anything at all here.
+   *
+   * Two entirely different delivery mechanisms sit behind it. In a browser
+   * that is Web Push (service worker + PushManager + VAPID, below). Inside
+   * the Android app it is `NativeNotifications`' local notifications --
+   * Android's WebView has no PushManager at all, so the old check left the
+   * switch permanently disabled on mobile with "this browser does not
+   * support push notifications", even though the packaged app can in fact
+   * show a real notification.
+   */
+  readonly onNative = this.native.supported;
+
   readonly supported =
-    typeof navigator !== 'undefined' &&
-    'serviceWorker' in navigator &&
-    typeof window !== 'undefined' &&
-    'PushManager' in window &&
-    'Notification' in window;
+    this.onNative ||
+    (typeof navigator !== 'undefined' &&
+      'serviceWorker' in navigator &&
+      typeof window !== 'undefined' &&
+      'PushManager' in window &&
+      'Notification' in window);
 
   readonly enabled = signal(restore());
   readonly permission = signal<PermissionState>(this.currentPermission());
@@ -61,9 +78,20 @@ export class VehicleNotifications {
   readonly active = computed(() => this.enabled() && this.permission() === 'granted');
 
   constructor() {
+    if (this.onNative) {
+      // The DOM's Notification.permission is not the source of truth in the
+      // packaged app -- ask the OS through the plugin instead. Async, so the
+      // signal starts at whatever currentPermission() guessed and corrects
+      // itself a tick later.
+      void this.native.checkPermission().then((state) => this.permission.set(state));
+      return;
+    }
+
     // A preference already on from a previous session should take effect on
     // this sign-in too -- the server-side subscription is tied to the
-    // account, and it should exist whenever the account is.
+    // account, and it should exist whenever the account is. Web only: there
+    // is no server-side subscription behind the native path, since those
+    // notifications are fired by this app itself (see NativeNotifications).
     effect(() => {
       if (this.enabled() && this.permission() === 'granted' && this.auth.isAuthenticated()) {
         void this.subscribe().catch(() => {
@@ -83,12 +111,34 @@ export class VehicleNotifications {
     if (!value) {
       this.enabled.set(false);
       persist(false);
-      await this.unsubscribe();
+      // Nothing server-side to unsubscribe from on native -- turning the
+      // preference off is enough, since app.ts gates every local
+      // notification on `active()`.
+      if (!this.onNative) {
+        await this.unsubscribe();
+      }
       return;
     }
 
     if (!this.supported) {
       this.error.set('This browser does not support push notifications.');
+      return;
+    }
+
+    if (this.onNative) {
+      this.busy.set(true);
+      try {
+        const permission = await this.native.requestPermission();
+        this.permission.set(permission === 'unsupported' ? 'denied' : permission);
+        if (permission !== 'granted') {
+          this.error.set('Notifications were not allowed.');
+          return;
+        }
+        this.enabled.set(true);
+        persist(true);
+      } finally {
+        this.busy.set(false);
+      }
       return;
     }
 

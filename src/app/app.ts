@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import {
   NavigationEnd,
   Router,
@@ -157,8 +157,20 @@ export class App {
         setTimeout(() => this.dismissToast(id), 6000);
         // Same event, the Android-tray version -- see NativeNotifications'
         // own doc comment for why this exists alongside VehicleNotifications
-        // (Web Push) rather than replacing it.
-        void this.nativeNotifications.notify(event.moving ? 'Vehicle started moving' : 'Vehicle stopped', text);
+        // (Web Push) rather than replacing it. Gated on the Settings switch
+        // the same way the web path is: without this, turning notifications
+        // off changed nothing on Android, since nothing else consults the
+        // preference on that path.
+        // untracked: this effect must re-run for new motion events only.
+        // Reading `active()` as a dependency would re-run it whenever the
+        // switch is flipped, replaying the same (unchanged) event list and
+        // duplicating every toast on screen.
+        if (untracked(() => this.notifications.active())) {
+          void this.nativeNotifications.notify(
+            event.moving ? 'Vehicle started moving' : 'Vehicle stopped',
+            text,
+          );
+        }
       }
     });
   }

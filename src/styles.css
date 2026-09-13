@@ -602,3 +602,45 @@ td.num {
 .leaflet-control-attribution a {
   color: var(--text-muted) !important;
 }
+
+/* --- phone widths --------------------------------------------------------
+   Screens each carry their own breakpoints for layout (see dashboard.css,
+   live-map.css, device-detail.css); this is the shared chrome underneath
+   them. */
+@media (max-width: 600px) {
+  /* 20px each side is a sixth of a 360px screen. */
+  .page {
+    padding: 12px;
+  }
+
+  .page-head {
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  /* A card's title and its controls (the dashboard's map buttons,
+     device-detail's range picker) stop fitting on one line well before
+     this width. */
+  .card-head {
+    flex-wrap: wrap;
+  }
+
+  /* Segmented strips hold more buttons than fit across a phone --
+     device-detail's 1h/12h/1d/7d/Custom, the devices list's status
+     filter. Scroll sideways rather than overflow the page or wrap into a
+     multi-line block that shoves the actual content down. */
+  .segmented {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .segmented::-webkit-scrollbar {
+    display: none;
+  }
+
+  .segmented button {
+    flex: none;
+    white-space: nowrap;
+  }
+}

@@ -90,6 +90,26 @@ export class Settings {
   protected readonly tabs = Settings.TABS;
   protected readonly activeTab = signal<(typeof Settings.TABS)[number]['id']>('account');
 
+  /**
+   * Whether the section menu is expanded. Only consulted on a narrow
+   * screen, where the menu collapses to just the current section's name
+   * (the full list would otherwise push the settings themselves off the
+   * first screen); the CSS keeps it permanently open on a wide one, where
+   * it is the left-hand column and there is room for all of it.
+   */
+  protected readonly navOpen = signal(false);
+
+  protected readonly activeTabTitleKey = computed(
+    () => Settings.TABS.find((tab) => tab.id === this.activeTab())?.titleKey ?? '',
+  );
+
+  /** Picking a section closes the collapsed menu behind it, so the content
+   * is what you are looking at afterwards rather than the list again. */
+  protected selectTab(id: (typeof Settings.TABS)[number]['id']): void {
+    this.activeTab.set(id);
+    this.navOpen.set(false);
+  }
+
   protected readonly query = signal('');
   protected readonly refreshMs = signal(environment.refreshMs);
 

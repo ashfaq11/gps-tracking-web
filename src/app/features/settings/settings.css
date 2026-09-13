@@ -1,9 +1,163 @@
-/* One tab per functionality, replacing the old scroll-past-everything
-   layout -- reuses .segmented (already the language switcher's look)
-   rather than inventing a second tab style. */
-.tabs {
-  margin-bottom: 18px;
-  flex-wrap: wrap;
+/* One section per functionality, picked from a menu down the left rather
+   than a strip across the top: five labels never fit on one line across a
+   phone, and wrapping them turned the strip into a three-line block that
+   pushed the settings themselves off the first screen. A vertical list has
+   no such limit and collapses cleanly (see .nav-toggle) when the screen is
+   too narrow to give it a column of its own. */
+.settings-layout {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+  position: sticky;
+  top: 12px;
+}
+
+.nav-items {
+  display: flex;
+  flex-direction: column;
+}
+
+.nav-item {
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.nav-item + .nav-item {
+  border-top: 1px solid var(--border);
+}
+
+.nav-item:hover {
+  background: var(--bg-raised-2);
+}
+
+.nav-item.active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* The collapsed header, narrow screens only. */
+.nav-toggle {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.nav-toggle .chev {
+  flex: none;
+  color: var(--text-muted);
+}
+
+@media (max-width: 860px) {
+  /* No room for a column beside the content -- the menu becomes a single
+     collapsed row above it, opening only when asked. */
+  .settings-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-nav {
+    position: static;
+  }
+
+  .nav-toggle {
+    display: flex;
+  }
+
+  .nav-items {
+    display: none;
+  }
+
+  .settings-nav.open .nav-items {
+    display: flex;
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* Language: one row each, full width, tickable like a radio list. */
+.language-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.language-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.language-row + .language-row {
+  border-top: 1px solid var(--border);
+}
+
+.language-row:hover {
+  background: var(--bg-raised-2);
+}
+
+.language-row.active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.language-row .tick {
+  flex: none;
+}
+
+@media (max-width: 600px) {
+  /* 24px between the label and its switch is a lot of a phone's width to
+     give away, and .row-text needs it more. */
+  .row {
+    gap: 12px;
+  }
+
+  /* The marker picker sits beside the (already ellipsised) device name;
+     below this width they stop fitting on one line, so let the row wrap
+     and keep the picker aligned under the name it belongs to. */
+  .device-list li {
+    align-items: flex-start;
+  }
+
+  .marker-pick {
+    margin-left: auto;
+  }
 }
 
 .row {

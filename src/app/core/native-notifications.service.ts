@@ -30,20 +30,40 @@ export class NativeNotifications {
   private nextId = 1;
   private permissionAsked = false;
 
-  /** Best-effort: called once at app start (see app.ts), and again lazily
-   * before the first actual notify() in case startup missed it. Never
-   * throws -- a user who denies the OS prompt should not break anything
-   * else, just get no local notifications. */
-  async requestPermission(): Promise<void> {
-    if (!this.supported || this.permissionAsked) {
-      return;
+  /** What the OS currently says, without prompting -- 'unsupported' off
+   * native, so callers can treat it the same shape as the DOM's
+   * Notification.permission. */
+  async checkPermission(): Promise<'granted' | 'denied' | 'default' | 'unsupported'> {
+    if (!this.supported) {
+      return 'unsupported';
+    }
+    try {
+      const { LocalNotifications } = await import('@capacitor/local-notifications');
+      const status = await LocalNotifications.checkPermissions();
+      return status.display === 'granted' ? 'granted' : status.display === 'denied' ? 'denied' : 'default';
+    } catch {
+      return 'default';
+    }
+  }
+
+  /**
+   * Prompt, if the OS has not already answered. Returns the resulting
+   * state so a caller can decide whether its own switch may go on.
+   *
+   * Never throws -- a user who denies the prompt should not break anything
+   * else, just get no local notifications.
+   */
+  async requestPermission(): Promise<'granted' | 'denied' | 'default' | 'unsupported'> {
+    if (!this.supported) {
+      return 'unsupported';
     }
     this.permissionAsked = true;
     try {
       const { LocalNotifications } = await import('@capacitor/local-notifications');
-      await LocalNotifications.requestPermissions();
+      const status = await LocalNotifications.requestPermissions();
+      return status.display === 'granted' ? 'granted' : status.display === 'denied' ? 'denied' : 'default';
     } catch {
-      /* Denied, or the plugin genuinely isn't there -- nothing to recover. */
+      return 'default';
     }
   }
 
@@ -51,7 +71,12 @@ export class NativeNotifications {
     if (!this.supported) {
       return;
     }
-    await this.requestPermission();
+    // Prompt only if nobody has yet -- the Settings switch normally does
+    // that, so this is just the fallback for a notification that somehow
+    // arrives before the switch was ever touched.
+    if (!this.permissionAsked && (await this.checkPermission()) !== 'granted') {
+      await this.requestPermission();
+    }
     try {
       const { LocalNotifications } = await import('@capacitor/local-notifications');
       await LocalNotifications.schedule({
