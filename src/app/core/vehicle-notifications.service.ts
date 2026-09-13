@@ -154,7 +154,20 @@ export class VehicleNotifications {
       this.enabled.set(true);
       persist(true);
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Could not turn on notifications.');
+      const message = err instanceof Error ? err.message : 'Could not turn on notifications.';
+      // The browser said yes and the push service still refused. On macOS
+      // that is nearly always Chrome itself not being allowed to post
+      // notifications at the OS level -- the site permission and the OS
+      // permission are two separate switches, and the browser's own error
+      // ("Registration failed - permission denied") never mentions the
+      // second one. Anything else is passed through as-is.
+      this.error.set(
+        /permission denied|registration failed/i.test(message)
+          ? `${message}. The site is allowed, so this is usually the browser itself not being ` +
+            `allowed to show notifications: check your operating system's notification settings ` +
+            `for this browser, then quit and reopen it.`
+          : message,
+      );
     } finally {
       this.busy.set(false);
     }
