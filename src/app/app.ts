@@ -10,6 +10,7 @@ import {
 import { AuthService } from './core/auth.service';
 import { DeviceNames } from './core/device-names.service';
 import { Language } from './core/language.service';
+import { NativeNotifications } from './core/native-notifications.service';
 import { Theme } from './core/theme.service';
 import { TrackingStore } from './core/tracking-store';
 import { VehicleNotifications } from './core/vehicle-notifications.service';
@@ -99,6 +100,7 @@ export class App {
   // same way: the root `lang` attribute and date/number formatting must be
   // right from the first render, not just after a Settings visit.
   private readonly notifications = inject(VehicleNotifications);
+  private readonly nativeNotifications = inject(NativeNotifications);
   private readonly names = inject(DeviceNames);
 
   protected readonly signedIn = this.auth.isAuthenticated;
@@ -123,8 +125,10 @@ export class App {
    * `store.motionEvents()` -- no service worker, no browser permission, no
    * push service in the loop, so it works the instant the poll that already
    * runs (including the one on page load) sees the change. See
-   * VehicleNotifications for the OS-push version of the same event, which
-   * needs all of those and keeps working when this tab is closed.
+   * VehicleNotifications for the OS-push version of the same event (browser
+   * tabs only -- Android's WebView cannot receive Web Push), and
+   * NativeNotifications for the Android-tray version, fired from this same
+   * effect below rather than delivered by a server.
    */
   protected readonly toasts = signal<MotionToast[]>([]);
   private toastSeq = 0;
@@ -138,6 +142,10 @@ export class App {
       }
     });
 
+    // A no-op on web; on Android this is what makes the OS permission
+    // prompt appear, once, at launch rather than on the first motion event.
+    void this.nativeNotifications.requestPermission();
+
     effect(() => {
       for (const event of this.store.motionEvents()) {
         const id = this.toastSeq++;
@@ -147,6 +155,10 @@ export class App {
           : `${label} stopped`;
         this.toasts.update((list) => [...list, { id, deviceId: event.deviceId, moving: event.moving, text }]);
         setTimeout(() => this.dismissToast(id), 6000);
+        // Same event, the Android-tray version -- see NativeNotifications'
+        // own doc comment for why this exists alongside VehicleNotifications
+        // (Web Push) rather than replacing it.
+        void this.nativeNotifications.notify(event.moving ? 'Vehicle started moving' : 'Vehicle stopped', text);
       }
     });
   }
