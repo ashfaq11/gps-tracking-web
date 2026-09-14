@@ -49,3 +49,7 @@ Thumbs.db
 /src/environments/env.generated.ts
 .vercel
 .env*
+
+# Wrangler's local state from `wrangler pages dev` -- caches and a local
+# simulation of the Pages environment, regenerated on every run.
+.wrangler/

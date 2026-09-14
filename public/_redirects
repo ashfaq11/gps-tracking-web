@@ -1,0 +1,8 @@
+# Angular routes are client-side: /devices/86812... exists in the router,
+# not on disk, so a cold load or a refresh there has to be answered with
+# index.html rather than a 404. The Vercel equivalent is the second rewrite
+# in vercel.json.
+#
+# This cannot swallow the API: Cloudflare Pages does not apply _redirects to
+# a request a Function handles, and /api/* is a Function.
+/*    /index.html   200

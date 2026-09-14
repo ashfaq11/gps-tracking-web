@@ -1,0 +1,23 @@
+# Cloudflare Pages deployment.
+#
+# The Vercel equivalent is vercel.json, which is still in the tree: the two
+# describe the same site for two different hosts and neither reads the
+# other's file.
+#
+# Build command is `npm run build`; everything below describes what to do
+# with what it produces.
+
+name = "gps-tracking-web"
+pages_build_output_dir = "dist/web/browser"
+
+# Not a stylistic choice -- 2024-09-02 is the date the `allow_custom_ports`
+# compatibility flag became the default, and this deployment cannot work
+# without it. The API answers on port 8000, and before that flag Workers
+# silently dropped a non-standard port from a subrequest: fetch() for
+# `http://host:8000/x` would quietly go to port 80 and fail. An earlier
+# compatibility date here breaks every API call in a way that looks like the
+# server being down rather than a config mistake.
+#
+# For an origin behind Cloudflare only the proxy's own ports are allowed;
+# this one is a bare IP, so any port is permitted.
+compatibility_date = "2024-09-02"

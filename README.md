@@ -201,6 +201,56 @@ account sees only its own). Web Push therefore needs a long-running API
 process — it does not work in a purely serverless deployment (see the API
 repo's README).
 
+## Deploying to Cloudflare Pages
+
+Build command `npm run build`, output directory `dist/web/browser`. Three
+files describe the rest, and all three matter:
+
+| file | what it does |
+| --- | --- |
+| `wrangler.toml` | output directory, and the compatibility date |
+| `functions/api/[[path]].ts` | forwards `/api/*` to the API server |
+| `public/_redirects`, `public/_routes.json` | client-side routes, and which paths wake a Function |
+
+The browser never talks to the API directly. The site is HTTPS and the API
+answers plain HTTP, so a direct call is mixed content and the browser blocks
+it; going through the same origin also means the API needs no CORS
+configuration and its address is not baked into the bundle. Leave
+`API_BASE_URL` empty for this build, exactly as for Vercel — the app then
+asks its own origin for `/api`, and the Function does the rest.
+
+Two things differ from the Vercel deployment, and both are Cloudflare
+specifics rather than choices:
+
+- **A rewrite is not enough.** `vercel.json` proxies `/api` with a rewrite
+  rule. Cloudflare Pages' `_redirects` proxies only within the site itself —
+  it cannot proxy an external origin — so the same job has to be real code,
+  which is what `functions/api/[[path]].ts` is. That Function also carries
+  the live map's WebSocket, which is why it hands a 101 back with its socket
+  attached rather than copying the response.
+- **The compatibility date is load-bearing.** The API answers on port 8000,
+  and Workers only honour a non-standard port in a subrequest from
+  compatibility date `2024-09-02` onwards (the `allow_custom_ports` flag).
+  Set it earlier and every API call quietly goes to port 80 instead, which
+  looks exactly like the server being down.
+
+To point the deployment at a different API, set `API_ORIGIN` in the Pages
+project's environment variables (origin only: scheme, host, port). With
+nothing set it falls back to the same address the Vercel deployment uses.
+
+Run it locally the way Cloudflare will:
+
+```
+npm run build
+npx wrangler pages dev dist/web/browser
+# or against a local API:
+npx wrangler pages dev dist/web/browser --binding API_ORIGIN=http://127.0.0.1:55920
+```
+
+`_redirects` cannot swallow the API, in case that looks fragile: Pages does
+not apply redirect rules to a request a Function handles, and `/api/*` is a
+Function.
+
 ## Notes on the code
 
 - **Zoneless.** No zone.js; state is signals throughout.
