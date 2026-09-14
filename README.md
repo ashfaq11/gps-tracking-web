@@ -269,9 +269,12 @@ meaning the app asks its own origin for `/api` and the Function takes it
 from there. Real environment variables win over the file, so a Pages
 variable is how you set `MAP_TILE_*` or point `API_ORIGIN` elsewhere.
 
-`.node-version` pins the toolchain. Angular 22 refuses to build on an older
-Node, and which version a build image defaults to is not something to find
-out from a failed deploy.
+`.node-version` pins the toolchain, because which version a build image
+defaults to is not something to find out from a failed deploy. Take the
+requirement from the Angular CLI itself rather than from the framework's
+published floor -- the CLI wants v22.22.3 / v24.15.0 / v26.0.0 as minimums
+per major line, which is well above the `^22.12.0` Angular 22 documents,
+and it fails the build rather than warning. The pin is the current LTS.
 
 One thing to watch while this lives on a branch: the Cloudflare config is
 not on `main`. If the project's production branch is `main`, a push there
