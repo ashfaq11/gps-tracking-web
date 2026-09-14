@@ -251,6 +251,35 @@ npx wrangler pages dev dist/web/browser --binding API_ORIGIN=http://127.0.0.1:55
 not apply redirect rules to a request a Function handles, and `/api/*` is a
 Function.
 
+### Setting up the Pages project
+
+In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to
+Git**, pick this repository, and set:
+
+| setting | value |
+| --- | --- |
+| Framework preset | None |
+| Build command | `npm run build` |
+| Build output directory | `dist/web/browser` |
+
+Nothing else is required. The build needs no environment variables: `.env`
+is not in the repo, and `scripts/generate-env.mjs` falls back to defaults
+that are already what this deployment wants -- an empty `API_BASE_URL`,
+meaning the app asks its own origin for `/api` and the Function takes it
+from there. Real environment variables win over the file, so a Pages
+variable is how you set `MAP_TILE_*` or point `API_ORIGIN` elsewhere.
+
+`.node-version` pins the toolchain. Angular 22 refuses to build on an older
+Node, and which version a build image defaults to is not something to find
+out from a failed deploy.
+
+One thing to watch while this lives on a branch: the Cloudflare config is
+not on `main`. If the project's production branch is `main`, a push there
+deploys a site with no `/api` Function, which loads and then fails every
+request. Either set the production branch to `code-cloud-flare` in the
+project's settings, or leave production alone until this is merged --
+pushes to this branch get their own preview URL either way.
+
 ### Closing the last hop
 
 The default `API_ORIGIN` reaches the API as `http://13.205.155.148:8000`.
