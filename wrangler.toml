@@ -1,23 +1,39 @@
-# Cloudflare Pages deployment.
+# Cloudflare deployment: a Worker serving the built site, with /api
+# forwarded to the API server by worker/index.ts.
 #
 # The Vercel equivalent is vercel.json, which is still in the tree: the two
-# describe the same site for two different hosts and neither reads the
+# describe the same site for two different hosts, and neither reads the
 # other's file.
 #
-# Build command is `npm run build`; everything below describes what to do
-# with what it produces.
+# Build command is `npm run build`; deploy command is `npx wrangler deploy`.
 
 name = "gps-tracking-web"
-pages_build_output_dir = "dist/web/browser"
+main = "worker/index.ts"
 
-# Not a stylistic choice -- 2024-09-02 is the date the `allow_custom_ports`
-# compatibility flag became the default, and this deployment cannot work
-# without it. The API answers on port 8000, and before that flag Workers
-# silently dropped a non-standard port from a subrequest: fetch() for
-# `http://host:8000/x` would quietly go to port 80 and fail. An earlier
-# compatibility date here breaks every API call in a way that looks like the
-# server being down rather than a config mistake.
+# Not a stylistic choice -- `allow_custom_ports` became the default on
+# 2024-09-02, and this deployment cannot work without it. The API answers on
+# port 8000, and before that flag Workers silently dropped a non-standard
+# port from a subrequest: fetch() for `http://host:8000/x` would quietly go
+# to port 80 and fail. An earlier date here breaks every API call in a way
+# that looks like the server being down rather than a config mistake.
 #
 # For an origin behind Cloudflare only the proxy's own ports are allowed;
 # this one is a bare IP, so any port is permitted.
-compatibility_date = "2024-09-02"
+compatibility_date = "2025-01-01"
+
+[assets]
+directory = "dist/web/browser"
+binding = "ASSETS"
+
+# Angular routes are client-side: /devices/86812... exists in the router,
+# not on disk, so a cold load or a refresh there has to be answered with
+# index.html rather than a 404. This is the Workers equivalent of the second
+# rewrite in vercel.json.
+not_found_handling = "single-page-application"
+
+# Everything except /api is served straight from the uploaded assets without
+# running the Worker at all. This is also what stops the SPA fallback above
+# from swallowing the API: without it, /api/v1/anything would match no asset
+# and be answered with index.html -- an HTML page where the app expects
+# JSON, which surfaces as a parse error rather than as a routing mistake.
+run_worker_first = ["/api/*"]

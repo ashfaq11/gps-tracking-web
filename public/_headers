@@ -1,8 +1,10 @@
-# Response headers for the Cloudflare Pages deployment.
+# Response headers for the Cloudflare deployment.
 #
-# Vercel has no equivalent file in this repo, so these apply to the Pages
-# deployment only. Nothing here changes what the app does -- they are all
-# instructions to the browser about how to treat what it is given.
+# Read by Workers from the uploaded assets, the same way Pages read it.
+# Vercel has no equivalent file in this repo, so these apply to the
+# Cloudflare deployment only. Nothing here changes what the app does --
+# they are all instructions to the browser about how to treat what it is
+# given.
 
 /*
   # The dashboard is a live view of vehicle positions. It has no reason to
@@ -36,10 +38,10 @@
 # outlives the deploy that replaced it.
 #
 # This matches the path as requested, so a deep link like /devices/123 --
-# which is index.html by way of the _redirects rule, not by its own name --
-# gets Pages' default instead. That default already revalidates, so the
-# outcome is the same; it is the direct hit on /index.html that needs
-# saying out loud.
+# which is index.html by way of the single-page-application fallback, not
+# by its own name -- gets the default instead. That default already
+# revalidates, so the outcome is the same; it is the direct hit on
+# /index.html that needs saying out loud.
 /index.html
   Cache-Control: no-cache
 

@@ -201,87 +201,88 @@ account sees only its own). Web Push therefore needs a long-running API
 process — it does not work in a purely serverless deployment (see the API
 repo's README).
 
-## Deploying to Cloudflare Pages
+## Deploying to Cloudflare
 
-Build command `npm run build`, output directory `dist/web/browser`. Three
-files describe the rest, and all three matter:
+A Worker serves the built site and forwards `/api` to the API server. Three
+things describe it:
 
 | file | what it does |
 | --- | --- |
-| `wrangler.toml` | output directory, and the compatibility date |
-| `functions/api/[[path]].ts` | forwards `/api/*` to the API server |
-| `public/_redirects`, `public/_routes.json` | client-side routes, and which paths wake a Function |
+| `wrangler.toml` | assets, routing, and the compatibility date |
+| `worker/index.ts` | forwards `/api/*` to the API server |
+| `public/_headers` | response headers (see below) |
 
 The browser never talks to the API directly. The site is HTTPS and the API
 answers plain HTTP, so a direct call is mixed content and the browser blocks
 it; going through the same origin also means the API needs no CORS
 configuration and its address is not baked into the bundle. Leave
 `API_BASE_URL` empty for this build, exactly as for Vercel — the app then
-asks its own origin for `/api`, and the Function does the rest.
+asks its own origin for `/api`, and the Worker does the rest.
 
 Two things differ from the Vercel deployment, and both are Cloudflare
 specifics rather than choices:
 
 - **A rewrite is not enough.** `vercel.json` proxies `/api` with a rewrite
-  rule. Cloudflare Pages' `_redirects` proxies only within the site itself —
-  it cannot proxy an external origin — so the same job has to be real code,
-  which is what `functions/api/[[path]].ts` is. That Function also carries
-  the live map's WebSocket, which is why it hands a 101 back with its socket
-  attached rather than copying the response.
+  rule. Cloudflare has no equivalent for an external origin, so the same job
+  has to be real code — `worker/index.ts`. It also carries the live map's
+  WebSocket, which is why it hands a 101 back with its socket attached
+  rather than copying the response.
 - **The compatibility date is load-bearing.** The API answers on port 8000,
   and Workers only honour a non-standard port in a subrequest from
   compatibility date `2024-09-02` onwards (the `allow_custom_ports` flag).
   Set it earlier and every API call quietly goes to port 80 instead, which
   looks exactly like the server being down.
 
-To point the deployment at a different API, set `API_ORIGIN` in the Pages
-project's environment variables (origin only: scheme, host, port). With
-nothing set it falls back to the same address the Vercel deployment uses.
+Routing is entirely in `wrangler.toml`. `run_worker_first = ["/api/*"]`
+means the Worker runs for the API and nothing else — every other request is
+served from the uploaded assets without it. `not_found_handling =
+"single-page-application"` answers a client-side route like `/devices/123`
+with `index.html` instead of a 404. That pair is also what stops the SPA
+fallback swallowing the API: without `run_worker_first`, `/api/v1/anything`
+would match no asset and be answered with `index.html` — an HTML page where
+the app expects JSON, which surfaces as a parse error rather than as a
+routing mistake.
+
+To point the deployment at a different API, set `API_ORIGIN` in the Worker's
+environment variables (origin only: scheme, host, port). With nothing set it
+falls back to the same address the Vercel deployment uses.
 
 Run it locally the way Cloudflare will:
 
 ```
 npm run build
-npx wrangler pages dev dist/web/browser
+npx wrangler dev
 # or against a local API:
-npx wrangler pages dev dist/web/browser --binding API_ORIGIN=http://127.0.0.1:55920
+npx wrangler dev --var API_ORIGIN:http://127.0.0.1:55920
 ```
 
-`_redirects` cannot swallow the API, in case that looks fragile: Pages does
-not apply redirect rules to a request a Function handles, and `/api/*` is a
-Function.
+### Setting up the project
 
-### Setting up the Pages project
-
-In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to
-Git**, pick this repository, and set:
+In the Cloudflare dashboard, import this repository as a Worker and set:
 
 | setting | value |
 | --- | --- |
-| Framework preset | None |
 | Build command | `npm run build` |
-| Build output directory | `dist/web/browser` |
+| Deploy command | `npx wrangler deploy` |
 
 Nothing else is required. The build needs no environment variables: `.env`
 is not in the repo, and `scripts/generate-env.mjs` falls back to defaults
-that are already what this deployment wants -- an empty `API_BASE_URL`,
-meaning the app asks its own origin for `/api` and the Function takes it
-from there. Real environment variables win over the file, so a Pages
-variable is how you set `MAP_TILE_*` or point `API_ORIGIN` elsewhere.
+that are already what this deployment wants — an empty `API_BASE_URL`,
+meaning the app asks its own origin for `/api` and the Worker takes it from
+there. Real environment variables win over the file, so a dashboard variable
+is how you set `MAP_TILE_*` or point `API_ORIGIN` elsewhere.
 
 `.node-version` pins the toolchain, because which version a build image
 defaults to is not something to find out from a failed deploy. Take the
 requirement from the Angular CLI itself rather than from the framework's
-published floor -- the CLI wants v22.22.3 / v24.15.0 / v26.0.0 as minimums
-per major line, which is well above the `^22.12.0` Angular 22 documents,
-and it fails the build rather than warning. The pin is the current LTS.
+published floor — the CLI wants v22.22.3 / v24.15.0 / v26.0.0 as minimums
+per major line, which is well above the `^22.12.0` Angular 22 documents, and
+it fails the build rather than warning. The pin is the current LTS.
 
 One thing to watch while this lives on a branch: the Cloudflare config is
-not on `main`. If the project's production branch is `main`, a push there
-deploys a site with no `/api` Function, which loads and then fails every
-request. Either set the production branch to `code-cloud-flare` in the
-project's settings, or leave production alone until this is merged --
-pushes to this branch get their own preview URL either way.
+not on `main`. If the production branch is `main`, a deploy from there has
+no Worker and no `/api`. Either point production at `code-cloud-flare` or
+leave it until this is merged.
 
 ### Closing the last hop
 
@@ -318,7 +319,7 @@ cloudflared tunnel route dns gps-api api.example.com
 sudo cloudflared service install
 ```
 
-Then set `API_ORIGIN` to `https://api.example.com` in the Pages project and
+Then set `API_ORIGIN` to `https://api.example.com` in the Worker and
 close 8000 in the AWS security group. Nothing in this repo changes -- that
 is what `API_ORIGIN` is for. The compatibility date in `wrangler.toml`
 stops being load-bearing once the API answers on 443, but leave it: it
