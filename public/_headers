@@ -1,0 +1,61 @@
+# Response headers for the Cloudflare Pages deployment.
+#
+# Vercel has no equivalent file in this repo, so these apply to the Pages
+# deployment only. Nothing here changes what the app does -- they are all
+# instructions to the browser about how to treat what it is given.
+
+/*
+  # The dashboard is a live view of vehicle positions. It has no reason to
+  # be inside anyone's iframe, and being framed is how a clickjack starts.
+  # Both headers, because X-Frame-Options is what older browsers read.
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+
+  # A .json or .txt response must never be sniffed into something
+  # executable.
+  X-Content-Type-Options: nosniff
+
+  # A device id in a path is not something to hand to OpenStreetMap's tile
+  # servers in a Referer header. Same-origin requests keep the full URL;
+  # anything leaving the site sends the origin alone.
+  Referrer-Policy: strict-origin-when-cross-origin
+
+  # "My location" on the map needs geolocation, so that stays -- for this
+  # site itself, not for anything it embeds. Nothing here uses the rest.
+  Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()
+
+  # A year, and no `preload`: preloading is a one-way door that would also
+  # commit any custom domain attached later, and that is a decision to make
+  # deliberately rather than inherit from a config file.
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# The entry point and the service worker are the two files whose *content*
+# changes at the same URL on every deploy -- everything else is hashed and
+# can be cached forever. Without this a browser can hold an old index.html
+# pointing at JS bundles that no longer exist, and a stale service worker
+# outlives the deploy that replaced it.
+#
+# This matches the path as requested, so a deep link like /devices/123 --
+# which is index.html by way of the _redirects rule, not by its own name --
+# gets Pages' default instead. That default already revalidates, so the
+# outcome is the same; it is the direct hit on /index.html that needs
+# saying out loud.
+/index.html
+  Cache-Control: no-cache
+
+/sw.js
+  Cache-Control: no-cache
+
+# Deliberately not set here: a full Content-Security-Policy.
+#
+# A real one would have to allow 'unsafe-inline' for scripts to keep the
+# inline `onload` that index.html uses to load its stylesheet without
+# blocking render, which gives away most of what a CSP is for. It would
+# also have to name every basemap host -- and the basemap provider is
+# configurable (see the map's BASEMAPS), so a tight img-src would break a
+# provider someone configures later, silently, in production only.
+#
+# Worth doing properly: drop the inline onload, hash the inline <style>,
+# and derive img-src/connect-src from the configured provider at build
+# time. That is a change to the app, not to this file, which is why it is
+# not quietly half-done here.

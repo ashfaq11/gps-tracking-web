@@ -251,6 +251,47 @@ npx wrangler pages dev dist/web/browser --binding API_ORIGIN=http://127.0.0.1:55
 not apply redirect rules to a request a Function handles, and `/api/*` is a
 Function.
 
+### Closing the last hop
+
+The default `API_ORIGIN` reaches the API as `http://13.205.155.148:8000`.
+Cloudflare serves the browser over HTTPS, so the part a user can see is
+encrypted -- but that final hop from Cloudflare to the API is plain HTTP
+across the public internet, and port 8000 is open to anyone who finds it.
+The dashboard's own traffic includes session tokens.
+
+A Cloudflare Tunnel closes both at once: `cloudflared` dials out from the
+API box and Cloudflare routes to it, so the API needs no inbound port, no
+public IP exposure and no TLS certificate of its own. On the API server:
+
+```
+curl -L https://pkg.cloudflare.com/cloudflared-linux-amd64.deb -o cloudflared.deb
+sudo dpkg -i cloudflared.deb
+cloudflared tunnel login
+cloudflared tunnel create gps-api
+```
+
+Then `/etc/cloudflared/config.yml`:
+
+```yaml
+tunnel: <tunnel-id>
+credentials-file: /root/.cloudflared/<tunnel-id>.json
+ingress:
+  - hostname: api.example.com
+    service: http://127.0.0.1:8000
+  - service: http_status:404
+```
+
+```
+cloudflared tunnel route dns gps-api api.example.com
+sudo cloudflared service install
+```
+
+Then set `API_ORIGIN` to `https://api.example.com` in the Pages project and
+close 8000 in the AWS security group. Nothing in this repo changes -- that
+is what `API_ORIGIN` is for. The compatibility date in `wrangler.toml`
+stops being load-bearing once the API answers on 443, but leave it: it
+costs nothing and the fallback origin still names port 8000.
+
 ## Notes on the code
 
 - **Zoneless.** No zone.js; state is signals throughout.
