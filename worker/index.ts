@@ -30,14 +30,34 @@ interface Env {
    *
    * Set it in the Worker's environment variables to move the API -- to a
    * hostname, to TLS, or to a Cloudflare Tunnel -- without touching this
-   * code. The fallback is the address the Vercel deployment uses, so a
-   * Worker with nothing configured behaves like that one rather than
-   * failing in a way nobody can explain.
+   * code. Must be a hostname, not an IP: see DEFAULT_API_ORIGIN below for
+   * why, and the guard in fetch() that says so out loud if it is not.
    */
   API_ORIGIN?: string;
 }
 
-const DEFAULT_API_ORIGIN = 'http://13.205.155.148:8000';
+/**
+ * Note the hostname where you would expect the API's bare IP.
+ *
+ * A Worker cannot fetch an IP address. Cloudflare's edge refuses the
+ * subrequest with its own 403 and `error code: 1003`, "Direct IP access not
+ * allowed" -- which the browser sees as a 403 on the API call, with nothing
+ * to connect it to a DNS rule. Subrequests must name a host.
+ *
+ * sslip.io is a public wildcard resolver: it answers `<ip>.sslip.io` with
+ * that same IP and nothing else. It is DNS only -- no traffic passes
+ * through it -- so this is the smallest possible shim to satisfy the
+ * hostname requirement without owning a domain.
+ *
+ * It is still a third party in the resolution path, and this is still plain
+ * HTTP over the public internet. Both go away by setting API_ORIGIN to a
+ * real hostname, which a Cloudflare Tunnel gives you along with TLS and a
+ * closed port -- see the README.
+ */
+const DEFAULT_API_ORIGIN = 'http://13.205.155.148.sslip.io:8000';
+
+/** An IPv4 literal, or anything in brackets, which is how a URL writes IPv6. */
+const IP_LITERAL = /^(\d{1,3}(\.\d{1,3}){3}|\[.*\])$/;
 
 export default {
   async fetch(request, env) {
@@ -51,6 +71,19 @@ export default {
     }
 
     const origin = env.API_ORIGIN?.trim() || DEFAULT_API_ORIGIN;
+
+    // Caught here rather than left to Cloudflare, which answers a
+    // subrequest to an IP with a bare "error code: 1003" that arrives at
+    // the browser looking like the API rejected the request. Say what is
+    // actually wrong instead.
+    if (IP_LITERAL.test(new URL(origin).hostname)) {
+      return new Response(
+        `API_ORIGIN is set to an IP address (${origin}). Cloudflare Workers ` +
+          'cannot make a subrequest to an IP -- it must be a hostname. Point ' +
+          'API_ORIGIN at a DNS name for the API.',
+        { status: 502, headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
+      );
+    }
 
     // Path and query carried across as-is, against the API's own origin --
     // which is what supplies the port. The API mounts itself under /api/v1

@@ -243,9 +243,23 @@ would match no asset and be answered with `index.html` — an HTML page where
 the app expects JSON, which surfaces as a parse error rather than as a
 routing mistake.
 
-To point the deployment at a different API, set `API_ORIGIN` in the Worker's
-environment variables (origin only: scheme, host, port). With nothing set it
-falls back to the same address the Vercel deployment uses.
+**`API_ORIGIN` must be a hostname, never an IP.** A Worker cannot fetch an
+IP address: Cloudflare's edge refuses the subrequest with its own 403 and
+`error code: 1003`, "Direct IP access not allowed", which reaches the
+browser looking like the API rejected the call. Nothing about the response
+points at DNS, so it is worth knowing before you spend an afternoon on it.
+The Worker checks for this and answers with a 502 saying so, rather than
+letting Cloudflare's error code speak for it.
+
+The default therefore reaches the API as `13.205.155.148.sslip.io:8000`.
+sslip.io is a public wildcard resolver that answers `<ip>.sslip.io` with
+that IP and nothing else — DNS only, no traffic through it — which is the
+smallest thing that satisfies the hostname requirement without owning a
+domain. It is still a third party in the resolution path, and still plain
+HTTP; a tunnel removes both (below).
+
+To point the deployment elsewhere, set `API_ORIGIN` in the Worker's
+environment variables (origin only: scheme, host, port).
 
 Run it locally the way Cloudflare will:
 
@@ -319,8 +333,9 @@ cloudflared tunnel route dns gps-api api.example.com
 sudo cloudflared service install
 ```
 
-Then set `API_ORIGIN` to `https://api.example.com` in the Worker and
-close 8000 in the AWS security group. Nothing in this repo changes -- that
+Then set `API_ORIGIN` to `https://api.example.com` in the Worker and close
+8000 in the AWS security group. That also retires the sslip.io hop and the
+port-8000 compatibility-date concern in one go. Nothing in this repo changes -- that
 is what `API_ORIGIN` is for. The compatibility date in `wrangler.toml`
 stops being load-bearing once the API answers on 443, but leave it: it
 costs nothing and the fallback origin still names port 8000.
