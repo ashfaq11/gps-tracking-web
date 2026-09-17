@@ -98,6 +98,12 @@ const GAP_MIN_METRES = 500;
  * this many pieces is not worth that; it falls back to straight lines. */
 const MAX_SNAPPED_SEGMENTS = 8;
 
+/** Trail dots are canvas-rendered, but a few hundred is still the point at
+ * which panning starts to cost -- see `preferCanvas` in map.ts. A window
+ * holding more fixes than this is thinned evenly across its whole span, not
+ * truncated at one end. */
+const MAX_TRAIL_DOTS = 400;
+
 /**
  * The longest a replay will dwell on a single halt, however many fixes the
  * vehicle emitted while it sat there.
@@ -564,8 +570,21 @@ export class DeviceDetail {
       }
     }
 
-    return this.history()
-      .slice(0, 400)
+    // Thinned evenly across the window rather than sliced off one end.
+    // `history()` arrives newest-first, so `.slice(0, MAX_TRAIL_DOTS)` kept
+    // the newest dots and dropped the oldest outright: on a window holding
+    // more fixes than the cap, the earliest stretch of the journey was drawn
+    // as trail but carried no dots at all -- nothing to hover for a time and
+    // speed, nothing to click to pin. Keeping every Nth fix instead covers
+    // the whole window at a lower density.
+    //
+    // A halted fix is never dropped: those are what carry the stop labels
+    // and the indigo halted styling, and they are already one-per-stop by
+    // the time they get here.
+    const fixes = this.history();
+    const stride = Math.max(1, Math.ceil(fixes.length / MAX_TRAIL_DOTS));
+    return fixes
+      .filter((fix, index) => index % stride === 0 || halted.has(fix.id))
       .map((fix) => ({
         id: fix.id,
         lat: fix.latitude,

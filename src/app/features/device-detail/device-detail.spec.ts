@@ -252,6 +252,49 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
     return fixture.componentInstance as unknown as { points: () => MapPoint[] };
   }
 
+  it('thins trail dots across the whole window instead of dropping the oldest', async () => {
+    // More fixes than the 400-dot cap. Slicing the newest 400 off a
+    // newest-first history left the earliest stretch of the journey drawn
+    // as trail with no dots on it at all -- nothing to hover for a time and
+    // speed, nothing to click to pin.
+    const history = Array.from({ length: 1000 }, (_, i) =>
+      fix({
+        id: 1000 - i, // newest-first: id 1000 down to id 1
+        received_at: new Date(Date.parse('2026-09-10T10:00:00Z') - i * 60_000).toISOString(),
+        speed_kmh: 40,
+      }),
+    );
+
+    const component = await setupWithHistory(history);
+    const points = component.points();
+
+    expect(points.length).toBeLessThanOrEqual(400);
+    // The oldest fix in the window still carries a dot, not just the newest.
+    const ids = points.map((p) => p.id);
+    expect(Math.min(...ids)).toBeLessThan(10);
+    expect(Math.max(...ids)).toBeGreaterThan(990);
+  });
+
+  it('keeps every halted fix even when thinning', async () => {
+    // Halted fixes carry the stop labels and the indigo styling, so the
+    // stride must never be what drops one.
+    const history = Array.from({ length: 900 }, (_, i) =>
+      fix({
+        id: 900 - i,
+        received_at: new Date(Date.parse('2026-09-10T10:00:00Z') - i * 60_000).toISOString(),
+        // A stop in the oldest part of the window, which is exactly the
+        // stretch the old slice-the-newest-400 behaviour threw away.
+        speed_kmh: i >= 880 && i <= 890 ? 0 : 40,
+      }),
+    );
+
+    const component = await setupWithHistory(history);
+    const points = component.points();
+
+    const haltedDots = points.filter((p) => p.halted);
+    expect(haltedDots.length).toBeGreaterThan(0);
+  });
+
   it('labels an old stop in the middle of the trip, not only a stop happening now', async () => {
     // A 40-minute stop from 10:00 to 10:40, moving again after -- well in
     // the past relative to the end of this window, unlike the live map's
