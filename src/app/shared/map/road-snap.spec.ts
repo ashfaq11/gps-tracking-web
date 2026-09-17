@@ -1,4 +1,45 @@
-import { implausibleLeg, simplify } from './road-snap';
+import { implausibleLeg, simplify, worthSnapping } from './road-snap';
+
+/**
+ * The gate that keeps a dense trail away from the router entirely. Numbers
+ * are the measured ones from device 866104051234004 -- see road-snap.ts's
+ * MIN_SNAP_SPACING_METRES comment.
+ */
+describe('road-snap — worthSnapping', () => {
+  /** A straight run of `count` fixes, `metres` apart, as 10 s reporting gives. */
+  function trail(count: number, metres: number): [number, number][] {
+    const degPerMetre = 1 / 111_320;
+    return Array.from({ length: count }, (_, i) => [12.956, 77.71 + i * metres * degPerMetre]);
+  }
+
+  it('declines a trail already reporting every ~115 m', () => {
+    // The real density: every 10 s at city speed. The straight line between
+    // two such fixes IS the road, and snapping it produced 57% invented legs.
+    expect(worthSnapping(trail(50, 115))).toBe(false);
+  });
+
+  it('declines even at the 90th-percentile spacing of that trail', () => {
+    expect(worthSnapping(trail(50, 165))).toBe(false);
+  });
+
+  it('accepts a sparse trail, where straight lines really would cut corners', () => {
+    // A fix every few minutes: the case snapping exists for.
+    expect(worthSnapping(trail(20, 900))).toBe(true);
+  });
+
+  it('is not dragged over the line by one long pause in a dense trail', () => {
+    // Median, not mean: a single 5 km gap in an otherwise 115 m trail must
+    // not send the whole thing to the router.
+    const points = trail(40, 115);
+    points.push([13.0, 77.8]);
+    expect(worthSnapping(points)).toBe(false);
+  });
+
+  it('has nothing to say about fewer than two points', () => {
+    expect(worthSnapping([])).toBe(false);
+    expect(worthSnapping([[12.9, 77.6]])).toBe(false);
+  });
+});
 
 /**
  * The per-leg sanity check on what OSRM routes back. Numbers here are the
@@ -22,6 +63,12 @@ describe('road-snap — implausibleLeg', () => {
     // 137 m straight, 215 m by road (x1.6) -- a real bend, measured on the
     // same device. The threshold must sit clear of this.
     expect(implausibleLeg([12.961387, 77.641156], [12.960676, 77.642187], 215)).toBe(false);
+  });
+
+  it('rejects the mid-ratio band that drew the Whitefield spur', () => {
+    // 163 m of ground, 647 m of routing (x4.0). An earlier 4x bar let this
+    // whole band through, and it is the same U-turn artifact as the rest.
+    expect(implausibleLeg([12.9569, 77.7004], [12.9571, 77.6991], 647)).toBe(true);
   });
 
   it('leaves short legs alone however large the ratio', () => {
