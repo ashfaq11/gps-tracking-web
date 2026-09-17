@@ -1,3 +1,5 @@
+import { Injectable } from '@angular/core';
+
 /**
  * Connect a sequence of raw GPS fixes with the real driving route between
  * them, via OSRM's public Route API -- the same free, no-key server
@@ -35,18 +37,117 @@ const OSRM = 'https://router.project-osrm.org';
  * number of points and getting slow, not to dodge a hard rejection. */
 const MAX_WAYPOINTS = 120;
 
-/** Evenly downsample to at most `max` points, always keeping the first and
- * last -- losing the endpoints would clip the trail's start/end. */
-function downsample<T>(points: readonly T[], max: number): T[] {
+/** Flat-earth metres, accurate enough at the scale of one turn or one
+ * simplification pass (a few km at most) -- RDP only ever compares these
+ * distances against each other, so the small error the projection carries
+ * at longer range never has to be exact, only consistent. */
+function projectMetres(point: readonly [number, number], refLat: number): [number, number] {
+  const [lat, lon] = point;
+  const x = lon * 111_320 * Math.cos((refLat * Math.PI) / 180);
+  const y = lat * 110_540;
+  return [x, y];
+}
+
+function perpendicularDistanceMetres(
+  point: readonly [number, number],
+  lineStart: readonly [number, number],
+  lineEnd: readonly [number, number],
+): number {
+  const [px, py] = projectMetres(point, point[0]);
+  const [ax, ay] = projectMetres(lineStart, point[0]);
+  const [bx, by] = projectMetres(lineEnd, point[0]);
+  const dx = bx - ax;
+  const dy = by - ay;
+  if (dx === 0 && dy === 0) {
+    return Math.hypot(px - ax, py - ay);
+  }
+  // Distance from the point to the infinite line through start/end, via the
+  // area of the triangle they form -- the standard RDP formula.
+  const numerator = Math.abs(dy * px - dx * py + bx * ay - by * ax);
+  return numerator / Math.hypot(dx, dy);
+}
+
+/**
+ * Ramer-Douglas-Peucker: drop points that sit within `epsilonMetres` of the
+ * straight line between their neighbours, keep everything that marks an
+ * actual turn. Always keeps the first and last point.
+ */
+function rdpSimplify(
+  points: readonly (readonly [number, number])[],
+  epsilonMetres: number,
+): (readonly [number, number])[] {
+  if (points.length < 3) {
+    return [...points];
+  }
+  let maxDistance = 0;
+  let maxIndex = 0;
+  const first = points[0];
+  const last = points[points.length - 1];
+  for (let i = 1; i < points.length - 1; i++) {
+    const distance = perpendicularDistanceMetres(points[i], first, last);
+    if (distance > maxDistance) {
+      maxDistance = distance;
+      maxIndex = i;
+    }
+  }
+  if (maxDistance <= epsilonMetres) {
+    return [first, last];
+  }
+  const left = rdpSimplify(points.slice(0, maxIndex + 1), epsilonMetres);
+  const right = rdpSimplify(points.slice(maxIndex), epsilonMetres);
+  return [...left.slice(0, -1), ...right];
+}
+
+/**
+ * Reduce to at most `max` points for one Route request, preferring to drop
+ * the points a turn-preserving simplification finds redundant rather than
+ * every Nth point regardless of shape.
+ *
+ * The previous approach -- an even stride through the list -- is blind to
+ * the road: on a long trail (the common case; a day's history at a normal
+ * reporting interval is already past MAX_WAYPOINTS) it can stride straight
+ * past a real turn and keep two points that are actually several turns
+ * apart. Asked to connect those, OSRM does not fail -- it finds *a* real,
+ * driveable route between them, which on a network with more than one way
+ * to get from A to B is not guaranteed to be the road this vehicle actually
+ * used. That is what "the route took an alternate road" was: not a bug in
+ * which route came back, but too few waypoints constraining which route
+ * *could* come back.
+ *
+ * RDP keeps every point that marks a turn and drops only what a straight
+ * line already explains within `epsilonMetres`, so consecutive kept points
+ * are always close to collinear with the real path between them -- OSRM has
+ * little room left to choose a materially different road. Epsilon starts
+ * tight and relaxes only as far as needed to fit the budget, so a trail
+ * that fits in `max` points without losing a single turn keeps all of them.
+ */
+export function simplify(
+  points: readonly (readonly [number, number])[],
+  max: number,
+): (readonly [number, number])[] {
   if (points.length <= max) {
     return [...points];
   }
-  const step = (points.length - 1) / (max - 1);
-  const out: T[] = [];
-  for (let i = 0; i < max; i++) {
-    out.push(points[Math.round(i * step)]);
+  let epsilon = 8;
+  let simplified = rdpSimplify(points, epsilon);
+  // Doubling converges in a handful of steps even for a trail orders of
+  // magnitude over budget, and each step is one pass over the points.
+  for (let i = 0; simplified.length > max && i < 20; i++) {
+    epsilon *= 2;
+    simplified = rdpSimplify(points, epsilon);
   }
-  return out;
+  // Degenerate case (e.g. a trail that is one long, uniformly gentle curve,
+  // never within epsilon of dead straight): fall back to an even stride
+  // over the RDP result so a request is still sent rather than none at all.
+  if (simplified.length > max) {
+    const step = (simplified.length - 1) / (max - 1);
+    const out: (readonly [number, number])[] = [];
+    for (let i = 0; i < max; i++) {
+      out.push(simplified[Math.round(i * step)]);
+    }
+    return out;
+  }
+  return simplified;
 }
 
 /**
@@ -61,7 +162,7 @@ export async function snapToRoad(
     return null;
   }
 
-  const sampled = downsample(points, MAX_WAYPOINTS);
+  const sampled = simplify(points, MAX_WAYPOINTS);
   const coords = sampled.map(([lat, lon]) => `${lon},${lat}`).join(';');
   const url = `${OSRM}/route/v1/driving/${coords}?overview=full&geometries=geojson`;
 
@@ -85,5 +186,19 @@ export async function snapToRoad(
     return coordinates.map(([lon, lat]: [number, number]) => [lat, lon]);
   } catch {
     return null;
+  }
+}
+
+/**
+ * Thin DI wrapper around {@link snapToRoad}, so a caller can inject and
+ * replace it with a TestBed provider. Angular's Vitest builder does not
+ * support `vi.mock` on relative imports (it throws at collection time,
+ * failing the whole spec file, tests included) -- a plain exported function
+ * has no other seam a test can swap out.
+ */
+@Injectable({ providedIn: 'root' })
+export class RoadSnap {
+  snap(points: readonly (readonly [number, number])[]): Promise<[number, number][] | null> {
+    return snapToRoad(points);
   }
 }

@@ -508,7 +508,7 @@ export class MapView implements OnDestroy {
   private readonly pins = new Map<string, Marker>();
   /** Last icon appearance per marker, so an unchanged icon is not rebuilt. */
   private readonly iconKeys = new Map<string, string>();
-  private line?: Polyline;
+  private lines: Polyline[] = [];
   private endpoints: CircleMarker[] = [];
   private pointLayer?: LayerGroup;
   private pinLayer?: LayerGroup;
@@ -932,8 +932,7 @@ export class MapView implements OnDestroy {
     // trail also carries direction arrows now, and removing members one by
     // one leaves anything not listed to accumulate on every refresh.
     this.trackLayer.clearLayers();
-    this.line = undefined;
-    this.endpoints = [];
+    this.lines = [];
 
     const track = this.track();
     if (!track || track.points.length < 2) {
@@ -942,12 +941,59 @@ export class MapView implements OnDestroy {
 
     const points = track.points.map((p) => [p[0], p[1]] as [number, number]);
     const palette = this.trailColors();
-    this.line = L.polyline(points, {
-      color: track.color ?? palette.line,
-      weight: 3,
-      opacity: 0.85,
-      lineJoin: 'round',
-    }).addTo(this.trackLayer);
+
+    // One polyline per stretch the device actually reported through, rather
+    // than one line through everything it ever sent. Where the data breaks
+    // -- signal lost, battery flat -- a solid line would assert a journey
+    // nobody saw, and a road-snapped one would assert a specific route.
+    const breaks = new Set(track.gaps ?? []);
+    const segments: [number, number][][] = [];
+    let current: [number, number][] = [];
+    points.forEach((point, index) => {
+      if (breaks.has(index) && current.length) {
+        segments.push(current);
+        current = [];
+      }
+      current.push(point);
+    });
+    if (current.length) {
+      segments.push(current);
+    }
+
+    // A single ping isn't a route -- there's no second point to draw a line
+    // to, so it has no shape to assert one way or the other. Drop it before
+    // both passes below: left in, it would still anchor a dashed "gap"
+    // connector on either side, bridging into a lone point as if it were a
+    // real stretch of trail rather than one reading with nothing to join it.
+    const routes = segments.filter((segment) => segment.length >= 2);
+
+    for (const segment of routes) {
+      this.lines.push(
+        L.polyline(segment, {
+          color: track.color ?? palette.line,
+          weight: 3,
+          opacity: 0.85,
+          lineJoin: 'round',
+        }).addTo(this.trackLayer),
+      );
+    }
+
+    // The unknown stretches themselves: dashed, dimmer, and deliberately
+    // straight. Straight is the honest shape -- it is the one line that
+    // claims nothing about which roads were used.
+    for (let i = 1; i < routes.length; i++) {
+      const from = routes[i - 1][routes[i - 1].length - 1];
+      const to = routes[i][0];
+      L.polyline([from, to], {
+        color: palette.line,
+        weight: 2,
+        opacity: 0.4,
+        dashArray: '4 7',
+        lineJoin: 'round',
+      })
+        .bindTooltip('No positions received along here')
+        .addTo(this.trackLayer);
+    }
 
     // Direction arrows at intervals along the trail. A polyline alone does
     // not say which end is the beginning, and on a route that doubles back
@@ -960,7 +1006,9 @@ export class MapView implements OnDestroy {
         const index = i * spacing;
         const from = points[index - 1];
         const to = points[index];
-        if (!from || !to) {
+        // Never on the edge into a gap: an arrow there would point along a
+        // journey nobody observed.
+        if (!from || !to || breaks.has(index)) {
           continue;
         }
         L.marker(to, {

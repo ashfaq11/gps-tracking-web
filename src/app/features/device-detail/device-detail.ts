@@ -28,7 +28,7 @@ import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { environment } from '../../../environments/environment';
 import { MapView } from '../../shared/map/map';
 import { MapMarker, MapPin, MapPoint, MapTrack } from '../../shared/map/map.types';
-import { snapToRoad } from '../../shared/map/road-snap';
+import { RoadSnap } from '../../shared/map/road-snap';
 import { DEFAULT_VEHICLE_ICON, VEHICLE_ICON_LABEL_KEYS } from '../../shared/map/vehicle-icons';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
@@ -63,6 +63,28 @@ const CUSTOM_RANGE_MAX_DAYS = 30;
  * only *sometimes* counts as one would play back inconsistently.
  */
 const PARKED_RADIUS_M = 20;
+
+/**
+ * Above this, the vehicle did not drive there -- fixes are missing.
+ *
+ * Generous on purpose: it is a "no road vehicle did this" line, not a speed
+ * limit. Anything under it is left alone, because a trail that breaks itself
+ * over ordinary fast driving is worse than one that occasionally bridges a
+ * short outage.
+ */
+const IMPLAUSIBLE_KMH = 150;
+
+/** Silence longer than this, with real movement across it, is a gap rather
+ * than a slow stretch: the device stopped reporting and resumed elsewhere. */
+const GAP_SILENCE_S = 15 * 60;
+
+/** Under this, a move is parking drift or a slow crawl, never a gap --
+ * whatever the clock says. */
+const GAP_MIN_METRES = 500;
+
+/** Snapping is one request per segment, against a public server. A trail in
+ * this many pieces is not worth that; it falls back to straight lines. */
+const MAX_SNAPPED_SEGMENTS = 8;
 
 /**
  * The longest a replay will dwell on a single halt, however many fixes the
@@ -148,6 +170,7 @@ export class DeviceDetail {
   private readonly store = inject(TrackingStore);
   private readonly names = inject(DeviceNames);
   private readonly language = inject(Language);
+  private readonly roadSnap = inject(RoadSnap);
 
   /** The stat grid beside the map. Labels are translation keys; the template
    * pipes them through `| translate` so they follow the language. */
@@ -300,12 +323,28 @@ export class DeviceDetail {
   );
   /** Same trail, walked along the actual road network (see road-snap.ts).
    * Null until a snap has succeeded for the fixes currently shown. */
-  private readonly snappedTrackPoints = signal<readonly (readonly [number, number])[] | null>(
-    null,
+  /**
+   * Where the trail is not known to be continuous -- indices into
+   * `rawTrackPoints`, each starting a new segment.
+   *
+   * Without this the map draws one line through every fix, and the
+   * road-snapped version is worse than the straight one: given two fixes an
+   * outage apart, OSRM returns a perfectly plausible route between them, so
+   * the trail shows the vehicle driving roads it may never have seen.
+   */
+  private readonly rawGaps = computed(() => gapIndices(this.chronological()));
+
+  /** Same trail walked along real roads (see road-snap.ts), with its own
+   * gap indices -- snapping is per segment, so the point count shifts.
+   * Null until a snap has succeeded for the fixes currently shown. */
+  private readonly snappedTrack = signal<{
+    points: readonly (readonly [number, number])[];
+    gaps: readonly number[];
+  } | null>(null);
+
+  protected readonly track = computed<MapTrack>(
+    () => this.snappedTrack() ?? { points: this.rawTrackPoints(), gaps: this.rawGaps() },
   );
-  protected readonly track = computed<MapTrack>(() => ({
-    points: this.snappedTrackPoints() ?? this.rawTrackPoints(),
-  }));
 
   /** The fix the replay head is on -- what the popup and telemetry describe. */
   protected readonly shownFix = computed(() => {
@@ -366,8 +405,21 @@ export class DeviceDetail {
     // at all, unlike the fleet map's, so this page's own vehicle showed
     // neither the indigo disc nor a "Halted" row no matter how long it had
     // been stopped. store.haltedMinutes is the same derived-from-history
-    // value the fleet map already uses, not a second computation of it.
-    const haltedMinutes = this.store.haltedMinutes(fix.device_id);
+    // value the fleet map already uses, not a second computation of it --
+    // but it is *live* state (the device's latest fix, right now), which
+    // only describes the vehicle while this marker is sitting on that
+    // latest fix. Mid-replay it sits on some earlier fix instead, and a
+    // device that happens to be parked right now (a bus back at the depot,
+    // an auto pulled over for the night) would report itself halted for
+    // every frame of the replay, including the ones where it was plainly
+    // driving -- which also silently kills the direction arrow, since
+    // `iconFor` never rotates a halted marker. haltedMinutesAt looks at the
+    // fix actually being shown instead.
+    const replayIndex = this.replayIndex();
+    const haltedMinutes =
+      replayIndex === null
+        ? this.store.haltedMinutes(fix.device_id)
+        : haltedMinutesAt(this.chronological(), replayIndex);
     const halted = haltedMinutes !== null && haltedMinutes >= HALTED_THRESHOLD_MIN;
     return [
       {
@@ -602,16 +654,45 @@ export class DeviceDetail {
       this.lastSnapKey = key;
       // Straight lines immediately, so the trail is never blank while a
       // (re)snap is in flight or if it never succeeds at all.
-      this.snappedTrackPoints.set(null);
+      this.snappedTrack.set(null);
       if (fixes.length < 2) {
         return;
       }
-      const raw = this.rawTrackPoints();
-      void snapToRoad(raw).then((snapped) => {
+
+      // Each continuous stretch is snapped on its own. Handing the whole
+      // list to one routing call is what invents a road across an outage:
+      // the router is asked for a route between two fixes and returns one,
+      // with no way of knowing the vehicle was not reporting in between.
+      const segments = splitAtGaps(fixes, this.rawGaps());
+      if (segments.length > MAX_SNAPPED_SEGMENTS) {
+        return;
+      }
+
+      void Promise.all(
+        segments.map((segment) => {
+          const waypoints = travelWaypoints(segment);
+          return waypoints.length >= 2 ? this.roadSnap.snap(waypoints) : Promise.resolve(null);
+        }),
+      ).then((results) => {
         // The fix set may have moved on while this was in flight; only
         // apply a result that still matches what's currently shown.
-        if (snapped && key === this.lastSnapKey) {
-          this.snappedTrackPoints.set(snapped);
+        if (key !== this.lastSnapKey) {
+          return;
+        }
+        // A segment the router could not place falls back to its own raw
+        // points, so one failure does not blank the rest of the trail.
+        const points: (readonly [number, number])[] = [];
+        const gaps: number[] = [];
+        results.forEach((snapped, index) => {
+          if (index > 0) {
+            gaps.push(points.length);
+          }
+          points.push(
+            ...(snapped ?? segments[index].map((fix) => [fix.latitude, fix.longitude] as const)),
+          );
+        });
+        if (points.length >= 2) {
+          this.snappedTrack.set({ points, gaps });
         }
       });
     });
@@ -1004,6 +1085,28 @@ export class DeviceDetail {
 }
 
 /**
+ * Minutes `fixes[index]` has read 0 km/h, walking back through the halt it
+ * sits inside -- the replay-time equivalent of `TrackingStore.haltedMinutes`,
+ * which only knows the device's *current* halt via the API's `halted_since`
+ * and cannot answer for an arbitrary earlier fix. `fixes` must be
+ * chronological (oldest first, as `chronological()` already is); null if the
+ * fix at `index` was moving, same as the live version.
+ */
+function haltedMinutesAt(fixes: readonly Fix[], index: number): number | null {
+  const fix = fixes[index];
+  if (!fix || (fix.speed_kmh ?? 0) !== 0) {
+    return null;
+  }
+  let start = index;
+  while (start > 0 && (fixes[start - 1].speed_kmh ?? 0) === 0) {
+    start--;
+  }
+  const startedAt = parseTime(fixTime(fixes[start]));
+  const now = parseTime(fixTime(fix));
+  return startedAt !== null && now !== null ? (now - startedAt) / 60_000 : null;
+}
+
+/**
  * Initial bearing from one point to another, degrees, 0 = north.
  *
  * The marker slides along the straight line between two fixes, so this is
@@ -1017,4 +1120,73 @@ function bearing(lat1: number, lon1: number, lat2: number, lon2: number): number
     Math.cos(rad(lat1)) * Math.sin(rad(lat2)) -
     Math.sin(rad(lat1)) * Math.cos(rad(lat2)) * Math.cos(dLon);
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+/**
+ * Indices where the trail should break: the fix at that index is not known
+ * to follow on from the one before it.
+ *
+ * Two ways that happens, and both need the vehicle to have actually moved --
+ * a parked tracker heartbeating every half hour is silent for ages and goes
+ * nowhere, which is not a gap. Either it covered ground faster than any road
+ * vehicle could, or it went quiet for a long time and turned up somewhere
+ * else. Both mean fixes are missing, not that a journey happened.
+ */
+function gapIndices(fixes: readonly Fix[]): number[] {
+  const gaps: number[] = [];
+  for (let i = 1; i < fixes.length; i++) {
+    const metres = haversineMetres(fixes[i - 1], fixes[i]);
+    if (metres < GAP_MIN_METRES) {
+      continue;
+    }
+    const before = parseTime(fixTime(fixes[i - 1]));
+    const after = parseTime(fixTime(fixes[i]));
+    const seconds = before !== null && after !== null ? (after - before) / 1000 : 0;
+    const impliedKmh = seconds > 0 ? (metres / seconds) * 3.6 : Infinity;
+    if (impliedKmh > IMPLAUSIBLE_KMH || seconds > GAP_SILENCE_S) {
+      gaps.push(i);
+    }
+  }
+  return gaps;
+}
+
+/**
+ * The points worth asking a router about: a run of fixes within
+ * PARKED_RADIUS_M of each other collapses to the first of them.
+ *
+ * A parked tracker's heartbeats land a metre or two apart. Handing two of
+ * those to a routing engine asks it for a route from a place back to that
+ * same place, and on a one-way network the only legal answer is a lap
+ * around the block. That lap comes back as route geometry and is drawn as
+ * trail, so a vehicle that sat still all afternoon appears to have driven
+ * a neat little circuit -- the stray rectangles on an otherwise sensible
+ * trail.
+ *
+ * The trail can therefore stop up to PARKED_RADIUS_M short of the final
+ * fix, which is 20 metres and invisible at any zoom that shows a journey.
+ * The marker itself is drawn from the fix, not from this, so where the
+ * vehicle *is* stays exact.
+ */
+function travelWaypoints(fixes: readonly Fix[]): (readonly [number, number])[] {
+  const kept: Fix[] = [];
+  for (const fix of fixes) {
+    const last = kept[kept.length - 1];
+    if (!last || haversineMetres(last, fix) >= PARKED_RADIUS_M) {
+      kept.push(fix);
+    }
+  }
+  return kept.map((fix) => [fix.latitude, fix.longitude] as const);
+}
+
+/** The fixes, cut into the continuous stretches `gapIndices` identified. */
+function splitAtGaps(fixes: readonly Fix[], gaps: readonly number[]): Fix[][] {
+  const bounds = [0, ...gaps, fixes.length];
+  const segments: Fix[][] = [];
+  for (let i = 1; i < bounds.length; i++) {
+    const segment = fixes.slice(bounds[i - 1], bounds[i]);
+    if (segment.length) {
+      segments.push(segment);
+    }
+  }
+  return segments;
 }

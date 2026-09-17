@@ -69,4 +69,16 @@ export interface MapTrack {
   points: readonly (readonly [number, number])[];
   /** Falls back to the accent colour. */
   color?: string;
+  /**
+   * Indices into `points` where the trail is not known to be continuous --
+   * each one starts a new segment, and the edge into it is drawn as a
+   * dashed connector rather than as trail.
+   *
+   * A tracker that loses signal in a tunnel or runs flat reappears somewhere
+   * else entirely, and joining those two fixes with a solid line -- worse,
+   * with a road-snapped one -- asserts a journey nobody observed. The dashed
+   * connector says "it got from here to there somehow" without inventing
+   * the route.
+   */
+  gaps?: readonly number[];
 }
