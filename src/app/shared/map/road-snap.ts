@@ -151,6 +151,103 @@ export function simplify(
 }
 
 /**
+ * How far past the straight line a snapped leg may go before it is treated
+ * as invented rather than driven.
+ *
+ * Measured against this device's own history around Domlur, where the trail
+ * drew a rectangular lap through streets the replay never visits. The two
+ * populations do not overlap: every genuine leg came back at most 1.6x its
+ * straight line, while every bogus one was 5.7x or more -- typically ~2.4 km
+ * of routing between two fixes 70-130 m apart.
+ *
+ * The cause is a divided carriageway. A fix on one side snaps to one
+ * direction of travel and the next fix to the other, so the only *legal*
+ * driving route between them runs to the next U-turn and back -- OSRM is
+ * answering the question correctly; the question is wrong. A vehicle that
+ * moved 71 m in ten seconds did not drive 2.4 km, so the straight line is
+ * the honest shape for that leg.
+ *
+ * The absolute floor keeps short legs out of it: a 5 m GPS wobble outside a
+ * building can legitimately route 40 m around it, which is a large ratio and
+ * a perfectly real path.
+ */
+const MAX_LEG_DETOUR_RATIO = 4;
+const MIN_LEG_DETOUR_METRES = 200;
+
+/** Metres between two [lat, lon] points. */
+function metresBetween(
+  a: readonly [number, number],
+  b: readonly [number, number],
+): number {
+  const R = 6371000;
+  const rad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = rad(b[0] - a[0]);
+  const dLon = rad(b[1] - a[1]);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/**
+ * Whether a snapped leg claims a journey far longer than the distance
+ * actually covered between the two fixes it connects.
+ */
+export function implausibleLeg(
+  from: readonly [number, number],
+  to: readonly [number, number],
+  roadMetres: number,
+): boolean {
+  const straight = metresBetween(from, to);
+  if (roadMetres <= MIN_LEG_DETOUR_METRES) {
+    return false;
+  }
+  if (straight < 1) {
+    // Two fixes at the same spot: any road distance at all is invented.
+    return true;
+  }
+  return roadMetres / straight > MAX_LEG_DETOUR_RATIO;
+}
+
+/**
+ * Stitch per-leg geometry into one route, replacing any leg that reads as
+ * invented with the straight line between its own two fixes.
+ */
+function assembleRoute(
+  waypoints: readonly (readonly [number, number])[],
+  legs: readonly { distance?: number; steps?: { geometry?: { coordinates?: [number, number][] } }[] }[],
+): [number, number][] | null {
+  const route: [number, number][] = [];
+  const push = (point: [number, number]) => {
+    const last = route[route.length - 1];
+    // OSRM repeats the shared point between consecutive steps and legs.
+    if (!last || last[0] !== point[0] || last[1] !== point[1]) {
+      route.push(point);
+    }
+  };
+
+  legs.forEach((leg, index) => {
+    const from = waypoints[index];
+    const to = waypoints[index + 1];
+    // GeoJSON is [lon, lat]; this app is [lat, lon] everywhere else.
+    const geometry = (leg.steps ?? [])
+      .flatMap((step) => step.geometry?.coordinates ?? [])
+      .map(([lon, lat]) => [lat, lon] as [number, number]);
+
+    if (!geometry.length || implausibleLeg(from, to, leg.distance ?? 0)) {
+      push([from[0], from[1]]);
+      push([to[0], to[1]]);
+      return;
+    }
+    for (const point of geometry) {
+      push(point);
+    }
+  });
+
+  return route.length >= 2 ? route : null;
+}
+
+/**
  * `points` as [lat, lon] pairs, oldest first. Returns a denser [lat, lon]
  * route along real roads connecting every one of them in order, or null if
  * it couldn't be routed at all.
@@ -164,7 +261,14 @@ export async function snapToRoad(
 
   const sampled = simplify(points, MAX_WAYPOINTS);
   const coords = sampled.map(([lat, lon]) => `${lon},${lat}`).join(';');
-  const url = `${OSRM}/route/v1/driving/${coords}?overview=full&geometries=geojson`;
+  // Per-leg geometry, not one flat overview: a leg whose snapped route is
+  // wildly longer than the straight line between its own two fixes is
+  // dropped on its own (see implausibleLeg), and the rest of the route is
+  // kept. `overview=full` gives no way to tell which stretch of geometry
+  // belonged to which pair of fixes.
+  const url =
+    `${OSRM}/route/v1/driving/${coords}` +
+    `?overview=false&geometries=geojson&steps=true`;
 
   try {
     // A full-length route over many waypoints genuinely takes several
@@ -178,12 +282,11 @@ export async function snapToRoad(
     if (body?.code !== 'Ok') {
       return null;
     }
-    const coordinates = body?.routes?.[0]?.geometry?.coordinates;
-    if (!Array.isArray(coordinates) || coordinates.length < 2) {
+    const legs = body?.routes?.[0]?.legs;
+    if (!Array.isArray(legs) || legs.length !== sampled.length - 1) {
       return null;
     }
-    // GeoJSON is [lon, lat]; this app is [lat, lon] everywhere else.
-    return coordinates.map(([lon, lat]: [number, number]) => [lat, lon]);
+    return assembleRoute(sampled, legs);
   } catch {
     return null;
   }

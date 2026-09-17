@@ -1,4 +1,41 @@
-import { simplify } from './road-snap';
+import { implausibleLeg, simplify } from './road-snap';
+
+/**
+ * The per-leg sanity check on what OSRM routes back. Numbers here are the
+ * real ones measured against device 866104051234004's history around Domlur,
+ * where the trail drew a rectangular lap through streets the replay never
+ * visits -- see road-snap.ts's MAX_LEG_DETOUR_RATIO comment.
+ */
+describe('road-snap — implausibleLeg', () => {
+  it('rejects a U-turn-and-back route between two fixes metres apart', () => {
+    // Measured: 71 m of ground, 2436 m of routing, because the two fixes
+    // snapped to opposite carriageways of HAL Old Airport Road.
+    expect(implausibleLeg([12.960765, 77.641155], [12.96139, 77.641295], 2436)).toBe(true);
+  });
+
+  it('accepts a leg that simply follows the road', () => {
+    // Measured: 225 m of ground, 224 m of routing, on the same stretch.
+    expect(implausibleLeg([12.955738, 77.641343], [12.957764, 77.641308], 224)).toBe(false);
+  });
+
+  it('accepts ordinary road curvature well above the straight line', () => {
+    // 137 m straight, 215 m by road (x1.6) -- a real bend, measured on the
+    // same device. The threshold must sit clear of this.
+    expect(implausibleLeg([12.961387, 77.641156], [12.960676, 77.642187], 215)).toBe(false);
+  });
+
+  it('leaves short legs alone however large the ratio', () => {
+    // A few metres of GPS wobble outside a building can legitimately route
+    // tens of metres around it; that is a real path, not an invented one.
+    expect(implausibleLeg([12.96, 77.64], [12.960045, 77.64], 40)).toBe(false);
+  });
+
+  it('rejects any distance routed between two fixes at the same spot', () => {
+    // A parked cluster that still got routed somewhere: there is no ground
+    // covered at all, so every metre of it is invented.
+    expect(implausibleLeg([12.96, 77.64], [12.96, 77.64], 468)).toBe(true);
+  });
+});
 
 /**
  * The waypoint-reduction step feeding OSRM's Route request -- see
