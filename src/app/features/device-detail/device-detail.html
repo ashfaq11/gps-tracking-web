@@ -30,7 +30,7 @@
 
   <div class="controls">
     <div class="segmented">
-      @for (option of windows; track option.label) {
+      @for (option of windows(); track option.label) {
         <button type="button" [class.active]="window().label === option.label" (click)="selectWindow(option)">
           {{ option.label }}
         </button>

@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 import {
   HALTED_THRESHOLD_MIN,
   fixTime,
@@ -42,19 +43,30 @@ import { DeviceSubscriptionPanel } from './device-subscription';
  * the two date pickers instead. The presets stay because they are what gets
  * used minute to minute; the custom range is the escape hatch for "what
  * happened on Tuesday afternoon".
+ *
+ * `adminOnly` marks a preset a scoped account should not see at all -- 7d is
+ * the same week-long pull that Custom caps a scoped account to two days of
+ * (see CUSTOM_RANGE_MAX_DAYS_USER); offering it as a one-click preset while
+ * blocking the equivalent custom range would just be a loophole, not a
+ * different rule.
  */
 const WINDOWS = [
-  { label: '1h', hours: 1 },
-  { label: '12h', hours: 12 },
-  { label: '1d', hours: 24 },
-  { label: '7d', hours: 168 },
-  { label: 'Custom', hours: -1 },
+  { label: '1h', hours: 1, adminOnly: false },
+  { label: '12h', hours: 12, adminOnly: false },
+  { label: '1d', hours: 24, adminOnly: false },
+  { label: '7d', hours: 168, adminOnly: true },
+  { label: 'Custom', hours: -1, adminOnly: false },
 ];
 
-/** Custom exists for "what happened on Tuesday afternoon", not "give me the
+/**
+ * Custom exists for "what happened on Tuesday afternoon", not "give me the
  * whole table" -- past this, the query is expensive and the chart/trail
- * stop being readable anyway. */
-const CUSTOM_RANGE_MAX_DAYS = 30;
+ * stop being readable anyway. An admin (who may be pulling a long history
+ * for support or billing) gets a week; a scoped account is capped at two
+ * days, the same reasoning as the 7d preset being admin-only below.
+ */
+const CUSTOM_RANGE_MAX_DAYS_ADMIN = 7;
+const CUSTOM_RANGE_MAX_DAYS_USER = 2;
 
 /**
  * Two consecutive fixes this close together are the same parking spot, not
@@ -171,6 +183,7 @@ export class DeviceDetail {
   private readonly names = inject(DeviceNames);
   private readonly language = inject(Language);
   private readonly roadSnap = inject(RoadSnap);
+  private readonly auth = inject(AuthService);
 
   /** The stat grid beside the map. Labels are translation keys; the template
    * pipes them through `| translate` so they follow the language. */
@@ -207,9 +220,16 @@ export class DeviceDetail {
     ];
   });
 
-  protected readonly windows = WINDOWS;
+  /** WINDOWS filtered to what this account is allowed to pick -- 7d hides
+   * itself for a scoped account rather than showing and then refusing it. */
+  protected readonly windows = computed(() =>
+    this.auth.isAdmin() ? WINDOWS : WINDOWS.filter((w) => !w.adminOnly),
+  );
   protected readonly window = signal(WINDOWS[0]);
   protected readonly limit = signal(500);
+  protected readonly customRangeMaxDays = computed(() =>
+    this.auth.isAdmin() ? CUSTOM_RANGE_MAX_DAYS_ADMIN : CUSTOM_RANGE_MAX_DAYS_USER,
+  );
 
   /** Raw `datetime-local` strings the pickers show, only meaningful while
    * Custom is selected. Editing these alone fetches nothing -- see
@@ -258,8 +278,9 @@ export class DeviceDetail {
     if (until < since) {
       return 'The end of the range is before its start.';
     }
-    if (Date.parse(until) - Date.parse(since) > CUSTOM_RANGE_MAX_DAYS * 24 * 3_600_000) {
-      return `Custom range cannot span more than ${CUSTOM_RANGE_MAX_DAYS} days.`;
+    const maxDays = this.customRangeMaxDays();
+    if (Date.parse(until) - Date.parse(since) > maxDays * 24 * 3_600_000) {
+      return `Custom range cannot span more than ${maxDays} days.`;
     }
     return null;
   });
@@ -983,7 +1004,7 @@ export class DeviceDetail {
    * now -- "what has this device done today" is the actual reason Custom
    * gets reached for, not a continuation of whatever preset was on screen.
    */
-  protected selectWindow(option: { label: string; hours: number }): void {
+  protected selectWindow(option: (typeof WINDOWS)[number]): void {
     if (option.hours === -1 && !this.fromLocal() && !this.toLocal()) {
       const now = new Date();
       // The same IST-wall-clock shift isoToLocalInput/localInputToIso use:

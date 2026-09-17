@@ -8,6 +8,7 @@ import { RoadSnap } from '../../shared/map/road-snap';
 import { MapView } from '../../shared/map/map';
 import { DeviceSubscriptionPanel } from './device-subscription';
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 import { TrackingStore } from '../../core/tracking-store';
 import { DeviceNames } from '../../core/device-names.service';
 import { Language } from '../../core/language.service';
@@ -49,11 +50,13 @@ describe('DeviceDetail — custom range', () => {
       clearCustomRange: () => void;
       fromLocal: { set: (v: string) => void };
       toLocal: { set: (v: string) => void };
+      windows: () => { label: string; hours: number; adminOnly: boolean }[];
+      rangeError: () => string | null;
     };
     historyCalls: Array<{ since?: string; until?: string }>;
   };
 
-  async function setup(): Promise<Harness> {
+  async function setup({ admin = false } = {}): Promise<Harness> {
     const historyCalls: Array<{ since?: string; until?: string }> = [];
     const fakeApi = {
       history: (_id: string, _limit: number, since?: string, until?: string) => {
@@ -65,6 +68,7 @@ describe('DeviceDetail — custom range', () => {
     const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
+    const fakeAuth = { isAdmin: () => admin };
 
     await TestBed.configureTestingModule({
       imports: [DeviceDetail],
@@ -75,6 +79,7 @@ describe('DeviceDetail — custom range', () => {
         { provide: TrackingStore, useValue: fakeStore },
         { provide: DeviceNames, useValue: fakeNames },
         { provide: Language, useValue: fakeLanguage },
+        { provide: AuthService, useValue: fakeAuth },
       ],
     })
       .overrideComponent(DeviceDetail, {
@@ -90,6 +95,51 @@ describe('DeviceDetail — custom range', () => {
 
     return { fixture, component: fixture.componentInstance as never, historyCalls };
   }
+
+  it('hides the 7d preset from a non-admin account', async () => {
+    const { component } = await setup({ admin: false });
+    expect(component.windows().some((w) => w.label === '7d')).toBe(false);
+  });
+
+  it('offers the 7d preset to an admin account', async () => {
+    const { component } = await setup({ admin: true });
+    expect(component.windows().some((w) => w.label === '7d')).toBe(true);
+  });
+
+  it('caps a non-admin custom range at 2 days, with an error past it', async () => {
+    const { component, fixture } = await setup({ admin: false });
+
+    component.selectWindow({ label: 'Custom', hours: -1 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    component.fromLocal.set('2026-09-10T00:00');
+    component.toLocal.set('2026-09-12T00:01'); // 2 days + 1 minute
+    fixture.detectChanges();
+    expect(component.rangeError()).toBe('Custom range cannot span more than 2 days.');
+
+    component.toLocal.set('2026-09-12T00:00'); // exactly 2 days
+    fixture.detectChanges();
+    expect(component.rangeError()).toBeNull();
+  });
+
+  it('allows an admin custom range up to 7 days, erroring past it', async () => {
+    const { component, fixture } = await setup({ admin: true });
+
+    component.selectWindow({ label: 'Custom', hours: -1 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    // Same 2-day span a non-admin is capped at -- an admin is not.
+    component.fromLocal.set('2026-09-10T00:00');
+    component.toLocal.set('2026-09-12T00:01');
+    fixture.detectChanges();
+    expect(component.rangeError()).toBeNull();
+
+    component.toLocal.set('2026-09-17T00:01'); // 7 days + 1 minute
+    fixture.detectChanges();
+    expect(component.rangeError()).toBe('Custom range cannot span more than 7 days.');
+  });
 
   it('converts a picker value to UTC as IST, not the test runner\'s own timezone', async () => {
     const { component, fixture, historyCalls } = await setup();
