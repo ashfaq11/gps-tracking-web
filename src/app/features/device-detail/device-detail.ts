@@ -1051,24 +1051,18 @@ export class DeviceDetail {
           at === null ? null : Math.min(at, Math.max(0, fixes.length - 1)),
         );
         // The newest row of the history is the latest fix; a separate
-        // /latest call would only repeat it. Fall back to /latest when the
-        // window is empty, so a long-quiet device still shows its last
-        // known position rather than an empty map.
-        if (fixes.length) {
-          this.latest.set(fixes[0]);
-          this.finish();
-        } else {
-          this.api.latest(deviceId).subscribe({
-            next: (fix) => {
-              this.latest.set(fix);
-              this.finish();
-            },
-            error: () => {
-              this.latest.set(null);
-              this.finish();
-            },
-          });
-        }
+        // /latest call would only repeat it. Fall back to the shared store
+        // when the window is empty, so a long-quiet device still shows its
+        // last known position rather than an empty map -- read from there,
+        // not a fresh /latest call of our own: every poll tick already runs
+        // store.refresh() right after this (below), which fetches exactly
+        // this device's /latest as part of its normal sweep over every
+        // visible device. A second, independent call here just duplicated
+        // that request, landing in the network tab at essentially the same
+        // instant, every single cycle -- not a one-off, since an already-
+        // quiet device stays quiet and takes this branch every time.
+        this.latest.set(fixes.length ? fixes[0] : this.store.latestFor(deviceId));
+        this.finish();
       },
       error: (error: unknown) => {
         this.error.set(messageFor(error));

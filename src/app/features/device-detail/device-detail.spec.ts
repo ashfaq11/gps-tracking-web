@@ -62,7 +62,7 @@ describe('DeviceDetail — custom range', () => {
       },
       latest: () => of(null),
     };
-    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => null };
+    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
 
@@ -174,7 +174,7 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
 
   async function setupWithHistory(history: Fix[]) {
     const fakeApi = { history: () => of(history), latest: () => of(history[0] ?? null) };
-    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => null };
+    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
 
@@ -320,7 +320,13 @@ describe('DeviceDetail — the device\'s own marker shows halted state', () => {
     // from TrackingStore.haltedMinutes, but this page's own marker never
     // called it at all, so it showed no halted state no matter how long a
     // device had been stopped.
-    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => 25 };
+    const fakeStore = {
+      devices: signal([]),
+      hasLoaded: () => true,
+      refresh: () => {},
+      haltedMinutes: () => 25,
+      latestFor: () => null,
+    };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
 
@@ -374,6 +380,7 @@ describe('DeviceDetail — populates the shared store when opened directly', () 
         refreshCalls++;
       },
       haltedMinutes: () => null,
+      latestFor: () => null,
     };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
@@ -424,6 +431,7 @@ describe('DeviceDetail — halted stat tile', () => {
       hasLoaded: () => true,
       refresh: () => {},
       haltedMinutes: () => haltedMinutes,
+      latestFor: () => null,
     };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
@@ -486,7 +494,7 @@ describe('DeviceDetail — halted note in the history table', () => {
 
   async function setupWithHistory(history: Fix[]) {
     const fakeApi = { history: () => of(history), latest: () => of(history[0] ?? null) };
-    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => null };
+    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string, params?: Record<string, string | number>) =>
       params ? `${key}:${JSON.stringify(params)}` : key };
@@ -565,7 +573,7 @@ describe('DeviceDetail — a stop collapses to one row in the history table', ()
 
   async function setupWithHistory(history: Fix[]) {
     const fakeApi = { history: () => of(history), latest: () => of(history[0] ?? null) };
-    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => null };
+    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
 
@@ -640,7 +648,7 @@ describe('DeviceDetail — pinning a row far from the current position', () => {
     };
     const current: Fix = { ...distant, id: 1, latitude: 12.9721, longitude: 77.5951, speed_kmh: 0 };
     const fakeApi = { history: () => of([current, distant]), latest: () => of(current) };
-    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => null };
+    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
 
@@ -745,6 +753,7 @@ describe('DeviceDetail — playback over a halt', () => {
       hasLoaded: () => true,
       refresh: () => {},
       haltedMinutes: () => null,
+      latestFor: () => null,
     };
 
     await TestBed.configureTestingModule({
@@ -905,7 +914,13 @@ describe('DeviceDetail — trail gaps', () => {
         { provide: ApiService, useValue: { history: () => of([...fixes].reverse()), latest: () => of(null) } },
         {
           provide: TrackingStore,
-          useValue: { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => null },
+          useValue: {
+            devices: signal([]),
+            hasLoaded: () => true,
+            refresh: () => {},
+            haltedMinutes: () => null,
+            latestFor: () => null,
+          },
         },
         { provide: DeviceNames, useValue: { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null } },
         { provide: Language, useValue: { t: (key: string) => key } },
@@ -1000,7 +1015,16 @@ describe('DeviceDetail — what the router is asked to route', () => {
         provideRouter([]),
         { provide: RoadSnap, useValue: roadSnapStub },
         { provide: ApiService, useValue: { history: () => of([...fixes].reverse()), latest: () => of(null) } },
-        { provide: TrackingStore, useValue: { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => null } },
+        {
+          provide: TrackingStore,
+          useValue: {
+            devices: signal([]),
+            hasLoaded: () => true,
+            refresh: () => {},
+            haltedMinutes: () => null,
+            latestFor: () => null,
+          },
+        },
         { provide: DeviceNames, useValue: { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null } },
         { provide: Language, useValue: { t: (key: string) => key } },
       ],
