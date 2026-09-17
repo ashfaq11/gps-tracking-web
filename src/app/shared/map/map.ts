@@ -18,6 +18,7 @@ import { formatDurationMin } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { Theme } from '../../core/theme.service';
 import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
+import { trailArrows } from './trail-arrows';
 import { DEFAULT_VEHICLE_ICON, vehicleSvg } from './vehicle-icons';
 
 /**
@@ -995,37 +996,35 @@ export class MapView implements OnDestroy {
         .addTo(this.trackLayer);
     }
 
-    // Direction arrows at intervals along the trail. A polyline alone does
-    // not say which end is the beginning, and on a route that doubles back
-    // -- an out-and-back run -- the two legs overlap and the trail is
-    // genuinely ambiguous without them.
+    // Direction arrows along the trail. A polyline alone does not say which
+    // end is the beginning, and on a route that doubles back -- an
+    // out-and-back run -- the two legs overlap and the trail is genuinely
+    // ambiguous without them.
+    //
+    // Spaced by distance travelled, not by fix index. Evenly striding the
+    // index put them wherever the *fixes* were dense rather than wherever
+    // the *trail* was long: a vehicle parked overnight emits heartbeats
+    // from one spot, so a day with 60 parked pings and a 20-fix drive spent
+    // two of its three arrows stacked on the parking space -- pointing
+    // nowhere, on top of each other -- and gave the drive one. Walking
+    // metres instead puts them where there is actually trail to label, and
+    // a parked cluster (no distance between its points) gets none.
     const arrowCount = Math.min(10, Math.max(2, Math.floor(points.length / 25)));
-    const spacing = Math.floor(points.length / (arrowCount + 1));
-    if (spacing > 0) {
-      for (let i = 1; i <= arrowCount; i++) {
-        const index = i * spacing;
-        const from = points[index - 1];
-        const to = points[index];
-        // Never on the edge into a gap: an arrow there would point along a
-        // journey nobody observed.
-        if (!from || !to || breaks.has(index)) {
-          continue;
-        }
-        L.marker(to, {
-          interactive: false,
-          keyboard: false,
-          icon: L.divIcon({
-            className: '',
-            html:
-              `<div style="width:16px;height:16px;rotate:${Math.round(bearing(from, to))}deg;` +
-              'display:grid;place-items:center">' +
-              `<span class="trail-arrow" style="border-bottom-color:${palette.arrow}"></span>` +
-              '</div>',
-            iconSize: [16, 16],
-            iconAnchor: [8, 8],
-          }),
-        }).addTo(this.trackLayer);
-      }
+    for (const arrow of trailArrows(routes, arrowCount)) {
+      L.marker(arrow.at as [number, number], {
+        interactive: false,
+        keyboard: false,
+        icon: L.divIcon({
+          className: '',
+          html:
+            `<div style="width:16px;height:16px;rotate:${Math.round(bearing(arrow.from, arrow.at))}deg;` +
+            'display:grid;place-items:center">' +
+            `<span class="trail-arrow" style="border-bottom-color:${palette.arrow}"></span>` +
+            '</div>',
+          iconSize: [16, 16],
+          iconAnchor: [8, 8],
+        }),
+      }).addTo(this.trackLayer);
     }
 
     // Where the trail starts and ends, so a loop is readable.
