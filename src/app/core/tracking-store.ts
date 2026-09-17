@@ -204,19 +204,18 @@ export class TrackingStore {
     }
 
     const previous = this.latestByDevice();
+    const visibleIds = new Set(visible.map((device) => device.device_id));
 
-    forkJoin(
-      visible.map((device) =>
-        this.api.latest(device.device_id).pipe(
-          map((fix) => [device.device_id, fix] as const),
-          catchError(() => of([device.device_id, null] as const)),
-        ),
-      ),
-    ).subscribe({
-      next: (pairs) => {
+    // One request for the whole fleet's latest fixes (GET /devices/latest)
+    // instead of one per device -- a scoped account still only ever sees
+    // its own devices, since the API applies the exact same scoping there,
+    // but visibleIds is kept as a defense-in-depth filter rather than
+    // trusting that unconditionally.
+    this.api.latestAll().subscribe({
+      next: (all) => {
         const next: Record<string, Fix> = {};
-        for (const [deviceId, fix] of pairs) {
-          if (fix) {
+        for (const [deviceId, fix] of Object.entries(all)) {
+          if (visibleIds.has(deviceId)) {
             next[deviceId] = fix;
           }
         }

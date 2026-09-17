@@ -143,7 +143,9 @@ describe('TrackingStore, live fixes', () => {
       ]);
     http.expectOne((r) => r.url === `${API}/stats/summary`).flush(null);
     http.expectOne((r) => r.url === `${API}/health`).flush(null);
-    http.expectOne((r) => r.url === `${API}/devices/dev-a/latest`).flush(fix({ speed_kmh: 0 }));
+    http
+      .expectOne((r) => r.url === `${API}/devices/latest`)
+      .flush({ 'dev-a': fix({ speed_kmh: 0 }) });
 
     const minutes = store.haltedMinutes('dev-a');
     expect(minutes).not.toBeNull();
@@ -166,9 +168,7 @@ describe('TrackingStore, device profile writes racing a refresh', () => {
     http.expectOne((r) => r.url === `${API}/devices`).flush(devices);
     http.expectOne((r) => r.url === `${API}/stats/summary`).flush(null);
     http.expectOne((r) => r.url === `${API}/health`).flush(null);
-    for (const d of devices) {
-      http.expectOne((r) => r.url === `${API}/devices/${d.device_id}/latest`).flush(null);
-    }
+    http.expectOne((r) => r.url === `${API}/devices/latest`).flush({});
   }
 
   beforeEach(() => {

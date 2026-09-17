@@ -73,6 +73,16 @@ export class ApiService {
   }
 
   /**
+   * The most recent fix for every device this account can see, keyed by
+   * device_id -- one request instead of one per device. A device with no
+   * fixes (or a lapsed subscription) is simply absent from the map rather
+   * than a null entry.
+   */
+  latestAll(): Observable<Record<string, Fix>> {
+    return this.http.get<Record<string, Fix>>(`${this.base}/devices/latest`);
+  }
+
+  /**
    * `since` and `until` are both inclusive and both optional, so this serves a
    * rolling window and a closed date range alike. Pass ISO strings in UTC --
    * the API treats a naive timestamp as ambiguous.
