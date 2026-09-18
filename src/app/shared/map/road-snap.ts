@@ -154,69 +154,37 @@ export function simplify(
  * How far past the straight line a snapped leg may go before it is treated
  * as invented rather than driven.
  *
- * Measured against this device's own history around Domlur and Whitefield,
- * where the trail drew a rectangular lap and a triangular spur through
- * streets the replay never visits. Every genuine leg came back at most 1.6x
- * its straight line, so the bar sits at 2x: an earlier 4x let a whole band
- * of real artifacts through at 2.1x-4.0x (163 m of ground, 647 m of
- * routing), which is exactly the Whitefield spur.
+ * Measured against real device history around Domlur and Whitefield (a
+ * dense, 10 s-reporting trail) and Guntur-Vijayawada (a sparse, 5 min one),
+ * checked leg by leg against the actual road, not just in aggregate --
+ * aggregate distance is a bad proxy here, since a straight chord can cut
+ * visibly across one corner while changing the trail's total length by
+ * under 1%.
  *
- * This is now a backstop rather than the main defence -- see
- * worthSnapping, which keeps dense trails away from the router entirely.
+ * An earlier version of this gated snapping off entirely for a dense trail,
+ * reasoning that fixes ~115 m apart leave no room for a road to bend between
+ * them. That reasoning was wrong: checked leg by leg, one 137 m leg on that
+ * same dense trail snapped cleanly to a road curve while its straight chord
+ * sat 68.6 m off it -- a real corner, well under any density floor that
+ * would also be needed to block the U-turn artifacts. Density alone cannot
+ * tell the two apart; only asking the router leg by leg and checking what
+ * it returns can.
  *
- * The cause is a divided carriageway. A fix on one side snaps to one
- * direction of travel and the next fix to the other, so the only *legal*
- * driving route between them runs to the next U-turn and back -- OSRM is
- * answering the question correctly; the question is wrong. A vehicle that
- * moved 71 m in ten seconds did not drive 2.4 km, so the straight line is
- * the honest shape for that leg.
+ * So every leg is routed, and this ratio is what separates a real curve
+ * from an invented one: every genuine leg measured across both devices came
+ * back at most 1.6x its straight line, while every invented one (a fix on
+ * one side of a divided carriageway routed to the next legal U-turn and
+ * back) came back at 4x or more -- one measured leg was 2,436 m of routing
+ * for a 71 m hop. 2x sits clear of both: a 4x bar tried first let a whole
+ * band of real artifacts through at 2.1x-4.0x, which was the Whitefield
+ * spur.
  *
- * The absolute floor keeps short legs out of it: a 5 m GPS wobble outside a
- * building can legitimately route 40 m around it, which is a large ratio and
- * a perfectly real path.
+ * The absolute floor keeps short legs out of the ratio check entirely: a
+ * 5 m GPS wobble outside a building can legitimately route 40 m around it,
+ * which is a large ratio and a perfectly real path.
  */
 const MAX_LEG_DETOUR_RATIO = 2;
 const MIN_LEG_DETOUR_METRES = 200;
-
-/**
- * Below this spacing, consecutive fixes are already on the road and the
- * straight line between them is the road -- there is no corner left between
- * them for a router to recover.
- *
- * Measured on device 866104051234004: reporting every 10 s at city speeds
- * puts fixes a median 115 m apart (90th percentile 165 m). Snapping that
- * trail did not improve it, it wrecked it -- 57% of legs came back as
- * invented geometry, because on a divided carriageway OSRM's one-way
- * routing sends a westbound van out to a median break and back. One
- * measured leg: 152 m of ground, 3,897 m of routing, as two U-turns of
- * 2,020 m and 1,226 m along Varthur Road, with both fixes snapping to that
- * road with 0 m error.
- *
- * Snapping earns its place on a sparse trail -- a fix every few minutes,
- * where the straight line really does cut across bends. So it is gated on
- * the data being that sparse, rather than run always and then policed.
- */
-const MIN_SNAP_SPACING_METRES = 250;
-
-/**
- * Whether these fixes are sparse enough that connecting them with straight
- * lines would visibly cut corners.
- *
- * Uses the median gap, not the mean: one long pause in an otherwise dense
- * trail should not drag the whole trail into being snapped.
- */
-export function worthSnapping(points: readonly (readonly [number, number])[]): boolean {
-  if (points.length < 2) {
-    return false;
-  }
-  const gaps: number[] = [];
-  for (let i = 1; i < points.length; i++) {
-    gaps.push(metresBetween(points[i - 1], points[i]));
-  }
-  gaps.sort((a, b) => a - b);
-  const median = gaps[Math.floor(gaps.length / 2)];
-  return median >= MIN_SNAP_SPACING_METRES;
-}
 
 /** Metres between two [lat, lon] points. */
 function metresBetween(
@@ -300,9 +268,6 @@ export async function snapToRoad(
   points: readonly (readonly [number, number])[],
 ): Promise<[number, number][] | null> {
   if (points.length < 2) {
-    return null;
-  }
-  if (!worthSnapping(points)) {
     return null;
   }
 
