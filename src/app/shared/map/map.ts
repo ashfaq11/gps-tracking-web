@@ -9,6 +9,7 @@ import {
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import type { CircleMarker, Layer, LayerGroup, Map as LeafletMap, Marker, Polyline } from 'leaflet';
@@ -60,6 +61,15 @@ const SELECTED_VIOLET = '#a855f7';
  * small badge first.
  */
 const HALTED_INDIGO = '#6366f1';
+
+/**
+ * Wall-clock time an `animateMoves` glide takes to cross one update -- long
+ * enough to read as travel rather than a blink, short enough that it has
+ * settled well before the next poll (environment.refreshMs) lands. A fix
+ * arriving sooner than that (the live socket can deliver one at any moment)
+ * simply replaces the glide in flight, from wherever it had got to.
+ */
+const MOVE_DURATION_MS = 1000;
 
 /**
  * Trail colours per theme. A pale cyan that glows on Dark Matter is washed
@@ -248,6 +258,34 @@ const AVAILABLE_BASEMAPS: {
       width: calc(65px * var(--marker-scale, 1));
       height: calc(65px * var(--marker-scale, 1));
       position: relative;
+    }
+
+    /* The moving-vehicle pulse -- an expanding, fading ring behind the
+       glyph, the same "this one is live" cue Google Maps and friends use
+       for a moving location dot. Only rendered while showHeading is true
+       (map.ts's iconFor), so a halted or stale vehicle never gets one. */
+    :host ::ng-deep .device-pin .pulse {
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: calc(46px * var(--marker-scale, 1));
+      height: calc(46px * var(--marker-scale, 1));
+      border-radius: 50%;
+      background: var(--pin-color);
+      z-index: 0;
+      pointer-events: none;
+      animation: device-pin-pulse 1.6s ease-out infinite;
+    }
+
+    @keyframes device-pin-pulse {
+      0% {
+        transform: scale(0.6);
+        opacity: 0.5;
+      }
+      100% {
+        transform: scale(2);
+        opacity: 0;
+      }
     }
 
     /* No disc at all -- just the bare vehicle glyph. No border, no
@@ -482,9 +520,29 @@ export class MapView implements OnDestroy {
   readonly pin = input<MapPin | null>(null);
   /** The viewer's own position, drawn as the standard blue dot. */
   readonly viewer = input<{ lat: number; lng: number; accuracy: number } | null>(null);
-  /** Marker to highlight and, when `follow` is set, keep centred. */
+  /** Marker to highlight and, when `follow` is set and `followId` is not
+   * given, keep centred. */
   readonly selectedId = input<string | null>(null);
+  /**
+   * Which marker to keep centred when `follow` is set, if not `selectedId`
+   * itself. Device-detail's single "current location" marker is never
+   * `selected` -- that would repaint the blue puck violet, see
+   * `iconFor` -- so it names the marker to follow during a trip replay
+   * separately from highlighting one among several, which is what
+   * `selectedId` is for on the fleet map.
+   */
+  readonly followId = input<string | null>(null);
   readonly follow = input(false);
+  /**
+   * Glide an existing marker to its new position over `MOVE_DURATION_MS`
+   * instead of snapping there -- for a poll or a live-socket push landing
+   * every few seconds, a straight jump reads as the marker teleporting.
+   * Off by default: a trip replay already drives the marker through dozens
+   * of positions a second itself (device-detail.ts), and animating each of
+   * those individually on top would only add a fixed lag between the
+   * scrubber and what's on screen.
+   */
+  readonly animateMoves = input(false);
   /** Refit the viewport whenever the content changes. Off once a user pans. */
   readonly autoFit = input(true);
   readonly zoom = input(13);
@@ -509,6 +567,9 @@ export class MapView implements OnDestroy {
   private readonly pins = new Map<string, Marker>();
   /** Last icon appearance per marker, so an unchanged icon is not rebuilt. */
   private readonly iconKeys = new Map<string, string>();
+  /** In-flight `animateMoves` glide per marker id, so a second update landing
+   * before the first one finishes replaces it instead of racing it. */
+  private readonly moveFrames = new Map<string, number>();
   private lines: Polyline[] = [];
   private endpoints: CircleMarker[] = [];
   private pointLayer?: LayerGroup;
@@ -576,13 +637,30 @@ export class MapView implements OnDestroy {
     });
 
     effect(() => {
-      const id = this.selectedId();
+      const id = this.followId() ?? this.selectedId();
+      // Reading markers() *tracked* -- not just selectedId()/follow() -- is
+      // what makes follow track a moving vehicle rather than recentring once
+      // when it is selected and then never again: a trip replay rewrites
+      // this signal every animation frame, and the camera should go with it.
+      //
+      // Under animateMoves it is read untracked instead, because there the
+      // camera is carried along by the glide itself (see animateMarkerTo).
+      // Repanning from here on every update would jump the camera to the
+      // raw, un-glided endpoint a whole second ahead of the vehicle it is
+      // supposed to be following. Untracked still leaves this effect running
+      // on a follow/selection change, which has to recentre immediately --
+      // waiting for the next fix to land would leave the toggle looking dead.
+      const markers = this.animateMoves() ? untracked(this.markers) : this.markers();
       if (!this.ready() || !this.follow() || !id) {
         return;
       }
-      const pin = this.pins.get(id);
-      if (pin) {
-        this.programmatic(() => this.map?.panTo(pin.getLatLng(), { animate: true }));
+      const marker = markers.find((m) => m.id === id);
+      if (marker) {
+        // Never animated: at replay's frame rate a fresh 250ms pan
+        // animation started every 16ms cancels the one before it and the
+        // map judders. The motion is already smooth because the positions
+        // themselves arrive smoothly.
+        this.programmatic(() => this.map?.panTo([marker.lat, marker.lng], { animate: false }));
       }
     });
 
@@ -630,6 +708,10 @@ export class MapView implements OnDestroy {
     for (const cleanup of this.cleanups) {
       cleanup();
     }
+    for (const frame of this.moveFrames.values()) {
+      cancelAnimationFrame(frame);
+    }
+    this.moveFrames.clear();
     this.map?.remove();
     this.map = undefined;
     this.pins.clear();
@@ -853,7 +935,11 @@ export class MapView implements OnDestroy {
       if (existing) {
         // Move and restyle in place: recreating markers every poll makes the
         // map blink and drops any open popup.
-        existing.setLatLng([marker.lat, marker.lng]);
+        if (this.animateMoves()) {
+          this.animateMarkerTo(existing, marker.id, marker.lat, marker.lng);
+        } else {
+          existing.setLatLng([marker.lat, marker.lng]);
+        }
         if (this.iconKeys.get(marker.id) !== iconKey) {
           existing.setIcon(this.iconFor(marker, isSelected));
           existing.setZIndexOffset(isSelected ? 900 : 0);
@@ -884,8 +970,56 @@ export class MapView implements OnDestroy {
         pin.remove();
         this.pins.delete(id);
         this.iconKeys.delete(id);
+        this.stopAnimating(id);
       }
     }
+  }
+
+  private stopAnimating(id: string): void {
+    const frame = this.moveFrames.get(id);
+    if (frame !== undefined) {
+      cancelAnimationFrame(frame);
+      this.moveFrames.delete(id);
+    }
+  }
+
+  /**
+   * Glide `pin` from wherever it currently sits to `(lat, lng)` instead of
+   * jumping there -- the `animateMoves` alternative to `setLatLng`. Also
+   * carries the followed camera along the same path, frame for frame, which
+   * is why the follow effect above reads markers() untracked in this mode:
+   * left tracked it would repan straight to the un-glided endpoint and
+   * arrive a second ahead of the vehicle it is supposed to be tracking.
+   */
+  private animateMarkerTo(pin: Marker, id: string, lat: number, lng: number): void {
+    const from = pin.getLatLng();
+    if (from.lat === lat && from.lng === lng) {
+      return;
+    }
+    this.stopAnimating(id);
+
+    const { lat: fromLat, lng: fromLng } = from;
+    const start = performance.now();
+    const follow = this.follow() && (this.followId() ?? this.selectedId()) === id;
+
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / MOVE_DURATION_MS);
+      // Ease-out: quick off the mark, settling into the new point rather
+      // than arriving at full speed and stopping dead.
+      const eased = 1 - (1 - t) ** 3;
+      const nextLat = fromLat + (lat - fromLat) * eased;
+      const nextLng = fromLng + (lng - fromLng) * eased;
+      pin.setLatLng([nextLat, nextLng]);
+      if (follow) {
+        this.programmatic(() => this.map?.panTo([nextLat, nextLng], { animate: false }));
+      }
+      if (t < 1) {
+        this.moveFrames.set(id, requestAnimationFrame(step));
+      } else {
+        this.moveFrames.delete(id);
+      }
+    };
+    this.moveFrames.set(id, requestAnimationFrame(step));
   }
 
   /**
@@ -1233,6 +1367,14 @@ export class MapView implements OnDestroy {
     // Both the caret and the icon turn with the heading -- see the .dir
     // comment above for why the wrapper, not the caret itself, rotates.
     const arrow = showHeading ? `<span class="dir" style="rotate:${course}deg"><i></i></span>` : '';
+    // A soft expanding ring behind the vehicle, the same "this one is live"
+    // cue map apps use for a moving location dot -- gated on the same
+    // condition as the heading caret above, since both mean the same thing:
+    // a fresh, moving fix, not a halted or stale one. Purely additive to
+    // the "no ring in the resting state" rule above .device-pin's CSS --
+    // that rule is about a *permanent* frame around the icon; this one only
+    // exists while the vehicle is actually going somewhere.
+    const pulse = showHeading ? '<span class="pulse"></span>' : '';
     // On top of the disc recolouring above: the badge names the specific
     // reason (parked), the colour alone only says "something's different".
     const haltedBadge = marker.halted
@@ -1250,7 +1392,7 @@ export class MapView implements OnDestroy {
       html:
         `<div class="device-pin${current ? ' current' : ''}${selected ? ' selected' : ''}" ` +
         `style="--pin-color:${pinColor};--marker-scale:${scale}">` +
-        `${arrow}` +
+        `${pulse}${arrow}` +
         `<span class="disc">${vehicleSvg(marker.icon ?? DEFAULT_VEHICLE_ICON, course, showHeading)}</span>${haltedBadge}` +
         `</div>`,
       iconSize: [boxSize, boxSize],

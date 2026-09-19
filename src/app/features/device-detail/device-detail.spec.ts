@@ -22,6 +22,8 @@ class StubMap {
   readonly points = input<unknown>([]);
   readonly pin = input<unknown>(null);
   readonly autoFit = input(false);
+  readonly followId = input<string | null>(null);
+  readonly follow = input(false);
   readonly pointClick = output<number>();
 }
 
