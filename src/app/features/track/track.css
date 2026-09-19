@@ -1,113 +1,317 @@
+/* Map-first public tracker. The map fills the viewport and the readings
+   float over it, so on a phone the vehicle is visible without scrolling. */
+
 .shell {
-  min-height: 100dvh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  padding: 24px 16px;
-  background:
-    radial-gradient(
-      900px 420px at 50% -10%,
-      color-mix(in srgb, var(--accent) 12%, transparent),
-      transparent 70%
-    ),
-    var(--bg);
+  background: var(--bg);
+  overflow: hidden;
 }
 
-.head {
-  text-align: center;
-  margin-bottom: 12px;
-}
+/* --- top bar ------------------------------------------------------------ */
 
-.head h1 {
-  font-size: 2rem;
-  margin-bottom: 8px;
-}
-
-.mark {
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--live);
-  box-shadow: 0 0 0 6px rgba(52, 211, 153, 0.16);
-  margin-bottom: 12px;
-}
-
-.centered {
-  text-align: center;
-  margin-top: 40px;
-}
-
-.alert-card,
-.summary-card {
-  width: 100%;
-  max-width: 800px;
-  padding: 16px;
-  box-shadow: var(--shadow);
-}
-
-.alert-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.summary-head {
+.topbar {
+  flex: none;
+  height: 52px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 16px;
+  padding: 0 16px;
+  background: var(--header-bg);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+  z-index: 2;
 }
 
-.summary-head h2 {
-  margin: 0;
-  font-size: 1.6rem;
-  font-weight: 700;
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
 }
 
-.facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 16px;
-  margin: 0;
-}
-
-.facts dt {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  margin-bottom: 4px;
-}
-
-.facts dd {
-  margin: 0;
-  font-size: 1.2rem;
-  font-weight: 600;
-}
-
-.map-frame {
-  position: relative;
-  width: 100%;
-  max-width: 800px;
-  height: min(70vh, 640px);
-  min-height: 320px;
-  border-radius: var(--radius, 10px);
+.brand-name {
+  font-weight: 650;
+  font-size: 0.95rem;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
   overflow: hidden;
-  border: 1px solid var(--border);
+  text-overflow: ellipsis;
+}
+
+.mark {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--live);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--live) 18%, transparent);
+  flex: none;
+}
+
+.share-btn {
+  font-weight: 600;
+  font-size: 0.82rem;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border-color: var(--border-strong);
+}
+
+/* --- loading / error states --------------------------------------------- */
+
+.state {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+.state-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 28px 24px;
+  text-align: center;
   box-shadow: var(--shadow);
 }
 
-.map-frame app-map {
-  position: absolute;
-  inset: 0;
+.state-icon {
+  font-size: 2rem;
+  line-height: 1;
+  display: block;
+  margin-bottom: 12px;
 }
 
-.footnote {
+.state-card h2 {
+  margin: 0 0 6px;
+  font-size: 1.15rem;
+}
+
+.state-card p {
+  margin: 0 0 4px;
+  font-size: 0.88rem;
+}
+
+.code-echo {
+  margin-top: 10px !important;
+  font-size: 0.78rem;
+}
+
+.code-echo code {
+  font-family: var(--font-mono);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised-2);
+  border: 1px solid var(--border);
+  word-break: break-all;
+}
+
+.state-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 18px;
+}
+
+.spinner {
+  width: 26px;
+  height: 26px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  border: 2.5px solid var(--border);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* --- map stage ---------------------------------------------------------- */
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.stage-map {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+/* The HUD occupies the bottom-left corner, which is where Leaflet puts its
+   scale bar -- lift the scale clear of it rather than letting the two
+   overlap. Scoped to this page, so other maps keep Leaflet's default. */
+.stage ::ng-deep .leaflet-bottom.leaflet-left {
+  bottom: 190px;
+}
+
+@media (min-width: 720px) {
+  .stage ::ng-deep .leaflet-bottom.leaflet-left {
+    bottom: 0;
+    left: 372px;
+  }
+}
+
+/* --- floating readings panel -------------------------------------------- */
+
+.hud {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  /* Above Leaflet's controls, which sit at 800 -- the readings are the
+     point of this page and must never end up behind the scale bar. */
+  z-index: 900;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-raised) 92%, transparent);
+  backdrop-filter: blur(12px) saturate(1.2);
+  box-shadow: var(--shadow);
+  /* A hairline of status colour along the top edge, so "moving" vs
+     "stopped" reads before any text does. */
+  border-top: 2px solid var(--live);
+}
+
+.hud-stopped {
+  border-top-color: var(--idle);
+}
+
+.hud-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.hud-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hud-title h1 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.follow-btn {
+  flex: none;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+}
+
+/* --- readings ----------------------------------------------------------- */
+
+.readings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.reading dt {
+  margin: 0 0 3px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+}
+
+.reading dd {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.reading-speed dd {
+  color: var(--accent);
+}
+
+.stopped-text {
+  color: var(--idle);
+}
+
+/* --- live indicator ----------------------------------------------------- */
+
+.live-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   margin: 12px 0 0;
-  font-size: 0.85rem;
-  text-align: center;
-  max-width: 480px;
+  font-size: 0.72rem;
+  color: var(--text-faint);
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--live);
+  flex: none;
+  animation: breathe 2s ease-in-out infinite;
+}
+
+.live-dot.paused {
+  background: var(--offline);
+  animation: none;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot,
+  .spinner {
+    animation: none;
+  }
+}
+
+/* --- wider screens ------------------------------------------------------ */
+
+/* Past phone width the panel stops spanning the full width and sits as a
+   card in the corner, leaving the map itself the room it deserves. */
+@media (min-width: 720px) {
+  .hud {
+    right: auto;
+    left: 20px;
+    bottom: 20px;
+    width: 340px;
+    padding: 16px 18px;
+  }
+
+  .hud-title h1 {
+    font-size: 1.12rem;
+  }
+
+  .reading dd {
+    font-size: 1.08rem;
+  }
 }

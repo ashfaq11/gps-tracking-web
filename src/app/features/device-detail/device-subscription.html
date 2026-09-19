@@ -62,6 +62,59 @@
         </div>
       </dl>
 
+      <div>
+        <dt>{{ 'sub.secretCode' | translate }}</dt>
+        <dd>
+          @if (d.secret_code && !editingCode()) {
+            <div class="secret-code-display">
+              <code>{{ d.secret_code }}</code>
+              <button type="button" class="ghost small" (click)="copyCodeToClipboard()" title="{{ 'sub.copyCode' | translate }}">
+                📋
+              </button>
+            </div>
+            <p class="faint hint">{{ 'sub.secretCodeHint' | translate }}</p>
+          } @else if (!editingCode()) {
+            <p class="faint">{{ 'sub.noSecretCode' | translate }}</p>
+          }
+
+          @if (editingCode()) {
+            <div class="code-edit-row">
+              <input
+                type="text"
+                name="secretCode"
+                class="code-input"
+                [ngModel]="codeDraft()"
+                (ngModelChange)="codeDraft.set($event)"
+                placeholder="{{ 'sub.field.codePlaceholder' | translate }}"
+                [disabled]="generatingCode()"
+              />
+              <button type="button" class="primary small" [disabled]="generatingCode()" (click)="saveCustomCode()">
+                {{ 'sub.save' | translate }}
+              </button>
+              <button type="button" class="ghost small" [disabled]="generatingCode()" (click)="cancelEditCode()">
+                {{ 'sub.cancel' | translate }}
+              </button>
+            </div>
+            <p class="faint hint">{{ 'sub.field.code.hint' | translate }}</p>
+          }
+
+          @if (codeError(); as message) {
+            <p class="alert" role="alert">{{ message }}</p>
+          }
+        </dd>
+      </div>
+
+      @if (!editingCode()) {
+        <div class="row">
+          <button type="button" class="ghost" [disabled]="generatingCode()" (click)="generateSecretCode()">
+            {{ (generatingCode() ? 'sub.generating' : (d.secret_code ? 'sub.regenerateCode' : 'sub.generateCode')) | translate }}
+          </button>
+          <button type="button" class="ghost" [disabled]="generatingCode()" (click)="startEditCode()">
+            {{ (d.secret_code ? 'sub.editCode' : 'sub.setCustomCode') | translate }}
+          </button>
+        </div>
+      }
+
       @if (d.subscription_end_date) {
         <button type="button" class="ghost danger clear" [disabled]="saving()" (click)="clear()">
           {{ 'sub.liftMetering' | translate }}

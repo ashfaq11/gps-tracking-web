@@ -58,5 +58,27 @@
     </p>
   </form>
 
+  <!-- Separate form, deliberately outside the sign-in one: this needs no
+       account at all, and nesting it would submit the wrong thing. -->
+  <form class="card panel track-panel" (ngSubmit)="trackByCode()">
+    <div class="track-head">
+      <span class="track-label">{{ 'login.haveTrackingCode' | translate }}</span>
+      <span class="faint track-hint">{{ 'login.trackingCodeHint' | translate }}</span>
+    </div>
+    <div class="track-row">
+      <input
+        name="trackingCode"
+        [placeholder]="'login.trackingCodePlaceholder' | translate"
+        autocomplete="off"
+        [ngModel]="trackingCode()"
+        (ngModelChange)="trackingCode.set($event)"
+        [attr.aria-label]="'login.trackVehicle' | translate"
+      />
+      <button type="submit" [disabled]="!trackingCode().trim()">
+        {{ 'login.trackVehicle' | translate }}
+      </button>
+    </div>
+  </form>
+
   <p class="footnote faint">{{ 'login.footnote' | translate }}</p>
 </div>

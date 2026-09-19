@@ -1,42 +1,101 @@
 <div class="shell">
-  <header class="head">
-    <span class="mark" aria-hidden="true"></span>
-    <h1>{{ 'track.title' | translate }}</h1>
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"></span>
+      <span class="brand-name">{{ 'track.title' | translate }}</span>
+    </div>
+
+    @if (location()) {
+      <button type="button" class="share-btn" (click)="share()">
+        @if (shared()) {
+          {{ 'track.linkCopied' | translate }}
+        } @else {
+          {{ 'track.share' | translate }}
+        }
+      </button>
+    }
   </header>
 
-  @if (loading() && !location()) {
-    <p class="faint centered">{{ 'track.loading' | translate }}</p>
+  @if (loading() && !location() && !error()) {
+    <div class="state">
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="muted">{{ 'track.loading' | translate }}</p>
+    </div>
   } @else if (error(); as message) {
-    <div class="card alert-card">
-      <p class="alert" role="alert">{{ message }}</p>
-      <p class="faint">{{ 'track.invalidCodeHint' | translate }}</p>
+    <div class="state">
+      <div class="state-card card">
+        <span class="state-icon" aria-hidden="true">🔍</span>
+        <h2>{{ 'track.notFound' | translate }}</h2>
+        <p class="muted">{{ message }}</p>
+        <p class="faint code-echo">
+          {{ 'track.codeUsed' | translate }} <code>{{ code }}</code>
+        </p>
+        <div class="state-actions">
+          <button type="button" class="primary" (click)="retry()">
+            {{ 'track.retry' | translate }}
+          </button>
+          <a class="btn" routerLink="/login">{{ 'track.backToSignIn' | translate }}</a>
+        </div>
+      </div>
     </div>
   } @else if (location(); as loc) {
-    <div class="card summary-card">
-      <div class="summary-head">
-        <h2>{{ loc.name ?? loc.device_id }}</h2>
-        <app-status-badge [lastSeen]="loc.received_at" />
-      </div>
-      <dl class="facts">
-        <div>
-          <dt>{{ 'track.speed' | translate }}</dt>
-          <dd>{{ formatSpeed(loc.speed_kmh) }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'track.heading' | translate }}</dt>
-          <dd>{{ formatCourse(loc.course_deg) }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'track.updated' | translate }}</dt>
-          <dd>{{ loc.received_at | relativeTime }}</dd>
-        </div>
-      </dl>
-    </div>
+    <main class="stage">
+      <app-map
+        class="stage-map"
+        [markers]="markers()"
+        [selectedId]="loc.device_id"
+        [follow]="follow()"
+        [autoFit]="false"
+        [zoom]="16"
+      />
 
-    <div class="map-frame">
-      <app-map [markers]="markers()" [autoFit]="true" [zoom]="15" />
-    </div>
+      <section class="hud" [class.hud-stopped]="stopped()">
+        <div class="hud-head">
+          <div class="hud-title">
+            <h1>{{ vehicleName() }}</h1>
+            <app-status-badge [lastSeen]="loc.received_at" />
+          </div>
+          <button
+            type="button"
+            class="follow-btn"
+            [class.active]="follow()"
+            (click)="toggleFollow()"
+            [attr.aria-pressed]="follow()"
+          >
+            {{ (follow() ? 'track.following' : 'track.follow') | translate }}
+          </button>
+        </div>
+
+        <dl class="readings">
+          <div class="reading reading-speed">
+            <dt>{{ 'track.speed' | translate }}</dt>
+            <dd>
+              @if (stopped()) {
+                <span class="stopped-text">{{ 'track.stopped' | translate }}</span>
+              } @else {
+                {{ formatSpeed(loc.speed_kmh) }}
+              }
+            </dd>
+          </div>
+          <div class="reading">
+            <dt>{{ 'track.heading' | translate }}</dt>
+            <dd>{{ formatCourse(loc.course_deg) }}</dd>
+          </div>
+          <div class="reading">
+            <dt>{{ 'track.updated' | translate }}</dt>
+            <dd>{{ loc.received_at | relativeTime }}</dd>
+          </div>
+        </dl>
+
+        <p class="live-note">
+          <span class="live-dot" [class.paused]="!poller.running()" aria-hidden="true"></span>
+          @if (poller.running()) {
+            {{ 'track.liveNote' | translate }}
+          } @else {
+            {{ 'track.pausedNote' | translate }}
+          }
+        </p>
+      </section>
+    </main>
   }
-
-  <p class="footnote faint">{{ 'track.footnote' | translate }}</p>
 </div>

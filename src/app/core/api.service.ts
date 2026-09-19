@@ -18,6 +18,8 @@ import {
   LocationIn,
   LoginResponse,
   PushSubscribeBody,
+  SecretCodeLocation,
+  SecretCodeResponse,
   SelfUpdate,
   SignupRequest,
   StatsSummary,
@@ -206,6 +208,30 @@ export class ApiService {
   deviceSubscriptionHistory(deviceId: string): Observable<DeviceSubscriptionHistoryEntry[]> {
     return this.http.get<DeviceSubscriptionHistoryEntry[]>(
       `${this.base}/devices/${encodeURIComponent(deviceId)}/subscription-history`,
+    );
+  }
+
+  /** Omit `secretCode` to auto-generate a random one; pass it to set a
+   * specific, human-memorable code instead. Either way this replaces
+   * whatever code the device had before, immediately revoking it. */
+  generateDeviceSecretCode(
+    deviceId: string,
+    secretCode?: string,
+  ): Observable<SecretCodeResponse> {
+    return this.http.post<SecretCodeResponse>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/secret-code`,
+      secretCode ? { secret_code: secretCode } : {},
+    );
+  }
+
+  /**
+   * Public by design -- see api/routers/devices.py's get_location_by_secret_code.
+   * No sign-in required, and the auth interceptor adds no header here since
+   * there is nothing to attach for an anonymous visitor.
+   */
+  publicLocationBySecretCode(secretCode: string): Observable<SecretCodeLocation> {
+    return this.http.get<SecretCodeLocation>(
+      `${this.base}/devices/public/location/${encodeURIComponent(secretCode)}`,
     );
   }
 

@@ -59,6 +59,7 @@ export interface DeviceSubscription {
   subscription_status: SubscriptionStatus;
   installed_at: string | null;
   sim_expiry_date: string | null;
+  secret_code?: string | null;
 }
 
 /**
@@ -83,6 +84,26 @@ export interface DeviceSubscriptionHistoryEntry {
   changed_by: number | null;
   changed_by_username: string | null;
   changed_at: string;
+}
+
+/** Response from POST /devices/{id}/secret-code. */
+export interface SecretCodeResponse {
+  device_id: string;
+  secret_code: string;
+}
+
+/** GET /devices/public/location/{secret_code} -- no auth required. */
+export interface SecretCodeLocation {
+  device_id: string;
+  name: string | null;
+  icon: VehicleIcon;
+  latitude: number;
+  longitude: number;
+  speed_kmh: number | null;
+  course_deg: number | null;
+  gps_fixed: boolean | null;
+  satellites: number | null;
+  received_at: string;
 }
 
 export interface Fix {

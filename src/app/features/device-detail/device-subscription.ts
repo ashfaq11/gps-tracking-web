@@ -90,6 +90,13 @@ export class DeviceSubscriptionPanel {
   protected readonly saving = signal(false);
   protected readonly formError = signal<string | null>(null);
 
+  protected readonly generatingCode = signal(false);
+  protected readonly codeGenerated = signal(false);
+  protected readonly generatedCode = signal<string | null>(null);
+  protected readonly codeError = signal<string | null>(null);
+  protected readonly editingCode = signal(false);
+  protected readonly codeDraft = signal('');
+
   protected readonly formatTimestamp = formatTimestamp;
 
   constructor() {
@@ -232,6 +239,60 @@ export class DeviceSubscriptionPanel {
     // close it the same way Cancel does.
     if (wasEditing && !this.showCard()) {
       this.closed.emit();
+    }
+  }
+
+  /** Auto-generate a random code, replacing any existing one. */
+  protected generateSecretCode(): void {
+    this.submitSecretCode(undefined);
+  }
+
+  /** Open the inline field for typing a specific, human-memorable code. */
+  protected startEditCode(): void {
+    this.codeDraft.set(this.details()?.secret_code ?? '');
+    this.codeError.set(null);
+    this.editingCode.set(true);
+  }
+
+  protected cancelEditCode(): void {
+    this.editingCode.set(false);
+    this.codeError.set(null);
+  }
+
+  protected saveCustomCode(): void {
+    const code = this.codeDraft().trim();
+    if (!code) {
+      this.codeError.set('Enter a code, or use Generate for a random one.');
+      return;
+    }
+    this.submitSecretCode(code, () => this.editingCode.set(false));
+  }
+
+  private submitSecretCode(code: string | undefined, onSuccess?: () => void): void {
+    if (this.generatingCode()) {
+      return;
+    }
+    this.generatingCode.set(true);
+    this.codeError.set(null);
+    this.api.generateDeviceSecretCode(this.deviceId(), code).subscribe({
+      next: (response) => {
+        this.generatedCode.set(response.secret_code);
+        this.codeGenerated.set(true);
+        this.generatingCode.set(false);
+        this.load();
+        onSuccess?.();
+      },
+      error: (error: unknown) => {
+        this.codeError.set(messageFor(error));
+        this.generatingCode.set(false);
+      },
+    });
+  }
+
+  protected copyCodeToClipboard(): void {
+    const code = this.generatedCode() ?? this.details()?.secret_code;
+    if (code) {
+      navigator.clipboard.writeText(code).catch(() => {});
     }
   }
 }

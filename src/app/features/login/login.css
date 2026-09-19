@@ -119,3 +119,44 @@ button[type='submit'] {
   color: var(--text-faint);
   margin-left: auto;
 }
+
+/* Public tracking lookup -- a peer of the sign-in card, not part of it:
+   this path needs no account. Visually quieter so it never competes with
+   sign-in as the primary action. */
+.track-panel {
+  gap: 10px;
+  padding: 16px 20px 18px;
+  box-shadow: none;
+}
+
+.track-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.track-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.track-hint {
+  font-size: 0.72rem;
+}
+
+.track-row {
+  display: flex;
+  gap: 8px;
+}
+
+.track-row input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.track-row button {
+  flex: none;
+  font-size: 0.82rem;
+}

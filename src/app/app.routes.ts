@@ -8,6 +8,11 @@ import { adminGuard, authGuard, guestGuard } from './core/auth.guard';
  */
 export const routes: Routes = [
   {
+    path: 'track/:code',
+    title: 'Track - GPS Tracking',
+    loadComponent: () => import('./features/track/track').then((m) => m.Track),
+  },
+  {
     path: 'login',
     canActivate: [guestGuard],
     title: 'Sign in - GPS Tracking',

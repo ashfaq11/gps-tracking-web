@@ -21,6 +21,7 @@ export class Login {
   protected readonly password = signal('');
   protected readonly error = signal<string | null>(null);
   protected readonly submitting = signal(false);
+  protected readonly trackingCode = signal('');
 
   /** Null in a production build -- see quick-login-creds.ts for why this is
    * a swapped-out file rather than a runtime flag. */
@@ -34,6 +35,14 @@ export class Login {
     this.username.set(creds.username);
     this.password.set(creds.password);
     this.submit();
+  }
+
+  /** Opens the public tracker for a shared code -- no account needed. */
+  protected trackByCode(): void {
+    const code = this.trackingCode().trim();
+    if (code) {
+      void this.router.navigate(['/track', code]);
+    }
   }
 
   protected submit(): void {

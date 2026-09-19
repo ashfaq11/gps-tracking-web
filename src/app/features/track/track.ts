@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { ApiService } from '../../core/api.service';
 import { messageFor } from '../../core/tracking-store';
@@ -12,17 +12,23 @@ import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { StatusBadge } from '../../shared/ui/status-badge';
 
+const REFRESH_MS = 10_000;
+
 /**
  * Public, no-login vehicle tracker -- the page a shared secret-code link
  * opens. Reachable while signed out (see app.routes.ts: no guard on this
- * route), and works exactly the same if the visitor happens to be signed in
- * too -- it never touches AuthService or TrackingStore, only the one
- * anonymous endpoint the code unlocks (api/routers/devices.py's
+ * route), and works the same if the visitor happens to be signed in too --
+ * it never touches AuthService or TrackingStore, only the one anonymous
+ * endpoint the code unlocks (api/routers/devices.py's
  * get_location_by_secret_code).
+ *
+ * Laid out map-first: whoever opens one of these links is waiting for a
+ * vehicle, so the map is the page and the readings sit over it rather than
+ * pushing it below the fold on a phone.
  */
 @Component({
   selector: 'app-track',
-  imports: [MapView, StatusBadge, RelativeTimePipe, TranslatePipe],
+  imports: [MapView, StatusBadge, RelativeTimePipe, TranslatePipe, RouterLink],
   templateUrl: './track.html',
   styleUrl: './track.css',
 })
@@ -33,11 +39,24 @@ export class Track {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly location = signal<SecretCodeLocation | null>(null);
+  /** Keeps the map centred on the vehicle as new fixes land. */
+  protected readonly follow = signal(true);
+  /** Transient "Link copied" confirmation. */
+  protected readonly shared = signal(false);
 
   protected readonly formatSpeed = formatSpeed;
   protected readonly formatCourse = formatCourse;
 
-  private readonly code = this.route.snapshot.paramMap.get('code') ?? '';
+  protected readonly code = this.route.snapshot.paramMap.get('code') ?? '';
+
+  protected readonly vehicleName = computed(() => {
+    const loc = this.location();
+    return loc ? (loc.name ?? loc.device_id) : '';
+  });
+
+  /** True once the vehicle has been reporting 0 km/h -- worth saying plainly,
+   * since "stopped" is the thing someone waiting for a bus wants to know. */
+  protected readonly stopped = computed(() => (this.location()?.speed_kmh ?? 0) === 0);
 
   protected readonly markers = computed<MapMarker[]>(() => {
     const loc = this.location();
@@ -58,15 +77,15 @@ export class Track {
     ];
   });
 
-  // Refreshes every 10s while the tab is visible -- this page exists so
-  // someone can watch a vehicle approach, so it should behave like the live
-  // map, not a one-shot lookup.
-  protected readonly poller = createPoller(() => this.load(), signal(10_000), true);
+  // Refreshes while the tab is visible -- this page exists so someone can
+  // watch a vehicle approach, so it behaves like the live map rather than a
+  // one-shot lookup.
+  protected readonly poller = createPoller(() => this.load(), signal(REFRESH_MS), true);
 
   private load(): void {
     if (!this.code) {
       this.loading.set(false);
-      this.error.set('No tracking code given.');
+      this.error.set('No tracking code in this link.');
       return;
     }
     this.api.publicLocationBySecretCode(this.code).subscribe({
@@ -80,5 +99,36 @@ export class Track {
         this.loading.set(false);
       },
     });
+  }
+
+  protected retry(): void {
+    this.loading.set(true);
+    this.error.set(null);
+    this.poller.runNow();
+  }
+
+  protected toggleFollow(): void {
+    this.follow.update((on) => !on);
+  }
+
+  /**
+   * Hands off the page's own URL -- the native share sheet on a phone, the
+   * clipboard everywhere else. This is the whole point of a code-based link,
+   * so it is the one primary action on the page.
+   */
+  protected share(): void {
+    const url = window.location.href;
+    const nav = navigator as Navigator & { share?: (data: ShareData) => Promise<void> };
+    if (nav.share) {
+      nav.share({ title: this.vehicleName(), url }).catch(() => {});
+      return;
+    }
+    navigator.clipboard
+      ?.writeText(url)
+      .then(() => {
+        this.shared.set(true);
+        setTimeout(() => this.shared.set(false), 2000);
+      })
+      .catch(() => {});
   }
 }
