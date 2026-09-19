@@ -1,0 +1,42 @@
+<div class="shell">
+  <header class="head">
+    <span class="mark" aria-hidden="true"></span>
+    <h1>{{ 'track.title' | translate }}</h1>
+  </header>
+
+  @if (loading() && !location()) {
+    <p class="faint centered">{{ 'track.loading' | translate }}</p>
+  } @else if (error(); as message) {
+    <div class="card alert-card">
+      <p class="alert" role="alert">{{ message }}</p>
+      <p class="faint">{{ 'track.invalidCodeHint' | translate }}</p>
+    </div>
+  } @else if (location(); as loc) {
+    <div class="card summary-card">
+      <div class="summary-head">
+        <h2>{{ loc.name ?? loc.device_id }}</h2>
+        <app-status-badge [lastSeen]="loc.received_at" />
+      </div>
+      <dl class="facts">
+        <div>
+          <dt>{{ 'track.speed' | translate }}</dt>
+          <dd>{{ formatSpeed(loc.speed_kmh) }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'track.heading' | translate }}</dt>
+          <dd>{{ formatCourse(loc.course_deg) }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'track.updated' | translate }}</dt>
+          <dd>{{ loc.received_at | relativeTime }}</dd>
+        </div>
+      </dl>
+    </div>
+
+    <div class="map-frame">
+      <app-map [markers]="markers()" [autoFit]="true" [zoom]="15" />
+    </div>
+  }
+
+  <p class="footnote faint">{{ 'track.footnote' | translate }}</p>
+</div>
