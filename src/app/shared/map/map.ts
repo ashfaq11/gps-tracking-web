@@ -145,6 +145,51 @@ const AVAILABLE_BASEMAPS = environment.mapTile.url
   ? [{ name: environment.mapTile.name || 'Custom', style: environment.mapTile.url }, ...BASEMAPS]
   : BASEMAPS;
 
+/**
+ * The basemap switcher the raster build had via `L.control.layers` --
+ * MapLibre has no built-in equivalent, so this reimplements the same idea as
+ * a plain button group: one button per entry in `AVAILABLE_BASEMAPS`,
+ * highlighting whichever one is active. Picking one is a real user choice,
+ * not a theme side-effect, hence the separate `onPick` callback rather than
+ * folding this into `applyThemeBasemap`.
+ */
+class BasemapSwitcherControl {
+  private container?: HTMLDivElement;
+  private buttons = new Map<string, HTMLButtonElement>();
+
+  constructor(
+    private readonly names: readonly string[],
+    private readonly onPick: (name: string) => void,
+  ) {}
+
+  onAdd(): HTMLElement {
+    const container = document.createElement('div');
+    container.className = 'maplibregl-ctrl maplibregl-ctrl-group basemap-switcher';
+    for (const name of this.names) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = name;
+      button.addEventListener('click', () => this.onPick(name));
+      container.appendChild(button);
+      this.buttons.set(name, button);
+    }
+    this.container = container;
+    return container;
+  }
+
+  onRemove(): void {
+    this.container?.remove();
+    this.container = undefined;
+    this.buttons.clear();
+  }
+
+  setActive(name: string): void {
+    for (const [buttonName, button] of this.buttons) {
+      button.classList.toggle('active', buttonName === name);
+    }
+  }
+}
+
 @Component({
   selector: 'app-map',
   template: `
@@ -171,6 +216,36 @@ const AVAILABLE_BASEMAPS = environment.mapTile.url
       font-size: 15px;
       line-height: 26px;
       text-align: center;
+    }
+
+    :host ::ng-deep .basemap-switcher {
+      display: flex;
+      overflow: hidden;
+    }
+
+    :host ::ng-deep .basemap-switcher button {
+      appearance: none;
+      border: none;
+      background: var(--bg-raised);
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+
+    :host ::ng-deep .basemap-switcher button + button {
+      border-left: 1px solid var(--border);
+    }
+
+    :host ::ng-deep .basemap-switcher button:hover {
+      background: var(--bg-raised-2);
+    }
+
+    :host ::ng-deep .basemap-switcher button.active {
+      background: var(--accent);
+      color: #fff;
     }
 
     .loading {
@@ -520,6 +595,7 @@ export class MapView implements OnDestroy {
   private readonly cleanups: (() => void)[] = [];
   private currentBase = '';
   private userPickedBase = false;
+  private basemapControl?: BasemapSwitcherControl;
 
   private userMovedMap = false;
   private movingProgrammatically = false;
@@ -685,6 +761,13 @@ export class MapView implements OnDestroy {
     map.addControl(new gl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     map.addControl(new gl.FullscreenControl(), 'top-right');
 
+    this.basemapControl = new BasemapSwitcherControl(
+      AVAILABLE_BASEMAPS.map((b) => b.name),
+      (name) => this.pickBasemap(name),
+    );
+    map.addControl(this.basemapControl, 'top-left');
+    this.basemapControl.setActive(this.currentBase);
+
     // Any view change the viewer makes themselves stops the automatic
     // refitting -- same rule the raster build had, and the reason `fit`
     // checks userMovedMap.
@@ -794,7 +877,21 @@ export class MapView implements OnDestroy {
       return;
     }
     this.currentBase = want;
+    this.basemapControl?.setActive(want);
     // 'style.load' above rebuilds the trail once this lands.
+    map.setStyle(basemap.style as string | StyleSpecification);
+  }
+
+  /** A viewer picking a basemap by hand from the switcher, not a theme change. */
+  private pickBasemap(name: string): void {
+    this.userPickedBase = true;
+    this.basemapControl?.setActive(name);
+    const map = this.map;
+    const basemap = AVAILABLE_BASEMAPS.find((b) => b.name === name);
+    if (!map || !basemap || name === this.currentBase) {
+      return;
+    }
+    this.currentBase = name;
     map.setStyle(basemap.style as string | StyleSpecification);
   }
 
@@ -843,6 +940,14 @@ export class MapView implements OnDestroy {
       const element = document.createElement('div');
       element.innerHTML = this.pinHtml(marker, isSelected);
       element.style.cursor = 'pointer';
+      // A gliding marker (animateMarkerTo) moves out from under the pointer
+      // between press and release, so a plain 'click' -- which needs the
+      // same element under the cursor at both -- routinely misses a moving
+      // vehicle. Pointer capture pins all of this pointer's events, click
+      // included, to this element regardless of where it slides to.
+      element.addEventListener('pointerdown', (event) => {
+        element.setPointerCapture(event.pointerId);
+      });
       element.addEventListener('click', (event) => {
         event.stopPropagation();
         this.markerClick.emit(marker.id);
