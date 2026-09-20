@@ -12,7 +12,13 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import type { CircleMarker, Layer, LayerGroup, Map as LeafletMap, Marker, Polyline } from 'leaflet';
+import type {
+  GeoJSONSource,
+  Map as GlMap,
+  Marker as GlMarker,
+  StyleSpecification,
+} from 'maplibre-gl';
+import type { Feature, FeatureCollection } from 'geojson';
 
 import { environment } from '../../../environments/environment';
 import { formatDurationMin } from '../../core/format';
@@ -82,134 +88,63 @@ const TRAIL = {
 } as const;
 
 /**
- * Basemaps, all genuinely key-less.
+ * How long the camera takes to settle onto a new bearing.
  *
- * Esri's Light Gray and Dark Gray Canvas are the muted pair a tracking map
- * wants: roads and water held right back so the vehicles are the loudest
- * thing on screen. They are served from ArcGIS Online without an account.
- *
- * CARTO's Positron and Dark Matter were here first and had to go. They still
- * answer 200 without a key -- but the tile they return has "API KEY
- * REQUIRED" painted across it, so a status check passes while the map reads
- * as broken. Anything added here must be looked at, not just requested.
- *
- * Esri's Canvas layers carry no place names; the labels are a separate
- * transparent overlay, so each themed basemap is a base plus its reference
- * layer shown together.
+ * Slower than MOVE_DURATION_MS on purpose: the vehicle should arrive at its
+ * new position before the world has finished turning under it, which is what
+ * makes a turn read as the map swinging round a moving vehicle rather than
+ * the vehicle being dragged sideways across a static one.
  */
-const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
-const ESRI_ATTRIBUTION = 'Tiles &copy; Esri';
-
-const BASEMAPS = [
-  {
-    name: 'Light',
-    url: `${ESRI}/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
-    labels: `${ESRI}/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}`,
-    attribution: `${ESRI_ATTRIBUTION}, HERE, Garmin, &copy; OpenStreetMap contributors`,
-    maxZoom: 19,
-    /**
-     * Canvas has no tiles past 16 -- it answers 200 with a "Map data not yet
-     * available" placeholder. Capping the native zoom makes Leaflet upscale
-     * level 16 instead, so zooming in goes soft rather than blank.
-     */
-    maxNativeZoom: 16,
-    // Not the light-theme default -- Streets (below) is, by request; this
-    // stays selectable for the plainer, data-overlay look.
-    theme: null,
-  },
-  {
-    name: 'Dark',
-    url: `${ESRI}/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
-    labels: `${ESRI}/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`,
-    attribution: `${ESRI_ATTRIBUTION}, HERE, Garmin, &copy; OpenStreetMap contributors`,
-    maxZoom: 19,
-    maxNativeZoom: 16,
-    // Kept as the dark-theme default: raw OSM tiles are drawn for a light
-    // background, and a bright white basemap under a dark app chrome is
-    // exactly the mismatch this theme-following exists to avoid. There is
-    // no ready dark-styled equivalent of Streets without an API key.
-    theme: 'dark' as const,
-  },
-  {
-    name: 'Streets',
-    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    labels: null,
-    attribution: '&copy; OpenStreetMap contributors',
-    maxZoom: 19,
-    maxNativeZoom: 19,
-    // The light-theme default -- real place/road labels, reads like Google
-    // Maps. Raw tile.openstreetmap.org: OSM's usage policy disallows
-    // production/heavy use and it actively blocks traffic it flags (hit
-    // "Access denied" from it directly while testing this app's Vercel
-    // deployment) -- worth a paid provider (MapTiler etc., see .env's
-    // MAP_TILE_* vars) if this app gets real production traffic.
-    theme: 'light' as const,
-  },
-  {
-    name: 'Satellite',
-    url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`,
-    labels: null,
-    attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
-    maxZoom: 19,
-    maxNativeZoom: 19,
-    theme: null,
-  },
-  {
-    name: 'Terrain',
-    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-    labels: null,
-    attribution: '&copy; OpenStreetMap contributors, SRTM &copy; OpenTopoMap',
-    maxZoom: 19,
-    maxNativeZoom: 17,
-    theme: null,
-  },
-] as const;
+const BEARING_EASE_MS = 1400;
 
 /**
- * The basemaps actually offered: the built-ins, plus a configured provider
- * from .env if there is one. A configured basemap goes first and becomes the
- * default, because someone who supplied a key wants to see those tiles.
+ * Heading changes below this are not turns, they are GPS noise.
+ *
+ * A stationary tracker still reports a course, and it wanders by a few
+ * degrees between fixes. Rotating the entire map for that would leave it
+ * permanently, slightly, drifting -- the single most nauseating thing a
+ * rotating map can do. Only a change bigger than this moves the camera.
  */
-const AVAILABLE_BASEMAPS: {
+const BEARING_DEADZONE_DEG = 8;
+
+/**
+ * Vector basemaps, from OpenFreeMap -- genuinely key-less, and vector rather
+ * than raster for one specific reason: rotation.
+ *
+ * A raster basemap has its street names baked into the image, so turning the
+ * map turns the text with it and half the labels end up upside-down. Vector
+ * tiles re-lay their labels at every bearing, which is exactly why every
+ * navigation app that rotates is vector-rendered. Rotation is the feature
+ * these screens exist for, so raster was not an option here.
+ *
+ * The same warning the Esri/CARTO note carried still applies and is why
+ * these were checked by fetching a real tile rather than trusting a 200: an
+ * endpoint can answer perfectly and still hand back something unusable.
+ * These return live OpenMapTiles vector data over the fleet's own region.
+ */
+const OFM = 'https://tiles.openfreemap.org/styles';
+
+const BASEMAPS: {
   name: string;
-  url: string;
-  labels: string | null;
-  attribution: string;
-  maxZoom: number;
-  maxNativeZoom: number;
-  theme: 'light' | 'dark' | null;
+  style: string;
+  theme?: 'dark' | 'light';
 }[] = [
-  ...(environment.mapTile.url
-    ? [
-        {
-          name: environment.mapTile.name || 'Custom',
-          url: environment.mapTile.url,
-          labels: null,
-          attribution: environment.mapTile.attribution,
-          maxZoom: 20,
-          maxNativeZoom: 20,
-          theme: null,
-        },
-      ]
-    : []),
-  ...BASEMAPS.map((basemap) => ({ ...basemap })),
+  { name: 'Light', style: `${OFM}/positron`, theme: 'light' },
+  { name: 'Dark', style: `${OFM}/dark`, theme: 'dark' },
+  { name: 'Streets', style: `${OFM}/liberty` },
 ];
 
 /**
- * Leaflet wrapped as a component.
- *
- * Leaflet is imperative and Angular is not, so the bridge is deliberately
- * narrow: inputs describe what should be on the map, effects diff that
- * against what is on it, and nothing outside this file touches a Leaflet
- * object. Markers are DivIcons built from CSS rather than Leaflet's default
- * PNG pins -- those resolve their images relative to the stylesheet, which
- * breaks under the CLI's asset hashing, and a CSS marker can also be rotated
- * to show heading.
- *
- * Leaflet itself is imported dynamically. It is ~150 kB and only two screens
- * need it, so it is fetched when a map is first rendered rather than bundled
- * into every route.
+ * A custom style from the environment wins outright when one is configured,
+ * the same precedence the raster build gave `environment.mapTile`. Note this
+ * must now be a MapLibre *style* URL, not an {x}/{y}/{z} tile template --
+ * a raster template here would load but would not rotate correctly, which
+ * is the whole point of this map.
  */
+const AVAILABLE_BASEMAPS = environment.mapTile.url
+  ? [{ name: environment.mapTile.name || 'Custom', style: environment.mapTile.url }, ...BASEMAPS]
+  : BASEMAPS;
+
 @Component({
   selector: 'app-map',
   template: `
@@ -246,7 +181,7 @@ const AVAILABLE_BASEMAPS: {
       pointer-events: none;
     }
 
-    /* Marker styles are global-ish by necessity: Leaflet appends icon
+    /* Marker styles are global-ish by necessity: MapLibre appends marker
        elements outside this component's DOM, so emulated encapsulation
        attributes never reach them. */
     /* The vehicle marker: the bare vehicle glyph itself and a heading arrow
@@ -263,7 +198,7 @@ const AVAILABLE_BASEMAPS: {
     /* The moving-vehicle pulse -- an expanding, fading ring behind the
        glyph, the same "this one is live" cue Google Maps and friends use
        for a moving location dot. Only rendered while showHeading is true
-       (map.ts's iconFor), so a halted or stale vehicle never gets one. */
+       (pinHtml below), so a halted or stale vehicle never gets one. */
     :host ::ng-deep .device-pin .pulse {
       position: absolute;
       inset: 0;
@@ -486,7 +421,7 @@ const AVAILABLE_BASEMAPS: {
        one fact rather than two separate indicators. Transparent and small:
        the badge on the disc already carries the "halted" signal, so this
        is a quiet caption, not a second badge competing with the map. */
-    :host ::ng-deep .leaflet-tooltip.halt-label {
+    :host ::ng-deep .halt-label {
       background: transparent;
       border: 0;
       box-shadow: none;
@@ -494,6 +429,8 @@ const AVAILABLE_BASEMAPS: {
       font-size: 0.6875rem;
       font-weight: 700;
       padding: 0;
+      white-space: nowrap;
+      pointer-events: none;
       /* A solid white outline, not a blur -- legible against Streets'
          busy, varied-colour tiles (park green, road yellow, water blue),
          where a soft shadow alone washed out depending on what was
@@ -506,8 +443,10 @@ const AVAILABLE_BASEMAPS: {
         0 1px 3px rgba(0, 0, 0, 0.5);
     }
 
-    :host ::ng-deep .leaflet-tooltip.halt-label::before {
-      display: none;
+    /* MapLibre gives every marker a transform of its own; the label is
+       positioned by its offset, so nothing here should fight that. */
+    :host ::ng-deep .maplibregl-marker.halt-label {
+      pointer-events: none;
     }
   `,
 })
@@ -523,33 +462,27 @@ export class MapView implements OnDestroy {
   /** Marker to highlight and, when `follow` is set and `followId` is not
    * given, keep centred. */
   readonly selectedId = input<string | null>(null);
-  /**
-   * Which marker to keep centred when `follow` is set, if not `selectedId`
-   * itself. Device-detail's single "current location" marker is never
-   * `selected` -- that would repaint the blue puck violet, see
-   * `iconFor` -- so it names the marker to follow during a trip replay
-   * separately from highlighting one among several, which is what
-   * `selectedId` is for on the fleet map.
-   */
+  /** Follow this marker specifically, regardless of which one is selected --
+   * what a trip replay needs to stay centred on its own device. */
   readonly followId = input<string | null>(null);
   readonly follow = input(false);
-  /**
-   * Glide an existing marker to its new position over `MOVE_DURATION_MS`
-   * instead of snapping there -- for a poll or a live-socket push landing
-   * every few seconds, a straight jump reads as the marker teleporting.
-   * Off by default: a trip replay already drives the marker through dozens
-   * of positions a second itself (device-detail.ts), and animating each of
-   * those individually on top would only add a fixed lag between the
-   * scrubber and what's on screen.
-   */
+  /** Glide markers between fixes instead of letting them jump. */
   readonly animateMoves = input(false);
+  /**
+   * Turn the whole map so the followed vehicle's heading points up the
+   * screen -- the orientation every navigation app uses, where "ahead" is
+   * always the top edge and a left turn visibly swings the world right.
+   *
+   * Only meaningful with `follow`, since there is otherwise no vehicle whose
+   * heading to adopt. Off by default: a fleet overview is read as a map, and
+   * a map that is not north-up is harder to read, so this is for the screens
+   * that are actually following one vehicle.
+   */
+  readonly rotateToHeading = input(false);
   /** Refit the viewport whenever the content changes. Off once a user pans. */
   readonly autoFit = input(true);
   readonly zoom = input(13);
-  /** Multiplies every marker's size (65px box at 1). The dashboard's small
-   * "current location" card passes a smaller value than the full-screen
-   * live map -- vehicles that overlap and become unreadable in a compact
-   * view read fine once the map has real room. */
+  /** Multiplies every marker's size (65px box at 1). */
   readonly markerScale = input(1);
 
   readonly markerClick = output<string>();
@@ -560,49 +493,46 @@ export class MapView implements OnDestroy {
   private readonly language = inject(Language);
   protected readonly ready = signal(false);
 
-  private leaflet?: typeof import('leaflet');
-  private map?: LeafletMap;
-  private markerLayer?: LayerGroup;
-  private trackLayer?: LayerGroup;
-  private readonly pins = new Map<string, Marker>();
-  /** Last icon appearance per marker, so an unchanged icon is not rebuilt. */
+  private gl?: typeof import('maplibre-gl');
+  private map?: GlMap;
+
+  /** Vehicle pins, by marker id. HTML markers, so they survive a style swap. */
+  private readonly pins = new Map<string, GlMarker>();
+  /** What each pin's HTML was built from, so it is only rebuilt when the
+   * appearance actually changes. Heading is deliberately not part of this:
+   * turning is a `setRotation` call now, not a DOM rebuild. */
   private readonly iconKeys = new Map<string, string>();
-  /** In-flight `animateMoves` glide per marker id, so a second update landing
-   * before the first one finishes replaces it instead of racing it. */
+  /** In-flight glide animations, by marker id. */
   private readonly moveFrames = new Map<string, number>();
-  private lines: Polyline[] = [];
-  private endpoints: CircleMarker[] = [];
-  private pointLayer?: LayerGroup;
-  private pinLayer?: LayerGroup;
-  private viewerLayer?: LayerGroup;
-  private dropped?: Marker;
-  /** Fit once on first data even when autoFit is off, so the map is not at 0,0. */
+  /** Everything drawn for the current trail: arrows, endpoints, halt labels. */
+  /**
+   * Overlay markers, kept in two sets because two independent effects own
+   * them. Pooling them would mean a trail refresh silently deleting the halt
+   * labels the points effect had drawn, with nothing left to put them back
+   * until the points themselves happened to change.
+   */
+  private trailOverlays: GlMarker[] = [];
+  private pointOverlays: GlMarker[] = [];
+  private viewerMarker?: GlMarker;
+  private dropped?: GlMarker;
+
   private hasFitted = false;
   private readonly cleanups: (() => void)[] = [];
-  private readonly baseLayers: Record<string, Layer> = {};
   private currentBase = '';
   private userPickedBase = false;
-  private applyingTheme = false;
-  /** True once the viewer pans or zooms; auto-fit then leaves them alone. */
-  private userMovedMap = false;
-  /** Set around our own view changes, so they are not read as viewer input. */
-  private movingProgrammatically = false;
 
-  /** A stable key for "has the marker set changed in a way that needs a refit". */
+  private userMovedMap = false;
+  private movingProgrammatically = false;
+  /** Last bearing the camera was sent to, so the dead-zone below can tell a
+   * real turn from GPS jitter. */
+  private lastBearing: number | null = null;
+
   private readonly fitKey = computed(() => {
-    // Deliberately NOT the marker positions. A replaying vehicle moves every
-    // tick, and keying the fit on its coordinates re-zoomed the map on every
-    // frame -- so any zoom the viewer had chosen was thrown away a fraction
-    // of a second later. What defines the extent worth fitting is the set of
-    // devices and the trail, both of which are stable while a replay runs.
-    const ids = this.markers()
-      .map((marker) => marker.id)
+    const markers = this.markers()
+      .map((m) => `${m.id}:${m.lat.toFixed(5)},${m.lng.toFixed(5)}`)
       .join('|');
-    const line = this.track()?.points;
-    const extent = line?.length
-      ? `${line.length}:${line[0][0].toFixed(4)},${line[0][1].toFixed(4)}`
-      : '0';
-    return `${ids}#${extent}`;
+    const track = this.track()?.points.length ?? 0;
+    return `${markers}#${track}`;
   });
 
   constructor() {
@@ -611,22 +541,15 @@ export class MapView implements OnDestroy {
     effect(() => {
       this.markers();
       this.selectedId();
+      this.markerScale();
       if (this.ready()) {
         this.syncMarkers();
       }
     });
 
     effect(() => {
-      this.track();
-      this.theme.resolved();
-      if (this.ready()) {
-        this.syncTrack();
-      }
-    });
-
-    effect(() => {
-      const key = this.fitKey();
-      if (!this.ready() || !key) {
+      this.fitKey();
+      if (!this.ready()) {
         return;
       }
       // Never wrestle the viewer for the viewport: once they have zoomed or
@@ -636,31 +559,53 @@ export class MapView implements OnDestroy {
       }
     });
 
+    // Following, and -- when rotateToHeading is on -- turning the world so
+    // the vehicle's heading points up.
     effect(() => {
       const id = this.followId() ?? this.selectedId();
-      // Reading markers() *tracked* -- not just selectedId()/follow() -- is
-      // what makes follow track a moving vehicle rather than recentring once
-      // when it is selected and then never again: a trip replay rewrites
-      // this signal every animation frame, and the camera should go with it.
+      // Reading markers() *tracked* is what makes follow track a moving
+      // vehicle rather than recentring once when it is selected: a replay
+      // rewrites this signal continuously and the camera should go with it.
       //
-      // Under animateMoves it is read untracked instead, because there the
-      // camera is carried along by the glide itself (see animateMarkerTo).
-      // Repanning from here on every update would jump the camera to the
-      // raw, un-glided endpoint a whole second ahead of the vehicle it is
-      // supposed to be following. Untracked still leaves this effect running
-      // on a follow/selection change, which has to recentre immediately --
-      // waiting for the next fix to land would leave the toggle looking dead.
+      // Under animateMoves the glide carries the camera itself frame by
+      // frame (see animateMarkerTo), so reading tracked here would fight it
+      // by jumping to the un-glided endpoint a whole second ahead of the
+      // vehicle. Untracked still re-runs this on a follow/selection change,
+      // which has to recentre immediately.
       const markers = this.animateMoves() ? untracked(this.markers) : this.markers();
+      const rotate = this.rotateToHeading();
       if (!this.ready() || !this.follow() || !id) {
         return;
       }
       const marker = markers.find((m) => m.id === id);
-      if (marker) {
-        // Never animated: at replay's frame rate a fresh 250ms pan
-        // animation started every 16ms cancels the one before it and the
-        // map judders. The motion is already smooth because the positions
-        // themselves arrive smoothly.
-        this.programmatic(() => this.map?.panTo([marker.lat, marker.lng], { animate: false }));
+      if (!marker) {
+        return;
+      }
+      if (rotate) {
+        this.faceHeading(marker);
+      }
+      if (!this.animateMoves()) {
+        this.programmatic(() =>
+          this.map?.jumpTo({ center: [marker.lng, marker.lat] }),
+        );
+      }
+    });
+
+    // Turning rotation off should put the map back the way it was found,
+    // rather than leaving it stuck at whatever heading it last held.
+    effect(() => {
+      const rotate = this.rotateToHeading();
+      if (this.ready() && !rotate) {
+        this.lastBearing = null;
+        untracked(() => this.programmatic(() => this.map?.easeTo({ bearing: 0, duration: 500 })));
+      }
+    });
+
+    effect(() => {
+      this.track();
+      this.theme.resolved();
+      if (this.ready()) {
+        this.syncTrack();
       }
     });
 
@@ -686,20 +631,10 @@ export class MapView implements OnDestroy {
       }
     });
 
-    // Dropping a pin also moves the map to it: the point of clicking a row
-    // in the history table is to see where that fix was, and a pin placed
-    // off-screen answers nothing.
     effect(() => {
-      const pin = this.pin();
-      if (!this.ready()) {
-        return;
-      }
-      this.syncPin();
-      if (pin) {
-        const map = this.map!;
-        this.programmatic(() =>
-          map.setView([pin.lat, pin.lng], Math.max(map.getZoom(), 15), { animate: true }),
-        );
+      this.pin();
+      if (this.ready()) {
+        this.syncPin();
       }
     });
   }
@@ -715,153 +650,131 @@ export class MapView implements OnDestroy {
     this.map?.remove();
     this.map = undefined;
     this.pins.clear();
+    this.iconKeys.clear();
   }
 
   private async init(): Promise<void> {
-    // Leaflet ships as UMD, not ESM. Its .d.ts describes named exports
-    // (`L.map`, `L.tileLayer`, ...), so this typechecks either way -- but
-    // the production build's chunk for a *dynamic* import of it exposes
-    // only `{ default: <the UMD object> }`, no named exports, while `ng
-    // serve`'s dev bundling flattens it onto the namespace object directly.
-    // Unwrapped, the prod build throws "e.map is not a function" the
-    // moment the map tries to render -- caught here instead of per-build.
-    const mod = await import('leaflet');
-    const L = (mod as unknown as { default?: typeof mod }).default ?? mod;
-    this.leaflet = L;
+    const gl = await import('maplibre-gl');
+    this.gl = gl;
 
-    const map = L.map(this.canvas().nativeElement, {
-      zoomControl: true,
-      attributionControl: true,
-      preferCanvas: true,
-    }).setView([20, 0], 2);
+    const base = this.basemapForTheme();
+    const style = AVAILABLE_BASEMAPS.find((b) => b.name === base) ?? AVAILABLE_BASEMAPS[0];
+    this.currentBase = style.name;
 
-    for (const basemap of AVAILABLE_BASEMAPS) {
-      const tiles = L.tileLayer(basemap.url, {
-        maxZoom: basemap.maxZoom,
-        maxNativeZoom: basemap.maxNativeZoom,
-        attribution: basemap.attribution,
-      });
-      // Streets is raw tile.openstreetmap.org, which actively blocks
-      // traffic it flags (confirmed "Access denied" from it directly while
-      // testing this app's own deployment) -- a run of failed tiles while
-      // it's the active basemap falls back to Light (Esri, key-less, no
-      // such policy) rather than leaving the map showing broken/missing
-      // tiles with no way out short of the layer switcher. One blip alone
-      // doesn't trigger it; a real block fails many tiles in a row.
-      if (basemap.name === 'Streets') {
-        let failures = 0;
-        tiles.on('tileerror', () => {
-          failures++;
-          if (failures >= 5 && this.currentBase === 'Streets') {
-            console.warn('Streets basemap tiles failing to load (likely blocked) -- falling back to Light.');
-            this.forceBasemap('Light');
-          }
-        });
-        tiles.on('tileload', () => {
-          failures = 0;
-        });
-      }
-      // Esri's Canvas basemaps ship their place names as a separate
-      // transparent layer, so the two travel together as one choice.
-      this.baseLayers[basemap.name] = basemap.labels
-        ? L.layerGroup([
-            tiles,
-            L.tileLayer(basemap.labels, {
-              maxZoom: basemap.maxZoom,
-              maxNativeZoom: basemap.maxNativeZoom,
-            }),
-          ])
-        : tiles;
-    }
-    this.currentBase = this.basemapForTheme();
-    this.baseLayers[this.currentBase].addTo(map);
-    L.control.layers(this.baseLayers, undefined, { position: 'topright' }).addTo(map);
-    L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
+    const map = new gl.Map({
+      container: this.canvas().nativeElement,
+      style: style.style as string | StyleSpecification,
+      center: [77.59, 12.97],
+      zoom: this.zoom(),
+      // The compass in NavigationControl below is the way back to north, and
+      // it only appears once the map can actually be turned.
+      attributionControl: { compact: true },
+    });
+    this.map = map;
 
-    // Leaflet fires the same events for our view changes and the viewer's,
-    // so a flag around ours is the only way to tell them apart.
-    map.on('zoomstart dragstart', () => {
+    // MapLibre fails a bad style, source or worker load by emitting this
+    // event rather than throwing -- silently, if nothing is listening. Left
+    // unheard, the map component sits on "Loading map…" forever with no clue
+    // why, which is exactly what happened here once before this existed.
+    map.on('error', (e) => console.error('[map] failed to load:', e.error?.message ?? e));
+
+    map.addControl(
+      new gl.NavigationControl({ visualizePitch: true, showZoom: true, showCompass: true }),
+      'top-right',
+    );
+    map.addControl(new gl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+    map.addControl(new gl.FullscreenControl(), 'top-right');
+
+    // Any view change the viewer makes themselves stops the automatic
+    // refitting -- same rule the raster build had, and the reason `fit`
+    // checks userMovedMap.
+    const onMove = () => {
       if (!this.movingProgrammatically) {
         this.userMovedMap = true;
       }
+    };
+    map.on('dragstart', onMove);
+    map.on('zoomstart', onMove);
+    map.on('rotatestart', onMove);
+    this.cleanups.push(() => {
+      map.off('dragstart', onMove);
+      map.off('zoomstart', onMove);
+      map.off('rotatestart', onMove);
     });
 
-    map.on('baselayerchange', (event: { name?: string }) => {
-      if (event.name) {
-        this.currentBase = event.name;
+    // A style swap (theme change) drops every source and layer the style did
+    // not declare, so the trail has to be rebuilt each time one lands. HTML
+    // markers are DOM overlays and survive untouched.
+    const onStyle = () => {
+      if (!this.ready()) {
+        return;
       }
-      // A basemap the user picked themselves is theirs to keep: after this,
-      // switching the app between light and dark leaves the map alone.
-      if (!this.applyingTheme) {
-        this.userPickedBase = true;
+      this.syncTrack();
+      this.syncPoints();
+      this.syncViewer();
+    };
+    map.on('style.load', onStyle);
+    this.cleanups.push(() => map.off('style.load', onStyle));
+
+    await new Promise<void>((resolve) => {
+      if (map.loaded()) {
+        resolve();
+        return;
       }
+      map.once('load', () => resolve());
     });
 
-    this.addFullscreenControl(L, map);
-
-    this.trackLayer = L.layerGroup().addTo(map);
-    this.pointLayer = L.layerGroup().addTo(map);
-    this.markerLayer = L.layerGroup().addTo(map);
-    this.pinLayer = L.layerGroup().addTo(map);
-    this.viewerLayer = L.layerGroup().addTo(map);
-    this.map = map;
     this.ready.set(true);
-
-    // Leaflet measures the container on creation; if the map was laid out
-    // after that (a flex parent settling, a hidden tab) it reads zero and
-    // renders one grey tile until told to look again.
-    requestAnimationFrame(() => map.invalidateSize());
+    this.syncMarkers();
+    this.syncTrack();
+    this.syncPoints();
+    this.syncViewer();
+    this.syncPin();
+    this.fit();
   }
 
   /**
-   * Fullscreen, via the browser's own API rather than a plugin -- a tracking
-   * map is something people put on a wall screen, and the alternative is a
-   * dependency for six lines of code.
+   * Turn the camera so `marker`'s heading points up the screen.
+   *
+   * Two things keep this from becoming motion sickness. A vehicle with no
+   * usable heading -- parked, or stale -- never turns the map, because its
+   * reported course is either meaningless or hours old. And a change smaller
+   * than the dead zone is treated as the GPS jitter it almost always is,
+   * rather than a turn worth swinging the whole world for.
    */
-  private addFullscreenControl(L: typeof import('leaflet'), map: LeafletMap): void {
-    const host = (this.canvas().nativeElement.parentElement ??
-      this.canvas().nativeElement) as HTMLElement;
-
-    const Control = L.Control.extend({
-      options: { position: 'topright' as const },
-      onAdd: () => {
-        const container = L.DomUtil.create('div', 'leaflet-bar leaflet-control fullscreen-control');
-        const button = L.DomUtil.create('a', '', container) as HTMLAnchorElement;
-        button.href = '#';
-        button.title = 'Toggle fullscreen';
-        button.setAttribute('role', 'button');
-        button.innerHTML = '⛶';
-        L.DomEvent.on(button, 'click', (event) => {
-          L.DomEvent.stop(event);
-          if (document.fullscreenElement) {
-            void document.exitFullscreen();
-          } else {
-            void host.requestFullscreen?.().catch(() => {
-              /* denied by the browser; nothing useful to say */
-            });
-          }
-        });
-        return container;
-      },
-    });
-    map.addControl(new Control());
-
-    // Leaflet has to re-measure after the viewport size changes.
-    const onFullscreenChange = () => setTimeout(() => map.invalidateSize(), 60);
-    document.addEventListener('fullscreenchange', onFullscreenChange);
-    this.cleanups.push(() => document.removeEventListener('fullscreenchange', onFullscreenChange));
+  private faceHeading(marker: MapMarker): void {
+    const map = this.map;
+    const course = marker.courseDeg;
+    if (!map || course === null || course === undefined || marker.halted) {
+      return;
+    }
+    if (this.lastBearing !== null) {
+      // Compare the short way round the circle, so 359 -> 2 reads as 3
+      // degrees rather than 357 and does not trigger a full spin.
+      const delta = Math.abs(((course - this.lastBearing + 540) % 360) - 180);
+      if (delta < BEARING_DEADZONE_DEG) {
+        return;
+      }
+    }
+    this.lastBearing = course;
+    this.programmatic(() =>
+      map.easeTo({
+        bearing: course,
+        center: [marker.lng, marker.lat],
+        duration: BEARING_EASE_MS,
+        // Leave zoom and pitch to the viewer: this is about which way is
+        // forward, not about taking over their whole camera.
+      }),
+    );
   }
 
   private trailColors() {
-    return TRAIL[this.theme.resolved()];
+    return this.theme.resolved() === 'dark' ? TRAIL.dark : TRAIL.light;
   }
 
-  /** The basemap that matches the app's current light/dark setting. */
   private basemapForTheme(): string {
-    // A configured basemap wins over theme matching: it is the one the
-    // operator chose, and there is only one of it.
-    if (environment.mapTile.url) {
-      return AVAILABLE_BASEMAPS[0].name;
+    if (this.userPickedBase) {
+      return this.currentBase || AVAILABLE_BASEMAPS[0].name;
     }
     const resolved = this.theme.resolved();
     return (
@@ -870,99 +783,86 @@ export class MapView implements OnDestroy {
     );
   }
 
-  /**
-   * Follow the app's theme, unless the user has chosen a basemap. A dark UI
-   * around a bright white map is the tell of a dashboard that bolted dark
-   * mode on afterwards.
-   */
   private applyThemeBasemap(): void {
+    const want = this.basemapForTheme();
     const map = this.map;
-    if (!map || this.userPickedBase) {
+    if (!map || want === this.currentBase) {
       return;
     }
-    const wanted = this.basemapForTheme();
-    if (wanted === this.currentBase) {
+    const basemap = AVAILABLE_BASEMAPS.find((b) => b.name === want);
+    if (!basemap) {
       return;
     }
-    this.applyingTheme = true;
-    this.baseLayers[this.currentBase]?.remove();
-    this.baseLayers[wanted]?.addTo(map);
-    this.currentBase = wanted;
-    this.applyingTheme = false;
-  }
-
-  /**
-   * Switches the active basemap unconditionally -- unlike applyThemeBasemap,
-   * ignores userPickedBase, since a layer that's actually broken (blocked
-   * tile server) should not stay selected just because someone chose it
-   * deliberately before it started failing.
-   */
-  private forceBasemap(name: string): void {
-    const map = this.map;
-    if (!map || name === this.currentBase || !this.baseLayers[name]) {
-      return;
-    }
-    this.baseLayers[this.currentBase]?.remove();
-    this.baseLayers[name].addTo(map);
-    this.currentBase = name;
+    this.currentBase = want;
+    // 'style.load' above rebuilds the trail once this lands.
+    map.setStyle(basemap.style as string | StyleSpecification);
   }
 
   private syncMarkers(): void {
-    const L = this.leaflet;
-    if (!L || !this.markerLayer) {
+    const gl = this.gl;
+    const map = this.map;
+    if (!gl || !map) {
       return;
     }
 
-    const selected = this.selectedId();
-    const incoming = this.markers();
+    const selectedId = this.selectedId();
+    const scale = this.markerScale();
     const seen = new Set<string>();
 
-    for (const marker of incoming) {
+    for (const marker of this.markers()) {
       seen.add(marker.id);
-      const isSelected = marker.id === selected;
-      // What the icon's appearance actually depends on. Replay moves a
-      // marker sixty times a second, and setIcon rebuilds its DOM element
-      // every call -- rebuilding an identical icon per frame is wasted work
-      // that also drops the CSS transition mid-flight. Position is not in
-      // the key: moving a marker does not change how it looks.
-      const iconKey = `${marker.status}|${marker.kind ?? 'device'}|${marker.icon ?? ''}|${
-        marker.courseDeg === null || marker.courseDeg === undefined
-          ? 'x'
-          : Math.round(marker.courseDeg)
-      }|${isSelected}|${!!marker.halted}`;
-      const existing = this.pins.get(marker.id);
+      const isSelected = marker.id === selectedId;
+      // Heading is applied with setRotation, not baked into the HTML, so it
+      // is deliberately absent here: a turning vehicle should not rebuild
+      // its DOM on every fix.
+      const iconKey = [
+        marker.icon ?? DEFAULT_VEHICLE_ICON,
+        marker.status,
+        marker.kind ?? 'device',
+        marker.halted ? 'halted' : '',
+        isSelected ? 'sel' : '',
+        scale,
+        this.headingShown(marker) ? 'dir' : '',
+      ].join('|');
 
+      const existing = this.pins.get(marker.id);
       if (existing) {
-        // Move and restyle in place: recreating markers every poll makes the
-        // map blink and drops any open popup.
         if (this.animateMoves()) {
           this.animateMarkerTo(existing, marker.id, marker.lat, marker.lng);
         } else {
-          existing.setLatLng([marker.lat, marker.lng]);
+          existing.setLngLat([marker.lng, marker.lat]);
         }
         if (this.iconKeys.get(marker.id) !== iconKey) {
-          existing.setIcon(this.iconFor(marker, isSelected));
-          existing.setZIndexOffset(isSelected ? 900 : 0);
+          existing.getElement().innerHTML = this.pinHtml(marker, isSelected);
           this.iconKeys.set(marker.id, iconKey);
         }
-        // Only worth rebuilding while someone is reading it.
-        if (existing.isPopupOpen()) {
-          existing.setPopupContent(popupFor(marker));
-        }
-        this.syncHaltedLabel(existing, marker);
-      } else {
-        const pin = L.marker([marker.lat, marker.lng], {
-          icon: this.iconFor(marker, isSelected),
-          title: marker.label,
-          zIndexOffset: isSelected ? 900 : 0,
-        })
-          .bindPopup(popupFor(marker))
-          .on('click', () => this.markerClick.emit(marker.id));
-        pin.addTo(this.markerLayer);
-        this.pins.set(marker.id, pin);
-        this.iconKeys.set(marker.id, iconKey);
-        this.syncHaltedLabel(pin, marker);
+        existing.setRotation(this.screenRotation(marker));
+        continue;
       }
+
+      const element = document.createElement('div');
+      element.innerHTML = this.pinHtml(marker, isSelected);
+      element.style.cursor = 'pointer';
+      element.addEventListener('click', (event) => {
+        event.stopPropagation();
+        this.markerClick.emit(marker.id);
+      });
+
+      const pin = new gl.Marker({
+        element,
+        // Map-aligned, so the glyph turns with the world. Combined with the
+        // camera bearing this is what makes the vehicle sit still, pointing
+        // up the screen, while the map swings underneath it.
+        rotationAlignment: 'map',
+        pitchAlignment: 'map',
+      })
+        .setLngLat([marker.lng, marker.lat])
+        .setRotation(this.screenRotation(marker))
+        .setPopup(new gl.Popup({ offset: 24, closeButton: true }).setDOMContent(popupFor(marker)))
+        .addTo(map);
+
+      this.pins.set(marker.id, pin);
+      this.iconKeys.set(marker.id, iconKey);
     }
 
     for (const [id, pin] of this.pins) {
@@ -975,6 +875,29 @@ export class MapView implements OnDestroy {
     }
   }
 
+  /**
+   * Whether this marker's heading is trustworthy enough to show.
+   *
+   * A halted vehicle isn't heading anywhere, and a stale or offline device's
+   * course can be hours old -- pointing an arrow either way presents old or
+   * meaningless data as a current fact. Always true for a `current`-kind
+   * marker (device-detail's replay dot), whose status is derived from the
+   * *shown* fix and so reads "stale" against wall-clock now through almost
+   * an entire replay; `halted` already gates those correctly frame by frame.
+   */
+  private headingShown(marker: MapMarker): boolean {
+    const hasCourse = marker.courseDeg !== null && marker.courseDeg !== undefined;
+    return (
+      hasCourse &&
+      !marker.halted &&
+      (marker.kind === 'current' || marker.status === 'live' || marker.status === 'idle')
+    );
+  }
+
+  private screenRotation(marker: MapMarker): number {
+    return this.headingShown(marker) ? Math.round(marker.courseDeg!) : 0;
+  }
+
   private stopAnimating(id: string): void {
     const frame = this.moveFrames.get(id);
     if (frame !== undefined) {
@@ -984,21 +907,19 @@ export class MapView implements OnDestroy {
   }
 
   /**
-   * Glide `pin` from wherever it currently sits to `(lat, lng)` instead of
-   * jumping there -- the `animateMoves` alternative to `setLatLng`. Also
-   * carries the followed camera along the same path, frame for frame, which
-   * is why the follow effect above reads markers() untracked in this mode:
-   * left tracked it would repan straight to the un-glided endpoint and
-   * arrive a second ahead of the vehicle it is supposed to be tracking.
+   * Glide `pin` to its new position instead of letting it jump, and carry a
+   * followed camera along the same path frame for frame -- which is why the
+   * follow effect reads markers() untracked in this mode.
    */
-  private animateMarkerTo(pin: Marker, id: string, lat: number, lng: number): void {
-    const from = pin.getLatLng();
+  private animateMarkerTo(pin: GlMarker, id: string, lat: number, lng: number): void {
+    const from = pin.getLngLat();
     if (from.lat === lat && from.lng === lng) {
       return;
     }
     this.stopAnimating(id);
 
-    const { lat: fromLat, lng: fromLng } = from;
+    const fromLat = from.lat;
+    const fromLng = from.lng;
     const start = performance.now();
     const follow = this.follow() && (this.followId() ?? this.selectedId()) === id;
 
@@ -1009,9 +930,14 @@ export class MapView implements OnDestroy {
       const eased = 1 - (1 - t) ** 3;
       const nextLat = fromLat + (lat - fromLat) * eased;
       const nextLng = fromLng + (lng - fromLng) * eased;
-      pin.setLatLng([nextLat, nextLng]);
+      pin.setLngLat([nextLng, nextLat]);
       if (follow) {
-        this.programmatic(() => this.map?.panTo([nextLat, nextLng], { animate: false }));
+        // Never an animated move: at this frame rate a fresh camera
+        // animation started every 16ms cancels the one before it and the
+        // map judders. The motion is already smooth because the positions
+        // themselves arrive smoothly. The *bearing* is eased separately in
+        // faceHeading, which runs far less often.
+        this.programmatic(() => this.map?.jumpTo({ center: [nextLng, nextLat] }));
       }
       if (t < 1) {
         this.moveFrames.set(id, requestAnimationFrame(step));
@@ -1022,64 +948,55 @@ export class MapView implements OnDestroy {
     this.moveFrames.set(id, requestAnimationFrame(step));
   }
 
-  /**
-   * A permanent label under a halted marker showing how long it has been
-   * parked, so that reads at a glance -- the badge on the icon says "this
-   * one is halted", not "for how long", and finding that out otherwise
-   * meant clicking every marker's popup one at a time.
-   *
-   * Kept separate from the icon rebuild in syncMarkers: the duration ticks
-   * up every poll, and rebuilding the whole divIcon that often would blink
-   * the marker for no visual reason -- a tooltip's text updates in place.
-   */
-  private syncHaltedLabel(pin: Marker, marker: MapMarker): void {
-    const minutes = marker.halted ? marker.haltedMinutes : null;
-    if (minutes === null || minutes === undefined) {
-      if (pin.getTooltip()) {
-        pin.unbindTooltip();
-      }
+  private clearOverlays(which: 'trail' | 'points'): void {
+    const overlays = which === 'trail' ? this.trailOverlays : this.pointOverlays;
+    for (const overlay of overlays) {
+      overlay.remove();
+    }
+    if (which === 'trail') {
+      this.trailOverlays = [];
+    } else {
+      this.pointOverlays = [];
+    }
+  }
+
+  private setGeoJson(id: string, data: FeatureCollection): void {
+    const map = this.map;
+    if (!map || !map.isStyleLoaded()) {
       return;
     }
-    // Just the duration, not the full "Halted for X" sentence -- the badge
-    // on the disc already says *that* it's halted; the on-map label only
-    // needs to add *how long*, and a short label reads better at map scale.
-    const text = formatDurationMin(minutes);
-    const tooltip = pin.getTooltip();
-    if (tooltip) {
-      tooltip.setContent(text);
-    } else {
-      pin.bindTooltip(text, {
-        permanent: true,
-        direction: 'bottom',
-        offset: [0, 12],
-        className: 'halt-label',
-      });
+    const source = map.getSource(id) as GeoJSONSource | undefined;
+    if (source) {
+      source.setData(data);
     }
   }
 
   private syncTrack(): void {
-    const L = this.leaflet;
-    if (!L || !this.trackLayer) {
+    const gl = this.gl;
+    const map = this.map;
+    if (!gl || !map || !map.isStyleLoaded()) {
       return;
     }
 
-    // Clear the whole layer rather than the line and endpoints by name: the
-    // trail also carries direction arrows now, and removing members one by
-    // one leaves anything not listed to accumulate on every refresh.
-    this.trackLayer.clearLayers();
-    this.lines = [];
+    this.clearOverlays('trail');
 
     const track = this.track();
+    const palette = this.trailColors();
+    const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
+
+    this.ensureTrailLayers(palette);
+
     if (!track || track.points.length < 2) {
+      this.setGeoJson('trail-line', empty);
+      this.setGeoJson('trail-gap', empty);
       return;
     }
 
     const points = track.points.map((p) => [p[0], p[1]] as [number, number]);
-    const palette = this.trailColors();
 
-    // One polyline per stretch the device actually reported through, rather
-    // than one line through everything it ever sent. Where the data breaks
-    // -- signal lost, battery flat -- a solid line would assert a journey
+    // One line per stretch the device actually reported through, rather than
+    // one line through everything it ever sent. Where the data breaks --
+    // signal lost, battery flat -- a solid line would assert a journey
     // nobody saw, and a road-snapped one would assert a specific route.
     const breaks = new Set(track.gaps ?? []);
     const segments: [number, number][][] = [];
@@ -1095,176 +1012,271 @@ export class MapView implements OnDestroy {
       segments.push(current);
     }
 
-    // A single ping isn't a route -- there's no second point to draw a line
-    // to, so it has no shape to assert one way or the other. Drop it before
-    // both passes below: left in, it would still anchor a dashed "gap"
-    // connector on either side, bridging into a lone point as if it were a
-    // real stretch of trail rather than one reading with nothing to join it.
+    // A single ping isn't a route -- it has no shape to assert one way or
+    // the other, and left in it would still anchor a dashed connector on
+    // either side as if it were a real stretch of trail.
     const routes = segments.filter((segment) => segment.length >= 2);
 
-    for (const segment of routes) {
-      this.lines.push(
-        L.polyline(segment, {
-          color: track.color ?? palette.line,
-          weight: 3,
-          opacity: 0.85,
-          lineJoin: 'round',
-        }).addTo(this.trackLayer),
-      );
-    }
+    this.setGeoJson('trail-line', {
+      type: 'FeatureCollection',
+      features: routes.map((segment) => ({
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'LineString', coordinates: segment.map(([la, ln]) => [ln, la]) },
+      })),
+    });
 
-    // The unknown stretches themselves: dashed, dimmer, and deliberately
-    // straight. Straight is the honest shape -- it is the one line that
-    // claims nothing about which roads were used.
+    // The unknown stretches: dashed, dimmer, and deliberately straight.
+    // Straight is the honest shape -- the one line that claims nothing about
+    // which roads were used.
+    const gapFeatures: Feature[] = [];
     for (let i = 1; i < routes.length; i++) {
       const from = routes[i - 1][routes[i - 1].length - 1];
       const to = routes[i][0];
-      L.polyline([from, to], {
-        color: palette.line,
-        weight: 2,
-        opacity: 0.4,
-        dashArray: '4 7',
-        lineJoin: 'round',
-      })
-        .bindTooltip('No positions received along here')
-        .addTo(this.trackLayer);
+      gapFeatures.push({
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [from[1], from[0]],
+            [to[1], to[0]],
+          ],
+        },
+      });
     }
+    this.setGeoJson('trail-gap', { type: 'FeatureCollection', features: gapFeatures });
 
-    // Direction arrows along the trail. A polyline alone does not say which
-    // end is the beginning, and on a route that doubles back -- an
-    // out-and-back run -- the two legs overlap and the trail is genuinely
-    // ambiguous without them.
-    //
-    // Spaced by distance travelled, not by fix index. Evenly striding the
-    // index put them wherever the *fixes* were dense rather than wherever
-    // the *trail* was long: a vehicle parked overnight emits heartbeats
-    // from one spot, so a day with 60 parked pings and a 20-fix drive spent
-    // two of its three arrows stacked on the parking space -- pointing
-    // nowhere, on top of each other -- and gave the drive one. Walking
-    // metres instead puts them where there is actually trail to label, and
-    // a parked cluster (no distance between its points) gets none.
+    // Direction arrows. A line alone does not say which end is the
+    // beginning, and on a route that doubles back the two legs overlap and
+    // the trail is genuinely ambiguous without them. Spaced by distance
+    // travelled, not fix index, so a vehicle parked overnight emitting
+    // heartbeats from one spot does not collect a stack of them pointing
+    // nowhere.
     const arrowCount = Math.min(10, Math.max(2, Math.floor(points.length / 25)));
     for (const arrow of trailArrows(routes, arrowCount)) {
-      L.marker(arrow.at as [number, number], {
-        interactive: false,
-        keyboard: false,
-        icon: L.divIcon({
-          className: '',
-          html:
-            `<div style="width:16px;height:16px;rotate:${Math.round(bearing(arrow.from, arrow.at))}deg;` +
-            'display:grid;place-items:center">' +
-            `<span class="trail-arrow" style="border-bottom-color:${palette.arrow}"></span>` +
-            '</div>',
-          iconSize: [16, 16],
-          iconAnchor: [8, 8],
-        }),
-      }).addTo(this.trackLayer);
+      const element = document.createElement('div');
+      element.style.cssText = 'width:16px;height:16px;display:grid;place-items:center';
+      element.innerHTML = `<span class="trail-arrow" style="border-bottom-color:${palette.arrow}"></span>`;
+      this.trailOverlays.push(
+        new gl.Marker({ element, rotationAlignment: 'map' })
+          .setLngLat([arrow.at[1], arrow.at[0]])
+          .setRotation(Math.round(bearing(arrow.from, arrow.at)))
+          .addTo(map),
+      );
     }
 
     // Where the trail starts and ends, so a loop is readable.
     const [start] = points;
     const end = points[points.length - 1];
-    this.endpoints = [
-      L.circleMarker(start, {
-        radius: 5,
-        color: palette.outline,
-        weight: 2,
-        fillColor: '#94a3b8',
-        fillOpacity: 1,
-      })
-        .bindTooltip('Start of trail')
-        .addTo(this.trackLayer),
-      L.circleMarker(end, {
-        radius: 5,
-        color: palette.outline,
-        weight: 2,
-        fillColor: palette.line,
-        fillOpacity: 1,
-      })
-        .bindTooltip('Most recent position')
-        .addTo(this.trackLayer),
-    ];
+    this.trailOverlays.push(
+      this.endpointMarker(start, '#94a3b8', palette.outline, 'Start of trail'),
+      this.endpointMarker(end, palette.line, palette.outline, 'Most recent position'),
+    );
+  }
+
+  private endpointMarker(
+    at: [number, number],
+    fill: string,
+    outline: string,
+    title: string,
+  ): GlMarker {
+    const element = document.createElement('span');
+    element.className = 'trail-endpoint';
+    element.title = title;
+    element.style.cssText =
+      `width:10px;height:10px;border-radius:50%;display:block;` +
+      `background:${fill};border:2px solid ${outline};box-sizing:content-box`;
+    return new this.gl!.Marker({ element }).setLngLat([at[1], at[0]]).addTo(this.map!);
   }
 
   /**
-   * The trail's individual fixes. Canvas-rendered circle markers, because a
-   * few hundred DOM nodes on a panning map is the difference between smooth
-   * and not -- see `preferCanvas` on the map itself.
+   * Source/layer scaffolding for the trail and its fixes.
+   *
+   * Idempotent, and re-run after every style swap: setStyle drops everything
+   * the style itself did not declare, so these have to be put back before
+   * any data can be handed to them.
    */
-  private syncPoints(): void {
-    const L = this.leaflet;
-    if (!L || !this.pointLayer) {
+  private ensureTrailLayers(palette: { line: string; dot: string; outline: string }): void {
+    const map = this.map;
+    if (!map) {
       return;
     }
-    this.pointLayer.clearLayers();
+    const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
 
-    const palette = this.trailColors();
-    for (const point of this.points()) {
-      const dot = L.circleMarker([point.lat, point.lng], {
-        radius: point.halted ? 4.5 : 3.5,
-        color: point.halted ? '#fff' : palette.outline,
-        weight: point.halted ? 1.5 : 1,
-        fillColor: point.halted ? HALTED_INDIGO : palette.dot,
-        fillOpacity: 0.9,
-        // A 3.5px dot is hard to hit; widen the target without widening the mark.
-        bubblingMouseEvents: false,
-      }).on('click', () => this.pointClick.emit(point.id));
-
-      if (point.haltedMinutes != null) {
-        // One point per stop (see device-detail.ts's `stops`) carries a
-        // permanent label instead of a hover-only one, so every stop the
-        // trip made is visible on the trail at a glance, not just the one
-        // happening right now.
-        const text = formatDurationMin(point.haltedMinutes);
-        dot.bindTooltip(text, { permanent: true, direction: 'top', className: 'halt-label' });
-      } else {
-        dot.bindTooltip(point.label ?? '', { direction: 'top' });
+    for (const id of ['trail-line', 'trail-gap', 'trail-points', 'viewer-accuracy']) {
+      if (!map.getSource(id)) {
+        map.addSource(id, { type: 'geojson', data: empty });
       }
-      dot.addTo(this.pointLayer);
+    }
+
+    if (!map.getLayer('viewer-accuracy')) {
+      map.addLayer({
+        id: 'viewer-accuracy',
+        type: 'fill',
+        source: 'viewer-accuracy',
+        paint: { 'fill-color': CURRENT_BLUE, 'fill-opacity': 0.12 },
+      });
+    }
+    if (!map.getLayer('trail-gap')) {
+      map.addLayer({
+        id: 'trail-gap',
+        type: 'line',
+        source: 'trail-gap',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+          'line-color': palette.line,
+          'line-width': 2,
+          'line-opacity': 0.4,
+          'line-dasharray': [2, 3.5],
+        },
+      });
+    } else {
+      map.setPaintProperty('trail-gap', 'line-color', palette.line);
+    }
+    if (!map.getLayer('trail-line')) {
+      map.addLayer({
+        id: 'trail-line',
+        type: 'line',
+        source: 'trail-line',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+          'line-color': this.track()?.color ?? palette.line,
+          'line-width': 3,
+          'line-opacity': 0.85,
+        },
+      });
+    } else {
+      map.setPaintProperty('trail-line', 'line-color', this.track()?.color ?? palette.line);
+    }
+    if (!map.getLayer('trail-points')) {
+      map.addLayer({
+        id: 'trail-points',
+        type: 'circle',
+        source: 'trail-points',
+        paint: {
+          'circle-radius': ['case', ['get', 'halted'], 4.5, 3.5],
+          'circle-color': ['case', ['get', 'halted'], HALTED_INDIGO, palette.dot],
+          'circle-opacity': 0.9,
+          'circle-stroke-width': ['case', ['get', 'halted'], 1.5, 1],
+          'circle-stroke-color': ['case', ['get', 'halted'], '#ffffff', palette.outline],
+        },
+      });
+
+      // A 3.5px dot is hard to hit, so the whole layer is the target rather
+      // than the mark itself.
+      map.on('click', 'trail-points', (event) => {
+        const id = event.features?.[0]?.properties?.['id'];
+        if (typeof id === 'number') {
+          this.pointClick.emit(id);
+        }
+      });
+      map.on('mouseenter', 'trail-points', () => {
+        map.getCanvas().style.cursor = 'pointer';
+      });
+      map.on('mouseleave', 'trail-points', () => {
+        map.getCanvas().style.cursor = '';
+      });
+    } else {
+      map.setPaintProperty('trail-points', 'circle-color', [
+        'case',
+        ['get', 'halted'],
+        HALTED_INDIGO,
+        palette.dot,
+      ]);
+      map.setPaintProperty('trail-points', 'circle-stroke-color', [
+        'case',
+        ['get', 'halted'],
+        '#ffffff',
+        palette.outline,
+      ]);
+    }
+  }
+
+  /** The trail's individual fixes, plus a permanent label on each stop. */
+  private syncPoints(): void {
+    const map = this.map;
+    if (!map || !map.isStyleLoaded()) {
+      return;
+    }
+    this.ensureTrailLayers(this.trailColors());
+
+    const points = this.points();
+    this.setGeoJson('trail-points', {
+      type: 'FeatureCollection',
+      features: points.map((point) => ({
+        type: 'Feature',
+        properties: { id: point.id, halted: !!point.halted, label: point.label ?? '' },
+        geometry: { type: 'Point', coordinates: [point.lng, point.lat] },
+      })),
+    });
+
+    // One point per stop carries a permanent label rather than a hover-only
+    // one, so every stop the trip made is visible at a glance instead of
+    // only the one being hovered.
+    for (const point of points) {
+      if (point.haltedMinutes == null) {
+        continue;
+      }
+      const element = document.createElement('span');
+      element.className = 'halt-label';
+      element.textContent = formatDurationMin(point.haltedMinutes);
+      this.pointOverlays.push(
+        new this.gl!.Marker({ element, offset: [0, -12], rotationAlignment: 'viewport' })
+          .setLngLat([point.lng, point.lat])
+          .addTo(map),
+      );
     }
   }
 
   /**
    * The viewer's own position: a blue dot inside a translucent circle of the
-   * reported accuracy radius. Drawing the accuracy is the honest part -- a
-   * bare dot claims a precision the browser has not offered, and indoors
-   * that radius is often hundreds of metres.
+   * reported accuracy. Drawing the accuracy is the honest part -- a bare dot
+   * claims a precision the browser has not offered, and indoors that radius
+   * is often hundreds of metres.
    */
   private syncViewer(): void {
-    const L = this.leaflet;
-    if (!L || !this.viewerLayer) {
+    const gl = this.gl;
+    const map = this.map;
+    if (!gl || !map) {
       return;
     }
-    this.viewerLayer.clearLayers();
+
+    this.viewerMarker?.remove();
+    this.viewerMarker = undefined;
 
     const viewer = this.viewer();
     if (!viewer) {
+      this.setGeoJson('viewer-accuracy', { type: 'FeatureCollection', features: [] });
       return;
     }
 
-    L.circle([viewer.lat, viewer.lng], {
-      radius: viewer.accuracy,
-      color: CURRENT_BLUE,
-      weight: 1,
-      opacity: 0.5,
-      fillColor: CURRENT_BLUE,
-      fillOpacity: 0.12,
-      interactive: false,
-    }).addTo(this.viewerLayer);
+    if (map.isStyleLoaded()) {
+      this.ensureTrailLayers(this.trailColors());
+      this.setGeoJson('viewer-accuracy', {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            properties: {},
+            geometry: {
+              type: 'Polygon',
+              coordinates: [geodesicCircle(viewer.lat, viewer.lng, viewer.accuracy)],
+            },
+          },
+        ],
+      });
+    }
 
-    L.marker([viewer.lat, viewer.lng], {
-      icon: L.divIcon({
-        className: '',
-        html: '<span class="viewer-dot"></span>',
-        iconSize: [18, 18],
-        iconAnchor: [9, 9],
-      }),
-      // Below the vehicles: this is context, not the subject of the map.
-      zIndexOffset: -500,
-      title: 'Your location',
-    })
-      .bindPopup(`You are here (±${Math.round(viewer.accuracy)} m)`)
-      .addTo(this.viewerLayer);
+    const element = document.createElement('span');
+    element.className = 'viewer-dot';
+    element.title = 'Your location';
+    this.viewerMarker = new gl.Marker({ element, rotationAlignment: 'viewport' })
+      .setLngLat([viewer.lng, viewer.lat])
+      .setPopup(
+        new gl.Popup({ offset: 14 }).setText(`You are here (±${Math.round(viewer.accuracy)} m)`),
+      )
+      .addTo(map);
   }
 
   /** Bring the viewer's own position into view. */
@@ -1274,12 +1286,15 @@ export class MapView implements OnDestroy {
     if (!viewer || !map) {
       return;
     }
-    this.programmatic(() => map.setView([viewer.lat, viewer.lng], Math.max(map.getZoom(), 14)));
+    this.programmatic(() =>
+      map.easeTo({ center: [viewer.lng, viewer.lat], zoom: Math.max(map.getZoom(), 14) }),
+    );
   }
 
   private syncPin(): void {
-    const L = this.leaflet;
-    if (!L || !this.pinLayer) {
+    const gl = this.gl;
+    const map = this.map;
+    if (!gl || !map) {
       return;
     }
 
@@ -1291,20 +1306,24 @@ export class MapView implements OnDestroy {
       return;
     }
 
-    this.dropped = L.marker([pin.lat, pin.lng], {
-      icon: L.divIcon({
-        className: '',
-        html: '<div class="drop-pin"><span class="head"></span></div>',
-        iconSize: [22, 30],
-        // Anchored at the tip, which is what the pin is pointing at.
-        iconAnchor: [11, 30],
-        popupAnchor: [0, -28],
-      }),
-      title: pin.label,
-      zIndexOffset: 1000,
+    const element = document.createElement('div');
+    element.className = 'drop-pin';
+    element.innerHTML = '<span class="head"></span>';
+    element.title = pin.label;
+
+    this.dropped = new gl.Marker({
+      element,
+      // Anchored at the tip, which is what the pin is pointing at.
+      anchor: 'bottom',
+      rotationAlignment: 'viewport',
     })
-      .bindPopup(popupFor({ label: pin.label, lat: pin.lat, lng: pin.lng, details: pin.details }))
-      .addTo(this.pinLayer);
+      .setLngLat([pin.lng, pin.lat])
+      .setPopup(
+        new gl.Popup({ offset: 32 }).setDOMContent(
+          popupFor({ label: pin.label, lat: pin.lat, lng: pin.lng, details: pin.details }),
+        ),
+      )
+      .addTo(map);
   }
 
   /** Run a view change of our own without it counting as viewer input. */
@@ -1316,9 +1335,9 @@ export class MapView implements OnDestroy {
   }
 
   private fit(): void {
-    const L = this.leaflet;
+    const gl = this.gl;
     const map = this.map;
-    if (!L || !map) {
+    if (!gl || !map) {
       return;
     }
 
@@ -1333,15 +1352,27 @@ export class MapView implements OnDestroy {
     this.hasFitted = true;
     this.programmatic(() => {
       if (points.length === 1) {
-        map.setView(points[0], this.zoom());
+        map.easeTo({ center: [points[0][1], points[0][0]], zoom: this.zoom() });
         return;
       }
-      map.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 16 });
+      const bounds = new gl.LngLatBounds();
+      for (const [lat, lng] of points) {
+        bounds.extend([lng, lat]);
+      }
+      map.fitBounds(bounds, { padding: 40, maxZoom: 16 });
     });
   }
 
-  private iconFor(marker: MapMarker, selected: boolean) {
-    const L = this.leaflet!;
+  /**
+   * The pin's inner HTML.
+   *
+   * Deliberately carries no rotation of its own: the heading is applied to
+   * the whole marker with setRotation against a map-aligned marker, so the
+   * glyph turns with the world and -- once the camera adopts the same
+   * bearing -- ends up pointing steadily up the screen. Baking a CSS
+   * rotation in here as well would turn it twice.
+   */
+  private pinHtml(marker: MapMarker, selected: boolean): string {
     const current = marker.kind === 'current';
     const statusColor = current
       ? CURRENT_BLUE
@@ -1350,56 +1381,44 @@ export class MapView implements OnDestroy {
     // both are true, since it is the more deliberate, temporary signal.
     const pinColor = selected ? SELECTED_VIOLET : marker.halted ? HALTED_INDIGO : statusColor;
 
-    const hasCourse = marker.courseDeg !== null && marker.courseDeg !== undefined;
-    const course = hasCourse ? Math.round(marker.courseDeg!) : 0;
-    // A halted vehicle isn't heading anywhere, and a stale/offline device's
-    // course_deg can be hours or days old -- rotating to either presents
-    // old or meaningless data as a current fact, so only 'live'/'idle'
-    // fleet markers tilt. Always true for a `current`-kind marker
-    // (device-detail's pin and its trip-replay dot): `status` there is
-    // derived from the *shown* fix's own timestamp, always "stale" next to
-    // wall-clock now while replaying history, which would kill rotation
-    // through nearly an entire replay -- `halted` above already gates
-    // those correctly frame by frame.
-    const showHeading =
-      hasCourse && !marker.halted && (current || marker.status === 'live' || marker.status === 'idle');
-
-    // Both the caret and the icon turn with the heading -- see the .dir
-    // comment above for why the wrapper, not the caret itself, rotates.
-    const arrow = showHeading ? `<span class="dir" style="rotate:${course}deg"><i></i></span>` : '';
-    // A soft expanding ring behind the vehicle, the same "this one is live"
-    // cue map apps use for a moving location dot -- gated on the same
-    // condition as the heading caret above, since both mean the same thing:
-    // a fresh, moving fix, not a halted or stale one. Purely additive to
-    // the "no ring in the resting state" rule above .device-pin's CSS --
-    // that rule is about a *permanent* frame around the icon; this one only
-    // exists while the vehicle is actually going somewhere.
+    const showHeading = this.headingShown(marker);
+    const arrow = showHeading ? '<span class="dir"><i></i></span>' : '';
+    // A soft expanding ring behind a moving vehicle, the same "this one is
+    // live" cue map apps use -- gated on the same condition as the heading
+    // caret, since both mean a fresh, moving fix.
     const pulse = showHeading ? '<span class="pulse"></span>' : '';
     // On top of the disc recolouring above: the badge names the specific
-    // reason (parked), the colour alone only says "something's different".
+    // reason (parked); colour alone only says "something's different".
     const haltedBadge = marker.halted
       ? `<span class="halted-badge" title="${escapeAttr(this.language.t('map.halted'))}"><i></i><i></i></span>`
       : '';
 
     const scale = this.markerScale();
-    // Base box is 65px (the CSS's --marker-scale default of 1); Leaflet
-    // positions the marker off these numbers, not the CSS, so they have to
-    // scale in step with it by hand.
-    const boxSize = 65 * scale;
-
-    return L.divIcon({
-      className: '',
-      html:
-        `<div class="device-pin${current ? ' current' : ''}${selected ? ' selected' : ''}" ` +
-        `style="--pin-color:${pinColor};--marker-scale:${scale}">` +
-        `${pulse}${arrow}` +
-        `<span class="disc">${vehicleSvg(marker.icon ?? DEFAULT_VEHICLE_ICON, course, showHeading)}</span>${haltedBadge}` +
-        `</div>`,
-      iconSize: [boxSize, boxSize],
-      iconAnchor: [boxSize / 2, boxSize / 2],
-      popupAnchor: [0, -boxSize * (30 / 65)],
-    });
+    return (
+      `<div class="device-pin${current ? ' current' : ''}${selected ? ' selected' : ''}" ` +
+      `style="--pin-color:${pinColor};--marker-scale:${scale};width:${65 * scale}px;height:${65 * scale}px">` +
+      `${pulse}${arrow}` +
+      `<span class="disc">${vehicleSvg(marker.icon ?? DEFAULT_VEHICLE_ICON, 0, false)}</span>${haltedBadge}` +
+      `</div>`
+    );
   }
+}
+
+/**
+ * A closed ring approximating a circle of `metres` around a point, for the
+ * accuracy halo -- MapLibre's own circle layer sizes in pixels, which would
+ * mean a halo that changes meaning with the zoom level.
+ */
+function geodesicCircle(lat: number, lng: number, metres: number, steps = 64): [number, number][] {
+  const ring: [number, number][] = [];
+  const latRad = (lat * Math.PI) / 180;
+  const dLat = metres / 111_320;
+  const dLng = metres / (111_320 * Math.max(Math.cos(latRad), 1e-6));
+  for (let i = 0; i <= steps; i++) {
+    const angle = (i / steps) * 2 * Math.PI;
+    ring.push([lng + dLng * Math.cos(angle), lat + dLat * Math.sin(angle)]);
+  }
+  return ring;
 }
 
 /** Initial bearing from a to b, in degrees, 0 = north. */
@@ -1470,7 +1489,7 @@ function historyLink(deviceId: string): HTMLAnchorElement {
 
 /**
  * A share link built into every popup -- plain DOM, not an Angular
- * template, since Leaflet popups render outside the component tree and
+ * template, since MapLibre popups render outside the component tree and
  * events posted here never reach Angular's change detection.
  *
  * A real `<a href target="_blank">`, not a `<button>` that calls
@@ -1536,7 +1555,7 @@ function shareButton(lat: number, lng: number, label: string): HTMLAnchorElement
 }
 
 /** Escapes a translated string before it goes into an HTML attribute in the
- * marker markup Leaflet renders. The dictionaries are ours, but building
+ * marker markup MapLibre renders. The dictionaries are ours, but building
  * markup by concatenation without escaping is the habit worth not forming. */
 function escapeAttr(value: string): string {
   return value

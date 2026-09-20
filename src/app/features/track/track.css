@@ -143,15 +143,15 @@
   display: block;
 }
 
-/* The HUD occupies the bottom-left corner, which is where Leaflet puts its
+/* The HUD occupies the bottom-left corner, which is where MapLibre puts its
    scale bar -- lift the scale clear of it rather than letting the two
-   overlap. Scoped to this page, so other maps keep Leaflet's default. */
-.stage ::ng-deep .leaflet-bottom.leaflet-left {
+   overlap. Scoped to this page, so other maps keep MapLibre's default. */
+.stage ::ng-deep .maplibregl-ctrl-bottom-left {
   bottom: 190px;
 }
 
 @media (min-width: 720px) {
-  .stage ::ng-deep .leaflet-bottom.leaflet-left {
+  .stage ::ng-deep .maplibregl-ctrl-bottom-left {
     bottom: 0;
     left: 372px;
   }

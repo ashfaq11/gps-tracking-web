@@ -26,11 +26,8 @@
               }
             ],
             "styles": [
-              "node_modules/leaflet/dist/leaflet.css",
+              "node_modules/maplibre-gl/dist/maplibre-gl.css",
               "src/styles.css"
-            ],
-            "allowedCommonJsDependencies": [
-              "leaflet"
             ]
           },
           "configurations": {
@@ -81,7 +78,10 @@
           "options": {
             "proxyConfig": "proxy.conf.json",
             "port": 4200,
-            "host": "localhost"
+            "host": "localhost",
+            "prebundle": {
+              "exclude": ["maplibre-gl"]
+            }
           }
         },
         "test": {
