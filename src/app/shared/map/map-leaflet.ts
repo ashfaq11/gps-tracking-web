@@ -1,8 +1,8 @@
 import {
+  AfterViewInit,
   Component,
   ElementRef,
   OnDestroy,
-  afterNextRender,
   computed,
   effect,
   inject,
@@ -511,7 +511,7 @@ const AVAILABLE_BASEMAPS: {
     }
   `,
 })
-export class MapLeaflet implements OnDestroy {
+export class MapLeaflet implements AfterViewInit, OnDestroy {
   readonly markers = input<readonly MapMarker[]>([]);
   readonly track = input<MapTrack | null>(null);
   /** Historical fixes drawn as small dots along the trail, clickable. */
@@ -545,6 +545,12 @@ export class MapLeaflet implements OnDestroy {
   readonly animateMoves = input(false);
   /** Refit the viewport whenever the content changes. Off once a user pans. */
   readonly autoFit = input(true);
+  /**
+   * Whether this engine is the one on screen. Both stay mounted (see
+   * shared/map/map.ts), and a hidden pane sees no resize, so this is the
+   * only signal that it is time to re-measure and re-frame.
+   */
+  readonly active = input(true);
   readonly zoom = input(13);
   /** Multiplies every marker's size (65px box at 1). The dashboard's small
    * "current location" card passes a smaller value than the full-screen
@@ -606,7 +612,6 @@ export class MapLeaflet implements OnDestroy {
   });
 
   constructor() {
-    afterNextRender(() => void this.init());
 
     effect(() => {
       this.markers();
@@ -632,6 +637,16 @@ export class MapLeaflet implements OnDestroy {
       // Never wrestle the viewer for the viewport: once they have zoomed or
       // panned, the only automatic fit left is the very first one.
       if (!this.hasFitted || (this.autoFit() && !this.userMovedMap)) {
+        this.fit();
+      }
+    });
+
+    effect(() => {
+      if (!this.active() || !this.ready()) {
+        return;
+      }
+      this.map?.invalidateSize();
+      if (this.autoFit() && !this.userMovedMap) {
         this.fit();
       }
     });
@@ -702,6 +717,21 @@ export class MapLeaflet implements OnDestroy {
         );
       }
     });
+  }
+
+  /**
+   * ngAfterViewInit rather than afterNextRender: this component is created
+   * and destroyed whenever the engine switcher flips, and afterNextRender
+   * ties its callback to the application's next render pass, which is not
+   * guaranteed for an instance created after the app has settled -- the
+   * second and later mounts never initialised at all.
+   *
+   * Catching rather than `void`: init is async, so anything it throws would
+   * otherwise become an unhandled rejection that never reaches the console
+   * and leaves the map silently stuck on "Loading map...".
+   */
+  ngAfterViewInit(): void {
+    this.init().catch((error: unknown) => console.error('[map] init failed:', error));
   }
 
   ngOnDestroy(): void {
@@ -809,8 +839,12 @@ export class MapLeaflet implements OnDestroy {
 
     // Leaflet measures the container on creation; if the map was laid out
     // after that (a flex parent settling, a hidden tab) it reads zero and
-    // renders one grey tile until told to look again.
-    requestAnimationFrame(() => map.invalidateSize());
+    // renders one grey tile until told to look again. A single rAF is not
+    // enough -- the container can settle later still, and a stale size lays
+    // tiles out at the wrong offsets rather than merely blanking them.
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(this.canvas().nativeElement);
+    this.cleanups.push(() => observer.disconnect());
   }
 
   /**
@@ -1265,6 +1299,18 @@ export class MapLeaflet implements OnDestroy {
     })
       .bindPopup(`You are here (±${Math.round(viewer.accuracy)} m)`)
       .addTo(this.viewerLayer);
+  }
+
+  /**
+   * Put the vehicles back in view after the viewer has panned away.
+   *
+   * Clearing userMovedMap is the point: that flag is what stops automatic
+   * refitting once someone takes the camera, and asking for this is asking
+   * for automatic framing back.
+   */
+  recentre(): void {
+    this.userMovedMap = false;
+    this.fit();
   }
 
   /** Bring the viewer's own position into view. */

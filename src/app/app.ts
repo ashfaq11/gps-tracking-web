@@ -101,6 +101,7 @@ const NAV: NavSection[] = [
           { section: 'language', labelKey: 'settings.language.title' },
           { section: 'notifications', labelKey: 'settings.notifications.title' },
           { section: 'deviceNames', labelKey: 'settings.deviceNames.title' },
+          { section: 'mapEngine', labelKey: 'settings.mapEngine.title' },
         ],
       },
     ],

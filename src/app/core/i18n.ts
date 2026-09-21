@@ -86,6 +86,12 @@ export const EN: Record<string, string> = {
     'A vehicle number, car name, or driver name in place of the IMEI, shown everywhere the device appears. ' +
     'Saved on the server, so everyone who can see this device sees the same name.',
   'settings.deviceNames.placeholder': 'Filter by name or device id…',
+  'settings.mapEngine.title': 'Map engine',
+  'settings.mapEngine.hint':
+    'Choose between Leaflet (classic, proven) and MapLibre (modern, with rotation and vector tiles). ' +
+    'Your choice is saved and remembered.',
+  'settings.mapEngine.leaflet': 'Leaflet (Raster tiles, no rotation)',
+  'settings.mapEngine.maplibre': 'MapLibre GL (Vector tiles, rotation)',
   'settings.language.title': 'Language',
   'settings.language.hint': 'Choose the language for the interface.',
   'settings.language.english': 'English',
@@ -406,6 +412,7 @@ export const EN: Record<string, string> = {
   // --- Stragglers ---
   'settings.deviceNames.filterAria': 'Filter by name or device id',
   'deviceName.placeholder': 'Vehicle/Car/Driver name',
+  'map.recentre': 'Centre on vehicles',
   'map.halted': 'Halted',
   'map.haltedFor': 'Halted for {duration}',
   // --- Devices row actions ---
@@ -479,6 +486,10 @@ export const HI: Record<string, string> = {
     'IMEI के स्थान पर वाहन नंबर, कार का नाम या चालक का नाम, जहाँ भी डिवाइस दिखे वहाँ दिखेगा। सर्वर पर सहेजा ' +
     'जाता है, इसलिए यह डिवाइस देखने वाले सभी को एक जैसा दिखता है।',
   'settings.deviceNames.placeholder': 'नाम या डिवाइस आईडी से फ़िल्टर करें…',
+  'settings.mapEngine.title': 'Map engine',
+  'settings.mapEngine.hint': 'Choose between Leaflet (classic, proven) and MapLibre (modern, with rotation and vector tiles).',
+  'settings.mapEngine.leaflet': 'Leaflet (Raster tiles, no rotation)',
+  'settings.mapEngine.maplibre': 'MapLibre GL (Vector tiles, rotation)',
   'settings.language.title': 'भाषा',
   'settings.language.hint': 'इंटरफ़ेस के लिए भाषा चुनें।',
   'settings.language.english': 'English (अंग्रेज़ी)',
@@ -762,6 +773,7 @@ export const HI: Record<string, string> = {
   // --- Stragglers ---
   'settings.deviceNames.filterAria': 'नाम या डिवाइस आईडी से फ़िल्टर करें',
   'deviceName.placeholder': 'वाहन/कार/चालक का नाम',
+  'map.recentre': 'वाहनों पर केंद्रित करें',
   'map.halted': 'रुका हुआ',
   'map.haltedFor': '{duration} से रुका हुआ',
   // --- Devices row actions ---
@@ -836,6 +848,10 @@ export const KN: Record<string, string> = {
     'IMEI ಬದಲಿಗೆ ವಾಹನ ಸಂಖ್ಯೆ, ಕಾರಿನ ಹೆಸರು ಅಥವಾ ಚಾಲಕನ ಹೆಸರು, ಸಾಧನ ಕಾಣಿಸಿಕೊಳ್ಳುವ ಎಲ್ಲೆಡೆ ತೋರಿಸಲಾಗುತ್ತದೆ. ' +
     'ಸರ್ವರ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗುತ್ತದೆ, ಆದ್ದರಿಂದ ಈ ಸಾಧನವನ್ನು ನೋಡಬಹುದಾದ ಎಲ್ಲರಿಗೂ ಒಂದೇ ಹೆಸರು ಕಾಣುತ್ತದೆ.',
   'settings.deviceNames.placeholder': 'ಹೆಸರು ಅಥವಾ ಸಾಧನ ಐಡಿಯಿಂದ ಫಿಲ್ಟರ್ ಮಾಡಿ…',
+  'settings.mapEngine.title': 'Map engine',
+  'settings.mapEngine.hint': 'Choose between Leaflet (classic, proven) and MapLibre (modern, with rotation and vector tiles).',
+  'settings.mapEngine.leaflet': 'Leaflet (Raster tiles, no rotation)',
+  'settings.mapEngine.maplibre': 'MapLibre GL (Vector tiles, rotation)',
   'settings.language.title': 'ಭಾಷೆ',
   'settings.language.hint': 'ಇಂಟರ್‌ಫೇಸ್‌ಗಾಗಿ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ.',
   'settings.language.english': 'English (ಇಂಗ್ಲಿಷ್)',
@@ -1103,6 +1119,7 @@ export const KN: Record<string, string> = {
   // --- Stragglers ---
   'settings.deviceNames.filterAria': 'ಹೆಸರು ಅಥವಾ ಸಾಧನ ಐಡಿಯಿಂದ ಫಿಲ್ಟರ್ ಮಾಡಿ',
   'deviceName.placeholder': 'ವಾಹನ/ಕಾರ್/ಚಾಲಕ ಹೆಸರು',
+  'map.recentre': 'ವಾಹನಗಳ ಮೇಲೆ ಕೇಂದ್ರೀಕರಿಸಿ',
   'map.halted': 'ನಿಂತಿದೆ',
   'map.haltedFor': '{duration} ನಿಂತಿದೆ',
   // --- Devices row actions ---
@@ -1194,6 +1211,10 @@ export const MR: Record<string, string> = {
     'IMEI ऐवजी वाहन क्रमांक, कारचे नाव किंवा चालकाचे नाव, डिव्हाइस दिसेल तिथे दाखवले जाते. सर्व्हरवर जतन केले जाते, ' +
     'त्यामुळे हे डिव्हाइस पाहू शकणाऱ्या सर्वांना तेच नाव दिसते.',
   'settings.deviceNames.placeholder': 'नाव किंवा डिव्हाइस आयडीने फिल्टर करा…',
+  'settings.mapEngine.title': 'Map engine',
+  'settings.mapEngine.hint': 'Choose between Leaflet (classic, proven) and MapLibre (modern, with rotation and vector tiles).',
+  'settings.mapEngine.leaflet': 'Leaflet (Raster tiles, no rotation)',
+  'settings.mapEngine.maplibre': 'MapLibre GL (Vector tiles, rotation)',
   'settings.language.title': 'भाषा',
   'settings.language.hint': 'इंटरफेससाठी भाषा निवडा.',
   'settings.language.english': 'English (इंग्रजी)',
@@ -1503,6 +1524,7 @@ export const MR: Record<string, string> = {
 
   'settings.deviceNames.filterAria': 'नाव किंवा डिव्हाइस आयडीने फिल्टर करा',
   'deviceName.placeholder': 'वाहन/कार/चालक नाव',
+  'map.recentre': 'वाहनांवर केंद्रित करा',
   'map.halted': 'थांबले',
   'map.haltedFor': '{duration} पासून थांबले',
 
@@ -1597,6 +1619,10 @@ export const TA: Record<string, string> = {
     'IMEI க்கு பதிலாக வாகன எண், கார் பெயர் அல்லது ஓட்டுநர் பெயர், சாதனம் தோன்றும் இடமெல்லாம் காட்டப்படும். ' +
     'சேவையகத்தில் சேமிக்கப்படுகிறது, எனவே இந்த சாதனத்தைப் பார்க்கக்கூடிய அனைவருக்கும் அதே பெயர் தெரியும்.',
   'settings.deviceNames.placeholder': 'பெயர் அல்லது சாதன ஐடி மூலம் வடிகட்டவும்…',
+  'settings.mapEngine.title': 'Map engine',
+  'settings.mapEngine.hint': 'Choose between Leaflet (classic, proven) and MapLibre (modern, with rotation and vector tiles).',
+  'settings.mapEngine.leaflet': 'Leaflet (Raster tiles, no rotation)',
+  'settings.mapEngine.maplibre': 'MapLibre GL (Vector tiles, rotation)',
   'settings.language.title': 'மொழி',
   'settings.language.hint': 'இடைமுகத்திற்கான மொழியைத் தேர்ந்தெடுக்கவும்.',
   'settings.language.english': 'English (ஆங்கிலம்)',
@@ -1909,6 +1935,7 @@ export const TA: Record<string, string> = {
 
   'settings.deviceNames.filterAria': 'பெயர் அல்லது சாதன ஐடி மூலம் வடிகட்டு',
   'deviceName.placeholder': 'வாகனம்/கார்/ஓட்டுநர் பெயர்',
+  'map.recentre': 'வாகனங்களில் மையப்படுத்து',
   'map.halted': 'நின்றது',
   'map.haltedFor': '{duration} நின்றது',
 
@@ -2004,6 +2031,10 @@ export const ML: Record<string, string> = {
     'IMEI ക്ക് പകരം വാഹന നമ്പർ, കാർ പേര് അല്ലെങ്കിൽ ഡ്രൈവറുടെ പേര്, ഉപകരണം കാണിക്കുന്നിടത്തെല്ലാം കാണിക്കും. ' +
     'സെർവറിൽ സേവ് ചെയ്യുന്നു, അതിനാൽ ഈ ഉപകരണം കാണാൻ കഴിയുന്ന എല്ലാവർക്കും ഒരേ പേര് കാണാം.',
   'settings.deviceNames.placeholder': 'പേര് അല്ലെങ്കിൽ ഉപകരണ ഐഡി ഉപയോഗിച്ച് ഫിൽട്ടർ ചെയ്യുക…',
+  'settings.mapEngine.title': 'Map engine',
+  'settings.mapEngine.hint': 'Choose between Leaflet (classic, proven) and MapLibre (modern, with rotation and vector tiles).',
+  'settings.mapEngine.leaflet': 'Leaflet (Raster tiles, no rotation)',
+  'settings.mapEngine.maplibre': 'MapLibre GL (Vector tiles, rotation)',
   'settings.language.title': 'ഭാഷ',
   'settings.language.hint': 'ഇന്റർഫേസിനുള്ള ഭാഷ തിരഞ്ഞെടുക്കുക.',
   'settings.language.english': 'English (ഇംഗ്ലീഷ്)',
@@ -2316,6 +2347,7 @@ export const ML: Record<string, string> = {
 
   'settings.deviceNames.filterAria': 'പേര് അല്ലെങ്കിൽ ഉപകരണ ഐഡി ഉപയോഗിച്ച് ഫിൽട്ടർ ചെയ്യുക',
   'deviceName.placeholder': 'വാഹനം/കാർ/ഡ്രൈവർ പേര്',
+  'map.recentre': 'വാഹനങ്ങളിൽ കേന്ദ്രീകരിക്കുക',
   'map.halted': 'നിർത്തി',
   'map.haltedFor': '{duration} നിർത്തി',
 
@@ -2411,6 +2443,10 @@ export const UR: Record<string, string> = {
     'IMEI کی بجائے گاڑی نمبر، کار کا نام یا ڈرائیور کا نام، جہاں بھی آلہ ظاہر ہو دکھایا جائے گا۔ سرور پر ' +
     'محفوظ، اس لیے جو بھی اس آلے کو دیکھ سکتا ہے وہی نام دیکھتا ہے۔',
   'settings.deviceNames.placeholder': 'نام یا آلہ آئی ڈی سے فلٹر کریں…',
+  'settings.mapEngine.title': 'Map engine',
+  'settings.mapEngine.hint': 'Choose between Leaflet (classic, proven) and MapLibre (modern, with rotation and vector tiles).',
+  'settings.mapEngine.leaflet': 'Leaflet (Raster tiles, no rotation)',
+  'settings.mapEngine.maplibre': 'MapLibre GL (Vector tiles, rotation)',
   'settings.language.title': 'زبان',
   'settings.language.hint': 'انٹرفیس کے لیے زبان منتخب کریں۔',
   'settings.language.english': 'English (انگریزی)',
@@ -2719,6 +2755,7 @@ export const UR: Record<string, string> = {
 
   'settings.deviceNames.filterAria': 'نام یا آلہ آئی ڈی سے فلٹر کریں',
   'deviceName.placeholder': 'گاڑی/کار/ڈرائیور کا نام',
+  'map.recentre': 'گاڑیوں پر مرکوز کریں',
   'map.halted': 'رکا ہوا',
   'map.haltedFor': '{duration} سے رکا ہوا',
 

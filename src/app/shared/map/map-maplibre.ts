@@ -1,8 +1,8 @@
 import {
+  AfterViewInit,
   Component,
   ElementRef,
   OnDestroy,
-  afterNextRender,
   computed,
   effect,
   inject,
@@ -16,6 +16,7 @@ import type {
   GeoJSONSource,
   Map as GlMap,
   Marker as GlMarker,
+  Popup as GlPopup,
   StyleSpecification,
 } from 'maplibre-gl';
 import type { Feature, FeatureCollection } from 'geojson';
@@ -76,6 +77,11 @@ const HALTED_INDIGO = '#6366f1';
  * simply replaces the glide in flight, from wherever it had got to.
  */
 const MOVE_DURATION_MS = 1000;
+
+/** How long to wait for the style before re-requesting it, and before
+ * giving up on 'load' and setting the map up anyway. */
+const STYLE_RETRY_MS = 4000;
+const STYLE_GIVE_UP_MS = 10000;
 
 /**
  * Trail colours per theme. A pale cyan that glows on Dark Matter is washed
@@ -223,8 +229,12 @@ class BasemapSwitcherControl {
       overflow: hidden;
     }
 
+    /* width/height undo maplibre-gl.css's 29px square for control buttons,
+       which clips these to about one character each. */
     :host ::ng-deep .basemap-switcher button {
       appearance: none;
+      width: auto;
+      height: auto;
       border: none;
       background: var(--bg-raised);
       color: var(--text-muted);
@@ -232,6 +242,7 @@ class BasemapSwitcherControl {
       font-size: 12px;
       font-weight: 600;
       padding: 6px 10px;
+      white-space: nowrap;
       cursor: pointer;
     }
 
@@ -525,7 +536,7 @@ class BasemapSwitcherControl {
     }
   `,
 })
-export class MapMaplibre implements OnDestroy {
+export class MapMaplibre implements AfterViewInit, OnDestroy {
   readonly markers = input<readonly MapMarker[]>([]);
   readonly track = input<MapTrack | null>(null);
   /** Historical fixes drawn as small dots along the trail, clickable. */
@@ -556,6 +567,12 @@ export class MapMaplibre implements OnDestroy {
   readonly rotateToHeading = input(false);
   /** Refit the viewport whenever the content changes. Off once a user pans. */
   readonly autoFit = input(true);
+  /**
+   * Whether this engine is the one on screen. Both stay mounted (see
+   * shared/map/map.ts), and a hidden pane sees no resize, so this is the
+   * only signal that it is time to re-measure and re-frame.
+   */
+  readonly active = input(true);
   readonly zoom = input(13);
   /** Multiplies every marker's size (65px box at 1). */
   readonly markerScale = input(1);
@@ -577,6 +594,20 @@ export class MapMaplibre implements OnDestroy {
    * appearance actually changes. Heading is deliberately not part of this:
    * turning is a `setRotation` call now, not a DOM rebuild. */
   private readonly iconKeys = new Map<string, string>();
+  /**
+   * Whether the current style is usable for adding sources and layers.
+   *
+   * Not map.isStyleLoaded(): inside the 'style.load' handler that still
+   * reports false while the new style's own sources finish loading, so every
+   * sync below bailed out and a theme change silently dropped the trail.
+   * setStyle clears this; 'style.load' sets it again.
+   */
+  private styleReady = false;
+  /** Bound once; see bindPointHandlers. */
+  private pointHandlersBound = false;
+  private pointPopup?: GlPopup;
+  /** Halted-duration captions, one per parked vehicle, keyed by marker id. */
+  private readonly haltLabels = new Map<string, GlMarker>();
   /** In-flight glide animations, by marker id. */
   private readonly moveFrames = new Map<string, number>();
   /** Everything drawn for the current trail: arrows, endpoints, halt labels. */
@@ -612,7 +643,6 @@ export class MapMaplibre implements OnDestroy {
   });
 
   constructor() {
-    afterNextRender(() => void this.init());
 
     effect(() => {
       this.markers();
@@ -631,6 +661,16 @@ export class MapMaplibre implements OnDestroy {
       // Never wrestle the viewer for the viewport: once they have zoomed or
       // panned, the only automatic fit left is the very first one.
       if (!this.hasFitted || (this.autoFit() && !this.userMovedMap)) {
+        this.fit();
+      }
+    });
+
+    effect(() => {
+      if (!this.active() || !this.ready()) {
+        return;
+      }
+      this.map?.resize();
+      if (this.autoFit() && !this.userMovedMap) {
         this.fit();
       }
     });
@@ -715,6 +755,21 @@ export class MapMaplibre implements OnDestroy {
     });
   }
 
+  /**
+   * ngAfterViewInit rather than afterNextRender: this component is created
+   * and destroyed whenever the engine switcher flips, and afterNextRender
+   * ties its callback to the application's next render pass, which is not
+   * guaranteed for an instance created after the app has settled -- the
+   * second and later mounts never initialised at all.
+   *
+   * Catching rather than `void`: init is async, so anything it throws would
+   * otherwise become an unhandled rejection that never reaches the console
+   * and leaves the map silently stuck on "Loading map…".
+   */
+  ngAfterViewInit(): void {
+    this.init().catch((error: unknown) => console.error('[map] init failed:', error));
+  }
+
   ngOnDestroy(): void {
     for (const cleanup of this.cleanups) {
       cleanup();
@@ -727,6 +782,7 @@ export class MapMaplibre implements OnDestroy {
     this.map = undefined;
     this.pins.clear();
     this.iconKeys.clear();
+    this.haltLabels.clear();
   }
 
   private async init(): Promise<void> {
@@ -789,6 +845,7 @@ export class MapMaplibre implements OnDestroy {
     // not declare, so the trail has to be rebuilt each time one lands. HTML
     // markers are DOM overlays and survive untouched.
     const onStyle = () => {
+      this.styleReady = true;
       if (!this.ready()) {
         return;
       }
@@ -799,14 +856,54 @@ export class MapMaplibre implements OnDestroy {
     map.on('style.load', onStyle);
     this.cleanups.push(() => map.off('style.load', onStyle));
 
+    // Same re-measure the raster build needs: the container can settle after
+    // the map was created, and a stale size misplaces every tile.
+    // Only re-measure here. Refitting from this callback feeds back: resize()
+    // perturbs layout, the observer fires again, and fit() runs continuously
+    // with the camera creeping a fraction each time, so it never settles.
+    // Re-framing belongs to the `active` effect, which fires once per switch.
+    const observer = new ResizeObserver(() => map.resize());
+    observer.observe(this.canvas().nativeElement);
+    this.cleanups.push(() => observer.disconnect());
+
+    // A style fetch that fails never fires 'load', and switching engines
+    // aborts whatever was in flight -- which used to strand this on
+    // "Loading map…" for good, with no markers and no fit. Retry the style
+    // once, then carry on either way so a second switch is not needed to
+    // get a working map back.
     await new Promise<void>((resolve) => {
       if (map.loaded()) {
         resolve();
         return;
       }
-      map.once('load', () => resolve());
+
+      let settled = false;
+      const done = () => {
+        if (!settled) {
+          settled = true;
+          resolve();
+        }
+      };
+
+      map.once('load', done);
+      const retry = setTimeout(() => {
+        if (!settled) {
+          this.styleReady = false;
+          map.setStyle(style.style as string | StyleSpecification);
+        }
+      }, STYLE_RETRY_MS);
+      const giveUp = setTimeout(done, STYLE_GIVE_UP_MS);
+
+      this.cleanups.push(() => {
+        clearTimeout(retry);
+        clearTimeout(giveUp);
+        settled = true;
+      });
     });
 
+    // Belt and braces for the very first style, whose 'style.load' can fire
+    // before the handler above is registered when the style is cached.
+    this.styleReady = true;
     this.ready.set(true);
     this.syncMarkers();
     this.syncTrack();
@@ -879,6 +976,7 @@ export class MapMaplibre implements OnDestroy {
     this.currentBase = want;
     this.basemapControl?.setActive(want);
     // 'style.load' above rebuilds the trail once this lands.
+    this.styleReady = false;
     map.setStyle(basemap.style as string | StyleSpecification);
   }
 
@@ -934,6 +1032,10 @@ export class MapMaplibre implements OnDestroy {
           this.iconKeys.set(marker.id, iconKey);
         }
         existing.setRotation(this.screenRotation(marker));
+        // Speed, heading and last-seen all move with the vehicle, so the
+        // popup is rebuilt each sync rather than left as it was at creation.
+        existing.getPopup()?.setDOMContent(popupFor(marker));
+        this.syncHaltedLabel(marker);
         continue;
       }
 
@@ -948,11 +1050,6 @@ export class MapMaplibre implements OnDestroy {
       element.addEventListener('pointerdown', (event) => {
         element.setPointerCapture(event.pointerId);
       });
-      element.addEventListener('click', (event) => {
-        event.stopPropagation();
-        this.markerClick.emit(marker.id);
-      });
-
       const pin = new gl.Marker({
         element,
         // Map-aligned, so the glyph turns with the world. Combined with the
@@ -966,8 +1063,20 @@ export class MapMaplibre implements OnDestroy {
         .setPopup(new gl.Popup({ offset: 24, closeButton: true }).setDOMContent(popupFor(marker)))
         .addTo(map);
 
+      // Opening the popup by hand, after the marker exists. MapLibre toggles
+      // a marker's popup from a *map-level* click handler that checks
+      // whether the target sits inside the marker element -- so the
+      // stopPropagation below, which keeps the click from reaching anything
+      // else, also stopped the popup ever opening.
+      element.addEventListener('click', (event) => {
+        event.stopPropagation();
+        this.markerClick.emit(marker.id);
+        pin.togglePopup();
+      });
+
       this.pins.set(marker.id, pin);
       this.iconKeys.set(marker.id, iconKey);
+      this.syncHaltedLabel(marker);
     }
 
     for (const [id, pin] of this.pins) {
@@ -975,9 +1084,58 @@ export class MapMaplibre implements OnDestroy {
         pin.remove();
         this.pins.delete(id);
         this.iconKeys.delete(id);
+        this.haltLabels.get(id)?.remove();
+        this.haltLabels.delete(id);
         this.stopAnimating(id);
       }
     }
+  }
+
+  /**
+   * A permanent caption under a halted vehicle showing how long it has been
+   * parked -- the pause badge on the disc says *that* it is halted, not for
+   * how long, and finding that out otherwise meant opening every popup.
+   *
+   * Its own marker rather than part of pinHtml: the duration ticks up every
+   * poll, and the pin is rebuilt only when `iconKey` changes, so folding the
+   * two together would either blink the vehicle or freeze the number.
+   */
+  private syncHaltedLabel(marker: MapMarker): void {
+    const gl = this.gl;
+    const map = this.map;
+    if (!gl || !map) {
+      return;
+    }
+
+    const minutes = marker.halted ? marker.haltedMinutes : null;
+    const existing = this.haltLabels.get(marker.id);
+    if (minutes === null || minutes === undefined) {
+      existing?.remove();
+      this.haltLabels.delete(marker.id);
+      return;
+    }
+
+    const text = formatDurationMin(minutes);
+    if (existing) {
+      existing.setLngLat([marker.lng, marker.lat]);
+      const element = existing.getElement();
+      if (element.textContent !== text) {
+        element.textContent = text;
+      }
+      return;
+    }
+
+    const element = document.createElement('span');
+    element.className = 'halt-label';
+    element.textContent = text;
+    this.haltLabels.set(
+      marker.id,
+      // Viewport-aligned so the caption stays upright and readable while
+      // rotateToHeading swings the world underneath it.
+      new gl.Marker({ element, offset: [0, 22], rotationAlignment: 'viewport' })
+        .setLngLat([marker.lng, marker.lat])
+        .addTo(map),
+    );
   }
 
   /**
@@ -1067,7 +1225,7 @@ export class MapMaplibre implements OnDestroy {
 
   private setGeoJson(id: string, data: FeatureCollection): void {
     const map = this.map;
-    if (!map || !map.isStyleLoaded()) {
+    if (!map || !this.styleReady) {
       return;
     }
     const source = map.getSource(id) as GeoJSONSource | undefined;
@@ -1079,7 +1237,7 @@ export class MapMaplibre implements OnDestroy {
   private syncTrack(): void {
     const gl = this.gl;
     const map = this.map;
-    if (!gl || !map || !map.isStyleLoaded()) {
+    if (!gl || !map || !this.styleReady) {
       return;
     }
 
@@ -1268,20 +1426,19 @@ export class MapMaplibre implements OnDestroy {
         },
       });
 
-      // A 3.5px dot is hard to hit, so the whole layer is the target rather
-      // than the mark itself.
-      map.on('click', 'trail-points', (event) => {
-        const id = event.features?.[0]?.properties?.['id'];
-        if (typeof id === 'number') {
-          this.pointClick.emit(id);
-        }
+      // MapLibre hit-tests the drawn geometry exactly, and a 3.5px dot is
+      // almost impossible to land on. This invisible companion is the click
+      // target -- opacity 0 still answers queryRenderedFeatures, where
+      // visibility:none would not. It is what the raster build got free from
+      // Leaflet's own wider tolerance around a circleMarker.
+      map.addLayer({
+        id: 'trail-points-hit',
+        type: 'circle',
+        source: 'trail-points',
+        paint: { 'circle-radius': 11, 'circle-color': '#000000', 'circle-opacity': 0 },
       });
-      map.on('mouseenter', 'trail-points', () => {
-        map.getCanvas().style.cursor = 'pointer';
-      });
-      map.on('mouseleave', 'trail-points', () => {
-        map.getCanvas().style.cursor = '';
-      });
+
+      this.bindPointHandlers(map);
     } else {
       map.setPaintProperty('trail-points', 'circle-color', [
         'case',
@@ -1298,23 +1455,85 @@ export class MapMaplibre implements OnDestroy {
     }
   }
 
+  /**
+   * Click-to-select and hover details for the trail's fixes.
+   *
+   * Bound once for the life of the map rather than inside the layer-building
+   * branch above: a theme change swaps the whole style, which drops every
+   * layer and rebuilds it, and re-registering here each time would leave a
+   * second handler emitting a second pointClick for every stop.
+   */
+  private bindPointHandlers(map: GlMap): void {
+    if (this.pointHandlersBound) {
+      return;
+    }
+    this.pointHandlersBound = true;
+
+    map.on('click', 'trail-points-hit', (event) => {
+      const id = event.features?.[0]?.properties?.['id'];
+      if (typeof id === 'number') {
+        this.pointClick.emit(id);
+      }
+    });
+
+    // The hover caption the raster build binds as a tooltip on any fix that
+    // is not a stop; a stop already shows its duration permanently.
+    map.on('mousemove', 'trail-points-hit', (event) => {
+      map.getCanvas().style.cursor = 'pointer';
+      const feature = event.features?.[0];
+      const label = feature?.properties?.['label'];
+      if (feature?.properties?.['stop'] || typeof label !== 'string' || !label) {
+        this.pointPopup?.remove();
+        return;
+      }
+      const popup = (this.pointPopup ??= new this.gl!.Popup({
+        closeButton: false,
+        closeOnClick: false,
+        offset: 12,
+      }));
+      popup.setLngLat(event.lngLat).setText(label).addTo(map);
+    });
+
+    map.on('mouseleave', 'trail-points-hit', () => {
+      map.getCanvas().style.cursor = '';
+      this.pointPopup?.remove();
+    });
+  }
+
   /** The trail's individual fixes, plus a permanent label on each stop. */
   private syncPoints(): void {
     const map = this.map;
-    if (!map || !map.isStyleLoaded()) {
+    if (!map || !this.styleReady) {
       return;
     }
     this.ensureTrailLayers(this.trailColors());
 
     const points = this.points();
+    // Only stops get a dot here, unlike the raster build which marks every
+    // fix: the line already shows the path taken, so a dot per fix is noise
+    // on a dense trail, and the stops are the part worth picking out.
+    const stops = points.filter((point) => point.haltedMinutes != null);
     this.setGeoJson('trail-points', {
       type: 'FeatureCollection',
-      features: points.map((point) => ({
+      features: stops.map((point) => ({
         type: 'Feature',
-        properties: { id: point.id, halted: !!point.halted, label: point.label ?? '' },
+        properties: {
+          id: point.id,
+          halted: !!point.halted,
+          label: point.label ?? '',
+          // A stop already carries a permanent duration caption, so it takes
+          // no hover popup -- the same split the raster build makes between
+          // a permanent tooltip and a hover-only one.
+          stop: point.haltedMinutes != null,
+        },
         geometry: { type: 'Point', coordinates: [point.lng, point.lat] },
       })),
     });
+
+    // These are DOM markers, not style layers, so replacing the GeoJSON
+    // above leaves them behind -- without this each sync stacks another copy
+    // on top of the last and stops from an earlier trip never go away.
+    this.clearOverlays('points');
 
     // One point per stop carries a permanent label rather than a hover-only
     // one, so every stop the trip made is visible at a glance instead of
@@ -1356,7 +1575,7 @@ export class MapMaplibre implements OnDestroy {
       return;
     }
 
-    if (map.isStyleLoaded()) {
+    if (this.styleReady) {
       this.ensureTrailLayers(this.trailColors());
       this.setGeoJson('viewer-accuracy', {
         type: 'FeatureCollection',
@@ -1382,6 +1601,18 @@ export class MapMaplibre implements OnDestroy {
         new gl.Popup({ offset: 14 }).setText(`You are here (±${Math.round(viewer.accuracy)} m)`),
       )
       .addTo(map);
+  }
+
+  /**
+   * Put the vehicles back in view after the viewer has panned away.
+   *
+   * Clearing userMovedMap is the point: that flag is what stops automatic
+   * refitting once someone takes the camera, and asking for this is asking
+   * for automatic framing back.
+   */
+  recentre(): void {
+    this.userMovedMap = false;
+    this.fit();
   }
 
   /** Bring the viewer's own position into view. */

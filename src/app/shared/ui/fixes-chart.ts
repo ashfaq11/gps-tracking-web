@@ -1,7 +1,7 @@
 import { Component, computed, input, signal } from '@angular/core';
 import { TranslatePipe } from '../pipes/translate.pipe';
 
-import { parseTime } from '../../core/format';
+import { DISPLAY_TIMEZONE, displayLocale, parseTime } from '../../core/format';
 import { FixBucket } from '../../core/models';
 
 interface Bar {
@@ -342,15 +342,24 @@ export function densify(
 function labelFor(at: number, bucketMinutes: number): string {
   const date = new Date(at);
   return bucketMinutes >= 1440
-    ? date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-    : date.toLocaleString(undefined, {
+    ? date.toLocaleDateString(displayLocale(), {
+        month: 'short',
+        day: 'numeric',
+        timeZone: DISPLAY_TIMEZONE,
+      })
+    : date.toLocaleString(displayLocale(), {
         month: 'short',
         day: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
+        timeZone: DISPLAY_TIMEZONE,
       });
 }
 
 function shortLabel(at: number): string {
-  return new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  return new Date(at).toLocaleTimeString(displayLocale(), {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: DISPLAY_TIMEZONE,
+  });
 }

@@ -288,4 +288,41 @@
     </div>
   </section>
   }
+
+  @if (activeTab() === 'mapEngine') {
+  <section class="card">
+    <div class="card-head"><h2>{{ 'settings.mapEngine.title' | translate }}</h2></div>
+    <div class="card-body">
+      <p class="row-hint">{{ 'settings.mapEngine.hint' | translate }}</p>
+      <div class="language-list" role="radiogroup" [attr.aria-label]="'settings.mapEngine.title' | translate">
+        <button
+          type="button"
+          role="radio"
+          class="language-row"
+          [attr.aria-checked]="mapEngine.current() === 'leaflet'"
+          [class.active]="mapEngine.current() === 'leaflet'"
+          (click)="mapEngine.set('leaflet')"
+        >
+          <span>{{ 'settings.mapEngine.leaflet' | translate }}</span>
+          @if (mapEngine.current() === 'leaflet') {
+            <span class="tick" aria-hidden="true">✓</span>
+          }
+        </button>
+        <button
+          type="button"
+          role="radio"
+          class="language-row"
+          [attr.aria-checked]="mapEngine.current() === 'maplibre'"
+          [class.active]="mapEngine.current() === 'maplibre'"
+          (click)="mapEngine.set('maplibre')"
+        >
+          <span>{{ 'settings.mapEngine.maplibre' | translate }}</span>
+          @if (mapEngine.current() === 'maplibre') {
+            <span class="tick" aria-hidden="true">✓</span>
+          }
+        </button>
+      </div>
+    </div>
+  </section>
+  }
 </div>

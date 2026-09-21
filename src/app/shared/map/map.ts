@@ -1,6 +1,7 @@
 import { Component, inject, input, output, viewChild } from '@angular/core';
 
-import { MapEngine } from '../../core/map-engine.service';
+import { MapEngine, MapEngineKind } from '../../core/map-engine.service';
+import { TranslatePipe } from '../pipes/translate.pipe';
 import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
 import { MapLeaflet } from './map-leaflet';
 import { MapMaplibre } from './map-maplibre';
@@ -13,10 +14,17 @@ import { MapMaplibre } from './map-maplibre';
  */
 @Component({
   selector: 'app-map',
-  imports: [MapLeaflet, MapMaplibre],
+  imports: [MapLeaflet, MapMaplibre, TranslatePipe],
   template: `
-    @if (engine.current() === 'maplibre') {
+    <!-- Both engines stay mounted for the life of the page, with the
+         inactive one hidden, rather than being created and destroyed on
+         every switch. MapLibre holds a WebGL context, browsers cap how many
+         may exist, and a rebuilt map silently lost its context after a few
+         toggles: the map reported style loaded, correct size and a normal
+         fit, and drew nothing. One map per page means one context, ever. -->
+    <div class="pane" [class.inactive]="engine.current() !== 'maplibre'">
       <app-map-maplibre
+        [active]="engine.current() === 'maplibre'"
         [markers]="markers()"
         [track]="track()"
         [points]="points()"
@@ -33,8 +41,11 @@ import { MapMaplibre } from './map-maplibre';
         (markerClick)="markerClick.emit($event)"
         (pointClick)="pointClick.emit($event)"
       />
-    } @else {
+    </div>
+
+    <div class="pane" [class.inactive]="engine.current() === 'maplibre'">
       <app-map-leaflet
+        [active]="engine.current() !== 'maplibre'"
         [markers]="markers()"
         [track]="track()"
         [points]="points()"
@@ -50,12 +61,63 @@ import { MapMaplibre } from './map-maplibre';
         (markerClick)="markerClick.emit($event)"
         (pointClick)="pointClick.emit($event)"
       />
-    }
+    </div>
+
+    <!-- After the map in DOM order as well as above it in z-index, so it
+         stays clickable over either engine's own controls. -->
+    <div class="segmented engine-switch" role="radiogroup" aria-label="Map engine">
+      @for (option of options; track option.kind) {
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="engine.current() === option.kind"
+          [class.active]="engine.current() === option.kind"
+          (click)="engine.set(option.kind)"
+        >
+          {{ option.label }}
+        </button>
+      }
+    </div>
+
+    <!-- The recentre affordance every maps app has: puts the vehicles back
+         in frame after panning away, without hunting for them by hand. -->
+    <button
+      type="button"
+      class="recentre"
+      [title]="'map.recentre' | translate"
+      [attr.aria-label]="'map.recentre' | translate"
+      (click)="recentre()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="3.2" />
+        <circle cx="12" cy="12" r="7.4" fill="none" stroke-width="1.8" />
+        <path d="M12 1.6v3.2M12 19.2v3.2M1.6 12h3.2M19.2 12h3.2" stroke-width="1.8" />
+      </svg>
+    </button>
   `,
   styles: `
+    /* Mirrors what the single app-map host used to carry, so the extra
+       wrapper element does not collapse a map whose parent has no definite
+       height. */
     :host {
       display: block;
+      position: relative;
       height: 100%;
+      min-height: 240px;
+    }
+
+    .pane {
+      height: 100%;
+    }
+
+    /* Hidden with visibility rather than display:none so the inactive engine
+       keeps its layout box. A display:none map measures 0x0, and both
+       engines re-fit on resize, so toggling would throw away the framing. */
+    .pane.inactive {
+      visibility: hidden;
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
     }
 
     app-map-leaflet,
@@ -63,10 +125,72 @@ import { MapMaplibre } from './map-maplibre';
       display: block;
       height: 100%;
     }
+
+    /* Floated over the map rather than given a strip of its own, so it costs
+       no map height and leaves no empty card background beside it. Top
+       centre is the one corner free in both engines: Leaflet puts zoom top
+       left and fullscreen top right, MapLibre the basemap switcher top left.
+       The z-index clears Leaflet's controls, which reach 1000. */
+    .engine-switch {
+      position: absolute;
+      z-index: 1100;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      /* --border reads as a clear grey in light mode and a dark slate in
+         dark mode, so the control never washes out against the tiles. */
+      background: var(--border);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+    }
+
+    .engine-switch button {
+      padding: 3px 10px;
+      font-size: 12px;
+      line-height: 18px;
+      cursor: pointer;
+    }
+
+    /* Sits clear of the attribution strip both engines put along the bottom
+       edge, and of their own controls in the corners above it. */
+    .recentre {
+      position: absolute;
+      z-index: 1100;
+      right: 10px;
+      bottom: 30px;
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border: 1px solid var(--border-strong);
+      border-radius: 50%;
+      background: var(--bg-raised);
+      color: var(--text-muted);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+      cursor: pointer;
+    }
+
+    .recentre:hover {
+      color: var(--accent);
+    }
+
+    .recentre svg {
+      width: 20px;
+      height: 20px;
+      fill: currentColor;
+      stroke: currentColor;
+      stroke-linecap: round;
+    }
   `,
 })
 export class MapView {
   protected readonly engine = inject(MapEngine);
+
+  /** Both are product names, so they read the same in every language. */
+  protected readonly options = [
+    { kind: 'leaflet', label: 'Leaflet' },
+    { kind: 'maplibre', label: 'MapLibre' },
+  ] as const satisfies readonly { kind: MapEngineKind; label: string }[];
 
   readonly markers = input<readonly MapMarker[]>([]);
   readonly track = input<MapTrack | null>(null);
@@ -88,9 +212,22 @@ export class MapView {
   private readonly leafletChild = viewChild(MapLeaflet);
   private readonly maplibreChild = viewChild(MapMaplibre);
 
+  /** Put the vehicles back in frame on whichever engine is showing. */
+  recentre(): void {
+    if (this.engine.current() === 'maplibre') {
+      this.maplibreChild()?.recentre();
+    } else {
+      this.leafletChild()?.recentre();
+    }
+  }
+
   /** Bring the viewer's own position into view. */
   centreOnViewer(): void {
-    this.leafletChild()?.centreOnViewer();
-    this.maplibreChild()?.centreOnViewer();
+    // Both are mounted, so this has to pick the visible one.
+    if (this.engine.current() === 'maplibre') {
+      this.maplibreChild()?.centreOnViewer();
+    } else {
+      this.leafletChild()?.centreOnViewer();
+    }
   }
 }

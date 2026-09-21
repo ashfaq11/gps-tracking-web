@@ -11,6 +11,7 @@ import { DeviceNames } from '../../core/device-names.service';
 import { Lang } from '../../core/i18n';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { LANGS, Language } from '../../core/language.service';
+import { MapEngine } from '../../core/map-engine.service';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
 import {
   VEHICLE_ICONS,
@@ -37,6 +38,7 @@ export class Settings {
   protected readonly store = inject(TrackingStore);
   protected readonly language = inject(Language);
   protected readonly names = inject(DeviceNames);
+  protected readonly mapEngine = inject(MapEngine);
 
   protected readonly icons = inject(DeviceIcons);
   protected readonly markerIcons = VEHICLE_ICONS;
@@ -86,6 +88,7 @@ export class Settings {
     { id: 'language', titleKey: 'settings.language.title' },
     { id: 'notifications', titleKey: 'settings.notifications.title' },
     { id: 'deviceNames', titleKey: 'settings.deviceNames.title' },
+    { id: 'mapEngine', titleKey: 'settings.mapEngine.title' },
   ] as const;
   protected readonly tabs = Settings.TABS;
   protected readonly activeTab = signal<(typeof Settings.TABS)[number]['id']>('account');

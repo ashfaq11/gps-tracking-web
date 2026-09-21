@@ -587,20 +587,44 @@ td.num {
   background: var(--bg-raised-2) !important;
 }
 
-.leaflet-control-attribution {
+/* Attribution has to stay (both tile sources require it) but it is legal
+   small print, not map content -- kept tiny and faint so it never competes
+   with the vehicles, and legible on hover. Both engines are matched here so
+   switching between them does not change the map's bottom edge. */
+.leaflet-control-attribution,
+.maplibregl-ctrl-attrib {
   background: color-mix(in srgb, var(--bg) 80%, transparent) !important;
   color: var(--text-faint) !important;
-  font-size: 0.65rem;
-  opacity: 0.6;
-  padding: 0 4px;
+  font-size: 0.5rem !important;
+  line-height: 1.4 !important;
+  opacity: 0.55;
+  padding: 0 4px !important;
 }
 
-.leaflet-control-attribution:hover {
+.leaflet-control-attribution:hover,
+.maplibregl-ctrl-attrib:hover {
   opacity: 1;
 }
 
-.leaflet-control-attribution a {
+.leaflet-control-attribution a,
+.maplibregl-ctrl-attrib a {
   color: var(--text-muted) !important;
+}
+
+/* The compact form's ⓘ toggle scales with its own box, not the text. */
+.maplibregl-ctrl-attrib-button {
+  width: 18px !important;
+  height: 18px !important;
+  background-size: 12px 12px !important;
+}
+
+/* Flush into the bottom-right corner. Both engines inset their controls by
+   about 10px, which leaves the small print floating in the map rather than
+   tucked out of the way at the very edge. */
+.leaflet-bottom.leaflet-right .leaflet-control-attribution,
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
+  margin: 0 !important;
+  border-radius: 0 !important;
 }
 
 /* --- phone widths --------------------------------------------------------

@@ -22,6 +22,17 @@ export function setFormatLocale(locale: string): void {
   _locale = locale;
 }
 
+/**
+ * The same zone and locale, for the few places that format dates without
+ * going through the helpers below (the fixes chart builds its own axis
+ * labels). Without these they fall back to the browser's zone, which puts
+ * the chart hours out of step with every timestamp beside it.
+ */
+export const DISPLAY_TIMEZONE = TIMEZONE;
+export function displayLocale(): string {
+  return _locale;
+}
+
 /** Minutes since last_seen that separate the status buckets. */
 export const STATUS_THRESHOLDS_MIN = { live: 5, idle: 30, stale: 24 * 60 } as const;
 
