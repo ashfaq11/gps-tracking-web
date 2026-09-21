@@ -233,7 +233,16 @@ export class DeviceDetail {
     this.auth.isAdmin() ? WINDOWS : WINDOWS.filter((w) => !w.adminOnly),
   );
   protected readonly window = signal(WINDOWS[0]);
-  protected readonly limit = signal(500);
+  /**
+   * Always the server's own cap (api/config.py's max_page_size, currently
+   * 1000) rather than a viewer-chosen limit -- this used to be a dropdown,
+   * but showing only part of a trail read as the map or the gap-detection
+   * being wrong when it was really just an artificial cutoff. Fixed at the
+   * server's ceiling rather than Infinity so a request still asks for a
+   * concrete number the API can clamp against. A plain constant, not a
+   * signal: nothing writes to it any more.
+   */
+  private readonly limit = 1000;
   protected readonly customRangeMaxDays = computed(() =>
     this.auth.isAdmin() ? CUSTOM_RANGE_MAX_DAYS_ADMIN : CUSTOM_RANGE_MAX_DAYS_USER,
   );
@@ -834,7 +843,6 @@ export class DeviceDetail {
     effect(() => {
       const id = this.deviceId();
       const windowLabel = this.window().label;
-      this.limit();
       const { since, until } = this.range();
       const key = `${id}|${windowLabel}|${since ?? ''}|${until ?? ''}`;
       if (key !== lastRangeKey) {
@@ -1077,7 +1085,7 @@ export class DeviceDetail {
 
     const { since, until } = this.range();
 
-    this.api.history(deviceId, this.limit(), since, until).subscribe({
+    this.api.history(deviceId, this.limit, since, until).subscribe({
       next: (fixes) => {
         this.history.set(fixes);
         // A pin from the previous window may not exist in this one.
