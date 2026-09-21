@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "cli": {
+    "completion": {
+      "prompted": true
+    },
+    "analytics": false
+  }
+}
