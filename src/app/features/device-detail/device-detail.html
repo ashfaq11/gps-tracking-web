@@ -77,18 +77,6 @@
         </button>
       }
     }
-    <label class="field inline">
-      {{ 'detail.maxResults' | translate }}
-      <!-- ngModel, not [value]: a plain [value] binding on a <select> is
-           undone when @for attaches its <option> children (the browser falls
-           back to the first one), and Angular's dirty check then sees no
-           change to re-apply -- so this showed 100 while the limit was 500. -->
-      <select name="limit" [ngModel]="limit()" (ngModelChange)="limit.set(+$event)">
-        @for (option of [100, 500, 1000]; track option) {
-          <option [value]="option">{{ option }}</option>
-        }
-      </select>
-    </label>
   </div>
 
   @if (rangeError(); as message) {
