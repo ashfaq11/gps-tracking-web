@@ -135,9 +135,13 @@ const BASEMAPS: {
   style: string;
   theme?: 'dark' | 'light';
 }[] = [
-  { name: 'Light', style: `${OFM}/positron`, theme: 'light' },
+  // The light-theme default -- real place/road labels, reads like Google
+  // Maps -- matching the raster build's own default (see map-leaflet.ts's
+  // Streets entry). Light (positron) stays selectable for the plainer,
+  // data-overlay look, same role its Leaflet counterpart plays.
+  { name: 'Streets', style: `${OFM}/liberty`, theme: 'light' },
   { name: 'Dark', style: `${OFM}/dark`, theme: 'dark' },
-  { name: 'Streets', style: `${OFM}/liberty` },
+  { name: 'Light', style: `${OFM}/positron` },
 ];
 
 /**
