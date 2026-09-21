@@ -438,11 +438,25 @@ const AVAILABLE_BASEMAPS: {
       translate: -50% 0;
     }
 
+    /* A compact card: the title and details each take a full row, and the
+       two actions share the last one side by side rather than stacking --
+       that stacked pair was most of the card's height. */
+    :host ::ng-deep .pin-popup {
+      display: flex;
+      flex-wrap: wrap;
+      column-gap: 4px;
+    }
+
+    :host ::ng-deep .pin-popup .title,
+    :host ::ng-deep .pin-popup dl {
+      flex-basis: 100%;
+    }
+
     :host ::ng-deep .pin-popup dl {
       display: grid;
       grid-template-columns: auto auto;
-      gap: 2px 12px;
-      margin: 6px 0 0;
+      gap: 0 10px;
+      margin: 3px 0 0;
     }
 
     :host ::ng-deep .pin-popup dt {
@@ -462,15 +476,17 @@ const AVAILABLE_BASEMAPS: {
 
     :host ::ng-deep .pin-popup .popup-share {
       display: block;
-      width: 100%;
-      margin-top: 8px;
-      padding: 5px 8px;
+      flex: 1 1 0;
+      min-width: 0;
+      white-space: nowrap;
+      margin-top: 5px;
+      padding: 3px 4px;
       border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 6px;
       background: rgba(255, 255, 255, 0.06);
       color: inherit;
       font: inherit;
-      font-size: 0.75rem;
+      font-size: 0.68rem;
       cursor: pointer;
       text-align: center;
       text-decoration: none;
@@ -1234,15 +1250,29 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
 
     const palette = this.trailColors();
     for (const point of this.points()) {
-      const dot = L.circleMarker([point.lat, point.lng], {
-        radius: point.halted ? 4.5 : 3.5,
-        color: point.halted ? '#fff' : palette.outline,
-        weight: point.halted ? 1.5 : 1,
-        fillColor: point.halted ? HALTED_INDIGO : palette.dot,
-        fillOpacity: 0.9,
-        // A 3.5px dot is hard to hit; widen the target without widening the mark.
+      // An invisible, generous hit target under each mark. The marks are
+      // deliberately small so a dense trail reads as a route rather than a
+      // string of beads, and nobody can reliably click a 2px dot -- so the
+      // target is sized for a fingertip and the mark is sized for the eye.
+      // A hair of opacity rather than none: a shape with nothing painted is
+      // not hit-tested by the SVG renderer.
+      const hit = L.circleMarker([point.lat, point.lng], {
+        radius: 10,
+        stroke: false,
+        fillColor: palette.dot,
+        fillOpacity: 0.01,
         bubblingMouseEvents: false,
       }).on('click', () => this.pointClick.emit(point.id));
+
+      // Stops stay prominent -- they are the part of a trail worth finding.
+      const dot = L.circleMarker([point.lat, point.lng], {
+        radius: point.halted ? 5 : 2.2,
+        color: point.halted ? '#fff' : palette.outline,
+        weight: point.halted ? 1.6 : 0.8,
+        fillColor: point.halted ? HALTED_INDIGO : palette.dot,
+        fillOpacity: 0.9,
+        interactive: false,
+      });
 
       if (point.haltedMinutes != null) {
         // One point per stop (see device-detail.ts's `stops`) carries a
@@ -1252,8 +1282,9 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
         const text = formatDurationMin(point.haltedMinutes);
         dot.bindTooltip(text, { permanent: true, direction: 'top', className: 'halt-label' });
       } else {
-        dot.bindTooltip(point.label ?? '', { direction: 'top' });
+        hit.bindTooltip(point.label ?? '', { direction: 'top' });
       }
+      hit.addTo(this.pointLayer);
       dot.addTo(this.pointLayer);
     }
   }

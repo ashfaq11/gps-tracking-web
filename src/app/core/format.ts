@@ -147,6 +147,15 @@ export function formatTimestamp(iso: string | null | undefined): string {
     : '--';
 }
 
+/** "21/09/26, 1:21 pm" -- for a compact card, where the full form's month
+ * name and seconds cost width the reading does not need. */
+export function formatShortTimestamp(iso: string | null | undefined): string {
+  const date = toDate(iso);
+  return date
+    ? date.toLocaleString(_locale, { dateStyle: 'short', timeStyle: 'short', timeZone: TIMEZONE })
+    : '--';
+}
+
 export function formatClock(iso: string | null | undefined): string {
   const date = toDate(iso);
   return date ? date.toLocaleTimeString(_locale, { timeStyle: 'medium', timeZone: TIMEZONE }) : '--';

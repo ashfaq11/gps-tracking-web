@@ -14,6 +14,7 @@ import {
   formatDurationMin,
   formatNumber,
   formatSpeed,
+  formatShortTimestamp,
   formatTimestamp,
   haversineMetres,
   parseTime,
@@ -463,7 +464,7 @@ export class DeviceDetail {
         halted,
         haltedMinutes,
         details: [
-          [this.language.t('device.positionRecorded'), formatTimestamp(fixTime(fix))],
+          [this.language.t('device.positionRecorded'), formatShortTimestamp(fixTime(fix))],
           [this.language.t('popup.type'), this.language.t(VEHICLE_ICON_LABEL_KEYS[icon])],
           ['Speed', formatSpeed(fix.speed_kmh)],
           ['Heading', formatCourse(fix.course_deg)],

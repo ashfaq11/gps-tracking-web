@@ -102,7 +102,7 @@ export const EN: Record<string, string> = {
   'settings.language.malayalam': 'മലയാളം (Malayalam)',
   'settings.language.urdu': 'اردو (Urdu)',
 
-  'device.positionRecorded': 'Position recorded',
+  'device.positionRecorded': 'Time',
   // --- Users screen ---
   'users.title': 'Users',
   'users.subtitle': '{shown} of {total} shown · {admins} active administrator(s).',
@@ -496,7 +496,7 @@ export const HI: Record<string, string> = {
   'settings.language.hindi': 'हिन्दी',
   'settings.language.kannada': 'ಕನ್ನಡ (कन्नड़)',
 
-  'device.positionRecorded': 'स्थिति दर्ज हुई',
+  'device.positionRecorded': 'समय',
   // --- Users screen ---
   'users.title': 'उपयोगकर्ता',
   'users.subtitle': '{total} में से {shown} दिखाए गए · {admins} सक्रिय व्यवस्थापक।',
@@ -858,7 +858,7 @@ export const KN: Record<string, string> = {
   'settings.language.hindi': 'हिन्दी (ಹಿಂದಿ)',
   'settings.language.kannada': 'ಕನ್ನಡ',
 
-  'device.positionRecorded': 'ಸ್ಥಾನ ದಾಖಲಾಗಿದೆ',
+  'device.positionRecorded': 'ಸಮಯ',
   // --- Users screen ---
   'users.title': 'ಬಳಕೆದಾರರು',
   'users.subtitle': '{total} ರಲ್ಲಿ {shown} ತೋರಿಸಲಾಗಿದೆ · {admins} ಸಕ್ರಿಯ ನಿರ್ವಾಹಕರು.',
@@ -1225,7 +1225,7 @@ export const MR: Record<string, string> = {
   'settings.language.malayalam': 'മലയാളം (Malayalam)',
   'settings.language.urdu': 'اردو (Urdu)',
 
-  'device.positionRecorded': 'स्थिती नोंदवली',
+  'device.positionRecorded': 'वेळ',
 
   'users.title': 'वापरकर्ते',
   'users.subtitle': '{total} पैकी {shown} दाखवले · {admins} सक्रिय प्रशासक.',
@@ -1633,7 +1633,7 @@ export const TA: Record<string, string> = {
   'settings.language.malayalam': 'മലയാളം (மலையாளம்)',
   'settings.language.urdu': 'اردو (உருது)',
 
-  'device.positionRecorded': 'நிலை பதிவு செய்யப்பட்டது',
+  'device.positionRecorded': 'நேரம்',
 
   'users.title': 'பயனர்கள்',
   'users.subtitle': '{total} இல் {shown} காட்டப்பட்டது · {admins} செயலில் உள்ள நிர்வாகி(கள்).',
@@ -2045,7 +2045,7 @@ export const ML: Record<string, string> = {
   'settings.language.malayalam': 'മലയാളം',
   'settings.language.urdu': 'اردو (ഉർദു)',
 
-  'device.positionRecorded': 'സ്ഥാനം രേഖപ്പെടുത്തി',
+  'device.positionRecorded': 'സമയം',
 
   'users.title': 'ഉപയോക്താക്കൾ',
   'users.subtitle': '{total} ൽ {shown} കാണിച്ചു · {admins} സജീവ അഡ്മിനിസ്ട്രേറ്റർ(മാർ).',
@@ -2457,7 +2457,7 @@ export const UR: Record<string, string> = {
   'settings.language.malayalam': 'മലയാളം (ملیالم)',
   'settings.language.urdu': 'اردو',
 
-  'device.positionRecorded': 'مقام درج ہو گیا',
+  'device.positionRecorded': 'وقت',
 
   'users.title': 'صارفین',
   'users.subtitle': '{total} میں سے {shown} دکھائے گئے · {admins} فعال منتظم۔',

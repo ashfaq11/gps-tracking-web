@@ -568,9 +568,19 @@ td.num {
   box-shadow: var(--shadow);
 }
 
+/* Kept small: this card sits over the map it describes, and every pixel of
+   it is map the viewer cannot see. Both engines match so switching between
+   them does not change the card. */
 .leaflet-popup-content {
-  margin: 10px 12px;
-  font-size: 13px;
+  margin: 7px 9px;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.maplibregl-popup-content {
+  padding: 7px 9px !important;
+  font-size: 11.5px;
+  line-height: 1.35;
 }
 
 .leaflet-popup-close-button {
