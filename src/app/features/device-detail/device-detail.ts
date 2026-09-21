@@ -1,6 +1,7 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { EMPTY, Observable, expand, reduce } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -14,6 +15,7 @@ import {
   formatDurationMin,
   formatNumber,
   formatSpeed,
+  formatShortTimestamp,
   formatTimestamp,
   haversineMetres,
   parseTime,
@@ -232,7 +234,24 @@ export class DeviceDetail {
     this.auth.isAdmin() ? WINDOWS : WINDOWS.filter((w) => !w.adminOnly),
   );
   protected readonly window = signal(WINDOWS[0]);
-  protected readonly limit = signal(500);
+  /**
+   * The server's own cap (api/config.py's max_page_size, currently 1000) --
+   * used as the page size for `fetchAllHistory` below, not a viewer-chosen
+   * total any more. This used to be a dropdown capped at one request, so a
+   * wide window silently showed only its newest slice; the map or the
+   * gap-detection then read as wrong when it was really just a cutoff no
+   * one could see. A plain constant, not a signal: nothing writes to it.
+   */
+  private readonly pageSize = 1000;
+
+  /**
+   * Hard stop on how many pages one load() will walk, so a bug in the
+   * pagination below (or a device with an implausible number of fixes)
+   * cannot turn one request into an unbounded loop. 50 pages is 50,000
+   * fixes -- for scale, a tracker heartbeating every 30s all day is under
+   * 3,000, so a real window should never come close to this.
+   */
+  private readonly maxHistoryPages = 50;
   protected readonly customRangeMaxDays = computed(() =>
     this.auth.isAdmin() ? CUSTOM_RANGE_MAX_DAYS_ADMIN : CUSTOM_RANGE_MAX_DAYS_USER,
   );
@@ -463,7 +482,7 @@ export class DeviceDetail {
         halted,
         haltedMinutes,
         details: [
-          [this.language.t('device.positionRecorded'), formatTimestamp(fixTime(fix))],
+          [this.language.t('device.positionRecorded'), formatShortTimestamp(fixTime(fix))],
           [this.language.t('popup.type'), this.language.t(VEHICLE_ICON_LABEL_KEYS[icon])],
           ['Speed', formatSpeed(fix.speed_kmh)],
           ['Heading', formatCourse(fix.course_deg)],
@@ -833,7 +852,6 @@ export class DeviceDetail {
     effect(() => {
       const id = this.deviceId();
       const windowLabel = this.window().label;
-      this.limit();
       const { since, until } = this.range();
       const key = `${id}|${windowLabel}|${since ?? ''}|${until ?? ''}`;
       if (key !== lastRangeKey) {
@@ -1061,6 +1079,40 @@ export class DeviceDetail {
     this.appliedRange.set(null);
   }
 
+  /**
+   * Every fix in [since, until], not just the newest page of it -- the API
+   * clamps a single request to its own max_page_size (see the `pageSize`
+   * comment above), so a window wider than that used to come back truncated
+   * with no sign anything was missing.
+   *
+   * Walks backward in time: each page's oldest fix becomes the next page's
+   * `until`. Both bounds are inclusive on the server, so re-sending that
+   * exact timestamp (rather than nudging it back by a millisecond) is
+   * deliberate -- a naive -1ms boundary would silently drop any other fix
+   * that happens to share that same instant. The one row of overlap this
+   * creates instead is removed by id in `reduce` below.
+   */
+  private fetchAllHistory(
+    deviceId: string,
+    since: string | undefined,
+    until: string | undefined,
+  ): Observable<Fix[]> {
+    return this.api.history(deviceId, this.pageSize, since, until).pipe(
+      expand((page, pageIndex) => {
+        const mayHaveMore = page.length === this.pageSize;
+        if (!mayHaveMore || pageIndex + 1 >= this.maxHistoryPages) {
+          return EMPTY;
+        }
+        const oldest = page[page.length - 1].received_at;
+        return this.api.history(deviceId, this.pageSize, since, oldest);
+      }),
+      reduce((all, page) => {
+        const seen = new Set(all.map((fix) => fix.id));
+        return all.concat(page.filter((fix) => !seen.has(fix.id)));
+      }, [] as Fix[]),
+    );
+  }
+
   protected load(): void {
     const deviceId = this.deviceId();
     if (!deviceId) {
@@ -1076,7 +1128,7 @@ export class DeviceDetail {
 
     const { since, until } = this.range();
 
-    this.api.history(deviceId, this.limit(), since, until).subscribe({
+    this.fetchAllHistory(deviceId, since, until).subscribe({
       next: (fixes) => {
         this.history.set(fixes);
         // A pin from the previous window may not exist in this one.
