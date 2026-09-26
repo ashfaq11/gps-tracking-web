@@ -50,10 +50,14 @@ interface Draft {
 const EMPTY: Draft = { subscriptionEndDate: '', installedAt: '', simExpiryDate: '' };
 
 /**
- * Admin-only panel: a device's subscription status, installed/SIM-expiry
- * dates, and the renewal history -- everything api/routers/devices.py's
- * subscription endpoints expose. Not shown to a non-admin: those endpoints
- * are admin-gated server-side and would just 403.
+ * A device's subscription status, installed/SIM-expiry dates and, for an
+ * admin, the share code and renewal history -- everything
+ * api/routers/devices.py's subscription endpoints expose.
+ *
+ * A non-admin gets the same card read-only: the dates only (the server
+ * leaves the share code out for them, and the history and every write
+ * stay admin-gated there), so an owner can see when their tracker or its
+ * SIM runs out without being able to change it.
  */
 @Component({
   selector: 'app-device-subscription',
@@ -104,7 +108,7 @@ export class DeviceSubscriptionPanel {
     // is reused across devices, same as the rest of this page.
     effect(() => {
       const id = this.deviceId();
-      if (id && this.auth.isAdmin()) {
+      if (id) {
         this.load();
         this.history.set([]);
         this.historyOpen.set(false);
@@ -119,7 +123,7 @@ export class DeviceSubscriptionPanel {
         this.details.set(details);
         this.error.set(null);
         this.loading.set(false);
-        if (this.autoEdit() && !this.editing()) {
+        if (this.autoEdit() && this.auth.isAdmin() && !this.editing()) {
           this.startEdit();
         }
       },

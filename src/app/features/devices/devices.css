@@ -11,8 +11,37 @@
   max-width: 340px;
 }
 
+/* Labels come translated and already cased ("Recently seen"), so no
+   text-transform here -- capitalize turned that into "Recently Seen". */
 .segmented button {
-  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+/* Phone: five status filters no longer fit one row, so they wrap as
+   separate chips rather than running off the edge of the screen. */
+@media (max-width: 600px) {
+  .controls .segmented {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+  }
+
+  .controls .segmented button {
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    padding: 5px 12px;
+  }
+
+  .controls .segmented button + button {
+    border-left: 1px solid var(--border-strong);
+  }
+
+  .controls .segmented button.active {
+    border-color: var(--accent);
+  }
 }
 
 .btn {

@@ -6,6 +6,10 @@
   height: 100dvh;
 }
 
+.layout.panel-collapsed {
+  grid-template-columns: 48px minmax(0, 1fr);
+}
+
 @media (max-width: 860px) {
   .layout {
     height: calc(100dvh - var(--header-h));
@@ -20,6 +24,74 @@
   border-right: 1px solid var(--border);
   background: var(--bg-raised);
   overflow-y: auto;
+}
+
+.panel-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+
+/* Its own row under the title on a wide screen, where it shows words. */
+.panel-head app-refresh-bar {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.panel-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised-2);
+  color: var(--text-muted);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.panel-toggle:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.panel {
+  position: relative;
+  z-index: 2; /* over the map, for the floating refresh bar below */
+}
+
+.panel-collapsed .panel {
+  align-items: center;
+  padding: 9px;
+  overflow: visible;
+}
+
+/* Wide screen, collapsed: the rail is too narrow for the bar, so it floats
+   at the top of the map beside it rather than disappearing. */
+.panel-collapsed .panel-head app-refresh-bar {
+  position: absolute;
+  top: 9px;
+  left: 100px; /* clear of the map's zoom buttons */
+  margin: 0;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow);
+}
+
+.panel-collapsed .panel-head > div,
+.panel-collapsed .panel > :not(.panel-head) {
+  display: none;
+}
+
+.panel-collapsed .panel-head {
+  display: block;
 }
 
 .panel-head .sub {
@@ -107,8 +179,69 @@
     border-bottom: 1px solid var(--border);
   }
 
+  .layout.panel-collapsed {
+    grid-template-columns: 1fr;
+  }
+
+  .panel-collapsed .panel {
+    min-height: 48px;
+    border-bottom: 1px solid var(--border);
+    align-items: stretch;
+  }
+
+  /* Phone: the collapsed panel is a full-width strip, so the bar simply
+     stays in it, right-aligned before the toggle. */
+  .panel-collapsed .panel-head {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+  }
+
+  .panel-collapsed .panel-head app-refresh-bar {
+    position: static;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
   .map {
     height: 60dvh;
+  }
+
+  /* One wrapping row, not a column of full-size buttons: stacked, the
+     refresh bar, Follow and My location cost ~170px before the first
+     vehicle. */
+  .panel {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .panel-head h1 {
+    font-size: 1.125rem;
+  }
+
+  /* Phone: one row -- title, the compact bar, then the toggle. */
+  .panel-head {
+    display: flex;
+    align-items: center;
+  }
+
+  .panel-head > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .panel-controls {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .panel-controls > button {
+    padding: 4px 8px;
+    font-size: 0.75rem;
   }
 }
 

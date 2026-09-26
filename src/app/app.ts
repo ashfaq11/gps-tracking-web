@@ -1,3 +1,4 @@
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import {
   NavigationEnd,
@@ -11,6 +12,7 @@ import { AndroidBack } from './core/android-back.service';
 import { AuthService } from './core/auth.service';
 import { DeviceNames } from './core/device-names.service';
 import { Language } from './core/language.service';
+import { NativeChrome } from './core/native-chrome.service';
 import { NativeNotifications } from './core/native-notifications.service';
 import { Theme } from './core/theme.service';
 import { MotionEvent, TrackingStore } from './core/tracking-store';
@@ -98,10 +100,10 @@ const NAV: NavSection[] = [
         children: [
           { section: 'account', labelKey: 'settings.account.title' },
           { section: 'addDevice', labelKey: 'settings.addDevice.title' },
-          { section: 'language', labelKey: 'settings.language.title' },
-          { section: 'notifications', labelKey: 'settings.notifications.title' },
           { section: 'deviceNames', labelKey: 'settings.deviceNames.title' },
           { section: 'mapEngine', labelKey: 'settings.mapEngine.title' },
+          { section: 'language', labelKey: 'settings.language.title' },
+          { section: 'notifications', labelKey: 'settings.notifications.title' },
         ],
       },
     ],
@@ -110,7 +112,7 @@ const NAV: NavSection[] = [
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, TranslatePipe],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -129,6 +131,7 @@ export class App {
   private readonly notifications = inject(VehicleNotifications);
   private readonly nativeNotifications = inject(NativeNotifications);
   protected readonly androidBack = inject(AndroidBack);
+  private readonly nativeChrome = inject(NativeChrome);
   private readonly names = inject(DeviceNames);
 
   protected readonly signedIn = this.auth.isAuthenticated;
@@ -150,20 +153,82 @@ export class App {
   /** Sub-items expand only while their parent's page is the one open, so
    * the panel is a flat list everywhere else. */
   protected childrenVisible(item: NavItem): boolean {
-    return !!item.children?.length && this.url().split('?')[0] === item.path;
+    return !!item.children?.length && this.expandedItemPath() === item.path;
   }
 
-  /** Which Settings section the URL is pointing at; the page itself
-   * defaults to Account when the parameter is missing, so this matches. */
+  /** Whether the current page is this item's, for a row that has no
+   * routerLink of its own to let routerLinkActive decide. */
+  protected isUnder(path: string): boolean {
+    const url = this.url().split(/[?#]/)[0];
+    return url === path || url.startsWith(path + '/');
+  }
+
+  protected toggleChildren(item: NavItem): void {
+    this.expandedItemPath.update((current) => (current === item.path ? null : item.path));
+  }
+
+  protected collapseChildren(): void {
+    this.expandedItemPath.set(null);
+  }
+
+  /** Which Settings section the URL is pointing at; none when the
+   * parameter is missing, where the page lists them all instead. */
   protected readonly openSection = computed(
-    () => this.router.parseUrl(this.url()).queryParams['section'] ?? 'account',
+    () => this.router.parseUrl(this.url()).queryParams['section'] ?? null,
   );
+
+  /**
+   * What the phone top bar names: the page (or Settings section) currently
+   * open, rather than the app's own name, which the side panel already
+   * shows. A device's history page shows that vehicle's name. `key` is a
+   * translation key; `text` is shown as-is.
+   */
+  /**
+   * A page reached from another one (a vehicle's history), where the top
+   * bar offers a way back instead of a title -- the body already names the
+   * vehicle. The route to fall back to when there is no in-app history.
+   */
+  protected readonly backTarget = computed(() =>
+    /^\/devices\/[^/]+/.test(this.url().split(/[?#]/)[0]) ? '/devices' : null,
+  );
+
+  private readonly location = inject(Location);
+  /** In-app navigations so far; the first one is the page the app opened on. */
+  private navigations = 0;
+
+  /** Back to wherever the vehicle was opened from (Devices, Live map,
+   * Dashboard), or to Devices when the app was opened on this page. */
+  protected goBack(): void {
+    if (this.navigations > 1) {
+      this.location.back();
+    } else {
+      void this.router.navigateByUrl(this.backTarget() ?? '/dashboard');
+    }
+  }
+
+  protected readonly pageTitle = computed((): { key?: string; text?: string } => {
+    const path = this.url().split(/[?#]/)[0];
+    if (this.backTarget()) {
+      return {};
+    }
+    for (const section of NAV) {
+      for (const item of section.items) {
+        if (path === item.path || path.startsWith(item.path + '/')) {
+          const child = item.children?.find((c) => c.section === this.openSection());
+          return { key: child?.labelKey ?? item.labelKey };
+        }
+      }
+    }
+    return { text: 'GPS Tracking' };
+  });
 
   /**
    * Whether the panel is open on a narrow screen. On a wide one it is always
    * open and this does nothing.
    */
   protected readonly panelOpen = signal(false);
+  protected readonly navCollapsed = signal(false);
+  protected readonly expandedItemPath = signal<string | null>(null);
 
   /**
    * In-app toasts for a device crossing stopped/moving, straight from
@@ -188,12 +253,16 @@ export class App {
       if (event instanceof NavigationEnd) {
         this.panelOpen.set(false);
         this.url.set(event.urlAfterRedirects);
+        this.navigations++;
       }
     });
 
     // A no-op on web; on Android this is what makes the OS permission
     // prompt appear, once, at launch rather than on the first motion event.
     void this.nativeNotifications.requestPermission();
+
+    // Android's launch screen and system bars; also a no-op on web.
+    this.nativeChrome.start();
 
     // Android's Back gesture. The drawer is the only thing that covers the
     // screen, and it is this component's state, so closing it is the one

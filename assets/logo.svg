@@ -1,0 +1,9 @@
+<!-- Placeholder app mark: a map pin on the app's accent blue. Replace with
+     the real logo and re-run `npm run assets`. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#0369a1"/>
+  <g transform="translate(512 512) scale(1.25) translate(-512 -512)">
+    <path fill="#ffffff" d="M512 262c-104 0-188 84-188 188 0 141 188 312 188 312s188-171 188-312c0-104-84-188-188-188z"/>
+    <circle cx="512" cy="450" r="72" fill="#0369a1"/>
+  </g>
+</svg>

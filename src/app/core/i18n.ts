@@ -38,19 +38,16 @@ export const EN: Record<string, string> = {
   'nav.settings.hint': 'Notifications for this browser',
   'nav.signOut': 'Sign out',
 
-  'status.live': 'Live',
-  'status.idle': 'Idle',
-  'status.stale': 'Stale',
+  'status.live': 'Online',
+  'status.idle': 'Recently seen',
+  'status.stale': 'Not updating',
   'status.offline': 'Offline',
 
-  'login.tagline': 'Sign in to view the fleet.',
+  'login.tagline': 'Sign in to see where your vehicles are.',
   'login.username': 'Username',
   'login.password': 'Password',
   'login.signIn': 'Sign in',
   'login.signingIn': 'Signing in…',
-  'login.footnote':
-    'Accounts are managed by an administrator. Admin sees every device; a user sees only the ' +
-    'devices assigned to their account.',
   'login.noAccount': "Don't have an account?",
   'login.signUpLink': 'Sign up',
   'login.quickLogin.title': 'Dev quick login',
@@ -75,18 +72,18 @@ export const EN: Record<string, string> = {
   'signup.passwordMismatch': 'Passwords do not match.',
 
   'settings.title': 'Settings',
-  'settings.subtitle': 'Preferences for this browser.',
   'settings.notifications.title': 'Notifications',
   'settings.notifications.rowTitle': 'Vehicle started / stopped',
   'settings.notifications.rowHint':
     'Get notified whenever a device you can see starts moving or comes to a stop -- even when ' +
     'this tab is closed.',
-  'settings.deviceNames.title': 'Device names',
-  'settings.deviceNames.hint':
-    'A vehicle number, car name, or driver name in place of the IMEI, shown everywhere the device appears. ' +
-    'Saved on the server, so everyone who can see this device sees the same name.',
+  'settings.deviceNames.title': 'Vehicle settings',
+  'settings.vehicle.name': 'Name',
+  'settings.vehicle.nameHint': 'Vehicle number or name',
+  'settings.vehicle.icon': 'Vehicle',
+  'settings.vehicle.iconHint': 'Vehicle logo',
   'settings.deviceNames.placeholder': 'Filter by name or device id…',
-  'settings.mapEngine.title': 'Map engine',
+  'settings.mapEngine.title': 'Map settings',
   'settings.mapEngine.hint':
     'Choose between Leaflet (classic, proven) and MapLibre (modern, with rotation and vector tiles). ' +
     'Your choice is saved and remembered.',
@@ -233,7 +230,7 @@ export const EN: Record<string, string> = {
   'map.unplotted': '{count} device(s) have no known position and are not on the map.',
   // --- Devices screen ---
   'devices.title': 'Devices',
-  'devices.subtitle': '{shown} of {total} shown. Devices are never registered — one appears the first time it reports.',
+  'devices.subtitle': '{shown} of {total} devices',
   'devices.filterPlaceholder': 'Filter by name or device id…',
   'devices.filterAria': 'Filter by name or device id',
   'devices.filter.all': 'All',
@@ -254,7 +251,7 @@ export const EN: Record<string, string> = {
   'devices.col.owner': 'Owner',
   'devices.unclaimed': 'Unclaimed',
   'devices.addDevice.button': 'Add device',
-  'devices.addDevice.title': 'Add a device',
+  'devices.addDevice.title': 'Add new device',
   'devices.addDevice.hint':
     'Unlike self-signup, this does not require the device to have reported a position yet -- use it to reserve hardware before it ships. It will not appear in the table below until it does.',
   'devices.addDevice.imei': 'Device IMEI',
@@ -273,14 +270,12 @@ export const EN: Record<string, string> = {
   'devices.noPosition': 'no position yet',
   'devices.track': 'Track',
   // --- Device detail ---
-  'detail.back': '← Devices',
-  'detail.lastFix': 'Last position',
-  'detail.fixesStored': '{count} positions stored',
+  'detail.seen': 'last seen {time}',
+  'detail.positions': '{count} positions',
   'detail.from': 'From',
   'detail.to': 'To',
   'detail.fetch': 'Fetch',
   'detail.clear': 'Clear',
-  'detail.maxResults': 'Max results',
   'detail.pauseReplay': 'Pause replay',
   'detail.playReplay': 'Play replay',
   'detail.replayPosition': 'Replay position',
@@ -395,7 +390,7 @@ export const EN: Record<string, string> = {
     'sign in again with the new one.',
   'settings.account.changePassword': 'Change password',
   'settings.account.changing': 'Changing…',
-  'settings.addDevice.title': 'Add a device',
+  'settings.addDevice.title': 'Add new device',
   'settings.addDevice.hint':
     'Claim another tracker for this account by its IMEI. It must already be switched on and ' +
     'reporting a position.',
@@ -404,6 +399,7 @@ export const EN: Record<string, string> = {
   'settings.addDevice.adding': 'Adding…',
   'app.brand': 'GPS Tracking',
   'app.toggleNav': 'Toggle navigation',
+  'app.back': 'Back',
   'app.pressBackAgain': 'Press Back again to exit',
   'app.closeNav': 'Close navigation',
   'app.mainNav': 'Main',
@@ -429,7 +425,6 @@ export const EN: Record<string, string> = {
   'marker.icon.truck': 'Truck',
   'marker.icon.bus': 'Bus',
   'settings.markers.title': 'Map markers',
-  'settings.markers.hint': 'Pick the shape each device draws on the map. Devices you have not chosen for show as a car. Saved on the server, so it looks the same for everyone who can see this device.',
   'settings.markers.aria': 'Marker for {device}',
   'settings.markers.saved': 'Saved',
   'popup.device': 'Device',
@@ -461,32 +456,29 @@ export const HI: Record<string, string> = {
   'nav.settings.hint': 'इस ब्राउज़र के लिए सूचनाएं',
   'nav.signOut': 'साइन आउट करें',
 
-  'status.live': 'लाइव',
-  'status.idle': 'निष्क्रिय',
-  'status.stale': 'पुराना',
+  'status.live': 'ऑनलाइन',
+  'status.idle': 'हाल ही में देखा',
+  'status.stale': 'अपडेट नहीं हो रहा',
   'status.offline': 'ऑफ़लाइन',
 
-  'login.tagline': 'फ़्लीट देखने के लिए साइन इन करें।',
+  'login.tagline': 'अपने वाहन कहाँ हैं, यह देखने के लिए साइन इन करें।',
   'login.username': 'उपयोगकर्ता नाम',
   'login.password': 'पासवर्ड',
   'login.signIn': 'साइन इन करें',
   'login.signingIn': 'साइन इन हो रहा है…',
-  'login.footnote':
-    'खाते एक व्यवस्थापक द्वारा प्रबंधित किए जाते हैं। व्यवस्थापक हर डिवाइस देखता है; एक सामान्य ' +
-    'उपयोगकर्ता केवल अपने खाते को सौंपे गए डिवाइस देखता है।',
 
   'settings.title': 'सेटिंग्स',
-  'settings.subtitle': 'इस ब्राउज़र के लिए प्राथमिकताएं।',
   'settings.notifications.title': 'सूचनाएं',
   'settings.notifications.rowTitle': 'वाहन चला / रुका',
   'settings.notifications.rowHint':
     'जब भी आपका कोई दिखने वाला डिवाइस चलना शुरू करे या रुक जाए, सूचना पाएं — भले ही यह टैब बंद हो।',
-  'settings.deviceNames.title': 'डिवाइस के नाम',
-  'settings.deviceNames.hint':
-    'IMEI के स्थान पर वाहन नंबर, कार का नाम या चालक का नाम, जहाँ भी डिवाइस दिखे वहाँ दिखेगा। सर्वर पर सहेजा ' +
-    'जाता है, इसलिए यह डिवाइस देखने वाले सभी को एक जैसा दिखता है।',
+  'settings.deviceNames.title': 'वाहन सेटिंग्स',
+  'settings.vehicle.name': 'नाम',
+  'settings.vehicle.nameHint': 'वाहन नंबर या नाम',
+  'settings.vehicle.icon': 'वाहन',
+  'settings.vehicle.iconHint': 'वाहन लोगो',
   'settings.deviceNames.placeholder': 'नाम या डिवाइस आईडी से फ़िल्टर करें…',
-  'settings.mapEngine.title': 'Map engine',
+  'settings.mapEngine.title': 'मैप सेटिंग्स',
   'settings.mapEngine.hint': 'Choose between Leaflet (classic, proven) and MapLibre (modern, with rotation and vector tiles).',
   'settings.mapEngine.leaflet': 'Leaflet (Raster tiles, no rotation)',
   'settings.mapEngine.maplibre': 'MapLibre GL (Vector tiles, rotation)',
@@ -612,7 +604,7 @@ export const HI: Record<string, string> = {
   'map.unplotted': '{count} डिवाइस की स्थिति अज्ञात है और वे मानचित्र पर नहीं हैं।',
   // --- Devices screen ---
   'devices.title': 'डिवाइस',
-  'devices.subtitle': '{total} में से {shown} दिखाए गए। डिवाइस पंजीकृत नहीं होते — पहली बार रिपोर्ट करने पर दिखता है।',
+  'devices.subtitle': '{total} में से {shown} डिवाइस',
   'devices.filterPlaceholder': 'नाम या डिवाइस आईडी से फ़िल्टर करें…',
   'devices.filterAria': 'नाम या डिवाइस आईडी से फ़िल्टर करें',
   'devices.filter.all': 'सभी',
@@ -633,7 +625,8 @@ export const HI: Record<string, string> = {
   'devices.col.owner': 'स्वामी',
   'devices.unclaimed': 'अदावी न किया गया',
   'devices.addDevice.button': 'डिवाइस जोड़ें',
-  'devices.addDevice.title': 'एक डिवाइस जोड़ें',
+  'devices.addDevice.title': 'नया डिवाइस जोड़ें',
+  'settings.addDevice.title': 'नया डिवाइस जोड़ें',
   'devices.addDevice.hint':
     'सेल्फ-साइनअप के विपरीत, इसके लिए डिवाइस का पहले से कोई स्थिति रिपोर्ट करना ज़रूरी नहीं -- हार्डवेयर भेजे जाने से पहले उसे आरक्षित करने के लिए इसका उपयोग करें। जब तक यह रिपोर्ट नहीं करता, यह नीचे की तालिका में नहीं दिखेगा।',
   'devices.addDevice.imei': 'डिवाइस IMEI',
@@ -652,14 +645,12 @@ export const HI: Record<string, string> = {
   'devices.noPosition': 'अभी कोई स्थिति नहीं',
   'devices.track': 'ट्रैक करें',
   // --- Device detail ---
-  'detail.back': '← डिवाइस',
-  'detail.lastFix': 'अंतिम स्थान',
-  'detail.fixesStored': '{count} स्थान संग्रहीत',
+  'detail.seen': '{time} अंतिम बार देखा गया',
+  'detail.positions': '{count} स्थान',
   'detail.from': 'से',
   'detail.to': 'तक',
   'detail.fetch': 'लाएं',
   'detail.clear': 'हटाएं',
-  'detail.maxResults': 'अधिकतम परिणाम',
   'detail.pauseReplay': 'रीप्ले रोकें',
   'detail.playReplay': 'रीप्ले चलाएं',
   'detail.replayPosition': 'रीप्ले स्थिति',
@@ -765,6 +756,7 @@ export const HI: Record<string, string> = {
   'common.save': 'सहेजें',
   'app.brand': 'GPS ट्रैकिंग',
   'app.toggleNav': 'नेविगेशन टॉगल करें',
+  'app.back': 'वापस',
   'app.pressBackAgain': 'बाहर निकलने के लिए फिर से बैक दबाएँ',
   'app.closeNav': 'नेविगेशन बंद करें',
   'app.mainNav': 'मुख्य',
@@ -790,7 +782,6 @@ export const HI: Record<string, string> = {
   'marker.icon.truck': 'ट्रक',
   'marker.icon.bus': 'बस',
   'settings.markers.title': 'मानचित्र मार्कर',
-  'settings.markers.hint': 'प्रत्येक डिवाइस मानचित्र पर कौन-सा आकार बनाए, चुनें। जिनके लिए नहीं चुना गया वे कार के रूप में दिखते हैं। सर्वर पर सहेजा जाता है, इसलिए यह इस डिवाइस को देखने वाले सभी को एक जैसा दिखता है।',
   'settings.markers.aria': '{device} के लिए मार्कर',
   'settings.markers.saved': 'सहेजा गया',
   'popup.device': 'डिवाइस',
@@ -822,33 +813,30 @@ export const KN: Record<string, string> = {
   'nav.settings.hint': 'ಈ ಬ್ರೌಸರ್‌ಗಾಗಿ ಅಧಿಸೂಚನೆಗಳು',
   'nav.signOut': 'ಸೈನ್ ಔಟ್',
 
-  'status.live': 'ಲೈವ್',
-  'status.idle': 'ನಿಷ್ಕ್ರಿಯ',
-  'status.stale': 'ಹಳೆಯದು',
+  'status.live': 'ಆನ್‌ಲೈನ್',
+  'status.idle': 'ಇತ್ತೀಚೆಗೆ ಕಂಡಿದೆ',
+  'status.stale': 'ಅಪ್‌ಡೇಟ್ ಆಗುತ್ತಿಲ್ಲ',
   'status.offline': 'ಆಫ್‌ಲೈನ್',
 
-  'login.tagline': 'ಫ್ಲೀಟ್ ವೀಕ್ಷಿಸಲು ಸೈನ್ ಇನ್ ಮಾಡಿ.',
+  'login.tagline': 'ನಿಮ್ಮ ವಾಹನಗಳು ಎಲ್ಲಿವೆ ಎಂದು ನೋಡಲು ಸೈನ್ ಇನ್ ಮಾಡಿ.',
   'login.username': 'ಬಳಕೆದಾರ ಹೆಸರು',
   'login.password': 'ಪಾಸ್‌ವರ್ಡ್',
   'login.signIn': 'ಸೈನ್ ಇನ್',
   'login.signingIn': 'ಸೈನ್ ಇನ್ ಆಗುತ್ತಿದೆ…',
-  'login.footnote':
-    'ಖಾತೆಗಳನ್ನು ನಿರ್ವಾಹಕರು ನಿರ್ವಹಿಸುತ್ತಾರೆ. ನಿರ್ವಾಹಕರು ಪ್ರತಿಯೊಂದು ಸಾಧನವನ್ನೂ ನೋಡುತ್ತಾರೆ; ' +
-    'ಬಳಕೆದಾರರು ತಮ್ಮ ಖಾತೆಗೆ ನಿಯೋಜಿಸಲಾದ ಸಾಧನಗಳನ್ನು ಮಾತ್ರ ನೋಡುತ್ತಾರೆ.',
 
   'settings.title': 'ಸೆಟ್ಟಿಂಗ್‌ಗಳು',
-  'settings.subtitle': 'ಈ ಬ್ರೌಸರ್‌ಗಾಗಿ ಆದ್ಯತೆಗಳು.',
   'settings.notifications.title': 'ಅಧಿಸೂಚನೆಗಳು',
   'settings.notifications.rowTitle': 'ವಾಹನ ಚಲಿಸಿತು / ನಿಂತಿತು',
   'settings.notifications.rowHint':
     'ನೀವು ನೋಡಬಹುದಾದ ಯಾವುದೇ ಸಾಧನವು ಚಲಿಸಲು ಪ್ರಾರಂಭಿಸಿದಾಗ ಅಥವಾ ನಿಂತಾಗ ಅಧಿಸೂಚನೆ ಪಡೆಯಿರಿ — ' +
     'ಈ ಟ್ಯಾಬ್ ಮುಚ್ಚಿದ್ದರೂ ಸಹ.',
-  'settings.deviceNames.title': 'ಸಾಧನದ ಹೆಸರುಗಳು',
-  'settings.deviceNames.hint':
-    'IMEI ಬದಲಿಗೆ ವಾಹನ ಸಂಖ್ಯೆ, ಕಾರಿನ ಹೆಸರು ಅಥವಾ ಚಾಲಕನ ಹೆಸರು, ಸಾಧನ ಕಾಣಿಸಿಕೊಳ್ಳುವ ಎಲ್ಲೆಡೆ ತೋರಿಸಲಾಗುತ್ತದೆ. ' +
-    'ಸರ್ವರ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗುತ್ತದೆ, ಆದ್ದರಿಂದ ಈ ಸಾಧನವನ್ನು ನೋಡಬಹುದಾದ ಎಲ್ಲರಿಗೂ ಒಂದೇ ಹೆಸರು ಕಾಣುತ್ತದೆ.',
+  'settings.deviceNames.title': 'ವಾಹನ ಸೆಟ್ಟಿಂಗ್‌ಗಳು',
+  'settings.vehicle.name': 'ಹೆಸರು',
+  'settings.vehicle.nameHint': 'ವಾಹನ ಸಂಖ್ಯೆ ಅಥವಾ ಹೆಸರು',
+  'settings.vehicle.icon': 'ವಾಹನ',
+  'settings.vehicle.iconHint': 'ವಾಹನ ಲೋಗೋ',
   'settings.deviceNames.placeholder': 'ಹೆಸರು ಅಥವಾ ಸಾಧನ ಐಡಿಯಿಂದ ಫಿಲ್ಟರ್ ಮಾಡಿ…',
-  'settings.mapEngine.title': 'Map engine',
+  'settings.mapEngine.title': 'ನಕ್ಷೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳು',
   'settings.mapEngine.hint': 'Choose between Leaflet (classic, proven) and MapLibre (modern, with rotation and vector tiles).',
   'settings.mapEngine.leaflet': 'Leaflet (Raster tiles, no rotation)',
   'settings.mapEngine.maplibre': 'MapLibre GL (Vector tiles, rotation)',
@@ -974,7 +962,7 @@ export const KN: Record<string, string> = {
   'map.unplotted': '{count} ಸಾಧನಗಳ ಸ್ಥಾನ ತಿಳಿದಿಲ್ಲ ಮತ್ತು ಅವು ನಕ್ಷೆಯಲ್ಲಿಲ್ಲ.',
   // --- Devices screen ---
   'devices.title': 'ಸಾಧನಗಳು',
-  'devices.subtitle': '{total} ರಲ್ಲಿ {shown} ತೋರಿಸಲಾಗಿದೆ. ಸಾಧನಗಳನ್ನು ನೋಂದಾಯಿಸುವುದಿಲ್ಲ — ಮೊದಲ ಬಾರಿ ವರದಿ ಮಾಡಿದಾಗ ಕಾಣಿಸುತ್ತದೆ.',
+  'devices.subtitle': '{total} ರಲ್ಲಿ {shown} ಸಾಧನಗಳು',
   'devices.filterPlaceholder': 'ಹೆಸರು ಅಥವಾ ಸಾಧನ ಐಡಿಯಿಂದ ಫಿಲ್ಟರ್ ಮಾಡಿ…',
   'devices.filterAria': 'ಹೆಸರು ಅಥವಾ ಸಾಧನ ಐಡಿಯಿಂದ ಫಿಲ್ಟರ್ ಮಾಡಿ',
   'devices.filter.all': 'ಎಲ್ಲಾ',
@@ -995,7 +983,8 @@ export const KN: Record<string, string> = {
   'devices.col.owner': 'ಮಾಲೀಕ',
   'devices.unclaimed': 'ಹಕ್ಕು ಪಡೆಯದ',
   'devices.addDevice.button': 'ಸಾಧನ ಸೇರಿಸಿ',
-  'devices.addDevice.title': 'ಒಂದು ಸಾಧನ ಸೇರಿಸಿ',
+  'devices.addDevice.title': 'ಹೊಸ ಸಾಧನ ಸೇರಿಸಿ',
+  'settings.addDevice.title': 'ಹೊಸ ಸಾಧನ ಸೇರಿಸಿ',
   'devices.addDevice.hint':
     'ಸ್ವಯಂ-ಸೈನ್‌ಅಪ್‌ಗಿಂತ ಭಿನ್ನವಾಗಿ, ಇದಕ್ಕೆ ಸಾಧನ ಈಗಾಗಲೇ ಒಂದು ಸ್ಥಾನವನ್ನು ವರದಿ ಮಾಡಿರಬೇಕಿಲ್ಲ -- ಹಾರ್ಡ್‌ವೇರ್ ಕಳುಹಿಸುವ ಮೊದಲೇ ಅದನ್ನು ಕಾಯ್ದಿರಿಸಲು ಇದನ್ನು ಬಳಸಿ. ಅದು ವರದಿ ಮಾಡುವವರೆಗೆ ಇದು ಕೆಳಗಿನ ಪಟ್ಟಿಯಲ್ಲಿ ಕಾಣಿಸುವುದಿಲ್ಲ.',
   'devices.addDevice.imei': 'ಸಾಧನ IMEI',
@@ -1014,14 +1003,12 @@ export const KN: Record<string, string> = {
   'devices.noPosition': 'ಇನ್ನೂ ಸ್ಥಾನವಿಲ್ಲ',
   'devices.track': 'ಟ್ರ್ಯಾಕ್ ಮಾಡಿ',
   // --- Device detail ---
-  'detail.back': '← ಸಾಧನಗಳು',
-  'detail.lastFix': 'ಕೊನೆಯ ಸ್ಥಾನ',
-  'detail.fixesStored': '{count} ಸ್ಥಾನಗಳು ಸಂಗ್ರಹವಾಗಿವೆ',
+  'detail.seen': '{time} ಕೊನೆಯದಾಗಿ ನೋಡಲಾಗಿದೆ',
+  'detail.positions': '{count} ಸ್ಥಾನಗಳು',
   'detail.from': 'ಇಂದ',
   'detail.to': 'ವರೆಗೆ',
   'detail.fetch': 'ಪಡೆಯಿರಿ',
   'detail.clear': 'ತೆರವುಗೊಳಿಸಿ',
-  'detail.maxResults': 'ಗರಿಷ್ಠ ಫಲಿತಾಂಶಗಳು',
   'detail.pauseReplay': 'ರೀಪ್ಲೇ ವಿರಾಮ',
   'detail.playReplay': 'ರೀಪ್ಲೇ ಪ್ಲೇ ಮಾಡಿ',
   'detail.replayPosition': 'ರೀಪ್ಲೇ ಸ್ಥಾನ',
@@ -1111,6 +1098,7 @@ export const KN: Record<string, string> = {
   'common.save': 'ಉಳಿಸಿ',
   'app.brand': 'GPS ಟ್ರ್ಯಾಕಿಂಗ್',
   'app.toggleNav': 'ನ್ಯಾವಿಗೇಶನ್ ಟಾಗಲ್ ಮಾಡಿ',
+  'app.back': 'ಹಿಂದೆ',
   'app.pressBackAgain': 'ನಿರ್ಗಮಿಸಲು ಮತ್ತೆ ಬ್ಯಾಕ್ ಒತ್ತಿರಿ',
   'app.closeNav': 'ನ್ಯಾವಿಗೇಶನ್ ಮುಚ್ಚಿ',
   'app.mainNav': 'ಮುಖ್ಯ',
@@ -1136,7 +1124,6 @@ export const KN: Record<string, string> = {
   'marker.icon.truck': 'ಟ್ರಕ್',
   'marker.icon.bus': 'ಬಸ್',
   'settings.markers.title': 'ನಕ್ಷೆ ಮಾರ್ಕರ್‌ಗಳು',
-  'settings.markers.hint': 'ಪ್ರತಿ ಸಾಧನವು ನಕ್ಷೆಯಲ್ಲಿ ಯಾವ ಆಕಾರ ತೋರಿಸಬೇಕೆಂದು ಆಯ್ಕೆಮಾಡಿ. ನೀವು ಆಯ್ಕೆ ಮಾಡದ ಸಾಧನಗಳು ಕಾರ್ ಆಗಿ ಕಾಣುತ್ತವೆ. ಸರ್ವರ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗುತ್ತದೆ, ಆದ್ದರಿಂದ ಈ ಸಾಧನವನ್ನು ನೋಡಬಹುದಾದ ಎಲ್ಲರಿಗೂ ಒಂದೇ ರೀತಿ ಕಾಣುತ್ತದೆ.',
   'settings.markers.aria': '{device} ಗಾಗಿ ಮಾರ್ಕರ್',
   'settings.markers.saved': 'ಉಳಿಸಲಾಗಿದೆ',
   'popup.device': 'ಸಾಧನ',
@@ -1168,19 +1155,16 @@ export const MR: Record<string, string> = {
   'nav.settings.hint': 'या ब्राउझरसाठी सूचना',
   'nav.signOut': 'साइन आउट करा',
 
-  'status.live': 'लाइव्ह',
-  'status.idle': 'निष्क्रिय',
-  'status.stale': 'शिळे',
+  'status.live': 'ऑनलाइन',
+  'status.idle': 'नुकतेच दिसले',
+  'status.stale': 'अपडेट होत नाही',
   'status.offline': 'ऑफलाइन',
 
-  'login.tagline': 'फ्लीट पाहण्यासाठी साइन इन करा.',
+  'login.tagline': 'तुमची वाहने कुठे आहेत हे पाहण्यासाठी साइन इन करा.',
   'login.username': 'वापरकर्तानाव',
   'login.password': 'पासवर्ड',
   'login.signIn': 'साइन इन करा',
   'login.signingIn': 'साइन इन होत आहे…',
-  'login.footnote':
-    'खाती प्रशासकाद्वारे व्यवस्थापित केली जातात. प्रशासकाला प्रत्येक डिव्हाइस दिसते; वापरकर्त्याला ' +
-    'फक्त त्यांच्या खात्याला नेमून दिलेली डिव्हाइसेस दिसतात.',
   'login.noAccount': 'खाते नाही?',
   'login.signUpLink': 'साइन अप करा',
   'login.quickLogin.title': 'डेव्ह क्विक लॉगिन',
@@ -1201,17 +1185,17 @@ export const MR: Record<string, string> = {
   'signup.passwordMismatch': 'पासवर्ड जुळत नाहीत.',
 
   'settings.title': 'सेटिंग्ज',
-  'settings.subtitle': 'या ब्राउझरसाठी प्राधान्ये.',
   'settings.notifications.title': 'सूचना',
   'settings.notifications.rowTitle': 'वाहन सुरू / थांबले',
   'settings.notifications.rowHint':
     'तुम्ही पाहू शकता असे डिव्हाइस चालू होते किंवा थांबते तेव्हा सूचना मिळवा -- हे टॅब बंद असतानाही.',
-  'settings.deviceNames.title': 'डिव्हाइस नावे',
-  'settings.deviceNames.hint':
-    'IMEI ऐवजी वाहन क्रमांक, कारचे नाव किंवा चालकाचे नाव, डिव्हाइस दिसेल तिथे दाखवले जाते. सर्व्हरवर जतन केले जाते, ' +
-    'त्यामुळे हे डिव्हाइस पाहू शकणाऱ्या सर्वांना तेच नाव दिसते.',
+  'settings.deviceNames.title': 'वाहन सेटिंग्ज',
+  'settings.vehicle.name': 'नाव',
+  'settings.vehicle.nameHint': 'वाहन क्रमांक किंवा नाव',
+  'settings.vehicle.icon': 'वाहन',
+  'settings.vehicle.iconHint': 'वाहन लोगो',
   'settings.deviceNames.placeholder': 'नाव किंवा डिव्हाइस आयडीने फिल्टर करा…',
-  'settings.mapEngine.title': 'Map engine',
+  'settings.mapEngine.title': 'नकाशा सेटिंग्ज',
   'settings.mapEngine.hint': 'Choose between Leaflet (classic, proven) and MapLibre (modern, with rotation and vector tiles).',
   'settings.mapEngine.leaflet': 'Leaflet (Raster tiles, no rotation)',
   'settings.mapEngine.maplibre': 'MapLibre GL (Vector tiles, rotation)',
@@ -1358,8 +1342,7 @@ export const MR: Record<string, string> = {
   'map.unplotted': '{count} डिव्हाइस(ना) अज्ञात स्थिती आहे आणि नकाशावर नाहीत.',
 
   'devices.title': 'डिव्हाइसेस',
-  'devices.subtitle':
-    '{total} पैकी {shown} दाखवले. डिव्हाइसेस कधीही नोंदणीकृत केली जात नाहीत — पहिल्यांदा नोंद करताच एक दिसते.',
+  'devices.subtitle': '{total} पैकी {shown} डिव्हाइस',
   'devices.filterPlaceholder': 'नाव किंवा डिव्हाइस आयडीने फिल्टर करा…',
   'devices.filterAria': 'नाव किंवा डिव्हाइस आयडीने फिल्टर करा',
   'devices.filter.all': 'सर्व',
@@ -1380,7 +1363,7 @@ export const MR: Record<string, string> = {
   'devices.col.owner': 'मालक',
   'devices.unclaimed': 'दावा न केलेले',
   'devices.addDevice.button': 'डिव्हाइस जोडा',
-  'devices.addDevice.title': 'एक डिव्हाइस जोडा',
+  'devices.addDevice.title': 'नवीन डिव्हाइस जोडा',
   'devices.addDevice.hint':
     'सेल्फ-साइनअपच्या विपरीत, यासाठी डिव्हाइसने अद्याप स्थिती नोंदवलेली असणे आवश्यक नाही -- हार्डवेअर ' +
     'पाठवण्यापूर्वी ते राखून ठेवण्यासाठी वापरा. ते नोंद करेपर्यंत खालील तक्त्यात दिसणार नाही.',
@@ -1400,14 +1383,12 @@ export const MR: Record<string, string> = {
   'devices.noPosition': 'अद्याप स्थिती नाही',
   'devices.track': 'ट्रॅक करा',
 
-  'detail.back': '← डिव्हाइसेस',
-  'detail.lastFix': 'शेवटची नोंद',
-  'detail.fixesStored': '{count} नोंदी साठवल्या',
+  'detail.seen': '{time} शेवटचे दिसले',
+  'detail.positions': '{count} स्थाने',
   'detail.from': 'पासून',
   'detail.to': 'पर्यंत',
   'detail.fetch': 'आणा',
   'detail.clear': 'साफ करा',
-  'detail.maxResults': 'कमाल निकाल',
   'detail.pauseReplay': 'रिप्ले थांबवा',
   'detail.playReplay': 'रिप्ले प्ले करा',
   'detail.replayPosition': 'रिप्ले स्थिती',
@@ -1508,7 +1489,7 @@ export const MR: Record<string, string> = {
     'इन करावे लागेल.',
   'settings.account.changePassword': 'पासवर्ड बदला',
   'settings.account.changing': 'बदलत आहे…',
-  'settings.addDevice.title': 'एक डिव्हाइस जोडा',
+  'settings.addDevice.title': 'नवीन डिव्हाइस जोडा',
   'settings.addDevice.hint':
     'या खात्यासाठी त्याच्या IMEI द्वारे आणखी एक ट्रॅकर दावा करा. तो आधीच चालू असून स्थिती नोंदवत असावा.',
   'settings.addDevice.placeholder': 'डिव्हाइस IMEI',
@@ -1516,6 +1497,7 @@ export const MR: Record<string, string> = {
   'settings.addDevice.adding': 'जोडत आहे…',
   'app.brand': 'GPS ट्रॅकिंग',
   'app.toggleNav': 'नेव्हिगेशन टॉगल करा',
+  'app.back': 'मागे',
   'app.pressBackAgain': 'बाहेर पडण्यासाठी पुन्हा बॅक दाबा',
   'app.closeNav': 'नेव्हिगेशन बंद करा',
   'app.mainNav': 'मुख्य',
@@ -1541,9 +1523,6 @@ export const MR: Record<string, string> = {
   'marker.icon.truck': 'ट्रक',
   'marker.icon.bus': 'बस',
   'settings.markers.title': 'नकाशा चिन्हे',
-  'settings.markers.hint':
-    'प्रत्येक डिव्हाइस नकाशावर काढतो तो आकार निवडा. तुम्ही निवडलेला नसलेला डिव्हाइस कार म्हणून दाखवला ' +
-    'जातो. सर्व्हरवर जतन केले जाते, त्यामुळे हे डिव्हाइस पाहू शकणाऱ्या सर्वांना सारखेच दिसते.',
   'settings.markers.aria': '{device} साठी चिन्ह',
   'settings.markers.saved': 'जतन केले',
   'popup.device': 'डिव्हाइस',
@@ -1575,19 +1554,16 @@ export const TA: Record<string, string> = {
   'nav.settings.hint': 'இந்த உலாவிக்கான அறிவிப்புகள்',
   'nav.signOut': 'வெளியேறு',
 
-  'status.live': 'நேரடி',
-  'status.idle': 'செயலற்ற',
-  'status.stale': 'பழையது',
+  'status.live': 'ஆன்லைன்',
+  'status.idle': 'சமீபத்தில் பார்த்தது',
+  'status.stale': 'புதுப்பிக்கப்படவில்லை',
   'status.offline': 'ஆஃப்லைன்',
 
-  'login.tagline': 'கடற்படையைப் பார்க்க உள்நுழையவும்.',
+  'login.tagline': 'உங்கள் வாகனங்கள் எங்கே உள்ளன என்பதைப் பார்க்க உள்நுழையவும்.',
   'login.username': 'பயனர்பெயர்',
   'login.password': 'கடவுச்சொல்',
   'login.signIn': 'உள்நுழை',
   'login.signingIn': 'உள்நுழைகிறது…',
-  'login.footnote':
-    'கணக்குகள் நிர்வாகியால் நிர்வகிக்கப்படுகின்றன. நிர்வாகிக்கு அனைத்து சாதனங்களும் தெரியும்; ஒரு ' +
-    'பயனருக்கு அவர்களின் கணக்கிற்கு ஒதுக்கப்பட்ட சாதனங்கள் மட்டுமே தெரியும்.',
   'login.noAccount': 'கணக்கு இல்லையா?',
   'login.signUpLink': 'பதிவு செய்யவும்',
   'login.quickLogin.title': 'டெவ் விரைவு உள்நுழைவு',
@@ -1608,18 +1584,18 @@ export const TA: Record<string, string> = {
   'signup.passwordMismatch': 'கடவுச்சொற்கள் பொருந்தவில்லை.',
 
   'settings.title': 'அமைப்புகள்',
-  'settings.subtitle': 'இந்த உலாவிக்கான விருப்பங்கள்.',
   'settings.notifications.title': 'அறிவிப்புகள்',
   'settings.notifications.rowTitle': 'வாகனம் தொடங்கியது / நின்றது',
   'settings.notifications.rowHint':
     'நீங்கள் பார்க்கக்கூடிய ஒரு சாதனம் நகரத் தொடங்கும் அல்லது நிற்கும் போது அறிவிப்பு பெறுங்கள் -- ' +
     'இந்த தாவல் மூடப்பட்டிருந்தாலும் கூட.',
-  'settings.deviceNames.title': 'சாதனப் பெயர்கள்',
-  'settings.deviceNames.hint':
-    'IMEI க்கு பதிலாக வாகன எண், கார் பெயர் அல்லது ஓட்டுநர் பெயர், சாதனம் தோன்றும் இடமெல்லாம் காட்டப்படும். ' +
-    'சேவையகத்தில் சேமிக்கப்படுகிறது, எனவே இந்த சாதனத்தைப் பார்க்கக்கூடிய அனைவருக்கும் அதே பெயர் தெரியும்.',
+  'settings.deviceNames.title': 'வாகன அமைப்புகள்',
+  'settings.vehicle.name': 'பெயர்',
+  'settings.vehicle.nameHint': 'வாகன எண் அல்லது பெயர்',
+  'settings.vehicle.icon': 'வாகனம்',
+  'settings.vehicle.iconHint': 'வாகன லோகோ',
   'settings.deviceNames.placeholder': 'பெயர் அல்லது சாதன ஐடி மூலம் வடிகட்டவும்…',
-  'settings.mapEngine.title': 'Map engine',
+  'settings.mapEngine.title': 'வரைபட அமைப்புகள்',
   'settings.mapEngine.hint': 'Choose between Leaflet (classic, proven) and MapLibre (modern, with rotation and vector tiles).',
   'settings.mapEngine.leaflet': 'Leaflet (Raster tiles, no rotation)',
   'settings.mapEngine.maplibre': 'MapLibre GL (Vector tiles, rotation)',
@@ -1766,9 +1742,7 @@ export const TA: Record<string, string> = {
   'map.unplotted': '{count} சாதனம்(கள்) அறியப்படாத நிலையைக் கொண்டுள்ளன, வரைபடத்தில் இல்லை.',
 
   'devices.title': 'சாதனங்கள்',
-  'devices.subtitle':
-    '{total} இல் {shown} காட்டப்பட்டது. சாதனங்கள் ஒருபோதும் பதிவு செய்யப்படுவதில்லை — முதன்முறையாக ' +
-    'புகாரளிக்கும்போது ஒன்று தோன்றும்.',
+  'devices.subtitle': '{total} இல் {shown} சாதனங்கள்',
   'devices.filterPlaceholder': 'பெயர் அல்லது சாதன ஐடி மூலம் வடிகட்டவும்…',
   'devices.filterAria': 'பெயர் அல்லது சாதன ஐடி மூலம் வடிகட்டு',
   'devices.filter.all': 'அனைத்தும்',
@@ -1789,7 +1763,7 @@ export const TA: Record<string, string> = {
   'devices.col.owner': 'உரிமையாளர்',
   'devices.unclaimed': 'கோரப்படாதது',
   'devices.addDevice.button': 'சாதனத்தைச் சேர்',
-  'devices.addDevice.title': 'ஒரு சாதனத்தைச் சேர்',
+  'devices.addDevice.title': 'புதிய சாதனத்தைச் சேர்',
   'devices.addDevice.hint':
     'சுய-பதிவைப் போலல்லாமல், இதற்கு சாதனம் ஏற்கனவே ஒரு நிலையைப் புகாரளித்திருக்க வேண்டியதில்லை -- ' +
     'வன்பொருள் அனுப்பப்படுவதற்கு முன் அதை ஒதுக்க இதைப் பயன்படுத்தவும். அது புகாரளிக்கும் வரை கீழே ' +
@@ -1810,14 +1784,12 @@ export const TA: Record<string, string> = {
   'devices.noPosition': 'இன்னும் நிலை இல்லை',
   'devices.track': 'கண்காணி',
 
-  'detail.back': '← சாதனங்கள்',
-  'detail.lastFix': 'கடைசி நிலை',
-  'detail.fixesStored': '{count} நிலைகள் சேமிக்கப்பட்டுள்ளன',
+  'detail.seen': '{time} கடைசியாகப் பார்க்கப்பட்டது',
+  'detail.positions': '{count} இடங்கள்',
   'detail.from': 'இருந்து',
   'detail.to': 'வரை',
   'detail.fetch': 'பெறு',
   'detail.clear': 'அழி',
-  'detail.maxResults': 'அதிகபட்ச முடிவுகள்',
   'detail.pauseReplay': 'மறுஇயக்கத்தை இடைநிறுத்து',
   'detail.playReplay': 'மறுஇயக்கத்தை இயக்கு',
   'detail.replayPosition': 'மறுஇயக்க நிலை',
@@ -1918,7 +1890,7 @@ export const TA: Record<string, string> = {
     'புதியதுடன் மீண்டும் உள்நுழைய வேண்டும்.',
   'settings.account.changePassword': 'கடவுச்சொல்லை மாற்று',
   'settings.account.changing': 'மாற்றுகிறது…',
-  'settings.addDevice.title': 'ஒரு சாதனத்தைச் சேர்',
+  'settings.addDevice.title': 'புதிய சாதனத்தைச் சேர்',
   'settings.addDevice.hint':
     'இந்த கணக்கிற்கு அதன் IMEI மூலம் மற்றொரு டிராக்கரைக் கோரவும். அது ஏற்கனவே இயங்கி நிலையைப் ' +
     'புகாரளித்துக் கொண்டிருக்க வேண்டும்.',
@@ -1927,6 +1899,7 @@ export const TA: Record<string, string> = {
   'settings.addDevice.adding': 'சேர்க்கிறது…',
   'app.brand': 'GPS கண்காணிப்பு',
   'app.toggleNav': 'வழிசெலுத்தலை மாற்று',
+  'app.back': 'பின்செல்',
   'app.pressBackAgain': 'வெளியேற மீண்டும் பின் அழுத்தவும்',
   'app.closeNav': 'வழிசெலுத்தலை மூடு',
   'app.mainNav': 'முதன்மை',
@@ -1952,10 +1925,6 @@ export const TA: Record<string, string> = {
   'marker.icon.truck': 'டிரக்',
   'marker.icon.bus': 'பேருந்து',
   'settings.markers.title': 'வரைபட குறிப்பான்கள்',
-  'settings.markers.hint':
-    'ஒவ்வொரு சாதனமும் வரைபடத்தில் வரையும் வடிவத்தைத் தேர்ந்தெடுக்கவும். நீங்கள் தேர்ந்தெடுக்காத ' +
-    'சாதனங்கள் காராகக் காட்டப்படும். சேவையகத்தில் சேமிக்கப்படுகிறது, எனவே இந்த சாதனத்தைப் ' +
-    'பார்க்கக்கூடிய அனைவருக்கும் ஒரே மாதிரி தெரியும்.',
   'settings.markers.aria': '{device} க்கான குறிப்பான்',
   'settings.markers.saved': 'சேமிக்கப்பட்டது',
   'popup.device': 'சாதனம்',
@@ -1987,19 +1956,16 @@ export const ML: Record<string, string> = {
   'nav.settings.hint': 'ഈ ബ്രൗസറിനുള്ള അറിയിപ്പുകൾ',
   'nav.signOut': 'സൈൻ ഔട്ട്',
 
-  'status.live': 'തത്സമയം',
-  'status.idle': 'നിഷ്ക്രിയം',
-  'status.stale': 'പഴയത്',
+  'status.live': 'ഓൺലൈൻ',
+  'status.idle': 'അടുത്തിടെ കണ്ടു',
+  'status.stale': 'അപ്ഡേറ്റ് ആകുന്നില്ല',
   'status.offline': 'ഓഫ്‌ലൈൻ',
 
-  'login.tagline': 'കപ്പൽശ്ശേഖരം കാണാൻ സൈൻ ഇൻ ചെയ്യുക.',
+  'login.tagline': 'നിങ്ങളുടെ വാഹനങ്ങൾ എവിടെയാണെന്ന് കാണാൻ സൈൻ ഇൻ ചെയ്യുക.',
   'login.username': 'ഉപയോക്തൃനാമം',
   'login.password': 'പാസ്‌വേഡ്',
   'login.signIn': 'സൈൻ ഇൻ',
   'login.signingIn': 'സൈൻ ഇൻ ചെയ്യുന്നു…',
-  'login.footnote':
-    'അക്കൗണ്ടുകൾ ഒരു അഡ്മിനിസ്ട്രേറ്റർ കൈകാര്യം ചെയ്യുന്നു. അഡ്മിന് എല്ലാ ഉപകരണവും കാണാം; ഒരു ' +
-    'ഉപയോക്താവിന് അവരുടെ അക്കൗണ്ടിന് നൽകിയ ഉപകരണങ്ങൾ മാത്രമേ കാണാൻ കഴിയൂ.',
   'login.noAccount': 'അക്കൗണ്ട് ഇല്ലേ?',
   'login.signUpLink': 'സൈൻ അപ്പ് ചെയ്യുക',
   'login.quickLogin.title': 'ഡെവ് ക്വിക് ലോഗിൻ',
@@ -2020,18 +1986,18 @@ export const ML: Record<string, string> = {
   'signup.passwordMismatch': 'പാസ്‌വേഡുകൾ പൊരുത്തപ്പെടുന്നില്ല.',
 
   'settings.title': 'ക്രമീകരണങ്ങൾ',
-  'settings.subtitle': 'ഈ ബ്രൗസറിനുള്ള മുൻഗണനകൾ.',
   'settings.notifications.title': 'അറിയിപ്പുകൾ',
   'settings.notifications.rowTitle': 'വാഹനം തുടങ്ങി / നിർത്തി',
   'settings.notifications.rowHint':
     'നിങ്ങൾക്ക് കാണാൻ കഴിയുന്ന ഒരു ഉപകരണം നീങ്ങാൻ തുടങ്ങുമ്പോഴോ നിർത്തുമ്പോഴോ അറിയിപ്പ് നേടുക -- ഈ ' +
     'ടാബ് അടച്ചിരുന്നാലും.',
-  'settings.deviceNames.title': 'ഉപകരണ പേരുകൾ',
-  'settings.deviceNames.hint':
-    'IMEI ക്ക് പകരം വാഹന നമ്പർ, കാർ പേര് അല്ലെങ്കിൽ ഡ്രൈവറുടെ പേര്, ഉപകരണം കാണിക്കുന്നിടത്തെല്ലാം കാണിക്കും. ' +
-    'സെർവറിൽ സേവ് ചെയ്യുന്നു, അതിനാൽ ഈ ഉപകരണം കാണാൻ കഴിയുന്ന എല്ലാവർക്കും ഒരേ പേര് കാണാം.',
+  'settings.deviceNames.title': 'വാഹന ക്രമീകരണങ്ങൾ',
+  'settings.vehicle.name': 'പേര്',
+  'settings.vehicle.nameHint': 'വാഹന നമ്പർ അല്ലെങ്കിൽ പേര്',
+  'settings.vehicle.icon': 'വാഹനം',
+  'settings.vehicle.iconHint': 'വാഹന ലോഗോ',
   'settings.deviceNames.placeholder': 'പേര് അല്ലെങ്കിൽ ഉപകരണ ഐഡി ഉപയോഗിച്ച് ഫിൽട്ടർ ചെയ്യുക…',
-  'settings.mapEngine.title': 'Map engine',
+  'settings.mapEngine.title': 'മാപ്പ് ക്രമീകരണങ്ങൾ',
   'settings.mapEngine.hint': 'Choose between Leaflet (classic, proven) and MapLibre (modern, with rotation and vector tiles).',
   'settings.mapEngine.leaflet': 'Leaflet (Raster tiles, no rotation)',
   'settings.mapEngine.maplibre': 'MapLibre GL (Vector tiles, rotation)',
@@ -2178,9 +2144,7 @@ export const ML: Record<string, string> = {
   'map.unplotted': '{count} ഉപകരണം(ങ്ങൾ)ക്ക് അറിയപ്പെടാത്ത സ്ഥാനമുണ്ട്, മാപ്പിൽ ഇല്ല.',
 
   'devices.title': 'ഉപകരണങ്ങൾ',
-  'devices.subtitle':
-    '{total} ൽ {shown} കാണിച്ചു. ഉപകരണങ്ങൾ ഒരിക്കലും രജിസ്റ്റർ ചെയ്യപ്പെടുന്നില്ല — ആദ്യമായി ' +
-    'റിപ്പോർട്ട് ചെയ്യുമ്പോൾ ഒന്ന് പ്രത്യക്ഷപ്പെടും.',
+  'devices.subtitle': '{total} ൽ {shown} ഉപകരണങ്ങൾ',
   'devices.filterPlaceholder': 'പേര് അല്ലെങ്കിൽ ഉപകരണ ഐഡി ഉപയോഗിച്ച് ഫിൽട്ടർ ചെയ്യുക…',
   'devices.filterAria': 'പേര് അല്ലെങ്കിൽ ഉപകരണ ഐഡി ഉപയോഗിച്ച് ഫിൽട്ടർ ചെയ്യുക',
   'devices.filter.all': 'എല്ലാം',
@@ -2201,7 +2165,7 @@ export const ML: Record<string, string> = {
   'devices.col.owner': 'ഉടമ',
   'devices.unclaimed': 'ക്ലെയിം ചെയ്യാത്തത്',
   'devices.addDevice.button': 'ഉപകരണം ചേർക്കുക',
-  'devices.addDevice.title': 'ഒരു ഉപകരണം ചേർക്കുക',
+  'devices.addDevice.title': 'പുതിയ ഉപകരണം ചേർക്കുക',
   'devices.addDevice.hint':
     'സ്വയം-സൈൻഅപ്പിൽ നിന്ന് വ്യത്യസ്തമായി, ഇതിന് ഉപകരണം ഇതിനകം ഒരു സ്ഥാനം റിപ്പോർട്ട് ' +
     'ചെയ്തിരിക്കണമെന്നില്ല -- ഹാർഡ്‌വെയർ അയക്കുന്നതിന് മുമ്പ് അത് കരുതിവയ്ക്കാൻ ഇത് ഉപയോഗിക്കുക. ' +
@@ -2222,14 +2186,12 @@ export const ML: Record<string, string> = {
   'devices.noPosition': 'ഇതുവരെ സ്ഥാനമില്ല',
   'devices.track': 'ട്രാക്ക് ചെയ്യുക',
 
-  'detail.back': '← ഉപകരണങ്ങൾ',
-  'detail.lastFix': 'അവസാന സ്ഥാനം',
-  'detail.fixesStored': '{count} സ്ഥാനങ്ങൾ സംഭരിച്ചു',
+  'detail.seen': '{time} അവസാനം കണ്ടു',
+  'detail.positions': '{count} സ്ഥാനങ്ങൾ',
   'detail.from': 'മുതൽ',
   'detail.to': 'വരെ',
   'detail.fetch': 'ലഭ്യമാക്കുക',
   'detail.clear': 'മായ്ക്കുക',
-  'detail.maxResults': 'പരമാവധി ഫലങ്ങൾ',
   'detail.pauseReplay': 'റീപ്ലേ താൽക്കാലികമായി നിർത്തുക',
   'detail.playReplay': 'റീപ്ലേ പ്ലേ ചെയ്യുക',
   'detail.replayPosition': 'റീപ്ലേ സ്ഥാനം',
@@ -2330,7 +2292,7 @@ export const ML: Record<string, string> = {
     'പുതിയത് ഉപയോഗിച്ച് വീണ്ടും സൈൻ ഇൻ ചെയ്യേണ്ടിവരും.',
   'settings.account.changePassword': 'പാസ്‌വേഡ് മാറ്റുക',
   'settings.account.changing': 'മാറ്റുന്നു…',
-  'settings.addDevice.title': 'ഒരു ഉപകരണം ചേർക്കുക',
+  'settings.addDevice.title': 'പുതിയ ഉപകരണം ചേർക്കുക',
   'settings.addDevice.hint':
     'ഈ അക്കൗണ്ടിനായി അതിന്റെ IMEI ഉപയോഗിച്ച് മറ്റൊരു ട്രാക്കർ ക്ലെയിം ചെയ്യുക. അത് ഇതിനകം ഓണായി ' +
     'ഒരു സ്ഥാനം റിപ്പോർട്ട് ചെയ്യുന്നുണ്ടാകണം.',
@@ -2339,6 +2301,7 @@ export const ML: Record<string, string> = {
   'settings.addDevice.adding': 'ചേർക്കുന്നു…',
   'app.brand': 'GPS ട്രാക്കിംഗ്',
   'app.toggleNav': 'നാവിഗേഷൻ ടോഗിൾ ചെയ്യുക',
+  'app.back': 'പിന്നോട്ട്',
   'app.pressBackAgain': 'പുറത്തുകടക്കാൻ വീണ്ടും ബാക്ക് അമർത്തുക',
   'app.closeNav': 'നാവിഗേഷൻ അടയ്ക്കുക',
   'app.mainNav': 'പ്രധാനം',
@@ -2364,10 +2327,6 @@ export const ML: Record<string, string> = {
   'marker.icon.truck': 'ട്രക്ക്',
   'marker.icon.bus': 'ബസ്',
   'settings.markers.title': 'മാപ്പ് മാർക്കറുകൾ',
-  'settings.markers.hint':
-    'ഓരോ ഉപകരണവും മാപ്പിൽ വരയ്ക്കുന്ന ആകൃതി തിരഞ്ഞെടുക്കുക. നിങ്ങൾ തിരഞ്ഞെടുക്കാത്ത ഉപകരണങ്ങൾ ഒരു ' +
-    'കാർ ആയി കാണിക്കും. സെർവറിൽ സേവ് ചെയ്യുന്നു, അതിനാൽ ഈ ഉപകരണം കാണാൻ കഴിയുന്ന എല്ലാവർക്കും ' +
-    'ഒരേപോലെ കാണാം.',
   'settings.markers.aria': '{device} നുള്ള മാർക്കർ',
   'settings.markers.saved': 'സേവ് ചെയ്തു',
   'popup.device': 'ഉപകരണം',
@@ -2399,19 +2358,16 @@ export const UR: Record<string, string> = {
   'nav.settings.hint': 'اس براؤزر کے لیے اطلاعات',
   'nav.signOut': 'سائن آؤٹ',
 
-  'status.live': 'لائیو',
-  'status.idle': 'غیر فعال',
-  'status.stale': 'پرانا',
+  'status.live': 'آن لائن',
+  'status.idle': 'حال ہی میں دیکھا',
+  'status.stale': 'اپ ڈیٹ نہیں ہو رہا',
   'status.offline': 'آف لائن',
 
-  'login.tagline': 'بیڑا دیکھنے کے لیے سائن ان کریں۔',
+  'login.tagline': 'اپنی گاڑیاں کہاں ہیں، یہ دیکھنے کے لیے سائن ان کریں۔',
   'login.username': 'صارف نام',
   'login.password': 'پاس ورڈ',
   'login.signIn': 'سائن ان کریں',
   'login.signingIn': 'سائن ان ہو رہا ہے…',
-  'login.footnote':
-    'اکاؤنٹس ایک منتظم کے زیرِ انتظام ہیں۔ منتظم ہر آلہ دیکھ سکتا ہے؛ ایک صارف صرف اپنے اکاؤنٹ کو ' +
-    'تفویض کردہ آلات دیکھ سکتا ہے۔',
   'login.noAccount': 'اکاؤنٹ نہیں ہے؟',
   'login.signUpLink': 'سائن اپ کریں',
   'login.quickLogin.title': 'ڈیو کوئک لاگ ان',
@@ -2432,18 +2388,18 @@ export const UR: Record<string, string> = {
   'signup.passwordMismatch': 'پاس ورڈ مماثل نہیں ہیں۔',
 
   'settings.title': 'ترتیبات',
-  'settings.subtitle': 'اس براؤزر کے لیے ترجیحات۔',
   'settings.notifications.title': 'اطلاعات',
   'settings.notifications.rowTitle': 'گاڑی چلی / رکی',
   'settings.notifications.rowHint':
     'جب بھی کوئی آلہ جسے آپ دیکھ سکتے ہیں چلنا شروع کرے یا رک جائے تو اطلاع پائیں -- چاہے یہ ٹیب ' +
     'بند ہی کیوں نہ ہو۔',
-  'settings.deviceNames.title': 'آلے کے نام',
-  'settings.deviceNames.hint':
-    'IMEI کی بجائے گاڑی نمبر، کار کا نام یا ڈرائیور کا نام، جہاں بھی آلہ ظاہر ہو دکھایا جائے گا۔ سرور پر ' +
-    'محفوظ، اس لیے جو بھی اس آلے کو دیکھ سکتا ہے وہی نام دیکھتا ہے۔',
+  'settings.deviceNames.title': 'گاڑی کی ترتیبات',
+  'settings.vehicle.name': 'نام',
+  'settings.vehicle.nameHint': 'گاڑی نمبر یا نام',
+  'settings.vehicle.icon': 'گاڑی',
+  'settings.vehicle.iconHint': 'گاڑی کا لوگو',
   'settings.deviceNames.placeholder': 'نام یا آلہ آئی ڈی سے فلٹر کریں…',
-  'settings.mapEngine.title': 'Map engine',
+  'settings.mapEngine.title': 'نقشے کی ترتیبات',
   'settings.mapEngine.hint': 'Choose between Leaflet (classic, proven) and MapLibre (modern, with rotation and vector tiles).',
   'settings.mapEngine.leaflet': 'Leaflet (Raster tiles, no rotation)',
   'settings.mapEngine.maplibre': 'MapLibre GL (Vector tiles, rotation)',
@@ -2590,7 +2546,7 @@ export const UR: Record<string, string> = {
   'map.unplotted': '{count} آلہ/آلات کا مقام نامعلوم ہے اور نقشے پر نہیں ہیں۔',
 
   'devices.title': 'آلات',
-  'devices.subtitle': '{total} میں سے {shown} دکھائے گئے۔ آلات کبھی رجسٹر نہیں ہوتے — پہلی بار رپورٹ کرنے پر ایک ظاہر ہوتا ہے۔',
+  'devices.subtitle': '{total} میں سے {shown} آلات',
   'devices.filterPlaceholder': 'نام یا آلہ آئی ڈی سے فلٹر کریں…',
   'devices.filterAria': 'نام یا آلہ آئی ڈی سے فلٹر کریں',
   'devices.filter.all': 'تمام',
@@ -2611,7 +2567,7 @@ export const UR: Record<string, string> = {
   'devices.col.owner': 'مالک',
   'devices.unclaimed': 'غیر دعویٰ شدہ',
   'devices.addDevice.button': 'آلہ شامل کریں',
-  'devices.addDevice.title': 'ایک آلہ شامل کریں',
+  'devices.addDevice.title': 'نیا آلہ شامل کریں',
   'devices.addDevice.hint':
     'خود سائن اپ کے برعکس، اس کے لیے ضروری نہیں کہ آلے نے پہلے سے مقام رپورٹ کیا ہو -- ہارڈویئر ' +
     'بھیجے جانے سے پہلے اسے محفوظ رکھنے کے لیے استعمال کریں۔ رپورٹ کرنے تک یہ نیچے دی گئی فہرست میں ' +
@@ -2632,14 +2588,12 @@ export const UR: Record<string, string> = {
   'devices.noPosition': 'ابھی تک مقام نہیں',
   'devices.track': 'ٹریک کریں',
 
-  'detail.back': '← آلات',
-  'detail.lastFix': 'آخری مقام',
-  'detail.fixesStored': '{count} مقامات محفوظ',
+  'detail.seen': '{time} آخری بار دیکھا گیا',
+  'detail.positions': '{count} مقامات',
   'detail.from': 'سے',
   'detail.to': 'تک',
   'detail.fetch': 'حاصل کریں',
   'detail.clear': 'صاف کریں',
-  'detail.maxResults': 'زیادہ سے زیادہ نتائج',
   'detail.pauseReplay': 'ری پلے روکیں',
   'detail.playReplay': 'ری پلے چلائیں',
   'detail.replayPosition': 'ری پلے پوزیشن',
@@ -2740,13 +2694,14 @@ export const UR: Record<string, string> = {
     'ورڈ سے دوبارہ سائن ان کرنا ہوگا۔',
   'settings.account.changePassword': 'پاس ورڈ تبدیل کریں',
   'settings.account.changing': 'تبدیل ہو رہا ہے…',
-  'settings.addDevice.title': 'ایک آلہ شامل کریں',
+  'settings.addDevice.title': 'نیا آلہ شامل کریں',
   'settings.addDevice.hint': 'اس اکاؤنٹ کے لیے IMEI کے ذریعے ایک اور ٹریکر پر دعویٰ کریں۔ یہ پہلے سے آن ہو کر مقام رپورٹ کر رہا ہونا چاہیے۔',
   'settings.addDevice.placeholder': 'آلہ IMEI',
   'settings.addDevice.add': 'آلہ شامل کریں',
   'settings.addDevice.adding': 'شامل ہو رہا ہے…',
   'app.brand': 'جی پی ایس ٹریکنگ',
   'app.toggleNav': 'نیویگیشن ٹوگل کریں',
+  'app.back': 'واپس',
   'app.pressBackAgain': 'باہر نکلنے کے لیے دوبارہ بیک دبائیں',
   'app.closeNav': 'نیویگیشن بند کریں',
   'app.mainNav': 'مرکزی',
@@ -2772,10 +2727,6 @@ export const UR: Record<string, string> = {
   'marker.icon.truck': 'ٹرک',
   'marker.icon.bus': 'بس',
   'settings.markers.title': 'نقشے کے نشان',
-  'settings.markers.hint':
-    'وہ شکل منتخب کریں جو ہر آلہ نقشے پر بناتا ہے۔ جن آلات کے لیے آپ نے انتخاب نہیں کیا وہ کار کے ' +
-    'طور پر دکھائے جاتے ہیں۔ سرور پر محفوظ، اس لیے جو بھی اس آلے کو دیکھ سکتا ہے اسے ایک جیسا نظر ' +
-    'آتا ہے۔',
   'settings.markers.aria': '{device} کے لیے نشان',
   'settings.markers.saved': 'محفوظ ہو گیا',
   'popup.device': 'آلہ',

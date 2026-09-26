@@ -2,6 +2,37 @@
    under Settings (see app.html) -- not from a second menu inside this page.
    Which one is showing comes from the `section` query parameter. */
 
+/* /settings with no section picked: every section, one tappable row each. */
+.section-list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.section-list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.section-list a + a {
+  border-top: 1px solid var(--border);
+}
+
+.section-list a:hover {
+  background: var(--bg-raised-2);
+  text-decoration: none;
+}
+
+.section-list .chevron {
+  color: var(--text-faint);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
 /* Language: one row each, full width, tickable like a radio list. */
 .language-list {
   display: flex;
@@ -226,4 +257,53 @@
 
 input.mismatch {
   border-color: var(--danger);
+}
+
+/* Column headers for the list below: what the name and the icon picker
+   on each row are for. A tinted strip joined to the list's top edge, so it
+   reads as the list's own header rather than another paragraph. */
+.list-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg-raised));
+  border: 1px solid var(--border);
+  border-bottom-color: var(--border-strong);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+
+.list-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.list-head strong {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-strong);
+}
+
+.list-head span {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.list-head-icon {
+  align-items: flex-end;
+  text-align: end;
+}
+
+/* The strip already draws the list's top edge. */
+.list-head + .device-list {
+  border-top: none;
+}
+
+.list-head + .device-list li {
+  padding-inline: 12px;
 }

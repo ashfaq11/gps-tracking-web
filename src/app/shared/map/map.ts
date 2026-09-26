@@ -1,10 +1,16 @@
-import { Component, inject, input, output, viewChild } from '@angular/core';
+import { Component, DestroyRef, effect, inject, input, output, untracked, viewChild } from '@angular/core';
 
 import { MapEngine, MapEngineKind } from '../../core/map-engine.service';
 import { TranslatePipe } from '../pipes/translate.pipe';
 import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
 import { MapLeaflet } from './map-leaflet';
 import { MapMaplibre } from './map-maplibre';
+
+interface MapCamera {
+  lat: number;
+  lng: number;
+  zoom: number;
+}
 
 /**
  * Picks between the two map engines (see MapEngine) without either one's
@@ -72,7 +78,7 @@ import { MapMaplibre } from './map-maplibre';
           role="radio"
           [attr.aria-checked]="engine.current() === option.kind"
           [class.active]="engine.current() === option.kind"
-          (click)="engine.set(option.kind)"
+          (click)="switchEngine(option.kind)"
         >
           {{ option.label }}
         </button>
@@ -86,7 +92,7 @@ import { MapMaplibre } from './map-maplibre';
       class="recentre"
       [title]="'map.recentre' | translate"
       [attr.aria-label]="'map.recentre' | translate"
-      (click)="recentre()"
+      (click)="toggleFocus()"
     >
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="3.2" />
@@ -104,6 +110,11 @@ import { MapMaplibre } from './map-maplibre';
       position: relative;
       height: 100%;
       min-height: 240px;
+      /* Keeps every z-index inside the map -- Leaflet's controls at 1000,
+         the engine switch and recentre button at 1100 -- local to it, so
+         none of them can climb over the app's header or the phone drawer
+         (600). */
+      isolation: isolate;
     }
 
     .pane {
@@ -131,7 +142,15 @@ import { MapMaplibre } from './map-maplibre';
        centre is the one corner free in both engines: Leaflet puts zoom top
        left and fullscreen top right, MapLibre the basemap switcher top left.
        The z-index clears Leaflet's controls, which reach 1000. */
+    /* Out of the way while a vehicle card is open: sitting above the map's
+       own layers, it covered the card's title. Back as soon as it closes. */
+    :host:has(.leaflet-popup, .maplibregl-popup) .engine-switch {
+      opacity: 0;
+      pointer-events: none;
+    }
+
     .engine-switch {
+      transition: opacity 0.15s ease;
       position: absolute;
       z-index: 1100;
       top: 8px;
@@ -212,12 +231,73 @@ export class MapView {
   private readonly leafletChild = viewChild(MapLeaflet);
   private readonly maplibreChild = viewChild(MapMaplibre);
 
+  /**
+   * Presses recentre once for the viewer, the first time there is anything
+   * to frame. The engines' own first fit can land before the map has its
+   * final size, or before the history arrives, and leave the vehicle out of
+   * view until the button was pressed by hand. Repeated shortly after, as
+   * MapLibre loads asynchronously and may not be ready on the first call.
+   */
+  private autoRecentred = false;
+
+  constructor() {
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    inject(DestroyRef).onDestroy(() => timers.forEach(clearTimeout));
+    effect(() => {
+      const hasData = this.markers().length > 0 || !!this.track()?.points.length;
+      if (!hasData || !this.autoFit() || this.autoRecentred) {
+        return;
+      }
+      this.autoRecentred = true;
+      untracked(() => {
+        for (const delay of [0, 350, 1000]) {
+          timers.push(setTimeout(() => this.recentre(), delay));
+        }
+      });
+    });
+  }
+
+  switchEngine(kind: MapEngineKind): void {
+    if (kind === this.engine.current()) {
+      return;
+    }
+    const camera = this.cameraFor(this.engine.current());
+    this.engine.set(kind);
+    if (!camera) {
+      return;
+    }
+    requestAnimationFrame(() => this.setCameraFor(kind, camera));
+  }
+
+  private cameraFor(kind: MapEngineKind): MapCamera | null {
+    return kind === 'maplibre'
+      ? (this.maplibreChild()?.camera() ?? null)
+      : (this.leafletChild()?.camera() ?? null);
+  }
+
+  private setCameraFor(kind: MapEngineKind, camera: MapCamera): void {
+    if (kind === 'maplibre') {
+      this.maplibreChild()?.setCamera(camera);
+    } else {
+      this.leafletChild()?.setCamera(camera);
+    }
+  }
+
   /** Put the vehicles back in frame on whichever engine is showing. */
   recentre(): void {
     if (this.engine.current() === 'maplibre') {
       this.maplibreChild()?.recentre();
     } else {
       this.leafletChild()?.recentre();
+    }
+  }
+
+  /** The focus button: vehicle close-up, then the whole route. */
+  toggleFocus(): void {
+    if (this.engine.current() === 'maplibre') {
+      this.maplibreChild()?.toggleFocus();
+    } else {
+      this.leafletChild()?.toggleFocus();
     }
   }
 

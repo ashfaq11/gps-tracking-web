@@ -18,6 +18,7 @@ import { environment } from '../../../environments/environment';
 import { formatDurationMin } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { Theme } from '../../core/theme.service';
+import { haltLabelFontSize } from './halt-label-size';
 import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
 import { trailArrows } from './trail-arrows';
 import { DEFAULT_VEHICLE_ICON, vehicleSvg } from './vehicle-icons';
@@ -99,6 +100,9 @@ const TRAIL = {
  */
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
 const ESRI_ATTRIBUTION = 'Tiles &copy; Esri';
+
+/** The basemap every map opens on, light theme or dark. */
+const DEFAULT_BASEMAP = 'Streets';
 
 const BASEMAPS = [
   {
@@ -210,6 +214,11 @@ const AVAILABLE_BASEMAPS: {
  * need it, so it is fetched when a map is first rendered rather than bundled
  * into every route.
  */
+/** How close the focus button brings the camera to a single vehicle --
+ * street level, where the road it is on is readable. (Leaflet raster
+ * scale; MapLibre uses one less for the same view.) */
+const FOCUS_ZOOM = 16;
+
 @Component({
   selector: 'app-map-leaflet',
   template: `
@@ -460,7 +469,12 @@ const AVAILABLE_BASEMAPS: {
     }
 
     :host ::ng-deep .pin-popup dt {
-      color: #93a4b8;
+      color: var(--text-muted);
+    }
+
+    :host ::ng-deep .pin-popup dd {
+      color: var(--text);
+      font-weight: 500;
     }
 
     :host ::ng-deep .pin-popup dd {
@@ -481,10 +495,10 @@ const AVAILABLE_BASEMAPS: {
       white-space: nowrap;
       margin-top: 5px;
       padding: 3px 4px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      border: 1px solid var(--border-strong);
       border-radius: 6px;
-      background: rgba(255, 255, 255, 0.06);
-      color: inherit;
+      background: color-mix(in srgb, var(--bg-raised-2) 70%, transparent);
+      color: var(--text);
       font: inherit;
       font-size: 0.68rem;
       cursor: pointer;
@@ -494,7 +508,9 @@ const AVAILABLE_BASEMAPS: {
     }
 
     :host ::ng-deep .pin-popup .popup-share:hover {
-      background: rgba(255, 255, 255, 0.14);
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
     }
 
     /* The halted-duration label -- just the duration text under the marker,
@@ -600,9 +616,27 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
   private dropped?: Marker;
   /** Fit once on first data even when autoFit is off, so the map is not at 0,0. */
   private hasFitted = false;
+  /**
+   * Whether framing centres on the one vehicle this map is about (close
+   * enough to see which street it is on) rather than on everything drawn.
+   * Off to begin with, so a history page opens on the whole route; the
+   * focus button flips it, see toggleFocus.
+   */
+  private focusVehicle = false;
   private readonly cleanups: (() => void)[] = [];
   private readonly baseLayers: Record<string, Layer> = {};
-  private currentBase = '';
+  /**
+   * The basemap on screen. A signal underneath so the trail can restyle
+   * when it changes (see trailColors); read untracked through the accessor
+   * so the code that picks a basemap never subscribes to its own writes.
+   */
+  private readonly baseName = signal('');
+  private get currentBase(): string {
+    return untracked(this.baseName);
+  }
+  private set currentBase(name: string) {
+    this.baseName.set(name);
+  }
   private userPickedBase = false;
   private applyingTheme = false;
   /** True once the viewer pans or zooms; auto-fit then leaves them alone. */
@@ -826,11 +860,29 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
 
     // Leaflet fires the same events for our view changes and the viewer's,
     // so a flag around ours is the only way to tell them apart.
+    const updateHaltLabelSizes = () => {
+      const zoom = map.getZoom();
+      for (const [, pin] of this.pins) {
+        const tooltip = pin.getTooltip();
+        const el = tooltip?.getElement();
+        if (el) {
+          el.style.fontSize = `${haltLabelFontSize(zoom, el.textContent?.length ?? 0)}rem`;
+        }
+      }
+      for (const layer of this.pointLayer?.getLayers?.() ?? []) {
+        const tooltip = layer instanceof L.Tooltip ? layer : null;
+        const el = tooltip?.getElement();
+        if (el && el.classList.contains('halt-label')) {
+          el.style.fontSize = `${haltLabelFontSize(zoom, el.textContent?.length ?? 0)}rem`;
+        }
+      }
+    };
     map.on('zoomstart dragstart', () => {
       if (!this.movingProgrammatically) {
         this.userMovedMap = true;
       }
     });
+    map.on('zoom', updateHaltLabelSizes);
 
     map.on('baselayerchange', (event: { name?: string }) => {
       if (event.name) {
@@ -902,8 +954,13 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     this.cleanups.push(() => document.removeEventListener('fullscreenchange', onFullscreenChange));
   }
 
+  /**
+   * Picked by the basemap under the trail, not by the app theme: the map
+   * opens on light Streets in dark mode too, and there the dark theme's
+   * pale cyan all but vanished. The pale set is for dark imagery only.
+   */
   private trailColors() {
-    return TRAIL[this.theme.resolved()];
+    return ['Dark', 'Satellite'].includes(this.baseName()) ? TRAIL.dark : TRAIL.light;
   }
 
   /** The basemap that matches the app's current light/dark setting. */
@@ -913,11 +970,9 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     if (environment.mapTile.url) {
       return AVAILABLE_BASEMAPS[0].name;
     }
-    const resolved = this.theme.resolved();
-    return (
-      AVAILABLE_BASEMAPS.find((basemap) => basemap.theme === resolved)?.name ??
-      AVAILABLE_BASEMAPS[0].name
-    );
+    // Streets in either theme, by request: its road and place names are
+    // what people navigate by, and Dark stays one tap away in the switcher.
+    return DEFAULT_BASEMAP;
   }
 
   /**
@@ -1090,20 +1145,26 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       }
       return;
     }
-    // Just the duration, not the full "Halted for X" sentence -- the badge
-    // on the disc already says *that* it's halted; the on-map label only
-    // needs to add *how long*, and a short label reads better at map scale.
-    const text = formatDurationMin(minutes);
+    const text = this.language.t('map.haltedFor', { duration: formatDurationMin(minutes) });
     const tooltip = pin.getTooltip();
     if (tooltip) {
       tooltip.setContent(text);
+      const el = tooltip.getElement();
+      if (el) {
+        el.style.fontSize = `${haltLabelFontSize(this.map?.getZoom?.() ?? 13, text.length)}rem`;
+      }
     } else {
-      pin.bindTooltip(text, {
+      const tooltipOptions = {
         permanent: true,
-        direction: 'bottom',
-        offset: [0, 12],
-        className: 'halt-label',
-      });
+        direction: 'bottom' as const,
+        offset: [0, 12] as [number, number],
+        className: 'halt-label' as const,
+      };
+      pin.bindTooltip(text, tooltipOptions);
+      const el = pin.getTooltip()?.getElement();
+      if (el) {
+        el.style.fontSize = `${haltLabelFontSize(this.map?.getZoom?.() ?? 13, text.length)}rem`;
+      }
     }
   }
 
@@ -1280,7 +1341,12 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
         // trip made is visible on the trail at a glance, not just the one
         // happening right now.
         const text = formatDurationMin(point.haltedMinutes);
-        dot.bindTooltip(text, { permanent: true, direction: 'top', className: 'halt-label' });
+        const tooltipOptions = { permanent: true, direction: 'top' as const, className: 'halt-label' as const };
+        dot.bindTooltip(text, tooltipOptions);
+        const el = dot.getTooltip()?.getElement();
+        if (el) {
+          el.style.fontSize = `${haltLabelFontSize(this.map?.getZoom?.() ?? 13, text.length)}rem`;
+        }
       } else {
         hit.bindTooltip(point.label ?? '', { direction: 'top' });
       }
@@ -1340,8 +1406,47 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
    * for automatic framing back.
    */
   recentre(): void {
+    this.focusVehicle = false;
     this.userMovedMap = false;
     this.fit();
+  }
+
+  /**
+   * The focus button: close in on the vehicle, and on a second press (with
+   * the camera still where that left it) pull back out to the whole route.
+   * Where there is no single vehicle to close in on it is plain recentre.
+   */
+  toggleFocus(): void {
+    const focusedNow = this.focusVehicle && !this.userMovedMap;
+    const toVehicle = !focusedNow && !!this.focusTarget();
+    this.recentre();
+    if (toVehicle) {
+      this.focusVehicle = true;
+      this.fit();
+    }
+  }
+
+  /** The vehicle this map is about: the one it follows (a history page),
+   * or the only marker there is. None on a fleet view. */
+  private focusTarget(): { lat: number; lng: number } | null {
+    const markers = this.markers();
+    const id = this.followId();
+    const marker = id ? markers.find((m) => m.id === id) : markers.length === 1 ? markers[0] : undefined;
+    return marker ?? null;
+  }
+
+  camera(): { lat: number; lng: number; zoom: number } | null {
+    const center = this.map?.getCenter();
+    return center && this.map ? { lat: center.lat, lng: center.lng, zoom: this.map.getZoom() } : null;
+  }
+
+  setCamera(camera: { lat: number; lng: number; zoom: number }): void {
+    const map = this.map;
+    if (!map) {
+      return;
+    }
+    this.userMovedMap = false;
+    this.programmatic(() => map.setView([camera.lat, camera.lng], camera.zoom, { animate: false }));
   }
 
   /** Bring the viewer's own position into view. */
@@ -1408,7 +1513,12 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     }
 
     this.hasFitted = true;
+    const vehicle = this.focusVehicle ? this.focusTarget() : null;
     this.programmatic(() => {
+      if (vehicle) {
+        map.setView([vehicle.lat, vehicle.lng], Math.max(this.zoom(), FOCUS_ZOOM));
+        return;
+      }
       if (points.length === 1) {
         map.setView(points[0], this.zoom());
         return;

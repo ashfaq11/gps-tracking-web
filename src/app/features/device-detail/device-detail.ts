@@ -1,6 +1,6 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { EMPTY, Observable, expand, reduce } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -30,7 +30,6 @@ import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { environment } from '../../../environments/environment';
 import { MapView } from '../../shared/map/map';
 import { MapMarker, MapPin, MapPoint, MapTrack } from '../../shared/map/map.types';
-import { RoadSnap } from '../../shared/map/road-snap';
 import { DEFAULT_VEHICLE_ICON, VEHICLE_ICON_LABEL_KEYS } from '../../shared/map/vehicle-icons';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
@@ -95,15 +94,12 @@ const GAP_SILENCE_S = 15 * 60;
  * whatever the clock says. */
 const GAP_MIN_METRES = 500;
 
-/** Snapping is one request per segment, against a public server. A trail in
- * this many pieces is not worth that; it falls back to straight lines. */
-const MAX_SNAPPED_SEGMENTS = 8;
-
 /** Trail dots are canvas-rendered, but a few hundred is still the point at
  * which panning starts to cost -- see `preferCanvas` in map.ts. A window
  * holding more fixes than this is thinned evenly across its whole span, not
  * truncated at one end. */
 const MAX_TRAIL_DOTS = 400;
+const RECENT_HALT_LABEL_WINDOW_MS = 2 * 24 * 60 * 60_000;
 
 /**
  * The longest a replay will dwell on a single halt, however many fixes the
@@ -165,11 +161,24 @@ function isoToLocalInput(iso: string): string {
   );
 }
 
+/** Today in IST, midnight through now -- what Custom opens on. Uses the
+ * same IST-wall-clock shift isoToLocalInput/localInputToIso do: move the
+ * instant forward by the offset, then read UTC fields back off it to get
+ * today's date *as IST sees it*, not this machine's. */
+function todayRangeIso(): { since: string; until: string } {
+  const now = new Date();
+  const ist = new Date(now.getTime() + IST_OFFSET_MIN * 60_000);
+  const midnight = new Date(
+    Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) -
+      IST_OFFSET_MIN * 60_000,
+  );
+  return { since: midnight.toISOString(), until: now.toISOString() };
+}
+
 @Component({
   selector: 'app-device-detail',
   imports: [
     FormsModule,
-    RouterLink,
     MapView,
     StatusBadge,
     RefreshBar,
@@ -189,8 +198,7 @@ export class DeviceDetail {
   private readonly store = inject(TrackingStore);
   private readonly names = inject(DeviceNames);
   private readonly language = inject(Language);
-  private readonly roadSnap = inject(RoadSnap);
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
 
   /** The stat grid beside the map. Labels are translation keys; the template
    * pipes them through `| translate` so they follow the language. */
@@ -233,7 +241,24 @@ export class DeviceDetail {
     this.auth.isAdmin() ? WINDOWS : WINDOWS.filter((w) => !w.adminOnly),
   );
   protected readonly window = signal(WINDOWS[0]);
-  protected readonly limit = signal(500);
+  /**
+   * The server's own cap (api/config.py's max_page_size, currently 1000) --
+   * used as the page size for `fetchAllHistory` below, not a viewer-chosen
+   * total any more. This used to be a dropdown capped at one request, so a
+   * wide window silently showed only its newest slice; the map or the
+   * gap-detection then read as wrong when it was really just a cutoff no
+   * one could see. A plain constant, not a signal: nothing writes to it.
+   */
+  private readonly pageSize = 1000;
+
+  /**
+   * Hard stop on how many pages one load() will walk, so a bug in the
+   * pagination below (or a device with an implausible number of fixes)
+   * cannot turn one request into an unbounded loop. 50 pages is 50,000
+   * fixes -- for scale, a tracker heartbeating every 30s all day is under
+   * 3,000, so a real window should never come close to this.
+   */
+  private readonly maxHistoryPages = 50;
   protected readonly customRangeMaxDays = computed(() =>
     this.auth.isAdmin() ? CUSTOM_RANGE_MAX_DAYS_ADMIN : CUSTOM_RANGE_MAX_DAYS_USER,
   );
@@ -248,8 +273,9 @@ export class DeviceDetail {
 
   /**
    * What Fetch last applied, for the custom window only -- null means
-   * "nothing fetched yet" (draws as "everything", the harmless default,
-   * rather than guessing at a range the operator has not confirmed).
+   * "nothing fetched yet", which draws as today rather than as everything:
+   * an unbounded query returns every position the device ever sent, far
+   * past the custom range's own day limit.
    * `fromLocal`/`toLocal` can disagree with this at any moment; that is the
    * whole point, since a draft edit must not reload on its own.
    */
@@ -260,7 +286,7 @@ export class DeviceDetail {
    * Clear) says so. */
   protected readonly range = computed<{ since?: string; until?: string }>(() => {
     if (this.isCustom()) {
-      return this.appliedRange() ?? {};
+      return this.appliedRange() ?? todayRangeIso();
     }
     const hours = this.window().hours;
     return {
@@ -280,7 +306,9 @@ export class DeviceDetail {
     const since = localInputToIso(this.fromLocal());
     const until = localInputToIso(this.toLocal());
     if (!since || !until) {
-      return null;
+      // A missing end would be sent as no bound at all -- every position
+      // the device ever sent.
+      return 'Pick both a start and an end.';
     }
     if (until < since) {
       return 'The end of the range is before its start.';
@@ -332,47 +360,80 @@ export class DeviceDetail {
    * here -- two hours of history would take two hours -- so the range starts
    * where a journey is watchable and ends where it is a quick scan.
    */
-  protected readonly speeds = [4, 8, 16, 60, 300, 1200, 3600];
+  protected readonly speeds = [16, 60, 300, 1200, 3600];
   protected readonly speed = signal(60);
-  protected readonly latest = signal<Fix | null>(null);
+  /** The newest fix in the loaded window, or null if the window is empty. */
+  private readonly newestInWindow = signal<Fix | null>(null);
+
+  /**
+   * The vehicle's position: the newest fix in the window, or -- when the
+   * window is empty, a device quiet for longer than it -- the store's last
+   * known one. Computed rather than copied at load time: the store fetches
+   * that /latest just *after* the history returns, so a copy taken then was
+   * still null, and the page showed no vehicle (and nothing to focus the
+   * map on) until the next poll.
+   */
+  protected readonly latest = computed(
+    () => this.newestInWindow() ?? this.store.latestFor(this.deviceId()),
+  );
   protected readonly error = signal<string | null>(null);
   protected readonly loading = signal(false);
   protected readonly loadedAt = signal<number | null>(null);
 
-  /** History arrives newest first; a trail has to be drawn oldest first. */
+  /**
+   * History arrives newest first; a trail has to be drawn oldest first --
+   * in the order the device took the fixes (`fixed_at`), not the order the
+   * API received them.
+   *
+   * Those differ whenever a tracker buffers: out of coverage it keeps
+   * fixing, then uploads the backlog in one burst on reconnect, interleaved
+   * with live fixes (the GT06 units here arrive up to ~9 min late). Sorted
+   * by arrival, each late fix was drawn back where the vehicle used to be,
+   * and gapIndices, seeing time run backwards between neighbours, called
+   * it an impossible speed and cut the line -- so the more data fed in, the
+   * more broken the route.
+   */
   protected readonly chronological = computed(() =>
-    [...this.history()].sort((a, b) => Date.parse(a.received_at) - Date.parse(b.received_at)),
+    [...this.history()].sort(
+      (a, b) =>
+        (parseTime(fixTime(a)) ?? 0) - (parseTime(fixTime(b)) ?? 0) ||
+        Date.parse(a.received_at) - Date.parse(b.received_at) ||
+        a.id - b.id,
+    ),
   );
 
-  /** Straight-line-between-fixes points, always available immediately --
-   * the fallback while a road-snapped trail is (re)loading or unavailable. */
+  /**
+   * The trail: each fix connected to the next by a straight line, nothing
+   * else. This page used to walk the result through OSRM's Route API to
+   * follow the actual road, but Route answers with the real drivable path
+   * between whatever two points it is given, however far apart or however
+   * they were reached -- for two fixes that were not actually adjacent on
+   * one continuous drive (a lane change, a service road at GPS-noise
+   * resolution, a stretch the sparser history skips over) that path is a
+   * real road, just not the one this vehicle took, and it drew on the map
+   * as a route nobody drove. A straight line between two real fixes is
+   * never wrong about anything except the curve of the road in between; an
+   * invented route can be wrong about the road itself.
+   */
   private readonly rawTrackPoints = computed(() =>
     this.chronological().map((fix) => [fix.latitude, fix.longitude] as const),
   );
-  /** Same trail, walked along the actual road network (see road-snap.ts).
-   * Null until a snap has succeeded for the fixes currently shown. */
+
   /**
    * Where the trail is not known to be continuous -- indices into
-   * `rawTrackPoints`, each starting a new segment.
-   *
-   * Without this the map draws one line through every fix, and the
-   * road-snapped version is worse than the straight one: given two fixes an
-   * outage apart, OSRM returns a perfectly plausible route between them, so
-   * the trail shows the vehicle driving roads it may never have seen.
+   * `rawTrackPoints`, each starting a new segment. A parked tracker
+   * heartbeating every half hour is silent for ages and goes nowhere, which
+   * is not a gap; `gapIndices` only breaks the line where real movement
+   * implies missing fixes (implausible speed or long silence), so those
+   * stretches draw as a break rather than a straight line jumping between
+   * two unrelated places.
    */
   private readonly rawGaps = computed(() => gapIndices(this.chronological()));
 
-  /** Same trail walked along real roads (see road-snap.ts), with its own
-   * gap indices -- snapping is per segment, so the point count shifts.
-   * Null until a snap has succeeded for the fixes currently shown. */
-  private readonly snappedTrack = signal<{
-    points: readonly (readonly [number, number])[];
-    gaps: readonly number[];
-  } | null>(null);
-
-  protected readonly track = computed<MapTrack>(
-    () => this.snappedTrack() ?? { points: this.rawTrackPoints(), gaps: this.rawGaps() },
-  );
+  protected readonly track = computed<MapTrack>(() => ({
+    points: this.rawTrackPoints(),
+    gaps: this.rawGaps(),
+  }));
 
   /** The fix the replay head is on -- what the popup and telemetry describe. */
   protected readonly shownFix = computed(() => {
@@ -561,14 +622,29 @@ export class DeviceDetail {
     // the marker's -- two tooltips for one fact, reading as a duplicate.
     const labelMinutes = new Map<number, number>();
     const latestId = this.latest()?.id;
+    const latestHistoryTime = this.latest() ? parseTime(fixTime(this.latest()!)) : null;
+    const recentHaltCutoff =
+      latestHistoryTime === null ? null : latestHistoryTime - RECENT_HALT_LABEL_WINDOW_MS;
+    const latestLabelByLocation = new Map<string, { id: number; minutes: number; receivedAt: number }>();
     for (const stop of this.stops()) {
       for (const fix of stop.fixes) {
         halted.add(fix.id);
       }
       const isOngoing = stop.fixes[stop.fixes.length - 1]?.id === latestId;
       if (stop.minutes >= HALTED_THRESHOLD_MIN && !isOngoing) {
-        labelMinutes.set(stop.midpoint.id, stop.minutes);
+        const key = `${stop.midpoint.latitude.toFixed(5)},${stop.midpoint.longitude.toFixed(5)}`;
+        const receivedAt = Date.parse(stop.midpoint.received_at);
+        if (recentHaltCutoff !== null && receivedAt < recentHaltCutoff) {
+          continue;
+        }
+        const current = latestLabelByLocation.get(key);
+        if (!current || receivedAt > current.receivedAt) {
+          latestLabelByLocation.set(key, { id: stop.midpoint.id, minutes: stop.minutes, receivedAt });
+        }
       }
+    }
+    for (const entry of latestLabelByLocation.values()) {
+      labelMinutes.set(entry.id, entry.minutes);
     }
 
     // Thinned evenly across the window rather than sliced off one end.
@@ -579,9 +655,9 @@ export class DeviceDetail {
     // speed, nothing to click to pin. Keeping every Nth fix instead covers
     // the whole window at a lower density.
     //
-    // A halted fix is never dropped: those are what carry the stop labels
-    // and the indigo halted styling, and they are already one-per-stop by
-    // the time they get here.
+    // A halted fix is never dropped: recent ones carry permanent labels and
+    // older ones remain visible as clickable indigo dots whose selected pin
+    // shows the full halt duration.
     const fixes = this.history();
     const stride = Math.max(1, Math.ceil(fixes.length / MAX_TRAIL_DOTS));
     return fixes
@@ -675,69 +751,7 @@ export class DeviceDetail {
     this.store.refresh();
   }, this.refreshMs, false); // off by default -- Refresh/Auto are right there if wanted
 
-  /** Fixes already snapped (or in flight), keyed by count + first/last fix
-   * id -- refresh polls rebuild `chronological()` as a new array on every
-   * tick even when nothing actually changed, and re-hitting OSRM every 15s
-   * for an identical trail would be wasteful and, worse, is exactly the
-   * kind of traffic pattern that gets a public server's IP rate-limited or
-   * blocked (the same lesson as the OSM tile server elsewhere in this app). */
-  private lastSnapKey = '';
-
   constructor() {
-    effect(() => {
-      const fixes = this.chronological();
-      const key = fixes.length
-        ? `${fixes.length}:${fixes[0].id}:${fixes[fixes.length - 1].id}`
-        : '';
-      if (key === this.lastSnapKey) {
-        return;
-      }
-      this.lastSnapKey = key;
-      // Straight lines immediately, so the trail is never blank while a
-      // (re)snap is in flight or if it never succeeds at all.
-      this.snappedTrack.set(null);
-      if (fixes.length < 2) {
-        return;
-      }
-
-      // Each continuous stretch is snapped on its own. Handing the whole
-      // list to one routing call is what invents a road across an outage:
-      // the router is asked for a route between two fixes and returns one,
-      // with no way of knowing the vehicle was not reporting in between.
-      const segments = splitAtGaps(fixes, this.rawGaps());
-      if (segments.length > MAX_SNAPPED_SEGMENTS) {
-        return;
-      }
-
-      void Promise.all(
-        segments.map((segment) => {
-          const waypoints = travelWaypoints(segment);
-          return waypoints.length >= 2 ? this.roadSnap.snap(waypoints) : Promise.resolve(null);
-        }),
-      ).then((results) => {
-        // The fix set may have moved on while this was in flight; only
-        // apply a result that still matches what's currently shown.
-        if (key !== this.lastSnapKey) {
-          return;
-        }
-        // A segment the router could not place falls back to its own raw
-        // points, so one failure does not blank the rest of the trail.
-        const points: (readonly [number, number])[] = [];
-        const gaps: number[] = [];
-        results.forEach((snapped, index) => {
-          if (index > 0) {
-            gaps.push(points.length);
-          }
-          points.push(
-            ...(snapped ?? segments[index].map((fix) => [fix.latitude, fix.longitude] as const)),
-          );
-        });
-        if (points.length >= 2) {
-          this.snappedTrack.set({ points, gaps });
-        }
-      });
-    });
-
     // Playback advances on animation frames rather than a timer, and by a
     // fraction of a fix rather than a whole one. A timer stepping whole
     // fixes made the marker hop from point to point -- at any speed slow
@@ -834,7 +848,6 @@ export class DeviceDetail {
     effect(() => {
       const id = this.deviceId();
       const windowLabel = this.window().label;
-      this.limit();
       const { since, until } = this.range();
       const key = `${id}|${windowLabel}|${since ?? ''}|${until ?? ''}`;
       if (key !== lastRangeKey) {
@@ -1000,9 +1013,9 @@ export class DeviceDetail {
   }
 
   protected formatSpeed = formatSpeed;
-  protected formatNumber = formatNumber;
   protected formatCourse = formatCourse;
   protected formatTimestamp = formatTimestamp;
+  protected formatNumber = formatNumber;
   protected fixTime = fixTime;
 
   /**
@@ -1026,40 +1039,74 @@ export class DeviceDetail {
    */
   protected selectWindow(option: (typeof WINDOWS)[number]): void {
     if (option.hours === -1 && !this.fromLocal() && !this.toLocal()) {
-      const now = new Date();
-      // The same IST-wall-clock shift isoToLocalInput/localInputToIso use:
-      // move the instant forward by the offset, then read UTC fields back
-      // off it to get today's date *as IST sees it*, not this machine's.
-      const ist = new Date(now.getTime() + IST_OFFSET_MIN * 60_000);
-      const todayMidnightIst = new Date(
-        Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) -
-          IST_OFFSET_MIN * 60_000,
-      );
-      this.fromLocal.set(isoToLocalInput(todayMidnightIst.toISOString()));
-      this.toLocal.set(isoToLocalInput(now.toISOString()));
-      // Seeded, not typed -- there is nothing here for Fetch to be
-      // confirming, so this range takes effect immediately.
-      this.applyCustomRange();
+      this.resetToToday();
     }
     this.window.set(option);
+  }
+
+  /** Seeded, not typed -- there is nothing here for Fetch to be
+   * confirming, so this range takes effect immediately. */
+  private resetToToday(): void {
+    const { since, until } = todayRangeIso();
+    this.fromLocal.set(isoToLocalInput(since));
+    this.toLocal.set(isoToLocalInput(until));
+    this.applyCustomRange();
   }
 
   /** Fetch: apply whatever the pickers currently hold. The only place
    * `appliedRange` is written from user input, so a half-typed date never
    * reaches the API on its own. */
   protected applyCustomRange(): void {
+    if (this.rangeError()) {
+      return;
+    }
     this.appliedRange.set({
       since: localInputToIso(this.fromLocal()),
       until: localInputToIso(this.toLocal()),
     });
   }
 
-  /** Clear acts at once rather than waiting for another Fetch click --
-   * emptying the pickers is unambiguous, unlike a partial edit. */
+  /** Clear starts both pickers over at the current time, ready for a new
+   * range, and fetches nothing until Fetch -- never empties them, since an
+   * empty range reaches the API as "every position ever". */
   protected clearCustomRange(): void {
-    this.fromLocal.set('');
-    this.toLocal.set('');
-    this.appliedRange.set(null);
+    const now = isoToLocalInput(new Date().toISOString());
+    this.fromLocal.set(now);
+    this.toLocal.set(now);
+  }
+
+  /**
+   * Every fix in [since, until], not just the newest page of it -- the API
+   * clamps a single request to its own max_page_size (see the `pageSize`
+   * comment above), so a window wider than that used to come back truncated
+   * with no sign anything was missing.
+   *
+   * Walks backward in time: each page's oldest fix becomes the next page's
+   * `until`. Both bounds are inclusive on the server, so re-sending that
+   * exact timestamp (rather than nudging it back by a millisecond) is
+   * deliberate -- a naive -1ms boundary would silently drop any other fix
+   * that happens to share that same instant. The one row of overlap this
+   * creates instead is removed by id in `reduce` below.
+   */
+  private fetchAllHistory(
+    deviceId: string,
+    since: string | undefined,
+    until: string | undefined,
+  ): Observable<Fix[]> {
+    return this.api.history(deviceId, this.pageSize, since, until).pipe(
+      expand((page, pageIndex) => {
+        const mayHaveMore = page.length === this.pageSize;
+        if (!mayHaveMore || pageIndex + 1 >= this.maxHistoryPages) {
+          return EMPTY;
+        }
+        const oldest = page[page.length - 1].received_at;
+        return this.api.history(deviceId, this.pageSize, since, oldest);
+      }),
+      reduce((all, page) => {
+        const seen = new Set(all.map((fix) => fix.id));
+        return all.concat(page.filter((fix) => !seen.has(fix.id)));
+      }, [] as Fix[]),
+    );
   }
 
   protected load(): void {
@@ -1077,7 +1124,7 @@ export class DeviceDetail {
 
     const { since, until } = this.range();
 
-    this.api.history(deviceId, this.limit(), since, until).subscribe({
+    this.fetchAllHistory(deviceId, since, until).subscribe({
       next: (fixes) => {
         this.history.set(fixes);
         // A pin from the previous window may not exist in this one.
@@ -1092,17 +1139,11 @@ export class DeviceDetail {
           at === null ? null : Math.min(at, Math.max(0, fixes.length - 1)),
         );
         // The newest row of the history is the latest fix; a separate
-        // /latest call would only repeat it. Fall back to the shared store
-        // when the window is empty, so a long-quiet device still shows its
-        // last known position rather than an empty map -- read from there,
-        // not a fresh /latest call of our own: every poll tick already runs
-        // store.refresh() right after this (below), which fetches exactly
-        // this device's /latest as part of its normal sweep over every
-        // visible device. A second, independent call here just duplicated
-        // that request, landing in the network tab at essentially the same
-        // instant, every single cycle -- not a one-off, since an already-
-        // quiet device stays quiet and takes this branch every time.
-        this.latest.set(fixes.length ? fixes[0] : this.store.latestFor(deviceId));
+        // /latest call would only repeat it. An empty window falls back to
+        // the store's copy (see `latest`), which store.refresh() -- run right
+        // after this, below -- already fetches; a call of our own here just
+        // duplicated that request every cycle.
+        this.newestInWindow.set(fixes[0] ?? null);
         this.finish();
       },
       error: (error: unknown) => {
@@ -1185,43 +1226,3 @@ function gapIndices(fixes: readonly Fix[]): number[] {
   return gaps;
 }
 
-/**
- * The points worth asking a router about: a run of fixes within
- * PARKED_RADIUS_M of each other collapses to the first of them.
- *
- * A parked tracker's heartbeats land a metre or two apart. Handing two of
- * those to a routing engine asks it for a route from a place back to that
- * same place, and on a one-way network the only legal answer is a lap
- * around the block. That lap comes back as route geometry and is drawn as
- * trail, so a vehicle that sat still all afternoon appears to have driven
- * a neat little circuit -- the stray rectangles on an otherwise sensible
- * trail.
- *
- * The trail can therefore stop up to PARKED_RADIUS_M short of the final
- * fix, which is 20 metres and invisible at any zoom that shows a journey.
- * The marker itself is drawn from the fix, not from this, so where the
- * vehicle *is* stays exact.
- */
-function travelWaypoints(fixes: readonly Fix[]): (readonly [number, number])[] {
-  const kept: Fix[] = [];
-  for (const fix of fixes) {
-    const last = kept[kept.length - 1];
-    if (!last || haversineMetres(last, fix) >= PARKED_RADIUS_M) {
-      kept.push(fix);
-    }
-  }
-  return kept.map((fix) => [fix.latitude, fix.longitude] as const);
-}
-
-/** The fixes, cut into the continuous stretches `gapIndices` identified. */
-function splitAtGaps(fixes: readonly Fix[], gaps: readonly number[]): Fix[][] {
-  const bounds = [0, ...gaps, fixes.length];
-  const segments: Fix[][] = [];
-  for (let i = 1; i < bounds.length; i++) {
-    const segment = fixes.slice(bounds[i - 1], bounds[i]);
-    if (segment.length) {
-      segments.push(segment);
-    }
-  }
-  return segments;
-}

@@ -4,7 +4,6 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { DeviceDetail } from './device-detail';
-import { RoadSnap } from '../../shared/map/road-snap';
 import { MapView } from '../../shared/map/map';
 import { DeviceSubscriptionPanel } from './device-subscription';
 import { ApiService } from '../../core/api.service';
@@ -35,14 +34,6 @@ class StubSubscription {
   readonly autoEdit = input(false);
   readonly closed = output<void>();
 }
-
-// Every DeviceDetail test constructs the component, whose constructor kicks
-// off road-snapping unconditionally -- without a stub here, each test would
-// hit the real OSRM server. Also lets the "what the router is asked to
-// route" tests below inspect what was actually requested.
-const roadSnapStub = {
-  snap: vi.fn((_points: readonly (readonly [number, number])[]) => Promise.resolve(null)),
-};
 
 describe('DeviceDetail — custom range', () => {
   type Harness = {
@@ -77,7 +68,6 @@ describe('DeviceDetail — custom range', () => {
       imports: [DeviceDetail],
       providers: [
         provideRouter([]),
-        { provide: RoadSnap, useValue: roadSnapStub },
         { provide: ApiService, useValue: fakeApi },
         { provide: TrackingStore, useValue: fakeStore },
         { provide: DeviceNames, useValue: fakeNames },
@@ -189,7 +179,7 @@ describe('DeviceDetail — custom range', () => {
     expect(historyCalls.length).toBe(afterSelect + 1);
   });
 
-  it('reloads immediately when Clear is pressed', async () => {
+  it('resets both pickers to now on Clear, without an unbounded fetch', async () => {
     const { component, fixture, historyCalls } = await setup();
 
     component.selectWindow({ label: 'Custom', hours: -1 });
@@ -201,10 +191,16 @@ describe('DeviceDetail — custom range', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(historyCalls.length).toBe(before + 1);
-    const last = historyCalls[historyCalls.length - 1];
-    expect(last.since).toBeUndefined();
-    expect(last.until).toBeUndefined();
+    expect(historyCalls.length).toBe(before);
+    const picker = component as unknown as {
+      fromLocal: () => string;
+      toLocal: () => string;
+    };
+    expect(picker.fromLocal()).not.toBe('');
+    expect(picker.fromLocal()).toBe(picker.toLocal());
+    for (const call of historyCalls) {
+      expect(call.since ?? call.until).toBeDefined();
+    }
   });
 });
 
@@ -235,7 +231,6 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
       imports: [DeviceDetail],
       providers: [
         provideRouter([]),
-        { provide: RoadSnap, useValue: roadSnapStub },
         { provide: ApiService, useValue: fakeApi },
         { provide: TrackingStore, useValue: fakeStore },
         { provide: DeviceNames, useValue: fakeNames },
@@ -395,6 +390,47 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
     // ...but none of them carries its own permanent label.
     expect(points.every((p) => p.haltedMinutes == null)).toBe(true);
   });
+
+  it('keeps only the newest halt label at a repeated parking spot', async () => {
+    const history = [
+      fix({ id: 1, received_at: '2026-09-10T09:00:00Z', speed_kmh: 40, latitude: 12.9, longitude: 77.6 }),
+      fix({ id: 2, received_at: '2026-09-10T09:10:00Z', speed_kmh: 0, latitude: 12.9, longitude: 77.6 }),
+      fix({ id: 3, received_at: '2026-09-10T09:30:00Z', speed_kmh: 0, latitude: 12.9, longitude: 77.6 }),
+      fix({ id: 4, received_at: '2026-09-10T09:50:00Z', speed_kmh: 40, latitude: 12.9, longitude: 77.6 }),
+      fix({ id: 5, received_at: '2026-09-10T10:00:00Z', speed_kmh: 0, latitude: 12.9, longitude: 77.6 }),
+      fix({ id: 6, received_at: '2026-09-10T10:30:00Z', speed_kmh: 0, latitude: 12.9, longitude: 77.6 }),
+      fix({ id: 7, received_at: '2026-09-10T10:45:00Z', speed_kmh: 35, latitude: 12.9, longitude: 77.6 }),
+    ].reverse();
+
+    const component = await setupWithHistory(history);
+    const labeled = component.points().filter((p) => p.haltedMinutes != null);
+
+    expect(labeled).toHaveLength(1);
+    expect(labeled[0].id).toBe(6);
+    expect(labeled[0].haltedMinutes).toBeGreaterThanOrEqual(30);
+  });
+
+  it('keeps older halted points clickable without a permanent duration label', async () => {
+    const history = [
+      fix({ id: 1, received_at: '2026-09-01T09:00:00Z', speed_kmh: 40 }),
+      fix({ id: 2, received_at: '2026-09-01T09:10:00Z', speed_kmh: 0 }),
+      fix({ id: 3, received_at: '2026-09-01T09:30:00Z', speed_kmh: 0 }),
+      fix({ id: 4, received_at: '2026-09-04T09:00:00Z', speed_kmh: 40 }),
+      fix({ id: 5, received_at: '2026-09-04T10:00:00Z', speed_kmh: 0 }),
+      fix({ id: 6, received_at: '2026-09-04T10:30:00Z', speed_kmh: 0 }),
+      fix({ id: 7, received_at: '2026-09-04T10:45:00Z', speed_kmh: 35 }),
+    ].reverse();
+
+    const component = await setupWithHistory(history);
+    const points = component.points();
+    const oldStop = points.find((point) => point.id === 3)!;
+    const recentStop = points.find((point) => point.id === 6)!;
+
+    expect(oldStop.halted).toBe(true);
+    expect(oldStop.haltedMinutes).toBeNull();
+    expect(recentStop.halted).toBe(true);
+    expect(recentStop.haltedMinutes).toBeGreaterThan(0);
+  });
 });
 
 describe('DeviceDetail — the device\'s own marker shows halted state', () => {
@@ -430,7 +466,6 @@ describe('DeviceDetail — the device\'s own marker shows halted state', () => {
       imports: [DeviceDetail],
       providers: [
         provideRouter([]),
-        { provide: RoadSnap, useValue: roadSnapStub },
         { provide: ApiService, useValue: fakeApi },
         { provide: TrackingStore, useValue: fakeStore },
         { provide: DeviceNames, useValue: fakeNames },
@@ -454,7 +489,7 @@ describe('DeviceDetail — the device\'s own marker shows halted state', () => {
     const [marker] = component.markers();
     expect(marker.halted).toBe(true);
     expect(marker.haltedMinutes).toBe(25);
-    expect(marker.details).toContainEqual(['map.halted', '25 min']);
+    expect(marker.details).toContainEqual(['map.halted', '25m']);
   });
 });
 
@@ -485,7 +520,6 @@ describe('DeviceDetail — populates the shared store when opened directly', () 
       imports: [DeviceDetail],
       providers: [
         provideRouter([]),
-        { provide: RoadSnap, useValue: roadSnapStub },
         { provide: ApiService, useValue: fakeApi },
         { provide: TrackingStore, useValue: fakeStore },
         { provide: DeviceNames, useValue: fakeNames },
@@ -536,7 +570,6 @@ describe('DeviceDetail — halted stat tile', () => {
       imports: [DeviceDetail],
       providers: [
         provideRouter([]),
-        { provide: RoadSnap, useValue: roadSnapStub },
         { provide: ApiService, useValue: fakeApi },
         { provide: TrackingStore, useValue: fakeStore },
         { provide: DeviceNames, useValue: fakeNames },
@@ -561,7 +594,7 @@ describe('DeviceDetail — halted stat tile', () => {
   it('shows the halted duration once past the threshold', async () => {
     const component = await setupWithHaltedMinutes(53);
     const tile = component.statCards().find((c) => c.label === 'detail.stat.halted');
-    expect(tile?.value).toBe('53 min');
+    expect(tile?.value).toBe('53m');
   });
 
   it('shows a dash when not halted', async () => {
@@ -599,7 +632,6 @@ describe('DeviceDetail — halted note in the history table', () => {
       imports: [DeviceDetail],
       providers: [
         provideRouter([]),
-        { provide: RoadSnap, useValue: roadSnapStub },
         { provide: ApiService, useValue: fakeApi },
         { provide: TrackingStore, useValue: fakeStore },
         { provide: DeviceNames, useValue: fakeNames },
@@ -677,7 +709,6 @@ describe('DeviceDetail — a stop collapses to one row in the history table', ()
       imports: [DeviceDetail],
       providers: [
         provideRouter([]),
-        { provide: RoadSnap, useValue: roadSnapStub },
         { provide: ApiService, useValue: fakeApi },
         { provide: TrackingStore, useValue: fakeStore },
         { provide: DeviceNames, useValue: fakeNames },
@@ -752,7 +783,6 @@ describe('DeviceDetail — pinning a row far from the current position', () => {
       imports: [DeviceDetail],
       providers: [
         provideRouter([]),
-        { provide: RoadSnap, useValue: roadSnapStub },
         { provide: ApiService, useValue: fakeApi },
         { provide: TrackingStore, useValue: fakeStore },
         { provide: DeviceNames, useValue: fakeNames },
@@ -856,7 +886,6 @@ describe('DeviceDetail — playback over a halt', () => {
       imports: [DeviceDetail],
       providers: [
         provideRouter([]),
-        { provide: RoadSnap, useValue: roadSnapStub },
         { provide: ApiService, useValue: fakeApi },
         { provide: TrackingStore, useValue: fakeStore },
         { provide: DeviceNames, useValue: { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null } },
@@ -977,9 +1006,11 @@ describe('DeviceDetail — playback over a halt', () => {
 /**
  * Breaking the trail where the data breaks.
  *
- * The trail is road-snapped, so joining two fixes an outage apart does not
- * merely draw a wrong straight line -- the router returns a real route
- * between them and the map shows the vehicle driving roads nobody observed.
+ * The trail is drawn as straight lines between real fixes, nothing else (see
+ * "DeviceDetail — the trail is straight lines, not a routed guess" below),
+ * so joining two fixes an outage apart still has to be prevented explicitly:
+ * without a gap, the line jumps straight from one point to the other as if
+ * the vehicle drove there directly.
  */
 describe('DeviceDetail — trail gaps', () => {
   const START = Date.parse('2026-09-10T06:00:00.000Z');
@@ -1006,7 +1037,6 @@ describe('DeviceDetail — trail gaps', () => {
       imports: [DeviceDetail],
       providers: [
         provideRouter([]),
-        { provide: RoadSnap, useValue: roadSnapStub },
         { provide: ApiService, useValue: { history: () => of([...fixes].reverse()), latest: () => of(null) } },
         {
           provide: TrackingStore,
@@ -1087,10 +1117,45 @@ describe('DeviceDetail — trail gaps', () => {
 
     expect(track.gaps).toEqual([2]);
   });
+
+  it('orders by when the fix was taken, so a buffered backlog joins up', async () => {
+    // A drive north in 1.1 km steps, a minute apart. Fixes 3 and 4 were
+    // buffered out of coverage and uploaded after fix 5 -- arrival order
+    // 1, 2, 5, 3, 4. Sorted by arrival, time ran backwards across 5 -> 3
+    // and the trail broke there; by fixed_at it is one continuous drive.
+    const at = (i: number) => START + i * 60_000;
+    const drive = [1, 2, 3, 4, 5].map((i) => fix(i, at(i), 12.97 + i * 0.01, 77.59, 60));
+    const arrived = (f: Fix, ms: number) => ({ ...f, received_at: new Date(ms).toISOString() });
+    const track = await trackFor([
+      arrived(drive[0], at(1)),
+      arrived(drive[1], at(2)),
+      arrived(drive[4], at(5)),
+      arrived(drive[2], at(5) + 1_000),
+      arrived(drive[3], at(5) + 2_000),
+    ]);
+
+    expect(track.gaps).toEqual([]);
+    expect(track.points).toEqual(drive.map((f) => [f.latitude, f.longitude]));
+  });
 });
 
 
-describe('DeviceDetail — what the router is asked to route', () => {
+/**
+ * A road router (OSRM's Route API) used to walk the trail between fixes,
+ * following the actual carriageway instead of a straight line. It was
+ * removed: Route answers with the real drivable path between whatever two
+ * points it is given, however they were actually reached -- for two fixes
+ * that were not adjacent on one continuous drive (a lane change, a service
+ * road below GPS resolution, a stretch a sparser history skips over) that
+ * path is a real road, just not the one this vehicle took, and it drew on
+ * the map as a route nobody drove.
+ *
+ * These tests are the guard against that regressing: `track().points` must
+ * always be exactly the fixes' own coordinates, in order, with nothing
+ * inserted or substituted -- not a value that happens to look right for one
+ * example, which any interpolation or snapping scheme could also produce.
+ */
+describe('DeviceDetail — the trail is straight lines, not a routed guess', () => {
   const START = Date.parse('2026-09-10T06:00:00.000Z');
 
   function fix(index: number, atMs: number, lat: number, lon: number, speed: number): Fix {
@@ -1102,14 +1167,12 @@ describe('DeviceDetail — what the router is asked to route', () => {
     };
   }
 
-  async function waypointsFor(fixes: Fix[]) {
-    roadSnapStub.snap.mockClear();
+  async function trackFor(fixes: Fix[]) {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [DeviceDetail],
       providers: [
         provideRouter([]),
-        { provide: RoadSnap, useValue: roadSnapStub },
         { provide: ApiService, useValue: { history: () => of([...fixes].reverse()), latest: () => of(null) } },
         {
           provide: TrackingStore,
@@ -1135,39 +1198,65 @@ describe('DeviceDetail — what the router is asked to route', () => {
     fixture.componentRef.setInput('deviceId', 'dev-a');
     fixture.detectChanges();
     await fixture.whenStable();
-    return roadSnapStub.snap.mock.calls.map((call) => call[0]);
+    return (fixture.componentInstance as unknown as {
+      track: () => { points: readonly (readonly [number, number])[] };
+    }).track();
   }
 
-  it('collapses a parked cluster to one waypoint', async () => {
-    // Four heartbeats from a vehicle sitting still, then it drives off.
-    // Routing between two of those heartbeats is a request for a route from
-    // a place back to itself, which comes back as a lap around the block
-    // and gets drawn as trail.
-    const calls = await waypointsFor([
+  it('is exactly the fixes\' own coordinates, in order, on a real-looking journey', async () => {
+    // A route with a bend and a corner -- exactly the shape a router would
+    // otherwise "correct" by cutting a curve, straightening a turn, or
+    // choosing a different (if equally real) road between two of these
+    // points. If anything but the fixes themselves comes back, something is
+    // once again inventing a path instead of drawing the one reported.
+    const fixes = [
+      fix(1, START, 12.9700, 77.5900, 30),
+      fix(2, START + 10_000, 12.9715, 77.5900, 35),
+      fix(3, START + 20_000, 12.9730, 77.5905, 40),
+      fix(4, START + 30_000, 12.9730, 77.5920, 40),
+      fix(5, START + 40_000, 12.9745, 77.5935, 38),
+    ];
+
+    const track = await trackFor(fixes);
+
+    expect(track.points).toEqual(fixes.map((f) => [f.latitude, f.longitude]));
+  });
+
+  it('collapses nothing: a parked cluster keeps every one of its points', async () => {
+    // A router treats a run of near-identical heartbeats as one waypoint --
+    // routing "from a place back to itself" is meaningless to it -- and a
+    // one-way network can turn even that into an invented lap around the
+    // block. A straight-line trail has no such degenerate case: every fix
+    // is just a point on the line, however close to its neighbours.
+    const fixes = [
       fix(1, START, 12.9700, 77.5900, 0),
       fix(2, START + 1800_000, 12.97001, 77.59001, 0),
       fix(3, START + 3600_000, 12.97000, 77.59002, 0),
       fix(4, START + 5400_000, 12.97001, 77.59000, 0),
-      // ~667m in 60s each leg: ~40 km/h, a plausible drive-off -- not the
-      // gap-triggering "no road vehicle did this" speed a shorter gap
-      // between these same two points would imply.
       fix(5, START + 5460_000, 12.9760, 77.5900, 35),
       fix(6, START + 5520_000, 12.9820, 77.5900, 40),
-    ]);
+    ];
 
-    expect(calls.length).toBe(1);
-    // The four parked fixes became one; the two driving fixes stayed.
-    expect(calls[0].length).toBe(3);
+    const track = await trackFor(fixes);
+
+    expect(track.points.length).toBe(fixes.length);
+    expect(track.points).toEqual(fixes.map((f) => [f.latitude, f.longitude]));
   });
 
-  it('keeps every point of a real journey', async () => {
-    const calls = await waypointsFor([
-      fix(1, START, 12.9700, 77.5900, 30),
-      fix(2, START + 10_000, 12.9715, 77.5900, 35),
-      fix(3, START + 20_000, 12.9730, 77.5900, 40),
-      fix(4, START + 30_000, 12.9745, 77.5900, 40),
-    ]);
+  it('draws straight across a gap rather than asking anything for a route', async () => {
+    // The trail still breaks visually (see "DeviceDetail — trail gaps"
+    // above, via `track().gaps`) -- but `points` itself is not allowed to
+    // contain anything for the missing stretch: no interpolated waypoints,
+    // no fetched geometry, just the two real fixes on either side of it.
+    const fixes = [
+      fix(1, START, 12.97, 77.59, 30),
+      fix(2, START + 10_000, 12.9705, 77.59, 0),
+      fix(3, START + 40 * 60_000, 13.015, 77.59, 30),
+      fix(4, START + 40 * 60_000 + 10_000, 13.0155, 77.59, 30),
+    ];
 
-    expect(calls[0].length).toBe(4);
+    const track = await trackFor(fixes);
+
+    expect(track.points).toEqual(fixes.map((f) => [f.latitude, f.longitude]));
   });
 });

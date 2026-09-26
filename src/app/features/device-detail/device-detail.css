@@ -1,20 +1,39 @@
-.back {
-  font-size: 0.8125rem;
+/* Name and status on one line, then the IMEI, then when it was last
+   heard from -- one short fact per line. */
+.title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 2px 0 0;
 }
 
-.page-head h1 {
-  margin: 2px 0;
+.page-head .title-line h1 {
+  display: flex;
+  margin: 0;
+  min-width: 0;
+  font-size: 1.125rem;
+}
+
+/* Bounded, so a long name ends in "…" (device-name truncates itself once
+   something limits its width) instead of being cut off mid-letter. */
+.title-line h1 app-device-name {
+  max-width: 100%;
+}
+
+.title-line app-status-badge {
+  flex: none;
 }
 
 .page-head .sub {
-  gap: 8px;
-  font-size: 0.8125rem;
+  margin: 1px 0 0;
+  font-size: 0.75rem;
 }
 
 .controls {
   display: flex;
   gap: 12px;
-  align-items: flex-end;
+  align-items: center;
   flex-wrap: wrap;
   margin-bottom: 12px;
 }
@@ -23,6 +42,41 @@
   flex-direction: row;
   align-items: center;
   gap: 6px;
+}
+
+/* From, To, Fetch and Clear: one centred row on a wide screen. */
+.custom-range,
+.range-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Phone: a two-column form -- labels in one column, so both pickers start
+   at the same edge and run the same width, with Fetch and Clear on a row
+   of their own beneath them. */
+@media (max-width: 600px) {
+  .custom-range {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 10px;
+    width: 100%;
+  }
+
+  .custom-range .field.inline {
+    display: contents;
+  }
+
+  .custom-range input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .range-actions {
+    grid-column: 2;
+  }
 }
 
 .link {
@@ -35,8 +89,10 @@
   cursor: pointer;
 }
 
-.link:hover {
+.link:hover,
+.link:focus-visible {
   color: var(--text);
+  background: none;
 }
 
 .split {
@@ -192,6 +248,34 @@ tr.pinned td:first-child {
 @media (max-width: 640px) {
   .replay .clock {
     display: none;
+  }
+}
+
+/* Phone: the refresh controls share the name's line, and the IMEI line
+   runs full width beneath both -- beside the whole title block they
+   squeezed the name, status and IMEI into a narrow column. */
+@media (max-width: 600px) {
+  .page-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    row-gap: 2px;
+  }
+
+  .page-head > :first-child {
+    display: contents;
+  }
+
+  .title-line {
+    grid-area: 1 / 1;
+  }
+
+  .page-head > app-refresh-bar {
+    grid-area: 1 / 2;
+  }
+
+  .id-line {
+    grid-area: 2 / 1 / 3 / 3;
   }
 }
 

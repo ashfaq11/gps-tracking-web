@@ -59,8 +59,10 @@ export class Dashboard {
   protected readonly names = inject(DeviceNames);
   private readonly icons = inject(DeviceIcons);
   private readonly language = inject(Language);
+  private readonly auth = inject(AuthService);
   protected readonly viewer = inject(ViewerLocation);
-  protected readonly isAdmin = inject(AuthService).isAdmin;
+  protected readonly isAdmin = this.auth.isAdmin;
+  protected readonly displayName = this.auth.displayName;
   protected readonly formatSpeed = formatSpeed;
   protected readonly formatNumber = formatNumber;
 

@@ -1,14 +1,14 @@
-<div class="layout">
+<div class="layout" [class.panel-collapsed]="panelCollapsed()">
   <aside class="panel">
     <div class="panel-head">
       <div>
-        <h1>{{ 'map.title' | translate }}</h1>
+        <h1 class="tab-title">{{ 'map.title' | translate }}</h1>
         <p class="sub faint">{{ 'map.shown' | translate: { count: markers().length } }}</p>
       </div>
-    </div>
-
-    <div class="panel-controls">
+      <!-- In the head, not with the other controls, so it stays on screen
+           when the panel is collapsed. -->
       <app-refresh-bar
+        [compact]="true"
         [lastLoadedAt]="store.lastLoadedAt()"
         [loading]="store.loading()"
         [auto]="poller.enabled()"
@@ -16,6 +16,19 @@
         (refresh)="poller.runNow()"
         (toggleAuto)="poller.toggle()"
       />
+      <button
+        type="button"
+        class="panel-toggle"
+        (click)="panelCollapsed.update((collapsed) => !collapsed)"
+        [attr.aria-expanded]="!panelCollapsed()"
+        aria-label="Toggle monitor panel"
+        title="Toggle monitor panel"
+      >
+        <span aria-hidden="true">{{ panelCollapsed() ? '›' : '‹' }}</span>
+      </button>
+    </div>
+
+    <div class="panel-controls">
       <button
         type="button"
         [class.active]="follow()"
@@ -29,10 +42,10 @@
       @if (viewer.supported) {
         <button
           type="button"
-          [class.active]="viewer.active()"
-          (click)="showMe()"
-          [attr.aria-pressed]="viewer.active()"
-          [title]="'dash.myLocation.title' | translate"
+        [class.active]="viewer.active()"
+        (click)="showMe()"
+        [attr.aria-pressed]="viewer.active()"
+        [title]="'dash.myLocation.title' | translate"
         >
           {{ 'dash.myLocation' | translate }}
         </button>
@@ -98,7 +111,7 @@
       [selectedId]="selected()"
       [follow]="follow()"
       [rotateToHeading]="follow()"
-      [autoFit]="false"
+      [autoFit]="true"
       [animateMoves]="true"
       [viewer]="viewer.position()"
       (markerClick)="select($event)"

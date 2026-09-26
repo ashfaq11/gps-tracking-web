@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launch screen behind the icon; matches the app's bg token (dark). -->
+    <color name="splash_background">#0b1017</color>
+</resources>

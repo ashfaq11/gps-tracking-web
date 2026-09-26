@@ -13,7 +13,22 @@
         <path d="M3 6h18M3 12h18M3 18h18" />
       </svg>
     </button>
-    <span class="brand-name">GPS Tracking</span>
+    @if (backTarget()) {
+      <button
+        type="button"
+        class="ghost icon-button back-button"
+        (click)="goBack()"
+        [attr.aria-label]="'app.back' | translate"
+        [title]="'app.back' | translate"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M15 5l-7 7 7 7" />
+        </svg>
+      </button>
+    }
+    <span class="brand-name">{{
+      pageTitle().key ? (pageTitle().key! | translate) : pageTitle().text
+    }}</span>
   </header>
 
   @if (panelOpen()) {
@@ -25,8 +40,23 @@
     ></button>
   }
 
-  <aside id="side-panel" class="panel" [class.open]="panelOpen()">
-    <a class="brand" routerLink="/dashboard">
+  <aside
+    id="side-panel"
+    class="panel"
+    [class.open]="panelOpen()"
+    [class.collapsed]="navCollapsed()"
+  >
+    <button
+      type="button"
+      class="nav-collapse-toggle"
+      (click)="navCollapsed.update((collapsed) => !collapsed)"
+      [attr.aria-expanded]="!navCollapsed()"
+      aria-label="Collapse main menu"
+      title="Collapse main menu"
+    >
+      <span aria-hidden="true">{{ navCollapsed() ? '›' : '‹' }}</span>
+    </button>
+    <a class="brand" routerLink="/dashboard" title="GPS Tracking">
       <span class="brand-mark" aria-hidden="true"></span>
       <span class="brand-name">GPS Tracking</span>
     </a>
@@ -36,66 +66,48 @@
         <p class="section-title">{{ section.titleKey | translate }}</p>
         <ul>
           @for (item of section.items; track item.path) {
-            <li>
-              <a
-                [routerLink]="item.path"
-                routerLinkActive="active"
-                [title]="item.hintKey | translate"
-                [attr.aria-label]="(item.labelKey | translate) + ' — ' + (item.hintKey | translate)"
-              >
-                <span class="icon" aria-hidden="true">
-                  @switch (item.icon) {
-                    @case ('grid') {
-                      <svg viewBox="0 0 24 24">
-                        <rect x="3" y="3" width="7" height="7" rx="1.5" />
-                        <rect x="14" y="3" width="7" height="7" rx="1.5" />
-                        <rect x="3" y="14" width="7" height="7" rx="1.5" />
-                        <rect x="14" y="14" width="7" height="7" rx="1.5" />
-                      </svg>
-                    }
-                    @case ('pin') {
-                      <svg viewBox="0 0 24 24">
-                        <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z" />
-                        <circle cx="12" cy="10" r="2.5" />
-                      </svg>
-                    }
-                    @case ('list') {
-                      <svg viewBox="0 0 24 24">
-                        <path d="M9 6h12M9 12h12M9 18h12" />
-                        <circle cx="4.5" cy="6" r="1.3" />
-                        <circle cx="4.5" cy="12" r="1.3" />
-                        <circle cx="4.5" cy="18" r="1.3" />
-                      </svg>
-                    }
-                    @case ('users') {
-                      <svg viewBox="0 0 24 24">
-                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                        <circle cx="9" cy="7" r="4" />
-                        <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-                      </svg>
-                    }
-                    @case ('gear') {
-                      <svg viewBox="0 0 24 24">
-                        <circle cx="12" cy="12" r="3" />
-                        <path
-                          d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65
-                             1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65
-                             1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65
-                             1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6
-                             9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0
-                             9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65
-                             1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4
-                             9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
-                        />
-                      </svg>
-                    }
-                  }
-                </span>
-                <span class="label">{{ item.labelKey | translate }}</span>
-              </a>
+            <li [class.submenu-open]="childrenVisible(item)">
+              <!-- An item with sub-items opens them rather than navigating:
+                   Settings is a list of sections, and landing on one of them
+                   (Account) unasked hid the rest. -->
+              @if (item.children?.length) {
+                <a
+                  href=""
+                  role="button"
+                  [class.active]="isUnder(item.path)"
+                  [attr.aria-expanded]="childrenVisible(item)"
+                  [title]="(navCollapsed() ? item.labelKey : item.hintKey) | translate"
+                  [attr.aria-label]="(item.labelKey | translate) + ' — ' + (item.hintKey | translate)"
+                  (click)="$event.preventDefault(); toggleChildren(item)"
+                >
+                  <ng-container *ngTemplateOutlet="itemBody; context: { $implicit: item }" />
+                </a>
+              } @else {
+                <a
+                  [routerLink]="item.path"
+                  routerLinkActive="active"
+                  [title]="(navCollapsed() ? item.labelKey : item.hintKey) | translate"
+                  [attr.aria-label]="(item.labelKey | translate) + ' — ' + (item.hintKey | translate)"
+                >
+                  <ng-container *ngTemplateOutlet="itemBody; context: { $implicit: item }" />
+                </a>
+              }
 
-              <!-- Sub-items (Settings' sections), shown only while that
-                   page is the open one -- see childrenVisible(). Each is an
+              @if (item.children?.length) {
+                <button
+                  type="button"
+                  class="submenu-toggle"
+                  [attr.aria-expanded]="childrenVisible(item)"
+                  aria-label="Toggle submenu"
+                  title="Toggle submenu"
+                  (click)="toggleChildren(item)"
+                >
+                  <span aria-hidden="true">{{ childrenVisible(item) ? '⌃' : '⌄' }}</span>
+                </button>
+              }
+
+              <!-- Sub-items (Settings' sections), shown while their parent
+                   row is expanded -- see childrenVisible(). Each is an
                    ordinary link carrying ?section=, so the page it opens is
                    a real URL rather than in-page state. -->
               @if (childrenVisible(item)) {
@@ -106,6 +118,7 @@
                         [routerLink]="item.path"
                         [queryParams]="{ section: child.section }"
                         [class.active]="openSection() === child.section"
+                        (click)="collapseChildren()"
                       >
                         {{ child.labelKey | translate }}
                       </a>
@@ -155,7 +168,7 @@
   </aside>
 }
 
-<main [class.with-panel]="signedIn()">
+<main [class.with-panel]="signedIn()" [class.nav-collapsed]="navCollapsed()">
   <router-outlet />
 </main>
 
@@ -179,3 +192,56 @@
     }
   </div>
 }
+
+<!-- One nav row's icon and label, shared by both kinds of row above. -->
+<ng-template #itemBody let-item>
+  <span class="icon" aria-hidden="true">
+    @switch (item.icon) {
+      @case ('grid') {
+        <svg viewBox="0 0 24 24">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+      }
+      @case ('pin') {
+        <svg viewBox="0 0 24 24">
+          <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z" />
+          <circle cx="12" cy="10" r="2.5" />
+        </svg>
+      }
+      @case ('list') {
+        <svg viewBox="0 0 24 24">
+          <path d="M9 6h12M9 12h12M9 18h12" />
+          <circle cx="4.5" cy="6" r="1.3" />
+          <circle cx="4.5" cy="12" r="1.3" />
+          <circle cx="4.5" cy="18" r="1.3" />
+        </svg>
+      }
+      @case ('users') {
+        <svg viewBox="0 0 24 24">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      }
+      @case ('gear') {
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="3" />
+          <path
+            d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65
+               1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65
+               1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65
+               1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6
+               9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0
+               9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65
+               1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4
+               9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+          />
+        </svg>
+      }
+    }
+  </span>
+  <span class="label">{{ item.labelKey | translate }}</span>
+</ng-template>

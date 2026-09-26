@@ -1,7 +1,7 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { environment } from '../../../environments/environment';
 import { ApiService } from '../../core/api.service';
@@ -27,7 +27,7 @@ import { DeviceName } from '../../shared/ui/device-name';
 
 @Component({
   selector: 'app-settings',
-  imports: [FormsModule, DeviceName, TranslatePipe,
+  imports: [FormsModule, RouterLink, DeviceName, TranslatePipe,
     MarkerPreview,
   ],
   templateUrl: './settings.html',
@@ -85,13 +85,15 @@ export class Settings {
   protected static readonly TABS = [
     { id: 'account', titleKey: 'settings.account.title' },
     { id: 'addDevice', titleKey: 'settings.addDevice.title' },
-    { id: 'language', titleKey: 'settings.language.title' },
-    { id: 'notifications', titleKey: 'settings.notifications.title' },
     { id: 'deviceNames', titleKey: 'settings.deviceNames.title' },
     { id: 'mapEngine', titleKey: 'settings.mapEngine.title' },
+    { id: 'language', titleKey: 'settings.language.title' },
+    { id: 'notifications', titleKey: 'settings.notifications.title' },
   ] as const;
   protected readonly tabs = Settings.TABS;
-  protected readonly activeTab = signal<(typeof Settings.TABS)[number]['id']>('account');
+  /** Null until a section is picked: /settings on its own lists them all,
+   * rather than opening Account as if that were what was asked for. */
+  protected readonly activeTab = signal<(typeof Settings.TABS)[number]['id'] | null>(null);
 
   /**
    * Which section to show, from the `section` query parameter -- bound
@@ -228,10 +230,16 @@ export class Settings {
   }
 
   constructor() {
-    // Only a recognised section wins -- a hand-typed or stale ?section=
-    // leaves whatever was showing rather than blanking the page.
+    // No ?section= at all is the list. Otherwise only a recognised section
+    // wins -- a hand-typed or stale one leaves whatever was showing rather
+    // than blanking the page.
     effect(() => {
-      const wanted = Settings.TABS.find((tab) => tab.id === this.section());
+      const section = this.section();
+      if (section === undefined) {
+        this.activeTab.set(null);
+        return;
+      }
+      const wanted = Settings.TABS.find((tab) => tab.id === section);
       if (wanted) {
         this.activeTab.set(wanted.id);
       }

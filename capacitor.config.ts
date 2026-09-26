@@ -15,6 +15,16 @@ const config: CapacitorConfig = {
     // avoids the mismatch entirely.
     androidScheme: 'http',
   },
+  plugins: {
+    SplashScreen: {
+      // Held until the first screen has actually rendered (NativeChrome
+      // hides it), instead of a fixed timer that either cuts to a blank
+      // WebView on a slow phone or keeps a fast one waiting.
+      launchAutoHide: false,
+      backgroundColor: '#0b1017',
+      showSpinner: false,
+    },
+  },
 };
 
 export default config;

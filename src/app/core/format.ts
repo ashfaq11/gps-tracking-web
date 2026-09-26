@@ -92,7 +92,8 @@ export const STATUS_LABELS: Record<DeviceStatus, string> = {
   offline: 'Offline',
 };
 
-/** "3 min ago" / "in 2 h". Short enough for a table cell. */
+/** "3m ago" / "in 2h". The standard compact units (s/m/h/d), short
+ * enough for a table cell or a phone-width header. */
 export function relativeTime(iso: string | null | undefined, now = Date.now()): string {
   const ms = parseTime(iso);
   if (ms === null) {
@@ -104,9 +105,9 @@ export function relativeTime(iso: string | null | undefined, now = Date.now()): 
 
   const unit =
     abs < 45 ? `${abs}s` :
-    abs < 3600 ? `${Math.round(abs / 60)} min` :
-    abs < 86400 ? `${Math.round(abs / 3600)} h` :
-    `${Math.round(abs / 86400)} d`;
+    abs < 3600 ? `${Math.round(abs / 60)}m` :
+    abs < 86400 ? `${Math.round(abs / 3600)}h` :
+    `${Math.round(abs / 86400)}d`;
 
   if (abs < 5) {
     return 'just now';
@@ -114,7 +115,7 @@ export function relativeTime(iso: string | null | undefined, now = Date.now()): 
   return ago ? `${unit} ago` : `in ${unit}`;
 }
 
-/** A bare span -- "12 min", "1 h 30 min", "2 d 3 h" -- for when the
+/** A bare span -- "12m", "1h 30m", "2d 3h" -- for when the
  * direction is already implied by the label ("Halted for …"), so "… ago"
  * would be redundant. Breaks down into days/hours/minutes rather than
  * rounding to the single largest unit: rounding a 90-minute stop to "2 h"
@@ -127,9 +128,9 @@ export function formatDurationMin(minutes: number): string {
   const hours = Math.floor((abs % 1440) / 60);
   const mins = abs % 60;
   const parts: string[] = [];
-  if (days) parts.push(`${days} d`);
-  if (hours) parts.push(`${hours} h`);
-  if (mins || parts.length === 0) parts.push(`${mins} min`);
+  if (days) parts.push(`${days}d`);
+  if (hours) parts.push(`${hours}h`);
+  if (mins || parts.length === 0) parts.push(`${mins}m`);
   return parts.join(' ');
 }
 
@@ -240,7 +241,27 @@ export function trackSummary(fixes: readonly Fix[]): {
   };
 }
 
-/** The fix a device took, preferring its own clock over our arrival time. */
+/**
+ * The fix a device took, preferring its own clock over our arrival time --
+ * unless that clock is plainly wrong. A GT06 without a GPS lock can report
+ * a reset date (2000-01-01) or a skewed one, and on a trail sorted by fix
+ * time a single such point jumps to one end and cuts the line. A real fix
+ * cannot arrive before it was taken, and no tracker buffers a month.
+ */
 export function fixTime(fix: Fix): string {
-  return fix.fixed_at ?? fix.received_at;
+  const fixed = fix.fixed_at ? Date.parse(fix.fixed_at) : NaN;
+  const received = Date.parse(fix.received_at);
+  if (
+    Number.isNaN(fixed) ||
+    fixed > received + FIX_CLOCK_SKEW_MS ||
+    fixed < received - FIX_MAX_BUFFERED_MS
+  ) {
+    return fix.received_at;
+  }
+  return fix.fixed_at!;
 }
+
+/** Slack for a device clock running slightly ahead of the server's. */
+const FIX_CLOCK_SKEW_MS = 10 * 60_000;
+/** Longer than any tracker holds a backlog of unsent fixes. */
+const FIX_MAX_BUFFERED_MS = 30 * 24 * 60 * 60_000;

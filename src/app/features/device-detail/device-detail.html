@@ -1,17 +1,16 @@
 <div class="page">
   <div class="page-head">
     <div>
-      <a class="back faint" routerLink="/devices">{{ 'detail.back' | translate }}</a>
-      <h1><app-device-name [deviceId]="deviceId()" [idShownElsewhere]="true" /></h1>
-      <p class="mono faint id-line">{{ deviceId() }}</p>
-      <p class="sub row">
+      <div class="title-line">
+        <h1><app-device-name [deviceId]="deviceId()" [idShownElsewhere]="true" /></h1>
         <app-status-badge [lastSeen]="latest()?.received_at ?? deviceRow()?.last_seen ?? null" />
-        <span class="faint">
-          {{ 'detail.lastFix' | translate }} {{ latest()?.received_at | relativeTime }}
-          @if (deviceRow(); as device) {
-            · {{ 'detail.fixesStored' | translate: { count: formatNumber(device.fix_count) } }}
-          }
-        </span>
+      </div>
+      <p class="faint id-line">
+        <span class="mono">{{ deviceId() }}</span>
+        ({{ 'detail.seen' | translate: { time: (latest()?.received_at ?? deviceRow()?.last_seen | relativeTime) } }}<!--
+          How many positions are stored is an admin's concern (storage, a
+          tracker that is over-reporting), not an owner's.
+        -->@if (auth.isAdmin() && deviceRow(); as device) {&nbsp;· {{ 'detail.positions' | translate: { count: formatNumber(device.fix_count) } }}})
       </p>
     </div>
     <app-refresh-bar
@@ -44,51 +43,43 @@
            shown in IST too (see format.ts's TIMEZONE), and the picker would
            be silently wrong on any machine not itself set to India time
            otherwise. -->
-      <label class="field inline">
-        {{ 'detail.from' | translate }} (IST)
-        <input
-          type="datetime-local"
-          name="fromLocal"
-          [ngModel]="fromLocal()"
-          (ngModelChange)="fromLocal.set($event)"
-        />
-      </label>
-      <label class="field inline">
-        {{ 'detail.to' | translate }} (IST)
-        <input
-          type="datetime-local"
-          name="toLocal"
-          [ngModel]="toLocal()"
-          (ngModelChange)="toLocal.set($event)"
-        />
-      </label>
-      <button
-        type="button"
-        class="primary"
-        [disabled]="!!rangeError()"
-        [title]="rangeError() ?? ''"
-        (click)="applyCustomRange()"
-      >
-        {{ 'detail.fetch' | translate }}
-      </button>
-      @if (fromLocal() || toLocal()) {
-        <button type="button" class="link" (click)="clearCustomRange()">
-          {{ 'detail.clear' | translate }}
-        </button>
-      }
+      <div class="custom-range">
+        <label class="field inline">
+          <span>{{ 'detail.from' | translate }}</span>
+          <input
+            type="datetime-local"
+            name="fromLocal"
+            [ngModel]="fromLocal()"
+            (ngModelChange)="fromLocal.set($event)"
+          />
+        </label>
+        <label class="field inline">
+          <span>{{ 'detail.to' | translate }}</span>
+          <input
+            type="datetime-local"
+            name="toLocal"
+            [ngModel]="toLocal()"
+            (ngModelChange)="toLocal.set($event)"
+          />
+        </label>
+        <div class="range-actions">
+          <button
+            type="button"
+            class="primary"
+            [disabled]="!!rangeError()"
+            [title]="rangeError() ?? ''"
+            (click)="applyCustomRange()"
+          >
+            {{ 'detail.fetch' | translate }}
+          </button>
+          @if (fromLocal() || toLocal()) {
+            <button type="button" class="link" (click)="clearCustomRange()">
+              {{ 'detail.clear' | translate }}
+            </button>
+          }
+        </div>
+      </div>
     }
-    <label class="field inline">
-      {{ 'detail.maxResults' | translate }}
-      <!-- ngModel, not [value]: a plain [value] binding on a <select> is
-           undone when @for attaches its <option> children (the browser falls
-           back to the first one), and Angular's dirty check then sees no
-           change to re-apply -- so this showed 100 while the limit was 500. -->
-      <select name="limit" [ngModel]="limit()" (ngModelChange)="limit.set(+$event)">
-        @for (option of [100, 500, 1000]; track option) {
-          <option [value]="option">{{ option }}</option>
-        }
-      </select>
-    </label>
   </div>
 
   @if (rangeError(); as message) {

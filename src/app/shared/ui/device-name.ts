@@ -34,7 +34,7 @@ import { DeviceNames } from '../../core/device-names.service';
       <span class="shown">
         <span class="names">
           <span class="label" [class.unnamed]="!named()">{{ label() }}</span>
-          @if (named()) {
+          @if (named() && !idShownElsewhere()) {
             <!-- A real name is given, not the id-as-name fallback below it
                  -- only then is there something for a second line to add;
                  for an unnamed device the label above already is the id. -->
@@ -136,7 +136,8 @@ export class DeviceName {
    * that identical id twice, once as this component's own id-as-name
    * fallback and once in the caller's own id text right beside it. With
    * this set, an unnamed device shows nothing here instead, since the
-   * id is already visible.
+   * id is already visible -- and a named one leaves out its own id line
+   * under the name, for the same reason.
    */
   readonly idShownElsewhere = input(false);
 

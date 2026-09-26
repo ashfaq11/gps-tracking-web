@@ -130,3 +130,9 @@
     height: 320px;
   }
 }
+
+/* No title on the map card -- the map says what it is -- so the actions
+   keep to the right on their own. */
+.map-actions {
+  margin-left: auto;
+}

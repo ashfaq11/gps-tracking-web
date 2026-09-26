@@ -1,14 +1,23 @@
 <div class="page">
+  @if (activeTab() === null) {
   <div class="page-head">
     <div>
-      <h1>{{ 'settings.title' | translate }}</h1>
-      <p class="sub">{{ 'settings.subtitle' | translate }}</p>
+      <h1 class="tab-title">{{ 'settings.title' | translate }}</h1>
     </div>
   </div>
+  <nav class="card section-list" [attr.aria-label]="'settings.title' | translate">
+    @for (tab of tabs; track tab.id) {
+      <a [routerLink]="[]" [queryParams]="{ section: tab.id }">
+        <span>{{ tab.titleKey | translate }}</span>
+        <span class="chevron" aria-hidden="true">›</span>
+      </a>
+    }
+  </nav>
+  }
 
   @if (activeTab() === 'account') {
   <section class="card">
-    <div class="card-head"><h2>{{ 'settings.account.title' | translate }}</h2></div>
+    <div class="card-head tab-title"><h2>{{ 'settings.account.title' | translate }}</h2></div>
     <div class="card-body form">
       @if (profileError(); as message) {
         <p class="alert" role="alert">{{ message }}</p>
@@ -121,7 +130,7 @@
 
   @if (activeTab() === 'addDevice') {
   <section class="card">
-    <div class="card-head"><h2>{{ 'settings.addDevice.title' | translate }}</h2></div>
+    <div class="card-head tab-title"><h2>{{ 'settings.addDevice.title' | translate }}</h2></div>
     <div class="card-body">
       <p class="row-hint">{{ 'settings.addDevice.hint' | translate }}</p>
 
@@ -159,7 +168,7 @@
 
   @if (activeTab() === 'language') {
   <section class="card">
-    <div class="card-head"><h2>{{ 'settings.language.title' | translate }}</h2></div>
+    <div class="card-head tab-title"><h2>{{ 'settings.language.title' | translate }}</h2></div>
     <div class="card-body">
       <p class="row-hint">{{ 'settings.language.hint' | translate }}</p>
       <!-- One row per language rather than a segmented strip: seven of them
@@ -188,7 +197,7 @@
 
   @if (activeTab() === 'notifications') {
   <section class="card">
-    <div class="card-head"><h2>{{ 'settings.notifications.title' | translate }}</h2></div>
+    <div class="card-head tab-title"><h2>{{ 'settings.notifications.title' | translate }}</h2></div>
     <div class="card-body">
       <div class="row">
         <div class="row-text">
@@ -240,10 +249,8 @@
 
   @if (activeTab() === 'deviceNames') {
   <section class="card">
-    <div class="card-head"><h2>{{ 'settings.deviceNames.title' | translate }}</h2></div>
+    <div class="card-head tab-title"><h2>{{ 'settings.deviceNames.title' | translate }}</h2></div>
     <div class="card-body">
-      <p class="row-hint">{{ 'settings.deviceNames.hint' | translate }}</p>
-      <p class="row-hint">{{ 'settings.markers.hint' | translate }}</p>
       <input
         type="search"
         class="device-search"
@@ -259,6 +266,16 @@
           }}
         </p>
       } @else {
+        <div class="list-head" aria-hidden="true">
+          <div>
+            <strong>{{ 'settings.vehicle.name' | translate }}</strong>
+            <span>{{ 'settings.vehicle.nameHint' | translate }}</span>
+          </div>
+          <div class="list-head-icon">
+            <strong>{{ 'settings.vehicle.icon' | translate }}</strong>
+            <span>{{ 'settings.vehicle.iconHint' | translate }}</span>
+          </div>
+        </div>
         <ul class="device-list">
           @for (device of devices(); track device.device_id) {
             <li>
@@ -291,7 +308,7 @@
 
   @if (activeTab() === 'mapEngine') {
   <section class="card">
-    <div class="card-head"><h2>{{ 'settings.mapEngine.title' | translate }}</h2></div>
+    <div class="card-head tab-title"><h2>{{ 'settings.mapEngine.title' | translate }}</h2></div>
     <div class="card-body">
       <p class="row-hint">{{ 'settings.mapEngine.hint' | translate }}</p>
       <div class="language-list" role="radiogroup" [attr.aria-label]="'settings.mapEngine.title' | translate">

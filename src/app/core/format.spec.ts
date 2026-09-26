@@ -1,5 +1,6 @@
 import { densify } from '../shared/ui/fixes-chart';
 import {
+  fixTime,
   formatDurationMin,
   formatNumber,
   formatTimestamp,
@@ -23,6 +24,25 @@ const fix = (latitude: number, longitude: number): Fix => ({
   satellites: 8,
   fixed_at: null,
   received_at: '2026-09-06T00:00:00Z',
+});
+
+describe('fixTime', () => {
+  const at = (fixed_at: string | null): Fix => ({ ...fix(0, 0), fixed_at });
+
+  it("uses the device's clock, even for a backlog uploaded late", () => {
+    expect(fixTime(at('2026-09-05T23:51:00Z'))).toBe('2026-09-05T23:51:00Z');
+  });
+
+  it('falls back to arrival time when there is no device time', () => {
+    expect(fixTime(at(null))).toBe('2026-09-06T00:00:00Z');
+  });
+
+  it('ignores a device clock that cannot be right', () => {
+    // A GT06 without a lock reports its reset date...
+    expect(fixTime(at('2000-01-01T00:00:00Z'))).toBe('2026-09-06T00:00:00Z');
+    // ...and a fix cannot arrive before it was taken.
+    expect(fixTime(at('2026-09-07T00:00:00Z'))).toBe('2026-09-06T00:00:00Z');
+  });
 });
 
 describe('parseTime', () => {
@@ -63,8 +83,8 @@ describe('relativeTime', () => {
 
   it('describes recent times in the smallest useful unit', () => {
     expect(relativeTime(new Date(now - 2_000).toISOString(), now)).toBe('just now');
-    expect(relativeTime(new Date(now - 120_000).toISOString(), now)).toBe('2 min ago');
-    expect(relativeTime(new Date(now - 7_200_000).toISOString(), now)).toBe('2 h ago');
+    expect(relativeTime(new Date(now - 120_000).toISOString(), now)).toBe('2m ago');
+    expect(relativeTime(new Date(now - 7_200_000).toISOString(), now)).toBe('2h ago');
   });
 });
 
@@ -83,26 +103,26 @@ describe('trackDistanceKm', () => {
 
 describe('formatDurationMin', () => {
   it('shows plain minutes under an hour', () => {
-    expect(formatDurationMin(0)).toBe('0 min');
-    expect(formatDurationMin(34)).toBe('34 min');
+    expect(formatDurationMin(0)).toBe('0m');
+    expect(formatDurationMin(34)).toBe('34m');
   });
 
   it('breaks an hour-plus span into hours and minutes, not one rounded unit', () => {
     // 90 minutes used to round to "2 h" -- a wrong number, not just an
     // imprecise one.
-    expect(formatDurationMin(90)).toBe('1 h 30 min');
-    // 69 minutes used to round down to "1 h", silently dropping 9 minutes.
-    expect(formatDurationMin(69)).toBe('1 h 9 min');
+    expect(formatDurationMin(90)).toBe('1h 30m');
+    // 69 minutes used to round down to "1h", silently dropping 9 minutes.
+    expect(formatDurationMin(69)).toBe('1h 9m');
   });
 
   it('omits a zero-valued unit rather than printing it', () => {
-    expect(formatDurationMin(60)).toBe('1 h');
-    expect(formatDurationMin(1440)).toBe('1 d');
+    expect(formatDurationMin(60)).toBe('1h');
+    expect(formatDurationMin(1440)).toBe('1d');
   });
 
   it('breaks a multi-day span into days, hours and minutes', () => {
-    expect(formatDurationMin(1500)).toBe('1 d 1 h');
-    expect(formatDurationMin(1505)).toBe('1 d 1 h 5 min');
+    expect(formatDurationMin(1500)).toBe('1d 1h');
+    expect(formatDurationMin(1505)).toBe('1d 1h 5m');
   });
 });
 

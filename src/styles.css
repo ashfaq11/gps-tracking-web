@@ -58,6 +58,14 @@
   --panel-w: 226px;
 }
 
+/* The phone header: slimmer, since it only carries the menu button and the
+   name. */
+@media (max-width: 860px) {
+  :root {
+    --header-h: 48px;
+  }
+}
+
 /* One block of dark values, applied from either trigger. */
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -539,6 +547,137 @@ td.num {
   filter: var(--control-icon-filter);
 }
 
+.maplibregl-ctrl.basemap-switcher {
+  position: relative;
+  width: 30px;
+  min-height: 30px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+  background: var(--bg-raised);
+}
+
+.maplibregl-ctrl.basemap-switcher:hover,
+.maplibregl-ctrl.basemap-switcher:focus-within,
+.maplibregl-ctrl.basemap-switcher.leaflet-control-layers-expanded {
+  width: auto;
+}
+
+.maplibregl-ctrl .leaflet-control-layers-toggle {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.maplibregl-ctrl .leaflet-control-layers-toggle:hover {
+  background: var(--bg-raised-2);
+  color: var(--text);
+}
+
+.maplibregl-ctrl .leaflet-control-layers-toggle svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* MapLibre's own stylesheet paints its button group white whatever the
+   theme, while the +/-/fullscreen glyphs (text, see map-maplibre.ts)
+   take the theme's text colour -- in dark mode that was near-white on
+   white. Themed the same as Leaflet's .leaflet-bar so both engines' buttons
+   match. */
+.maplibregl-ctrl-group {
+  background: var(--bg-raised) !important;
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow) !important;
+}
+
+.maplibregl-ctrl-group button {
+  background: var(--bg-raised) !important;
+  color: var(--text) !important;
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top-color: var(--border-strong) !important;
+}
+
+.maplibregl-ctrl-group button:not(:disabled):hover {
+  background: var(--bg-raised-2) !important;
+}
+
+.maplibregl-ctrl-group button:disabled {
+  color: var(--text-faint) !important;
+}
+
+.maplibregl-ctrl .leaflet-control-layers-toggle {
+  color: var(--text) !important;
+  /* Its icon is an inline SVG in currentColor, already themed -- the
+     inverting filter above is for Leaflet's own image icon, and here it
+     turned the whole dark button light again. */
+  filter: none;
+}
+
+.maplibregl-ctrl-scale {
+  background: color-mix(in srgb, var(--bg) 75%, transparent) !important;
+  color: var(--text-muted) !important;
+  border-color: var(--border-strong) !important;
+}
+
+.maplibregl-ctrl-group button,
+.maplibregl-ctrl-fullscreen {
+  width: 30px;
+  height: 30px;
+}
+
+.maplibregl-ctrl-group button {
+  min-width: 30px;
+  min-height: 30px;
+}
+
+.maplibregl-ctrl-zoom-in,
+.maplibregl-ctrl-zoom-out,
+.maplibregl-ctrl-fullscreen {
+  font-size: 22px !important;
+  line-height: 28px !important;
+  text-align: center;
+}
+
+.maplibregl-ctrl.basemap-switcher .basemap-options {
+  display: none;
+  padding: 4px;
+}
+
+.maplibregl-ctrl.basemap-switcher:hover .basemap-options,
+.maplibregl-ctrl.basemap-switcher:focus-within .basemap-options,
+.maplibregl-ctrl.basemap-switcher.leaflet-control-layers-expanded .basemap-options {
+  display: grid;
+  gap: 2px;
+}
+
+.maplibregl-ctrl .basemap-option {
+  border: 0;
+  border-radius: 3px;
+  padding: 5px 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.maplibregl-ctrl .basemap-option:hover,
+.maplibregl-ctrl .basemap-option.active {
+  background: var(--bg-raised-2);
+  color: var(--text);
+}
+
 .leaflet-control-layers label {
   font-size: 0.8125rem;
   margin: 2px 0;
@@ -560,12 +699,60 @@ td.num {
   border-color: var(--border-strong) !important;
 }
 
+/* The vehicle card, both engines alike: themed text on a see-through,
+   blurred panel, so the map under it still shows through without the
+   words getting lost in it. MapLibre's own stylesheet paints it white
+   whatever the theme -- in dark mode that left near-white text on white. */
+:root {
+  --popup-bg: color-mix(in srgb, var(--bg-raised) 78%, transparent);
+}
+
 .leaflet-popup-content-wrapper,
-.leaflet-popup-tip {
-  background: var(--bg-raised);
-  color: var(--text);
+.leaflet-popup-tip,
+.maplibregl-popup-content {
+  background: var(--popup-bg) !important;
+  color: var(--text) !important;
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(8px) saturate(1.3);
+  backdrop-filter: blur(8px) saturate(1.3);
+}
+
+.maplibregl-popup-content {
+  border-radius: 12px;
+}
+
+/* MapLibre draws the tip as a border triangle; colour whichever side
+   points at the vehicle. */
+.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+  border-bottom-color: var(--popup-bg) !important;
+}
+
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+  border-top-color: var(--popup-bg) !important;
+}
+
+.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--popup-bg) !important;
+}
+
+.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--popup-bg) !important;
+}
+
+.maplibregl-popup-close-button {
+  color: var(--text-muted);
+  font-size: 16px;
+  padding: 0 6px;
+}
+
+.maplibregl-popup-close-button:hover {
+  background: transparent;
+  color: var(--text);
 }
 
 /* Kept small: this card sits over the map it describes, and every pixel of
@@ -585,6 +772,10 @@ td.num {
 
 .leaflet-popup-close-button {
   color: var(--text-muted) !important;
+}
+
+.leaflet-popup-close-button:hover {
+  color: var(--text) !important;
 }
 
 .leaflet-control-zoom a {
@@ -647,9 +838,33 @@ td.num {
     padding: 12px;
   }
 
+  /* Title and refresh controls share one row: the controls are compact
+     at this width (see RefreshBar), so wrapping them onto a line of their
+     own only spends height. The title gives way instead. */
   .page-head {
+    flex-wrap: nowrap;
     gap: 10px;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
+  }
+
+  .page-head > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .page-head h1 {
+    font-size: 1.125rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .page-head .sub {
+    font-size: 0.8125rem;
+  }
+
+  .hide-phone {
+    display: none !important;
   }
 
   /* A card's title and its controls (the dashboard's map buttons,
@@ -676,5 +891,14 @@ td.num {
   .segmented button {
     flex: none;
     white-space: nowrap;
+  }
+}
+
+/* On a phone the top bar already names the page (and the Settings
+   section) that is open, so the same words heading the body just spend
+   height. Desktop has no top bar and keeps them. */
+@media (max-width: 860px) {
+  .tab-title {
+    display: none !important;
   }
 }
