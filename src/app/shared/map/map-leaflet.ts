@@ -813,6 +813,11 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       zoomControl: true,
       attributionControl: true,
       preferCanvas: true,
+      // Quarter steps, so fitting a route can settle as close as it fits --
+      // with whole steps only it often landed a full level further out
+      // than MapLibre (20 km across instead of 10) for the same trail.
+      // The +/- buttons still move a whole level.
+      zoomSnap: 0.25,
     }).setView([20, 0], 2);
 
     for (const basemap of AVAILABLE_BASEMAPS) {
@@ -1435,18 +1440,34 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     return marker ?? null;
   }
 
-  camera(): { lat: number; lng: number; zoom: number } | null {
+  /**
+   * Where the camera is, for the engine being switched to. Zoom is on
+   * Leaflet's 256px-tile scale (MapLibre converts), and the framing state
+   * travels too -- whether the viewer has taken the camera, and whether
+   * focus is on the vehicle -- so the other engine neither lands a zoom
+   * level off nor reframes on its own at the next refresh.
+   */
+  camera(): { lat: number; lng: number; zoom: number; held: boolean; focus: boolean } | null {
     const center = this.map?.getCenter();
-    return center && this.map ? { lat: center.lat, lng: center.lng, zoom: this.map.getZoom() } : null;
+    return center && this.map
+      ? {
+          lat: center.lat,
+          lng: center.lng,
+          zoom: this.map.getZoom(),
+          held: this.userMovedMap,
+          focus: this.focusVehicle,
+        }
+      : null;
   }
 
-  setCamera(camera: { lat: number; lng: number; zoom: number }): void {
+  setCamera(camera: { lat: number; lng: number; zoom: number; held: boolean; focus: boolean }): void {
     const map = this.map;
     if (!map) {
       return;
     }
-    this.userMovedMap = false;
+    this.focusVehicle = camera.focus;
     this.programmatic(() => map.setView([camera.lat, camera.lng], camera.zoom, { animate: false }));
+    this.userMovedMap = camera.held;
   }
 
   /** Bring the viewer's own position into view. */
@@ -1523,7 +1544,9 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
         map.setView(points[0], this.zoom());
         return;
       }
-      map.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 16 });
+      // Same padding and closest zoom as MapLibre's fit (its 14 on 512px
+      // tiles is 15 here), so both engines frame a route alike.
+      map.fitBounds(L.latLngBounds(points), { padding: [56, 56], maxZoom: 15 });
     });
   }
 

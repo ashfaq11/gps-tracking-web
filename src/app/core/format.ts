@@ -34,7 +34,7 @@ export function displayLocale(): string {
 }
 
 /** Minutes since last_seen that separate the status buckets. */
-export const STATUS_THRESHOLDS_MIN = { live: 5, idle: 30, stale: 24 * 60 } as const;
+export const STATUS_THRESHOLDS_MIN = { live: 5, idle: 60, stale: 24 * 60 } as const;
 
 /**
  * Minutes at 0 km/h before a still-reporting vehicle is called "Halted"

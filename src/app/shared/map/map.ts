@@ -9,7 +9,12 @@ import { MapMaplibre } from './map-maplibre';
 interface MapCamera {
   lat: number;
   lng: number;
+  /** On Leaflet's 256px-tile scale; the MapLibre engine converts. */
   zoom: number;
+  /** The viewer had moved the camera themselves. */
+  held: boolean;
+  /** Focus was on the vehicle rather than the whole route. */
+  focus: boolean;
 }
 
 /**

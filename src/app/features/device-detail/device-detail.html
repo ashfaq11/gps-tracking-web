@@ -2,15 +2,17 @@
   <div class="page-head">
     <div>
       <div class="title-line">
-        <h1><app-device-name [deviceId]="deviceId()" [idShownElsewhere]="true" /></h1>
-        <app-status-badge [lastSeen]="latest()?.received_at ?? deviceRow()?.last_seen ?? null" />
+        <h1><app-device-name [deviceId]="deviceId()" [idShownElsewhere]="named()" /></h1>
       </div>
       <p class="faint id-line">
-        <span class="mono">{{ deviceId() }}</span>
-        ({{ 'detail.seen' | translate: { time: (latest()?.received_at ?? deviceRow()?.last_seen | relativeTime) } }}<!--
-          How many positions are stored is an admin's concern (storage, a
-          tracker that is over-reporting), not an owner's.
-        -->@if (auth.isAdmin() && deviceRow(); as device) {&nbsp;· {{ 'detail.positions' | translate: { count: formatNumber(device.fix_count) } }}})
+        @if (named()) {
+          <span class="mono">{{ deviceId() }}</span>
+        }
+        <!-- Bracketed after the IMEI; standing alone (the IMEI is the
+             heading) it needs no brackets. How many positions are stored is
+             an admin's concern (storage, a tracker that is over-reporting),
+             not an owner's. -->
+        <span class="seen" [class.bracketed]="named()">{{ 'detail.seen' | translate: { time: (latest()?.received_at ?? deviceRow()?.last_seen | relativeTime) } }}@if (auth.isAdmin() && deviceRow(); as device) {&nbsp;· {{ 'detail.positions' | translate: { count: formatNumber(device.fix_count) } }}}</span>
       </p>
     </div>
     <app-refresh-bar

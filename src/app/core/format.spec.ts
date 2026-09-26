@@ -69,6 +69,7 @@ describe('statusOf', () => {
   it('buckets by how long ago the device reported', () => {
     expect(statusOf(minutesAgo(1), now)).toBe('live');
     expect(statusOf(minutesAgo(20), now)).toBe('idle');
+    expect(statusOf(minutesAgo(45), now)).toBe('idle');
     expect(statusOf(minutesAgo(120), now)).toBe('stale');
     expect(statusOf(minutesAgo(60 * 48), now)).toBe('offline');
   });

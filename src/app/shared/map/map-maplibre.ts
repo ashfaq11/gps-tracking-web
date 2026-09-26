@@ -1775,20 +1775,35 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     return marker ?? null;
   }
 
-  camera(): { lat: number; lng: number; zoom: number } | null {
+  /**
+   * Where the camera is, for the engine being switched to -- see the
+   * Leaflet engine's camera(). Zoom goes out on Leaflet's 256px-tile scale:
+   * MapLibre's 512px vector tiles show at zoom z what Leaflet shows at z+1,
+   * so passing it raw landed a whole level further out on every switch.
+   */
+  camera(): { lat: number; lng: number; zoom: number; held: boolean; focus: boolean } | null {
     const center = this.map?.getCenter();
     return center && this.map
-      ? { lat: center.lat, lng: center.lng, zoom: this.map.getZoom() }
+      ? {
+          lat: center.lat,
+          lng: center.lng,
+          zoom: this.map.getZoom() + 1,
+          held: this.userMovedMap,
+          focus: this.focusVehicle,
+        }
       : null;
   }
 
-  setCamera(camera: { lat: number; lng: number; zoom: number }): void {
+  setCamera(camera: { lat: number; lng: number; zoom: number; held: boolean; focus: boolean }): void {
     const map = this.map;
     if (!map) {
       return;
     }
-    this.userMovedMap = false;
-    this.programmatic(() => map.jumpTo({ center: [camera.lng, camera.lat], zoom: camera.zoom }));
+    this.focusVehicle = camera.focus;
+    this.programmatic(() =>
+      map.jumpTo({ center: [camera.lng, camera.lat], zoom: Math.max(camera.zoom - 1, 0) }),
+    );
+    this.userMovedMap = camera.held;
   }
 
   /** Bring the viewer's own position into view. */

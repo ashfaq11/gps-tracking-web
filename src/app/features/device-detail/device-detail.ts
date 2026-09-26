@@ -35,7 +35,6 @@ import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
 import { RefreshBar } from '../../shared/ui/refresh-bar';
-import { StatusBadge } from '../../shared/ui/status-badge';
 import { DeviceSubscriptionPanel } from './device-subscription';
 
 /**
@@ -180,7 +179,6 @@ function todayRangeIso(): { since: string; until: string } {
   imports: [
     FormsModule,
     MapView,
-    StatusBadge,
     RefreshBar,
     RelativeTimePipe,
     DeviceName,
@@ -197,6 +195,9 @@ export class DeviceDetail {
   private readonly api = inject(ApiService);
   private readonly store = inject(TrackingStore);
   private readonly names = inject(DeviceNames);
+  /** Whether this vehicle has a name. Without one the heading is the IMEI
+   * itself, so the line under it leaves the IMEI out rather than repeat it. */
+  protected readonly named = computed(() => this.names.hasName(this.deviceId()));
   private readonly language = inject(Language);
   protected readonly auth = inject(AuthService);
 

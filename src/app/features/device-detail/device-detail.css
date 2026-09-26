@@ -1,5 +1,5 @@
-/* Name and status on one line, then the IMEI, then when it was last
-   heard from -- one short fact per line. */
+/* The name, then the IMEI with when it was last heard from. No status
+   badge: "last seen …" already says it, in words anyone reads. */
 .title-line {
   display: flex;
   align-items: center;
@@ -15,14 +15,17 @@
   font-size: 1.125rem;
 }
 
-/* Bounded, so a long name ends in "…" (device-name truncates itself once
-   something limits its width) instead of being cut off mid-letter. */
+/* The whole name, wrapping onto a second line when it is long, rather
+   than ending in "…" -- this page is about this one vehicle, and
+   "Delivery Van · KA 04 M…" hid the registration, the part that matters. */
 .title-line h1 app-device-name {
   max-width: 100%;
 }
 
-.title-line app-status-badge {
-  flex: none;
+.title-line h1 ::ng-deep .label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
 }
 
 .page-head .sub {
@@ -272,6 +275,7 @@ tr.pinned td:first-child {
 
   .page-head > app-refresh-bar {
     grid-area: 1 / 2;
+    align-self: start;
   }
 
   .id-line {
@@ -283,8 +287,37 @@ tr.pinned td:first-child {
    and the hardware all use, so it has to be copyable even once a device is
    called "Truck 12". */
 .id-line {
-  margin: 0;
-  font-size: 0.75rem;
+  margin: 2px 0 0;
+  font-size: 0.6875rem;
+  line-height: 1.4;
+}
+
+.id-line .seen.bracketed::before {
+  content: '(';
+}
+
+.id-line .seen.bracketed {
+  margin-left: 0.3em;
+}
+
+.id-line .seen.bracketed::after {
+  content: ')';
+}
+
+/* Standing alone it starts the line, so it starts with a capital. */
+.id-line .seen:not(.bracketed) {
+  display: inline-block;
+}
+
+.id-line .seen:not(.bracketed)::first-letter {
+  text-transform: uppercase;
+}
+
+/* An unnamed vehicle's heading is its IMEI -- full heading size here,
+   not the small muted id style device-name uses in lists. */
+.title-line h1 ::ng-deep .label.unnamed {
+  font-size: inherit;
+  color: var(--text);
 }
 
 /* Only shown when a fix arrived meaningfully after it was taken -- a note,
