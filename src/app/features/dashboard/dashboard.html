@@ -28,8 +28,11 @@
     <app-stat-tile
       [label]="'dash.tile.devices' | translate"
       [value]="format(summary()?.devices_total ?? store.devices().length)"
-      [hint]="'dash.tile.devices.hint' | translate: { count: counts().live }"
+      [hint]="isAdmin() ? ('dash.tile.devices.hint' | translate: { count: counts().live }) : ''"
     />
+    <!-- Reporting and storage figures are for running the fleet (admin);
+         a user account keeps the vehicle count and the last update. -->
+    @if (isAdmin()) {
     <app-stat-tile
       [label]="'dash.tile.active' | translate"
       [value]="format(summary()?.devices_active)"
@@ -41,6 +44,7 @@
       [value]="format(summary()?.fixes_recent)"
       [hint]="'dash.tile.recent.hint' | translate: { hours: summary()?.recent_window_hours ?? 24 }"
     />
+    }
     <app-stat-tile
       [label]="'dash.tile.lastUpdate' | translate"
       [value]="summary()?.last_fix_at | relativeTime"
@@ -106,6 +110,7 @@
     </div>
   </section>
 
+  @if (isAdmin()) {
   <div class="split">
     <section class="card">
       <div class="card-head">
@@ -134,6 +139,10 @@
       </div>
     </section>
 
+    <!-- Fleet status and the status badges are an admin's view of the whole
+         fleet's reporting health; a user account sees when each vehicle
+         was last seen instead. -->
+    @if (isAdmin()) {
     <section class="card">
       <div class="card-head"><h2>{{ 'dash.fleetStatus' | translate }}</h2></div>
       <div class="card-body statuses">
@@ -148,7 +157,9 @@
         }
       </div>
     </section>
+    }
   </div>
+  }
 
   <section class="card">
     <div class="card-head">
@@ -178,13 +189,19 @@
           <thead>
             <tr>
               <th>{{ 'dash.col.device' | translate }}</th>
-              <th>{{ 'dash.col.status' | translate }}</th>
+              @if (isAdmin()) {
+                <th>{{ 'dash.col.status' | translate }}</th>
+              }
               <th>{{ 'dash.col.lastSeen' | translate }}</th>
-              <th>{{ 'dash.col.position' | translate }}</th>
+              @if (isAdmin()) {
+                <th>{{ 'dash.col.position' | translate }}</th>
+              }
               <th class="num">{{ 'dash.col.speed' | translate }}</th>
-              <th class="num" [title]="'dash.col.points.title' | translate">
-                {{ 'dash.col.points' | translate }}
-              </th>
+              @if (isAdmin()) {
+                <th class="num" [title]="'dash.col.points.title' | translate">
+                  {{ 'dash.col.points' | translate }}
+                </th>
+              }
             </tr>
           </thead>
           <tbody>
@@ -195,17 +212,23 @@
                     <app-device-name [deviceId]="entry.device.device_id" />
                   </a>
                 </td>
-                <td><app-status-badge [lastSeen]="entry.device.last_seen" /></td>
+                @if (isAdmin()) {
+                  <td><app-status-badge [lastSeen]="entry.device.last_seen" /></td>
+                }
                 <td>{{ entry.device.last_seen | relativeTime }}</td>
-                <td class="mono faint">
-                  @if (entry.latest; as fix) {
-                    {{ fix.latitude.toFixed(5) }}, {{ fix.longitude.toFixed(5) }}
-                  } @else {
-                    --
-                  }
-                </td>
+                @if (isAdmin()) {
+                  <td class="mono faint">
+                    @if (entry.latest; as fix) {
+                      {{ fix.latitude.toFixed(5) }}, {{ fix.longitude.toFixed(5) }}
+                    } @else {
+                      --
+                    }
+                  </td>
+                }
                 <td class="num">{{ formatSpeed(entry.latest?.speed_kmh) }}</td>
-                <td class="num">{{ formatNumber(entry.device.fix_count) }}</td>
+                @if (isAdmin()) {
+                  <td class="num">{{ formatNumber(entry.device.fix_count) }}</td>
+                }
               </tr>
             }
           </tbody>

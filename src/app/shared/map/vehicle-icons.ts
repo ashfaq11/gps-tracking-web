@@ -34,27 +34,27 @@ export function isVehicleIcon(value: unknown): value is VehicleIcon {
 }
 
 const SHAPES: Record<VehicleIcon, string> = {
-  // 1. CAR: a saloon seen from directly above -- tapered nose and tail
-  // rather than a capsule, a lighter crown down the centre where the roof
-  // would catch the light, blacked-out glass, and slim LED light bars at
-  // each end. Wheels are drawn first so the body overlaps them, which is
-  // what makes them read as tucked into arches rather than stuck on.
+  // 1. CAR: a saloon seen from directly above, drawn to read as "a car" at
+  // marker size first -- a solid blue body (the colour most maps use for
+  // "you/your vehicle", and clear on both light and dark basemaps), a pale
+  // windscreen and rear window so the nose and tail are obvious even when
+  // rotated, a darker roof panel, mirrors, headlights and tail lights. The
+  // earlier grey version with blacked-out glass read as a phone at 32px.
   car:
-    '<rect class="wheel" x="4.5" y="4.5" width="2.7" height="4.6" rx="1.2" fill="#0b1120"/>' +
-    '<rect class="wheel" x="16.8" y="4.5" width="2.7" height="4.6" rx="1.2" fill="#0b1120"/>' +
-    '<rect class="wheel" x="4.5" y="14.6" width="2.7" height="4.6" rx="1.2" fill="#0b1120"/>' +
-    '<rect class="wheel" x="16.8" y="14.6" width="2.7" height="4.6" rx="1.2" fill="#0b1120"/>' +
-    '<path class="shell" d="M12 1.2c-2.3 0-3.8 1-4.4 2.7-.5 1.5-.8 3.5-.8 6.3v3.6c0 2.8.3 4.8.8 6.3.6 1.7 2.1 2.7 4.4 2.7s3.8-1 4.4-2.7c.5-1.5.8-3.5.8-6.3v-3.6c0-2.8-.3-4.8-.8-6.3C15.8 2.2 14.3 1.2 12 1.2z" fill="#475569" stroke="#0f172a" stroke-width="0.55"/>' +
-    '<path d="M12 2.5c-1.6 0-2.6.7-3.1 2-.4 1.2-.6 2.9-.6 5.1v4.8c0 2.2.2 3.9.6 5.1.5 1.3 1.5 2 3.1 2s2.6-.7 3.1-2c.4-1.2.6-2.9.6-5.1V9.6c0-2.2-.2-3.9-.6-5.1-.5-1.3-1.5-2-3.1-2z" fill="#64748b"/>' +
-    '<path class="glass" d="M8.9 7.7l.8-3.4h4.6l.8 3.4z" fill="#0b1120" opacity="0.9"/>' +
-    '<rect x="8.8" y="8.1" width="6.4" height="7.4" rx="1.7" fill="#334155"/>' +
-    '<path class="glass" d="M8.9 15.9h6.2l-.7 3.1h-4.8z" fill="#0b1120" opacity="0.8"/>' +
-    '<rect x="6.1" y="8.2" width="1.5" height="1" rx="0.5" fill="#334155"/>' +
-    '<rect x="16.4" y="8.2" width="1.5" height="1" rx="0.5" fill="#334155"/>' +
-    '<rect x="8.5" y="2.2" width="2.1" height="0.9" rx="0.45" fill="#f1f5f9"/>' +
-    '<rect x="13.4" y="2.2" width="2.1" height="0.9" rx="0.45" fill="#f1f5f9"/>' +
-    '<rect x="8.5" y="20.4" width="2.3" height="0.9" rx="0.45" fill="#dc2626"/>' +
-    '<rect x="13.2" y="20.4" width="2.3" height="0.9" rx="0.45" fill="#dc2626"/>',
+    '<rect class="wheel" x="5.1" y="4.6" width="2" height="3.8" rx="0.9" fill="#111827"/>' +
+    '<rect class="wheel" x="16.9" y="4.6" width="2" height="3.8" rx="0.9" fill="#111827"/>' +
+    '<rect class="wheel" x="5.1" y="15.4" width="2" height="3.8" rx="0.9" fill="#111827"/>' +
+    '<rect class="wheel" x="16.9" y="15.4" width="2" height="3.8" rx="0.9" fill="#111827"/>' +
+    '<ellipse cx="5.5" cy="9.6" rx="1.1" ry="0.7" fill="#1d4ed8" stroke="#0f172a" stroke-width="0.4"/>' +
+    '<ellipse cx="18.5" cy="9.6" rx="1.1" ry="0.7" fill="#1d4ed8" stroke="#0f172a" stroke-width="0.4"/>' +
+    '<path class="shell" d="M12 1.4c3.3 0 5.1 1.1 5.4 3.7l.4 4v9.5c0 2.7-1.9 3.9-5.8 3.9s-5.8-1.2-5.8-3.9V9.1l.4-4C6.9 2.5 8.7 1.4 12 1.4z" fill="#2563eb" stroke="#0f172a" stroke-width="0.6"/>' +
+    '<path class="glass" d="M8 9.6l.8-3.2c2.1-.7 4.3-.7 6.4 0l.8 3.2c-2.7-.5-5.3-.5-8 0z" fill="#dbeafe" stroke="#0f172a" stroke-width="0.35"/>' +
+    '<rect x="8.2" y="10.1" width="7.6" height="6.4" rx="1.4" fill="#1e40af"/>' +
+    '<path class="glass" d="M8.4 16.9c2.4.4 4.8.4 7.2 0l-.6 2.3c-2 .4-4 .4-6 0z" fill="#bfdbfe" stroke="#0f172a" stroke-width="0.35"/>' +
+    '<rect x="7.4" y="2.3" width="2.4" height="1" rx="0.5" fill="#fef9c3"/>' +
+    '<rect x="14.2" y="2.3" width="2.4" height="1" rx="0.5" fill="#fef9c3"/>' +
+    '<rect x="7.3" y="21.1" width="2.5" height="0.9" rx="0.45" fill="#ef4444"/>' +
+    '<rect x="14.2" y="21.1" width="2.5" height="0.9" rx="0.45" fill="#ef4444"/>',
 
   // 2. BIKE: a motorcycle from above -- narrow front wheel under a faired
   // nose, handlebars crossing the frame, tank, then the seat and rear

@@ -11,6 +11,8 @@ import {
 import { AndroidBack } from './core/android-back.service';
 import { AuthService } from './core/auth.service';
 import { DeviceNames } from './core/device-names.service';
+import { GeofenceAlerts } from './core/geofence-alerts.service';
+import { GeofenceEvent } from './core/models';
 import { Language } from './core/language.service';
 import { NativeChrome } from './core/native-chrome.service';
 import { NativeNotifications } from './core/native-notifications.service';
@@ -24,6 +26,8 @@ interface MotionToast {
   deviceId: string;
   moving: boolean;
   text: string;
+  /** Set for a geofence alert rather than a start/stop one. */
+  geofence?: 'exit' | 'enter';
 }
 
 /** Keys into the icon set drawn in the template. */
@@ -101,6 +105,7 @@ const NAV: NavSection[] = [
           { section: 'account', labelKey: 'settings.account.title' },
           { section: 'addDevice', labelKey: 'settings.addDevice.title' },
           { section: 'deviceNames', labelKey: 'settings.deviceNames.title' },
+          { section: 'geofences', labelKey: 'settings.geofences.title' },
           { section: 'mapEngine', labelKey: 'settings.mapEngine.title' },
           { section: 'language', labelKey: 'settings.language.title' },
           { section: 'notifications', labelKey: 'settings.notifications.title' },
@@ -133,6 +138,8 @@ export class App {
   protected readonly androidBack = inject(AndroidBack);
   private readonly nativeChrome = inject(NativeChrome);
   private readonly names = inject(DeviceNames);
+  private readonly geofenceAlerts = inject(GeofenceAlerts);
+  private lastGeofenceBatch: readonly GeofenceEvent[] | null = null;
 
   protected readonly signedIn = this.auth.isAuthenticated;
   protected readonly username = this.auth.username;
@@ -295,6 +302,39 @@ export class App {
       this.lastAnnounced = batch;
       untracked(() => this.announce(batch));
     });
+
+    // Geofence alerts, the same way: each batch announced once, untracked.
+    effect(() => {
+      const batch = this.geofenceAlerts.batch();
+      if (batch === this.lastGeofenceBatch) {
+        return;
+      }
+      this.lastGeofenceBatch = batch;
+      untracked(() => this.announceGeofence(batch));
+    });
+  }
+
+  /** Geofence crossings as pop-ups, and on Android in the notification
+   * tray (browsers with push on also get a push from the server). Longer
+   * on screen than a start/stop pop-up -- this is the one someone asked
+   * to be told about. */
+  private announceGeofence(events: readonly GeofenceEvent[]): void {
+    const notifyOs = this.notifications.active();
+    for (const event of events) {
+      const id = this.toastSeq++;
+      const text = this.language.t(
+        event.kind === 'exit' ? 'geofence.alert.exit' : 'geofence.alert.enter',
+        { vehicle: this.names.labelFor(event.device_id), fence: event.geofence_name },
+      );
+      this.toasts.update((list) => [
+        ...list,
+        { id, deviceId: event.device_id, moving: false, text, geofence: event.kind },
+      ]);
+      setTimeout(() => this.dismissToast(id), 12_000);
+      if (notifyOs) {
+        void this.nativeNotifications.notify(this.language.t('geofence.alert.title'), text);
+      }
+    }
   }
 
   /** Turn one batch of motion events into toasts, and on Android into

@@ -1,0 +1,223 @@
+@if (draft(); as d) {
+  <!-- Drawing or editing one geofence. -->
+  <section class="card">
+    <div class="card-head">
+      <h2>{{ (d.id === null ? 'geofence.new' : 'geofence.editTitle') | translate }}</h2>
+    </div>
+    <div class="card-body editor">
+      <label class="field">
+        {{ 'geofence.name' | translate }}
+        <input
+          type="text"
+          maxlength="80"
+          [placeholder]="'geofence.namePlaceholder' | translate"
+          [ngModel]="d.name"
+          (ngModelChange)="patch('name', $event)"
+        />
+      </label>
+
+      <fieldset class="group">
+        <legend>{{ 'geofence.vehicles' | translate }}</legend>
+        @for (v of vehicles(); track v.id) {
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="d.deviceIds.includes(v.id)"
+              (change)="toggleVehicle(v.id, $any($event.target).checked)"
+            />
+            <span>{{ v.label }}</span>
+          </label>
+        } @empty {
+          <p class="row-hint">{{ 'devices.loading' | translate }}</p>
+        }
+      </fieldset>
+
+      <div class="shape-bar">
+        <div class="segmented" role="radiogroup" [attr.aria-label]="'geofence.shape' | translate">
+          <button type="button" [class.active]="d.kind === 'polygon'" (click)="setKind('polygon')">
+            {{ 'geofence.shape.polygon' | translate }}
+          </button>
+          <button type="button" [class.active]="d.kind === 'circle'" (click)="setKind('circle')">
+            {{ 'geofence.shape.circle' | translate }}
+          </button>
+        </div>
+        <div class="shape-actions">
+          @if (d.kind === 'polygon') {
+            <button type="button" class="ghost" [disabled]="!d.vertices.length" (click)="undoCorner()">
+              {{ 'geofence.undo' | translate }}
+            </button>
+          }
+          <button
+            type="button"
+            class="ghost"
+            [disabled]="d.kind === 'polygon' ? !d.vertices.length : !d.center"
+            (click)="clearShape()"
+          >
+            {{ 'geofence.clear' | translate }}
+          </button>
+        </div>
+      </div>
+      <p class="row-hint">
+        {{ (d.kind === 'polygon' ? 'geofence.drawPolygon' : 'geofence.drawCircle') | translate }}
+      </p>
+
+      <app-geofence-draw
+        class="draw"
+        [kind]="d.kind"
+        [vertices]="d.vertices"
+        (verticesChange)="patch('vertices', $event)"
+        [center]="d.center"
+        (centerChange)="patch('center', $event)"
+        [radiusM]="d.radiusM"
+        [vehicles]="drawVehicles()"
+        [others]="otherFences()"
+      />
+
+      @if (d.kind === 'circle') {
+        <label class="field radius">
+          <span>
+            {{ 'geofence.radius' | translate }}: <strong>{{ radiusLabel(d.radiusM) }}</strong>
+          </span>
+          <input
+            type="range"
+            min="0"
+            [max]="radiusSteps.length - 1"
+            step="1"
+            [ngModel]="radiusIndex(d.radiusM)"
+            (ngModelChange)="patch('radiusM', radiusSteps[$event])"
+          />
+        </label>
+      }
+
+
+      <fieldset class="group">
+        <legend>{{ 'geofence.alerts' | translate }}</legend>
+        <label class="check">
+          <input
+            type="checkbox"
+            [checked]="d.alertOnExit"
+            (change)="patch('alertOnExit', $any($event.target).checked)"
+          />
+          <span>{{ 'geofence.alertExit' | translate }}</span>
+        </label>
+        <label class="check">
+          <input
+            type="checkbox"
+            [checked]="d.alertOnEnter"
+            (change)="patch('alertOnEnter', $any($event.target).checked)"
+          />
+          <span>{{ 'geofence.alertEnter' | translate }}</span>
+        </label>
+      </fieldset>
+
+      @if (formError(); as message) {
+        <p class="alert" role="alert">{{ message }}</p>
+      }
+
+      <div class="actions">
+        <button type="button" class="primary" [disabled]="!!problem() || saving()" (click)="save()">
+          {{ 'geofence.save' | translate }}
+        </button>
+        <button type="button" class="ghost" (click)="cancel()">
+          {{ 'geofence.cancel' | translate }}
+        </button>
+        @if (problem(); as key) {
+          <span class="faint problem">{{ key | translate }}</span>
+        }
+      </div>
+    </div>
+  </section>
+} @else {
+  <section class="card">
+    <div class="card-head tab-title"><h2>{{ 'settings.geofences.title' | translate }}</h2></div>
+    <div class="card-body">
+      <div class="intro">
+        <p class="row-hint">{{ 'geofence.hint' | translate }}</p>
+        <button type="button" class="primary" (click)="startNew()">
+          + {{ 'geofence.new' | translate }}
+        </button>
+      </div>
+
+      @if (error(); as message) {
+        <p class="alert" role="alert">{{ message }}</p>
+      }
+
+      @if (loading()) {
+        <p class="row-hint">{{ 'devices.loading' | translate }}</p>
+      } @else if (!fences().length) {
+        <p class="empty faint">{{ 'geofence.empty' | translate }}</p>
+      } @else {
+        <ul class="fence-list">
+          @for (fence of fences(); track fence.id) {
+            <li>
+              <div class="fence-text">
+                <strong>{{ fence.name }}</strong>
+                <span class="faint">
+                  {{ (fence.kind === 'circle' ? 'geofence.shape.circle' : 'geofence.shape.polygon') | translate }}
+                  ·
+                  @if (fence.kind === 'circle') {
+                    {{ shapeSummary(fence) }}
+                  } @else {
+                    {{ 'geofence.corners' | translate: { count: shapeSummary(fence) } }}
+                  }
+                  ·
+                  @if (fence.alert_on_exit && fence.alert_on_enter) {
+                    {{ 'geofence.when.both' | translate }}
+                  } @else if (fence.alert_on_exit) {
+                    {{ 'geofence.when.exit' | translate }}
+                  } @else if (fence.alert_on_enter) {
+                    {{ 'geofence.when.enter' | translate }}
+                  } @else {
+                    {{ 'geofence.when.none' | translate }}
+                  }
+                </span>
+                <span class="faint vehicles">{{ vehicleNames(fence) }}</span>
+              </div>
+              <div class="fence-actions">
+                <button type="button" class="ghost" (click)="edit(fence)">
+                  {{ 'geofence.edit' | translate }}
+                </button>
+                <button
+                  type="button"
+                  class="ghost danger"
+                  (click)="remove(fence)"
+                  (blur)="confirmingDelete.set(null)"
+                >
+                  {{ (confirmingDelete() === fence.id ? 'geofence.confirmDelete' : 'geofence.delete') | translate }}
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </section>
+
+  <!-- The report: every crossing, both ways, newest first. -->
+  <section class="card">
+    <div class="card-head">
+      <h2>{{ 'geofence.report' | translate }}</h2>
+      <button type="button" class="ghost" (click)="load()">{{ 'geofence.refresh' | translate }}</button>
+    </div>
+    <div class="card-body">
+      @if (!events().length) {
+        <p class="empty faint">{{ 'geofence.reportEmpty' | translate }}</p>
+      } @else {
+        <ul class="event-list">
+          @for (event of events(); track event.id) {
+            <li [class.exit]="event.kind === 'exit'">
+              <span class="dot" aria-hidden="true"></span>
+              <a [routerLink]="['/devices', event.device_id]" class="event-text">
+                {{
+                  (event.kind === 'exit' ? 'geofence.alert.exit' : 'geofence.alert.enter')
+                    | translate: { vehicle: names.labelFor(event.device_id), fence: event.geofence_name }
+                }}
+              </a>
+              <span class="faint time">{{ formatTime(event.occurred_at) }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </section>
+}

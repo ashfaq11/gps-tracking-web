@@ -183,7 +183,12 @@
 @if (toasts().length) {
   <div class="toast-stack" role="status" aria-live="polite">
     @for (toast of toasts(); track toast.id) {
-      <div class="toast" [class.moving]="toast.moving">
+      <div
+        class="toast"
+        [class.moving]="toast.moving"
+        [class.geofence-exit]="toast.geofence === 'exit'"
+        [class.geofence-enter]="toast.geofence === 'enter'"
+      >
         <span>{{ toast.text }}</span>
         <button type="button" class="toast-dismiss" (click)="dismissToast(toast.id)" aria-label="Dismiss">
           ✕

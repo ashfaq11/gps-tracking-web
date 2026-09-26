@@ -268,3 +268,56 @@ export interface PushSubscribeBody {
   endpoint: string;
   keys: { p256dh: string; auth: string };
 }
+
+// --- geofences ---------------------------------------------------------------
+
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+}
+
+export type GeofenceKind = 'polygon' | 'circle';
+
+/** An area drawn on the map and the vehicles it watches (api/routers/geofences.py). */
+export interface Geofence {
+  id: number;
+  name: string;
+  kind: GeofenceKind;
+  /** Polygon only: in order, the last joined back to the first. */
+  vertices: GeoPoint[] | null;
+  /** Circle only. */
+  center: GeoPoint | null;
+  radius_m: number | null;
+  device_ids: string[];
+  alert_on_exit: boolean;
+  alert_on_enter: boolean;
+  owner_id: number;
+  owner_username: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GeofenceIn {
+  name: string;
+  kind: GeofenceKind;
+  vertices?: GeoPoint[];
+  center?: GeoPoint;
+  radius_m?: number;
+  device_ids: string[];
+  alert_on_exit: boolean;
+  alert_on_enter: boolean;
+}
+
+/** One crossing of a geofence's edge -- a row of the geofence report. */
+export interface GeofenceEvent {
+  id: number;
+  geofence_id: number;
+  geofence_name: string;
+  device_id: string;
+  kind: 'exit' | 'enter';
+  latitude: number;
+  longitude: number;
+  occurred_at: string;
+  /** Whether the geofence's settings made this crossing send an alert. */
+  alerted: boolean;
+}

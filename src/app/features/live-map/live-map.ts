@@ -3,6 +3,7 @@ import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 import { ViewerLocation } from '../../core/geolocation.service';
 import { createPoller } from '../../core/polling';
 import { DeviceIcons } from '../../core/device-icons.service';
@@ -48,6 +49,8 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
 })
 export class LiveMap {
   protected readonly store = inject(TrackingStore);
+  /** Status badges are for admins; a user account sees last-seen only. */
+  protected readonly isAdmin = inject(AuthService).isAdmin;
   protected readonly names = inject(DeviceNames);
   private readonly icons = inject(DeviceIcons);
   private readonly language = inject(Language);

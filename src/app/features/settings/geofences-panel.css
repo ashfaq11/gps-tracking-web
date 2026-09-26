@@ -1,0 +1,191 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.row-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.empty {
+  margin: 12px 0 0;
+  font-size: 0.875rem;
+}
+
+.intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* --- the list --- */
+
+.fence-list,
+.event-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+/* Straight under the card's own header line -- no second rule above it. */
+.event-list {
+  margin-top: -8px;
+  border-top: 0;
+}
+
+.event-list li:last-child {
+  border-bottom: 0;
+}
+
+.fence-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+.fence-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fence-text .faint {
+  font-size: 0.8125rem;
+}
+
+.fence-text .vehicles {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fence-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+.danger {
+  color: var(--danger);
+}
+
+/* --- the report --- */
+
+.event-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+
+.event-list .dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--live);
+}
+
+.event-list li.exit .dot {
+  background: var(--danger);
+}
+
+.event-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+}
+
+.event-list .time {
+  flex: none;
+  font-size: 0.75rem;
+}
+
+/* --- the editor --- */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.shape-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.shape-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.draw {
+  height: min(60vh, 460px);
+}
+
+.radius input[type='range'] {
+  width: 100%;
+}
+
+.radius strong {
+  color: var(--text);
+}
+
+.group {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px 10px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.group legend {
+  padding: 0 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.check input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.problem {
+  font-size: 0.8125rem;
+}

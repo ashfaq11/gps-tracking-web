@@ -902,3 +902,14 @@ td.num {
     display: none !important;
   }
 }
+
+/* Geofence alert pop-ups (the toast itself is app.css's; kept here to stay
+   inside that file's size budget). Leaving is the alert people set these
+   up for. */
+.toast-stack .toast.geofence-exit {
+  border-left-color: var(--danger);
+}
+
+.toast-stack .toast.geofence-enter {
+  border-left-color: var(--live);
+}

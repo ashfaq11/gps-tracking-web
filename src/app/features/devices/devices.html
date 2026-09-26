@@ -38,6 +38,7 @@
       [ngModel]="query()"
       (ngModelChange)="query.set($event)"
     />
+    @if (isAdmin()) {
     <div class="segmented">
       @for (option of filters; track option) {
         <button
@@ -49,6 +50,7 @@
         </button>
       }
     </div>
+    }
   </div>
 
   <section class="card">
@@ -72,24 +74,32 @@
               <th class="sortable" (click)="sortBy('device')">
                 {{ 'devices.col.device' | translate }} {{ indicator('device') }}
               </th>
-              <th>{{ 'devices.col.status' | translate }}</th>
+              @if (isAdmin()) {
+                <th>{{ 'devices.col.status' | translate }}</th>
+              }
               <th class="sortable" (click)="sortBy('lastSeen')">
                 {{ 'devices.col.lastSeen' | translate }} {{ indicator('lastSeen') }}
               </th>
-              <th>{{ 'devices.col.position' | translate }}</th>
+              <!-- Coordinates, satellites and stored-position counts are
+                   diagnostics for whoever runs the trackers (admin). -->
+              @if (isAdmin()) {
+                <th>{{ 'devices.col.position' | translate }}</th>
+              }
               <th class="num sortable" (click)="sortBy('speed')">
                 {{ 'devices.col.speed' | translate }} {{ indicator('speed') }}
               </th>
-              <th class="num" [title]="'devices.col.satellites.title' | translate">
-                {{ 'devices.col.satellites' | translate }}
-              </th>
-              <th
-                class="num sortable"
-                (click)="sortBy('fixes')"
-                [title]="'devices.col.points.title' | translate"
-              >
-                {{ 'devices.col.points' | translate }} {{ indicator('fixes') }}
-              </th>
+              @if (isAdmin()) {
+                <th class="num" [title]="'devices.col.satellites.title' | translate">
+                  {{ 'devices.col.satellites' | translate }}
+                </th>
+                <th
+                  class="num sortable"
+                  (click)="sortBy('fixes')"
+                  [title]="'devices.col.points.title' | translate"
+                >
+                  {{ 'devices.col.points' | translate }} {{ indicator('fixes') }}
+                </th>
+              }
               @if (isAdmin()) {
                 <th>{{ 'devices.col.owner' | translate }}</th>
               }
@@ -104,20 +114,26 @@
                     <app-device-name [deviceId]="entry.device.device_id" [editable]="true" />
                   </a>
                 </td>
-                <td><app-status-badge [lastSeen]="entry.device.last_seen" /></td>
+                @if (isAdmin()) {
+                  <td><app-status-badge [lastSeen]="entry.device.last_seen" /></td>
+                }
                 <td>
                   {{ entry.device.last_seen | relativeTime }}
                 </td>
-                <td class="mono faint">
-                  @if (entry.latest; as fix) {
-                    {{ fix.latitude.toFixed(5) }}, {{ fix.longitude.toFixed(5) }}
-                  } @else {
-                    {{ 'devices.noPosition' | translate }}
-                  }
-                </td>
+                @if (isAdmin()) {
+                  <td class="mono faint">
+                    @if (entry.latest; as fix) {
+                      {{ fix.latitude.toFixed(5) }}, {{ fix.longitude.toFixed(5) }}
+                    } @else {
+                      {{ 'devices.noPosition' | translate }}
+                    }
+                  </td>
+                }
                 <td class="num">{{ formatSpeed(entry.latest?.speed_kmh) }}</td>
-                <td class="num">{{ entry.latest?.satellites ?? '--' }}</td>
-                <td class="num">{{ formatNumber(entry.device.fix_count) }}</td>
+                @if (isAdmin()) {
+                  <td class="num">{{ entry.latest?.satellites ?? '--' }}</td>
+                  <td class="num">{{ formatNumber(entry.device.fix_count) }}</td>
+                }
                 @if (isAdmin()) {
                   <td>
                     @if (entry.device.owner_username; as owner) {

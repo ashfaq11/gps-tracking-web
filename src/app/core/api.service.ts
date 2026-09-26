@@ -13,6 +13,9 @@ import {
   DeviceSubscriptionUpdate,
   Fix,
   FixBucket,
+  Geofence,
+  GeofenceEvent,
+  GeofenceIn,
   Health,
   IngestAccepted,
   LocationIn,
@@ -248,5 +251,41 @@ export class ApiService {
 
   pushUnsubscribe(endpoint: string): Observable<void> {
     return this.http.post<void>(`${this.base}/push/unsubscribe`, { endpoint });
+  }
+
+  // --- geofences ---
+
+  geofences(): Observable<Geofence[]> {
+    return this.http.get<Geofence[]>(`${this.base}/geofences`);
+  }
+
+  createGeofence(body: GeofenceIn): Observable<Geofence> {
+    return this.http.post<Geofence>(`${this.base}/geofences`, body);
+  }
+
+  updateGeofence(id: number, body: Partial<GeofenceIn>): Observable<Geofence> {
+    return this.http.patch<Geofence>(`${this.base}/geofences/${id}`, body);
+  }
+
+  deleteGeofence(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/geofences/${id}`);
+  }
+
+  /** The report, newest first. `afterId` returns only crossings newer than
+   * one already seen -- how new alerts are picked up. */
+  geofenceEvents(
+    options: { geofenceId?: number; deviceId?: string; afterId?: number; limit?: number } = {},
+  ): Observable<GeofenceEvent[]> {
+    let params = new HttpParams().set('limit', options.limit ?? 100);
+    if (options.geofenceId != null) {
+      params = params.set('geofence_id', options.geofenceId);
+    }
+    if (options.deviceId) {
+      params = params.set('device_id', options.deviceId);
+    }
+    if (options.afterId != null) {
+      params = params.set('after_id', options.afterId);
+    }
+    return this.http.get<GeofenceEvent[]>(`${this.base}/geofences/events`, { params });
   }
 }

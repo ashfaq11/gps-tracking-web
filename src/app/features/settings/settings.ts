@@ -24,10 +24,11 @@ import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { VehicleNotifications } from '../../core/vehicle-notifications.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
+import { GeofencesPanel } from './geofences-panel';
 
 @Component({
   selector: 'app-settings',
-  imports: [FormsModule, RouterLink, DeviceName, TranslatePipe,
+  imports: [FormsModule, RouterLink, DeviceName, TranslatePipe, GeofencesPanel,
     MarkerPreview,
   ],
   templateUrl: './settings.html',
@@ -86,6 +87,7 @@ export class Settings {
     { id: 'account', titleKey: 'settings.account.title' },
     { id: 'addDevice', titleKey: 'settings.addDevice.title' },
     { id: 'deviceNames', titleKey: 'settings.deviceNames.title' },
+    { id: 'geofences', titleKey: 'settings.geofences.title' },
     { id: 'mapEngine', titleKey: 'settings.mapEngine.title' },
     { id: 'language', titleKey: 'settings.language.title' },
     { id: 'notifications', titleKey: 'settings.notifications.title' },

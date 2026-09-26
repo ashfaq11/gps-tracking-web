@@ -80,7 +80,9 @@
             (click)="select(entry.device.device_id)"
           >
             <app-device-name class="id" [deviceId]="entry.device.device_id" />
-            <app-status-badge [lastSeen]="entry.device.last_seen" />
+            @if (isAdmin()) {
+              <app-status-badge [lastSeen]="entry.device.last_seen" />
+            }
             <span class="meta faint">
               {{ entry.device.last_seen | relativeTime }} · {{ entry.latest.speed_kmh ?? 0 }} km/h
             </span>

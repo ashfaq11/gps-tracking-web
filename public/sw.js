@@ -43,7 +43,9 @@ self.addEventListener('push', (event) => {
       // failing outright, but it is cheap enough to always supply one.
       icon: '/favicon.ico',
       badge: '/favicon.ico',
-      tag: deviceId ? `vehicle-${deviceId}` : undefined,
+      // A geofence alert brings its own tag, so it never replaces (or is
+      // replaced by) that vehicle's start/stop notification.
+      tag: payload.tag || (deviceId ? `vehicle-${deviceId}` : undefined),
       // A repeat alert for the same vehicle replaces the last one rather
       // than stacking, but should still draw the user's eye each time.
       renotify: Boolean(deviceId),

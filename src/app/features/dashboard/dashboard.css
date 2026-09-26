@@ -12,6 +12,11 @@
   margin-bottom: 14px;
 }
 
+/* A user account has no Fleet status card, so the chart is alone here. */
+.split:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 @media (max-width: 900px) {
   .split {
     grid-template-columns: 1fr;
