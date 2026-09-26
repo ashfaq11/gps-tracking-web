@@ -1,10 +1,20 @@
-<div class="layout">
+<div class="layout" [class.panel-collapsed]="panelCollapsed()">
   <aside class="panel">
     <div class="panel-head">
       <div>
         <h1>{{ 'map.title' | translate }}</h1>
         <p class="sub faint">{{ 'map.shown' | translate: { count: markers().length } }}</p>
       </div>
+      <button
+        type="button"
+        class="panel-toggle"
+        (click)="panelCollapsed.update((collapsed) => !collapsed)"
+        [attr.aria-expanded]="!panelCollapsed()"
+        aria-label="Toggle monitor panel"
+        title="Toggle monitor panel"
+      >
+        <span aria-hidden="true">{{ panelCollapsed() ? '›' : '‹' }}</span>
+      </button>
     </div>
 
     <div class="panel-controls">
@@ -98,7 +108,7 @@
       [selectedId]="selected()"
       [follow]="follow()"
       [rotateToHeading]="follow()"
-      [autoFit]="false"
+      [autoFit]="true"
       [animateMoves]="true"
       [viewer]="viewer.position()"
       (markerClick)="select($event)"
