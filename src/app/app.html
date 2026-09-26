@@ -25,8 +25,23 @@
     ></button>
   }
 
-  <aside id="side-panel" class="panel" [class.open]="panelOpen()">
-    <a class="brand" routerLink="/dashboard">
+  <aside
+    id="side-panel"
+    class="panel"
+    [class.open]="panelOpen()"
+    [class.collapsed]="navCollapsed()"
+  >
+    <button
+      type="button"
+      class="nav-collapse-toggle"
+      (click)="navCollapsed.update((collapsed) => !collapsed)"
+      [attr.aria-expanded]="!navCollapsed()"
+      aria-label="Collapse main menu"
+      title="Collapse main menu"
+    >
+      <span aria-hidden="true">{{ navCollapsed() ? '›' : '‹' }}</span>
+    </button>
+    <a class="brand" routerLink="/dashboard" title="GPS Tracking">
       <span class="brand-mark" aria-hidden="true"></span>
       <span class="brand-name">GPS Tracking</span>
     </a>
@@ -36,12 +51,13 @@
         <p class="section-title">{{ section.titleKey | translate }}</p>
         <ul>
           @for (item of section.items; track item.path) {
-            <li>
+            <li [class.submenu-open]="childrenVisible(item)">
               <a
                 [routerLink]="item.path"
                 routerLinkActive="active"
-                [title]="item.hintKey | translate"
+                [title]="(navCollapsed() ? item.labelKey : item.hintKey) | translate"
                 [attr.aria-label]="(item.labelKey | translate) + ' — ' + (item.hintKey | translate)"
+                (click)="expandItem(item)"
               >
                 <span class="icon" aria-hidden="true">
                   @switch (item.icon) {
@@ -94,6 +110,19 @@
                 <span class="label">{{ item.labelKey | translate }}</span>
               </a>
 
+              @if (item.children?.length) {
+                <button
+                  type="button"
+                  class="submenu-toggle"
+                  [attr.aria-expanded]="childrenVisible(item)"
+                  aria-label="Toggle submenu"
+                  title="Toggle submenu"
+                  (click)="toggleChildren(item)"
+                >
+                  <span aria-hidden="true">{{ childrenVisible(item) ? '⌃' : '⌄' }}</span>
+                </button>
+              }
+
               <!-- Sub-items (Settings' sections), shown only while that
                    page is the open one -- see childrenVisible(). Each is an
                    ordinary link carrying ?section=, so the page it opens is
@@ -106,6 +135,7 @@
                         [routerLink]="item.path"
                         [queryParams]="{ section: child.section }"
                         [class.active]="openSection() === child.section"
+                        (click)="collapseChildren()"
                       >
                         {{ child.labelKey | translate }}
                       </a>
@@ -155,7 +185,7 @@
   </aside>
 }
 
-<main [class.with-panel]="signedIn()">
+<main [class.with-panel]="signedIn()" [class.nav-collapsed]="navCollapsed()">
   <router-outlet />
 </main>
 
