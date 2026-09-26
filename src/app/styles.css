@@ -1,0 +1,769 @@
+/* ---------------------------------------------------------------------------
+   Global design tokens and primitives.
+
+   A tracking dashboard is usually left open on a wall screen or a second
+   monitor, so the palette is dark by default and the accent colours are
+   reserved for state that matters: a device reporting, a device gone quiet,
+   an API that stopped answering.
+--------------------------------------------------------------------------- */
+
+/* Light is the base palette; dark is an override applied either by the
+   user's explicit choice (data-theme) or by the OS preference. Both are
+   authored deliberately -- dark is not an inversion of light, because an
+   inverted map UI puts the brightest thing on screen behind the data. */
+:root {
+  color-scheme: light;
+
+  --bg: #f4f6fa;
+  --bg-raised: #ffffff;
+  --bg-raised-2: #eef2f7;
+  --bg-input: #ffffff;
+  --border: #dfe5ee;
+  --border-strong: #c3cddb;
+
+  --text: #16202e;
+  --text-muted: #55647a;
+  --text-faint: #7e8ca0;
+
+  /* Darker than the dark-mode accent: the same cyan that reads well on a
+     near-black surface fails contrast on white. */
+  --accent: #0369a1;
+  --accent-strong: #0284c7;
+  --accent-soft: rgba(3, 105, 161, 0.1);
+
+  --live: #047857;
+  --idle: #a16207;
+  --stale: #c2410c;
+  --offline: #64748b;
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.08);
+
+  --alert-text: #991b1b;
+  --map-surface: #e8edf3;
+  --control-icon-filter: none;
+  --chart-bar-dim: #a8c9dc;
+  --header-bg: rgba(255, 255, 255, 0.9);
+
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 2px rgba(16, 32, 55, 0.06), 0 8px 24px rgba(16, 32, 55, 0.08);
+
+  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
+    sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+
+  --header-h: 56px;
+  /* Side panel width. Screens that fill the viewport height subtract the
+     header instead, on narrow layouts where the panel is a drawer. */
+  --panel-w: 226px;
+}
+
+/* One block of dark values, applied from either trigger. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0b1017;
+  --bg-raised: #121a24;
+  --bg-raised-2: #18222f;
+  --bg-input: #0e1620;
+  --border: #223044;
+  --border-strong: #2d3f57;
+
+  --text: #e6edf5;
+  --text-muted: #93a4b8;
+  --text-faint: #64748b;
+
+  --accent: #38bdf8;
+  --accent-strong: #0ea5e9;
+  --accent-soft: rgba(56, 189, 248, 0.14);
+
+  --live: #34d399;
+  --idle: #fbbf24;
+  --stale: #fb923c;
+  --offline: #64748b;
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.12);
+
+  --alert-text: #fecaca;
+  --map-surface: #0d1622;
+  --chart-bar-dim: #24596f;
+  --control-icon-filter: invert(1) hue-rotate(180deg);
+  --header-bg: rgba(18, 26, 36, 0.92);
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+
+    --bg: #0b1017;
+    --bg-raised: #121a24;
+    --bg-raised-2: #18222f;
+    --bg-input: #0e1620;
+    --border: #223044;
+    --border-strong: #2d3f57;
+
+    --text: #e6edf5;
+    --text-muted: #93a4b8;
+    --text-faint: #64748b;
+
+    --accent: #38bdf8;
+    --accent-strong: #0ea5e9;
+    --accent-soft: rgba(56, 189, 248, 0.14);
+
+    --live: #34d399;
+    --idle: #fbbf24;
+    --stale: #fb923c;
+    --offline: #64748b;
+    --danger: #f87171;
+    --danger-soft: rgba(248, 113, 113, 0.12);
+
+    --alert-text: #fecaca;
+    --map-surface: #0d1622;
+    --chart-bar-dim: #24596f;
+    --control-icon-filter: invert(1) hue-rotate(180deg);
+    --header-bg: rgba(18, 26, 36, 0.92);
+
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.28);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+h1 {
+  font-size: 1.375rem;
+}
+h2 {
+  font-size: 1rem;
+}
+h3 {
+  font-size: 0.875rem;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+/* --- layout ------------------------------------------------------------- */
+
+.page {
+  padding: 20px;
+  max-width: 1500px;
+  margin: 0 auto;
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.page-head .sub {
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.grid {
+  display: grid;
+  gap: 14px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* --- surfaces ----------------------------------------------------------- */
+
+.card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.card-body {
+  padding: 16px;
+}
+
+/* --- controls ----------------------------------------------------------- */
+
+button,
+.btn {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-raised-2);
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+  white-space: nowrap;
+}
+
+button:hover:not(:disabled),
+.btn:hover {
+  background: color-mix(in srgb, var(--border) 45%, var(--bg-raised-2));
+  text-decoration: none;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button.primary,
+.btn.primary {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  color: #04121c;
+  font-weight: 600;
+}
+
+button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-strong) 82%, #fff);
+}
+
+button.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-muted);
+}
+
+button.ghost:hover:not(:disabled) {
+  background: var(--bg-raised-2);
+  color: var(--text);
+}
+
+button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+input,
+select {
+  font: inherit;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-input);
+  color: var(--text);
+  min-width: 0;
+}
+
+input:focus,
+select:focus,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+input::placeholder {
+  color: var(--text-faint);
+}
+
+label.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.segmented button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 6px 11px;
+  color: var(--text-muted);
+}
+
+.segmented button + button {
+  border-left: 1px solid var(--border);
+}
+
+.segmented button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* --- tables ------------------------------------------------------------- */
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 9px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+/* A long device name (dashboard's "Recently seen", the devices table) would
+   otherwise force this column -- and with it the whole table -- wider than
+   the viewport instead of truncating; app-device-name's own ellipsis CSS
+   only takes effect once something actually bounds its width. Tighter on a
+   phone-width screen, where every column is competing for room. */
+td app-device-name {
+  max-width: 220px;
+}
+
+@media (max-width: 600px) {
+  td app-device-name {
+    max-width: 120px;
+  }
+}
+
+th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+  font-weight: 600;
+  background: var(--bg-raised-2);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+th.sortable:hover {
+  color: var(--text-muted);
+}
+
+tbody tr:hover {
+  background: var(--accent-soft);
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* The header must align with its column, or a numeric column reads as
+   misregistered even though every value in it is correct. */
+th.num,
+td.num {
+  text-align: right;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+/* --- status ------------------------------------------------------------- */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.status-live {
+  color: var(--live);
+  background: color-mix(in srgb, var(--live) 12%, transparent);
+  border-color: color-mix(in srgb, var(--live) 30%, transparent);
+}
+.status-idle {
+  color: var(--idle);
+  background: color-mix(in srgb, var(--idle) 12%, transparent);
+  border-color: color-mix(in srgb, var(--idle) 30%, transparent);
+}
+.status-stale {
+  color: var(--stale);
+  background: color-mix(in srgb, var(--stale) 12%, transparent);
+  border-color: color-mix(in srgb, var(--stale) 30%, transparent);
+}
+.status-offline {
+  color: var(--offline);
+  background: color-mix(in srgb, var(--offline) 12%, transparent);
+  border-color: color-mix(in srgb, var(--offline) 30%, transparent);
+}
+
+.pulse .dot {
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse .dot {
+    animation: none;
+  }
+}
+
+/* --- messages ----------------------------------------------------------- */
+
+.alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  color: var(--alert-text);
+  margin-bottom: 14px;
+}
+
+.empty {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.empty h3 {
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.faint {
+  color: var(--text-faint);
+}
+
+/* --- leaflet overrides -------------------------------------------------- */
+
+.leaflet-container {
+  background: var(--map-surface);
+  font-family: var(--font);
+}
+
+.leaflet-control-layers {
+  background: var(--bg-raised) !important;
+  color: var(--text);
+  border: 1px solid var(--border-strong) !important;
+  border-radius: var(--radius-sm) !important;
+  box-shadow: var(--shadow) !important;
+}
+
+.leaflet-control-layers-toggle {
+  filter: var(--control-icon-filter);
+}
+
+.maplibregl-ctrl.basemap-switcher {
+  position: relative;
+  width: 30px;
+  min-height: 30px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+  background: var(--bg-raised);
+}
+
+.maplibregl-ctrl.basemap-switcher:hover,
+.maplibregl-ctrl.basemap-switcher:focus-within,
+.maplibregl-ctrl.basemap-switcher.leaflet-control-layers-expanded {
+  width: auto;
+}
+
+.maplibregl-ctrl .leaflet-control-layers-toggle {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.maplibregl-ctrl .leaflet-control-layers-toggle:hover {
+  background: var(--bg-raised-2);
+  color: var(--text);
+}
+
+.maplibregl-ctrl .leaflet-control-layers-toggle svg {
+  width: 20px;
+  height: 20px;
+}
+
+.maplibregl-ctrl-group button,
+.maplibregl-ctrl-fullscreen {
+  width: 30px;
+  height: 30px;
+}
+
+.maplibregl-ctrl-group button {
+  min-width: 30px;
+  min-height: 30px;
+}
+
+.maplibregl-ctrl-zoom-in,
+.maplibregl-ctrl-zoom-out,
+.maplibregl-ctrl-fullscreen {
+  font-size: 22px !important;
+  line-height: 28px !important;
+  text-align: center;
+}
+
+.maplibregl-ctrl.basemap-switcher .basemap-options {
+  display: none;
+  padding: 4px;
+}
+
+.maplibregl-ctrl.basemap-switcher:hover .basemap-options,
+.maplibregl-ctrl.basemap-switcher:focus-within .basemap-options,
+.maplibregl-ctrl.basemap-switcher.leaflet-control-layers-expanded .basemap-options {
+  display: grid;
+  gap: 2px;
+}
+
+.maplibregl-ctrl .basemap-option {
+  border: 0;
+  border-radius: 3px;
+  padding: 5px 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.maplibregl-ctrl .basemap-option:hover,
+.maplibregl-ctrl .basemap-option.active {
+  background: var(--bg-raised-2);
+  color: var(--text);
+}
+
+.leaflet-control-layers label {
+  font-size: 0.8125rem;
+  margin: 2px 0;
+}
+
+.leaflet-bar a {
+  background: var(--bg-raised) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+}
+
+.leaflet-bar a:hover {
+  background: var(--bg-raised-2) !important;
+}
+
+.leaflet-control-scale-line {
+  background: color-mix(in srgb, var(--bg) 75%, transparent) !important;
+  color: var(--text-muted) !important;
+  border-color: var(--border-strong) !important;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--bg-raised);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+}
+
+/* Kept small: this card sits over the map it describes, and every pixel of
+   it is map the viewer cannot see. Both engines match so switching between
+   them does not change the card. */
+.leaflet-popup-content {
+  margin: 7px 9px;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.maplibregl-popup-content {
+  padding: 7px 9px !important;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.leaflet-popup-close-button {
+  color: var(--text-muted) !important;
+}
+
+.leaflet-control-zoom a {
+  background: var(--bg-raised) !important;
+  color: var(--text) !important;
+  border-color: var(--border-strong) !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background: var(--bg-raised-2) !important;
+}
+
+/* Attribution has to stay (both tile sources require it) but it is legal
+   small print, not map content -- kept tiny and faint so it never competes
+   with the vehicles, and legible on hover. Both engines are matched here so
+   switching between them does not change the map's bottom edge. */
+.leaflet-control-attribution,
+.maplibregl-ctrl-attrib {
+  background: color-mix(in srgb, var(--bg) 80%, transparent) !important;
+  color: var(--text-faint) !important;
+  font-size: 0.5rem !important;
+  line-height: 1.4 !important;
+  opacity: 0.55;
+  padding: 0 4px !important;
+}
+
+.leaflet-control-attribution:hover,
+.maplibregl-ctrl-attrib:hover {
+  opacity: 1;
+}
+
+.leaflet-control-attribution a,
+.maplibregl-ctrl-attrib a {
+  color: var(--text-muted) !important;
+}
+
+/* The compact form's ⓘ toggle scales with its own box, not the text. */
+.maplibregl-ctrl-attrib-button {
+  width: 18px !important;
+  height: 18px !important;
+  background-size: 12px 12px !important;
+}
+
+/* Flush into the bottom-right corner. Both engines inset their controls by
+   about 10px, which leaves the small print floating in the map rather than
+   tucked out of the way at the very edge. */
+.leaflet-bottom.leaflet-right .leaflet-control-attribution,
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
+  margin: 0 !important;
+  border-radius: 0 !important;
+}
+
+/* --- phone widths --------------------------------------------------------
+   Screens each carry their own breakpoints for layout (see dashboard.css,
+   live-map.css, device-detail.css); this is the shared chrome underneath
+   them. */
+@media (max-width: 600px) {
+  /* 20px each side is a sixth of a 360px screen. */
+  .page {
+    padding: 12px;
+  }
+
+  .page-head {
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  /* A card's title and its controls (the dashboard's map buttons,
+     device-detail's range picker) stop fitting on one line well before
+     this width. */
+  .card-head {
+    flex-wrap: wrap;
+  }
+
+  /* Segmented strips hold more buttons than fit across a phone --
+     device-detail's 1h/12h/1d/7d/Custom, the devices list's status
+     filter. Scroll sideways rather than overflow the page or wrap into a
+     multi-line block that shoves the actual content down. */
+  .segmented {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .segmented::-webkit-scrollbar {
+    display: none;
+  }
+
+  .segmented button {
+    flex: none;
+    white-space: nowrap;
+  }
+}
