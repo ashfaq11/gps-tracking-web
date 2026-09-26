@@ -113,17 +113,17 @@
       @if (formError(); as message) {
         <p class="alert" role="alert">{{ message }}</p>
       }
+      @if (attempted() && problem(); as key) {
+        <p class="alert" role="alert">{{ key | translate }}</p>
+      }
 
       <div class="actions">
-        <button type="button" class="primary" [disabled]="!!problem() || saving()" (click)="save()">
+        <button type="button" class="primary" [disabled]="saving()" (click)="save()">
           {{ 'geofence.save' | translate }}
         </button>
         <button type="button" class="ghost" (click)="cancel()">
           {{ 'geofence.cancel' | translate }}
         </button>
-        @if (problem(); as key) {
-          <span class="faint problem">{{ key | translate }}</span>
-        }
       </div>
     </div>
   </section>

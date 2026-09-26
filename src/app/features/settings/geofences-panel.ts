@@ -50,6 +50,8 @@ export class GeofencesPanel {
   protected readonly draft = signal<Draft | null>(null);
   protected readonly saving = signal(false);
   protected readonly formError = signal<string | null>(null);
+  /** Save was pressed with something missing -- from then on, say what. */
+  protected readonly attempted = signal(false);
   protected readonly confirmingDelete = signal<number | null>(null);
 
   protected readonly radiusSteps = RADIUS_STEPS;
@@ -148,6 +150,7 @@ export class GeofencesPanel {
 
   protected startNew(): void {
     this.formError.set(null);
+    this.attempted.set(false);
     const only = this.vehicles().length === 1 ? [this.vehicles()[0].id] : [];
     this.draft.set({
       id: null,
@@ -164,6 +167,7 @@ export class GeofencesPanel {
 
   protected edit(fence: Geofence): void {
     this.formError.set(null);
+    this.attempted.set(false);
     this.draft.set({
       id: fence.id,
       name: fence.name,
@@ -220,7 +224,14 @@ export class GeofencesPanel {
 
   protected async save(): Promise<void> {
     const d = this.draft();
-    if (!d || this.problem() || this.saving()) {
+    if (!d || this.saving()) {
+      return;
+    }
+    // Save stays pressable and explains itself: a greyed-out button with a
+    // small note beside it left people stuck, not knowing a vehicle had to
+    // be ticked or the map tapped.
+    if (this.problem()) {
+      this.attempted.set(true);
       return;
     }
     this.saving.set(true);
