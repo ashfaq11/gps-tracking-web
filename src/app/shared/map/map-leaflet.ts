@@ -18,6 +18,7 @@ import { environment } from '../../../environments/environment';
 import { formatDurationMin } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { Theme } from '../../core/theme.service';
+import { haltLabelFontSize } from './halt-label-size';
 import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
 import { trailArrows } from './trail-arrows';
 import { DEFAULT_VEHICLE_ICON, vehicleSvg } from './vehicle-icons';
@@ -826,11 +827,29 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
 
     // Leaflet fires the same events for our view changes and the viewer's,
     // so a flag around ours is the only way to tell them apart.
+    const updateHaltLabelSizes = () => {
+      const zoom = map.getZoom();
+      for (const [, pin] of this.pins) {
+        const tooltip = pin.getTooltip();
+        const el = tooltip?.getElement();
+        if (el) {
+          el.style.fontSize = `${haltLabelFontSize(zoom, el.textContent?.length ?? 0)}rem`;
+        }
+      }
+      for (const layer of this.pointLayer?.getLayers?.() ?? []) {
+        const tooltip = layer instanceof L.Tooltip ? layer : null;
+        const el = tooltip?.getElement();
+        if (el && el.classList.contains('halt-label')) {
+          el.style.fontSize = `${haltLabelFontSize(zoom, el.textContent?.length ?? 0)}rem`;
+        }
+      }
+    };
     map.on('zoomstart dragstart', () => {
       if (!this.movingProgrammatically) {
         this.userMovedMap = true;
       }
     });
+    map.on('zoom', updateHaltLabelSizes);
 
     map.on('baselayerchange', (event: { name?: string }) => {
       if (event.name) {
@@ -1090,20 +1109,26 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       }
       return;
     }
-    // Just the duration, not the full "Halted for X" sentence -- the badge
-    // on the disc already says *that* it's halted; the on-map label only
-    // needs to add *how long*, and a short label reads better at map scale.
-    const text = formatDurationMin(minutes);
+    const text = this.language.t('map.haltedFor', { duration: formatDurationMin(minutes) });
     const tooltip = pin.getTooltip();
     if (tooltip) {
       tooltip.setContent(text);
+      const el = tooltip.getElement();
+      if (el) {
+        el.style.fontSize = `${haltLabelFontSize(this.map?.getZoom?.() ?? 13, text.length)}rem`;
+      }
     } else {
-      pin.bindTooltip(text, {
+      const tooltipOptions = {
         permanent: true,
-        direction: 'bottom',
-        offset: [0, 12],
-        className: 'halt-label',
-      });
+        direction: 'bottom' as const,
+        offset: [0, 12] as [number, number],
+        className: 'halt-label' as const,
+      };
+      pin.bindTooltip(text, tooltipOptions);
+      const el = pin.getTooltip()?.getElement();
+      if (el) {
+        el.style.fontSize = `${haltLabelFontSize(this.map?.getZoom?.() ?? 13, text.length)}rem`;
+      }
     }
   }
 
@@ -1280,7 +1305,12 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
         // trip made is visible on the trail at a glance, not just the one
         // happening right now.
         const text = formatDurationMin(point.haltedMinutes);
-        dot.bindTooltip(text, { permanent: true, direction: 'top', className: 'halt-label' });
+        const tooltipOptions = { permanent: true, direction: 'top' as const, className: 'halt-label' as const };
+        dot.bindTooltip(text, tooltipOptions);
+        const el = dot.getTooltip()?.getElement();
+        if (el) {
+          el.style.fontSize = `${haltLabelFontSize(this.map?.getZoom?.() ?? 13, text.length)}rem`;
+        }
       } else {
         hit.bindTooltip(point.label ?? '', { direction: 'top' });
       }
@@ -1342,6 +1372,20 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
   recentre(): void {
     this.userMovedMap = false;
     this.fit();
+  }
+
+  camera(): { lat: number; lng: number; zoom: number } | null {
+    const center = this.map?.getCenter();
+    return center && this.map ? { lat: center.lat, lng: center.lng, zoom: this.map.getZoom() } : null;
+  }
+
+  setCamera(camera: { lat: number; lng: number; zoom: number }): void {
+    const map = this.map;
+    if (!map) {
+      return;
+    }
+    this.userMovedMap = false;
+    this.programmatic(() => map.setView([camera.lat, camera.lng], camera.zoom, { animate: false }));
   }
 
   /** Bring the viewer's own position into view. */
