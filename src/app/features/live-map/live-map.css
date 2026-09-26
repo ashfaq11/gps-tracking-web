@@ -6,6 +6,10 @@
   height: 100dvh;
 }
 
+.layout.panel-collapsed {
+  grid-template-columns: 48px minmax(0, 1fr);
+}
+
 @media (max-width: 860px) {
   .layout {
     height: calc(100dvh - var(--header-h));
@@ -20,6 +24,49 @@
   border-right: 1px solid var(--border);
   background: var(--bg-raised);
   overflow-y: auto;
+}
+
+.panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.panel-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised-2);
+  color: var(--text-muted);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.panel-toggle:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.panel-collapsed .panel {
+  align-items: center;
+  padding: 9px;
+  overflow: hidden;
+}
+
+.panel-collapsed .panel-head > div,
+.panel-collapsed .panel > :not(.panel-head) {
+  display: none;
+}
+
+.panel-collapsed .panel-head {
+  display: block;
 }
 
 .panel-head .sub {
@@ -104,6 +151,15 @@
 
   .panel {
     border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .layout.panel-collapsed {
+    grid-template-columns: 1fr;
+  }
+
+  .panel-collapsed .panel {
+    min-height: 48px;
     border-bottom: 1px solid var(--border);
   }
 
