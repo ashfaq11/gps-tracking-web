@@ -56,6 +56,7 @@ export class LiveMap {
 
   protected readonly selected = signal<string | null>(null);
   protected readonly follow = signal(false);
+  protected readonly panelCollapsed = signal(false);
   protected readonly refreshMs = signal(environment.refreshMs);
 
   /** See dashboard.ts's own copy of this -- fetched only for a clicked
