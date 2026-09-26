@@ -6,6 +6,12 @@ import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
 import { MapLeaflet } from './map-leaflet';
 import { MapMaplibre } from './map-maplibre';
 
+interface MapCamera {
+  lat: number;
+  lng: number;
+  zoom: number;
+}
+
 /**
  * Picks between the two map engines (see MapEngine) without either one's
  * consumer having to know that a choice exists -- every input, output and
@@ -72,7 +78,7 @@ import { MapMaplibre } from './map-maplibre';
           role="radio"
           [attr.aria-checked]="engine.current() === option.kind"
           [class.active]="engine.current() === option.kind"
-          (click)="engine.set(option.kind)"
+          (click)="switchEngine(option.kind)"
         >
           {{ option.label }}
         </button>
@@ -211,6 +217,32 @@ export class MapView {
 
   private readonly leafletChild = viewChild(MapLeaflet);
   private readonly maplibreChild = viewChild(MapMaplibre);
+
+  switchEngine(kind: MapEngineKind): void {
+    if (kind === this.engine.current()) {
+      return;
+    }
+    const camera = this.cameraFor(this.engine.current());
+    this.engine.set(kind);
+    if (!camera) {
+      return;
+    }
+    requestAnimationFrame(() => this.setCameraFor(kind, camera));
+  }
+
+  private cameraFor(kind: MapEngineKind): MapCamera | null {
+    return kind === 'maplibre'
+      ? (this.maplibreChild()?.camera() ?? null)
+      : (this.leafletChild()?.camera() ?? null);
+  }
+
+  private setCameraFor(kind: MapEngineKind, camera: MapCamera): void {
+    if (kind === 'maplibre') {
+      this.maplibreChild()?.setCamera(camera);
+    } else {
+      this.leafletChild()?.setCamera(camera);
+    }
+  }
 
   /** Put the vehicles back in frame on whichever engine is showing. */
   recentre(): void {

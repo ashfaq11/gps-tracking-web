@@ -1,7 +1,11 @@
 <div class="page">
   <div class="page-head">
     <div>
-      <h1>{{ (summary()?.scoped ? 'dash.title.scoped' : 'dash.title.fleet') | translate }}</h1>
+      @if (displayName(); as name) {
+        <h1>Welcome, {{ name }}</h1>
+      } @else {
+        <h1>{{ (summary()?.scoped ? 'dash.title.scoped' : 'dash.title.fleet') | translate }}</h1>
+      }
       <p class="sub">
         {{ (summary()?.scoped ? 'dash.sub.scoped' : 'dash.sub.fleet') | translate }}
       </p>

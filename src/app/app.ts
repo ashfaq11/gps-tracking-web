@@ -150,7 +150,21 @@ export class App {
   /** Sub-items expand only while their parent's page is the one open, so
    * the panel is a flat list everywhere else. */
   protected childrenVisible(item: NavItem): boolean {
-    return !!item.children?.length && this.url().split('?')[0] === item.path;
+    return !!item.children?.length && this.expandedItemPath() === item.path;
+  }
+
+  protected expandItem(item: NavItem): void {
+    if (item.children?.length) {
+      this.expandedItemPath.set(item.path);
+    }
+  }
+
+  protected toggleChildren(item: NavItem): void {
+    this.expandedItemPath.update((current) => (current === item.path ? null : item.path));
+  }
+
+  protected collapseChildren(): void {
+    this.expandedItemPath.set(null);
   }
 
   /** Which Settings section the URL is pointing at; the page itself
@@ -164,6 +178,8 @@ export class App {
    * open and this does nothing.
    */
   protected readonly panelOpen = signal(false);
+  protected readonly navCollapsed = signal(false);
+  protected readonly expandedItemPath = signal<string | null>(null);
 
   /**
    * In-app toasts for a device crossing stopped/moving, straight from

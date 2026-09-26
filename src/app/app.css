@@ -21,6 +21,109 @@
   overflow-y: auto;
 }
 
+.panel nav > ul > li {
+  position: relative;
+}
+
+.submenu-toggle {
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.submenu-toggle:hover,
+.submenu-toggle:focus-visible {
+  background: var(--bg-raised-2);
+  color: var(--text);
+}
+
+.nav-collapse-toggle {
+  align-self: flex-end;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised-2);
+  color: var(--text-muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.nav-collapse-toggle:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.panel.collapsed {
+  width: 64px;
+  align-items: center;
+  padding: 14px 8px 12px;
+  overflow: visible;
+}
+
+.panel.collapsed .nav-collapse-toggle {
+  align-self: center;
+}
+
+.panel.collapsed .brand {
+  padding: 4px 0 12px;
+}
+
+.panel.collapsed .brand-name,
+.panel.collapsed .section-title,
+.panel.collapsed nav .label,
+.panel.collapsed .panel-foot {
+  display: none;
+}
+
+.panel.collapsed nav,
+.panel.collapsed nav ul {
+  width: 100%;
+}
+
+.panel.collapsed nav a {
+  justify-content: center;
+  padding: 9px 0;
+}
+
+.panel.collapsed .sub-nav,
+.panel.collapsed .submenu-toggle {
+  display: none;
+}
+
+.panel.collapsed li.submenu-open .sub-nav {
+  position: absolute;
+  top: 0;
+  left: 56px;
+  z-index: 2;
+  display: flex;
+  width: 190px;
+  margin: 0;
+  padding: 6px;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow);
+}
+
 .brand {
   display: flex;
   align-items: center;
@@ -200,6 +303,10 @@ main.with-panel {
   min-height: 100dvh;
 }
 
+main.with-panel.nav-collapsed {
+  margin-left: 64px;
+}
+
 /* --- narrow screens: the panel becomes a drawer -------------------------- */
 
 .topbar {
@@ -257,6 +364,20 @@ main.with-panel {
   main.with-panel {
     margin-left: 0;
     min-height: calc(100dvh - var(--header-h));
+  }
+
+  main.with-panel.nav-collapsed {
+    margin-left: 0;
+  }
+
+  .nav-collapse-toggle {
+    display: none;
+  }
+
+  .panel.collapsed {
+    width: var(--panel-w);
+    align-items: stretch;
+    padding: 14px 10px 12px;
   }
 }
 

@@ -539,6 +539,95 @@ td.num {
   filter: var(--control-icon-filter);
 }
 
+.maplibregl-ctrl.basemap-switcher {
+  position: relative;
+  width: 30px;
+  min-height: 30px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+  background: var(--bg-raised);
+}
+
+.maplibregl-ctrl.basemap-switcher:hover,
+.maplibregl-ctrl.basemap-switcher:focus-within,
+.maplibregl-ctrl.basemap-switcher.leaflet-control-layers-expanded {
+  width: auto;
+}
+
+.maplibregl-ctrl .leaflet-control-layers-toggle {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.maplibregl-ctrl .leaflet-control-layers-toggle:hover {
+  background: var(--bg-raised-2);
+  color: var(--text);
+}
+
+.maplibregl-ctrl .leaflet-control-layers-toggle svg {
+  width: 20px;
+  height: 20px;
+}
+
+.maplibregl-ctrl-group button,
+.maplibregl-ctrl-fullscreen {
+  width: 30px;
+  height: 30px;
+}
+
+.maplibregl-ctrl-group button {
+  min-width: 30px;
+  min-height: 30px;
+}
+
+.maplibregl-ctrl-zoom-in,
+.maplibregl-ctrl-zoom-out,
+.maplibregl-ctrl-fullscreen {
+  font-size: 22px !important;
+  line-height: 28px !important;
+  text-align: center;
+}
+
+.maplibregl-ctrl.basemap-switcher .basemap-options {
+  display: none;
+  padding: 4px;
+}
+
+.maplibregl-ctrl.basemap-switcher:hover .basemap-options,
+.maplibregl-ctrl.basemap-switcher:focus-within .basemap-options,
+.maplibregl-ctrl.basemap-switcher.leaflet-control-layers-expanded .basemap-options {
+  display: grid;
+  gap: 2px;
+}
+
+.maplibregl-ctrl .basemap-option {
+  border: 0;
+  border-radius: 3px;
+  padding: 5px 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.maplibregl-ctrl .basemap-option:hover,
+.maplibregl-ctrl .basemap-option.active {
+  background: var(--bg-raised-2);
+  color: var(--text);
+}
+
 .leaflet-control-layers label {
   font-size: 0.8125rem;
   margin: 2px 0;

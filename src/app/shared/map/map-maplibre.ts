@@ -25,6 +25,7 @@ import { environment } from '../../../environments/environment';
 import { formatDurationMin } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { Theme } from '../../core/theme.service';
+import { haltLabelFontSize } from './halt-label-size';
 import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
 import { trailArrows } from './trail-arrows';
 import { DEFAULT_VEHICLE_ICON, vehicleSvg } from './vehicle-icons';
@@ -158,10 +159,9 @@ const AVAILABLE_BASEMAPS = environment.mapTile.url
 /**
  * The basemap switcher the raster build had via `L.control.layers` --
  * MapLibre has no built-in equivalent, so this reimplements the same idea as
- * a plain button group: one button per entry in `AVAILABLE_BASEMAPS`,
- * highlighting whichever one is active. Picking one is a real user choice,
- * not a theme side-effect, hence the separate `onPick` callback rather than
- * folding this into `applyThemeBasemap`.
+ * a native dropdown matching Leaflet's layer control. Picking one is a real
+ * user choice, not a theme side-effect, hence the separate `onPick` callback
+ * rather than folding this into `applyThemeBasemap`.
  */
 class BasemapSwitcherControl {
   private container?: HTMLDivElement;
@@ -174,15 +174,32 @@ class BasemapSwitcherControl {
 
   onAdd(): HTMLElement {
     const container = document.createElement('div');
-    container.className = 'maplibregl-ctrl maplibregl-ctrl-group basemap-switcher';
+    container.className = 'maplibregl-ctrl leaflet-control-layers basemap-switcher';
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'leaflet-control-layers-toggle';
+    toggle.setAttribute('aria-label', 'Map styles');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.innerHTML =
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>';
+    const options = document.createElement('div');
+    options.className = 'basemap-options';
+    options.setAttribute('role', 'group');
+    options.setAttribute('aria-label', 'Map styles');
     for (const name of this.names) {
       const button = document.createElement('button');
       button.type = 'button';
+      button.className = 'basemap-option';
       button.textContent = name;
       button.addEventListener('click', () => this.onPick(name));
-      container.appendChild(button);
+      options.appendChild(button);
       this.buttons.set(name, button);
     }
+    toggle.addEventListener('click', () => {
+      const expanded = container.classList.toggle('leaflet-control-layers-expanded');
+      toggle.setAttribute('aria-expanded', String(expanded));
+    });
+    container.append(toggle, options);
     this.container = container;
     return container;
   }
@@ -195,7 +212,9 @@ class BasemapSwitcherControl {
 
   setActive(name: string): void {
     for (const [buttonName, button] of this.buttons) {
-      button.classList.toggle('active', buttonName === name);
+      const active = buttonName === name;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
     }
   }
 }
@@ -226,41 +245,6 @@ class BasemapSwitcherControl {
       font-size: 15px;
       line-height: 26px;
       text-align: center;
-    }
-
-    :host ::ng-deep .basemap-switcher {
-      display: flex;
-      overflow: hidden;
-    }
-
-    /* width/height undo maplibre-gl.css's 29px square for control buttons,
-       which clips these to about one character each. */
-    :host ::ng-deep .basemap-switcher button {
-      appearance: none;
-      width: auto;
-      height: auto;
-      border: none;
-      background: var(--bg-raised);
-      color: var(--text-muted);
-      font: inherit;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 6px 10px;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-
-    :host ::ng-deep .basemap-switcher button + button {
-      border-left: 1px solid var(--border);
-    }
-
-    :host ::ng-deep .basemap-switcher button:hover {
-      background: var(--bg-raised-2);
-    }
-
-    :host ::ng-deep .basemap-switcher button.active {
-      background: var(--accent);
-      color: #fff;
     }
 
     .loading {
@@ -641,6 +625,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
   private pointOverlays: GlMarker[] = [];
   private viewerMarker?: GlMarker;
   private dropped?: GlMarker;
+  private resizeFitFrame?: number;
 
   private hasFitted = false;
   private readonly cleanups: (() => void)[] = [];
@@ -680,7 +665,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       }
       // Never wrestle the viewer for the viewport: once they have zoomed or
       // panned, the only automatic fit left is the very first one.
-      if (!this.hasFitted || (this.autoFit() && !this.userMovedMap)) {
+      if (!this.hasFitted || (this.autoFit() && !this.follow() && !this.userMovedMap)) {
         this.fit();
       }
     });
@@ -690,8 +675,14 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
         return;
       }
       this.map?.resize();
-      if (this.autoFit() && !this.userMovedMap) {
+      if ((this.autoFit() || !this.hasFitted) && !this.follow() && !this.userMovedMap) {
         this.fit();
+        requestAnimationFrame(() => {
+          if (this.active() && !this.follow() && !this.userMovedMap) {
+            this.map?.resize();
+            this.fit();
+          }
+        });
       }
     });
 
@@ -798,6 +789,9 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       cancelAnimationFrame(frame);
     }
     this.moveFrames.clear();
+    if (this.resizeFitFrame !== undefined) {
+      cancelAnimationFrame(this.resizeFitFrame);
+    }
     this.map?.remove();
     this.map = undefined;
     this.pins.clear();
@@ -831,18 +825,37 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     map.on('error', (e) => console.error('[map] failed to load:', e.error?.message ?? e));
 
     map.addControl(
-      new gl.NavigationControl({ visualizePitch: true, showZoom: true, showCompass: true }),
-      'top-right',
+      new gl.NavigationControl({ visualizePitch: false, showZoom: true, showCompass: false }),
+      'top-left',
     );
     map.addControl(new gl.ScaleControl({ unit: 'metric' }), 'bottom-left');
-    map.addControl(new gl.FullscreenControl(), 'top-right');
 
     this.basemapControl = new BasemapSwitcherControl(
       AVAILABLE_BASEMAPS.map((b) => b.name),
       (name) => this.pickBasemap(name),
     );
-    map.addControl(this.basemapControl, 'top-left');
+    map.addControl(this.basemapControl, 'top-right');
+    map.addControl(new gl.FullscreenControl(), 'top-right');
     this.basemapControl.setActive(this.currentBase);
+
+    const zoomIn = map.getContainer().querySelector('.maplibregl-ctrl-zoom-in');
+    const zoomOut = map.getContainer().querySelector('.maplibregl-ctrl-zoom-out');
+    const fullscreen = map.getContainer().querySelector('.maplibregl-ctrl-fullscreen');
+    if (zoomIn) {
+      zoomIn.innerHTML = '+';
+    }
+    if (zoomOut) {
+      zoomOut.innerHTML = '−';
+    }
+    if (fullscreen) {
+      fullscreen.innerHTML = '⛶';
+    }
+
+    const markManualZoom = () => {
+      this.userMovedMap = true;
+    };
+    zoomIn?.addEventListener('pointerdown', markManualZoom);
+    zoomOut?.addEventListener('pointerdown', markManualZoom);
 
     // Any view change the viewer makes themselves stops the automatic
     // refitting -- same rule the raster build had, and the reason `fit`
@@ -852,13 +865,36 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
         this.userMovedMap = true;
       }
     };
+    const onZoomStart = () => {
+      // A zoom is deliberate camera input even while replay follow is
+      // animating the vehicle; let the viewer keep that zoom level.
+      this.userMovedMap = true;
+    };
+    const updateHaltLabelSizes = () => {
+      for (const marker of this.haltLabels.values()) {
+        const element = marker.getElement();
+        element.style.fontSize = `${haltLabelFontSize(map.getZoom(), element.textContent?.length ?? 0)}rem`;
+      }
+      for (const overlay of this.pointOverlays) {
+        const element = overlay.getElement();
+        if (element && element.classList.contains('halt-label')) {
+          element.style.fontSize = `${haltLabelFontSize(map.getZoom(), element.textContent?.length ?? 0)}rem`;
+        }
+      }
+    };
     map.on('dragstart', onMove);
-    map.on('zoomstart', onMove);
+    map.on('zoomstart', onZoomStart);
+    map.on('wheel', markManualZoom);
+    map.on('zoom', updateHaltLabelSizes);
     map.on('rotatestart', onMove);
     this.cleanups.push(() => {
       map.off('dragstart', onMove);
-      map.off('zoomstart', onMove);
+      map.off('zoomstart', onZoomStart);
+      map.off('wheel', markManualZoom);
+      map.off('zoom', updateHaltLabelSizes);
       map.off('rotatestart', onMove);
+      zoomIn?.removeEventListener('pointerdown', markManualZoom);
+      zoomOut?.removeEventListener('pointerdown', markManualZoom);
     });
 
     // A style swap (theme change) drops every source and layer the style did
@@ -882,7 +918,31 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     // perturbs layout, the observer fires again, and fit() runs continuously
     // with the camera creeping a fraction each time, so it never settles.
     // Re-framing belongs to the `active` effect, which fires once per switch.
-    const observer = new ResizeObserver(() => map.resize());
+    const observer = new ResizeObserver(() => {
+      map.resize();
+      if (
+        !this.active() ||
+        this.follow() ||
+        this.userMovedMap ||
+        (!this.autoFit() && this.hasFitted)
+      ) {
+        return;
+      }
+      if (this.resizeFitFrame !== undefined) {
+        cancelAnimationFrame(this.resizeFitFrame);
+      }
+      this.resizeFitFrame = requestAnimationFrame(() => {
+        this.resizeFitFrame = undefined;
+        if (
+          this.active() &&
+          (this.autoFit() || !this.hasFitted) &&
+          !this.follow() &&
+          !this.userMovedMap
+        ) {
+          this.fit();
+        }
+      });
+    });
     observer.observe(this.canvas().nativeElement);
     this.cleanups.push(() => observer.disconnect());
 
@@ -1135,19 +1195,23 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       return;
     }
 
-    const text = formatDurationMin(minutes);
+    const text = this.language.t('map.haltedFor', { duration: formatDurationMin(minutes) });
+    const zoom = map.getZoom();
+    const fontSize = `${haltLabelFontSize(zoom, text.length)}rem`;
     if (existing) {
       existing.setLngLat([marker.lng, marker.lat]);
       const element = existing.getElement();
       if (element.textContent !== text) {
         element.textContent = text;
       }
+      element.style.fontSize = fontSize;
       return;
     }
 
     const element = document.createElement('span');
     element.className = 'halt-label';
     element.textContent = text;
+    element.style.fontSize = fontSize;
     this.haltLabels.set(
       marker.id,
       // Viewport-aligned so the caption stays upright and readable while
@@ -1204,7 +1268,11 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     const fromLat = from.lat;
     const fromLng = from.lng;
     const start = performance.now();
-    const follow = this.follow() && (this.followId() ?? this.selectedId()) === id;
+    const follow =
+      this.follow() &&
+      !this.userMovedMap &&
+      !this.map?.isZooming() &&
+      (this.followId() ?? this.selectedId()) === id;
 
     const step = (now: number) => {
       const t = Math.min(1, (now - start) / MOVE_DURATION_MS);
@@ -1491,8 +1559,9 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
 
     map.on('click', 'trail-points-hit', (event) => {
       const id = event.features?.[0]?.properties?.['id'];
-      if (typeof id === 'number') {
-        this.pointClick.emit(id);
+      const numericId = typeof id === 'number' ? id : Number(id);
+      if (Number.isFinite(numericId)) {
+        this.pointClick.emit(numericId);
       }
     });
 
@@ -1532,7 +1601,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     // Only stops get a dot here, unlike the raster build which marks every
     // fix: the line already shows the path taken, so a dot per fix is noise
     // on a dense trail, and the stops are the part worth picking out.
-    const stops = points.filter((point) => point.haltedMinutes != null);
+    const stops = points.filter((point) => point.halted);
     this.setGeoJson('trail-points', {
       type: 'FeatureCollection',
       features: stops.map((point) => ({
@@ -1541,9 +1610,8 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
           id: point.id,
           halted: !!point.halted,
           label: point.label ?? '',
-          // A stop already carries a permanent duration caption, so it takes
-          // no hover popup -- the same split the raster build makes between
-          // a permanent tooltip and a hover-only one.
+          // Recent stops carry permanent duration captions. Older halted dots
+          // stay clickable and reveal their duration through the selected pin.
           stop: point.haltedMinutes != null,
         },
         geometry: { type: 'Point', coordinates: [point.lng, point.lat] },
@@ -1555,16 +1623,17 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     // on top of the last and stops from an earlier trip never go away.
     this.clearOverlays('points');
 
-    // One point per stop carries a permanent label rather than a hover-only
-    // one, so every stop the trip made is visible at a glance instead of
-    // only the one being hovered.
+    // Only recent stops carry a permanent label. Older halted dots remain on
+    // the trail without cluttering the map and are still clickable.
     for (const point of points) {
       if (point.haltedMinutes == null) {
         continue;
       }
       const element = document.createElement('span');
       element.className = 'halt-label';
-      element.textContent = formatDurationMin(point.haltedMinutes);
+      const text = formatDurationMin(point.haltedMinutes);
+      element.textContent = text;
+      element.style.fontSize = `${haltLabelFontSize(map.getZoom(), text.length)}rem`;
       this.pointOverlays.push(
         new this.gl!.Marker({ element, offset: [0, -12], rotationAlignment: 'viewport' })
           .setLngLat([point.lng, point.lat])
@@ -1632,7 +1701,30 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
    */
   recentre(): void {
     this.userMovedMap = false;
+    this.map?.resize();
     this.fit();
+    requestAnimationFrame(() => {
+      if (!this.userMovedMap) {
+        this.map?.resize();
+        this.fit();
+      }
+    });
+  }
+
+  camera(): { lat: number; lng: number; zoom: number } | null {
+    const center = this.map?.getCenter();
+    return center && this.map
+      ? { lat: center.lat, lng: center.lng, zoom: this.map.getZoom() }
+      : null;
+  }
+
+  setCamera(camera: { lat: number; lng: number; zoom: number }): void {
+    const map = this.map;
+    if (!map) {
+      return;
+    }
+    this.userMovedMap = false;
+    this.programmatic(() => map.jumpTo({ center: [camera.lng, camera.lat], zoom: camera.zoom }));
   }
 
   /** Bring the viewer's own position into view. */
@@ -1708,14 +1800,14 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     this.hasFitted = true;
     this.programmatic(() => {
       if (points.length === 1) {
-        map.easeTo({ center: [points[0][1], points[0][0]], zoom: this.zoom() });
+        map.easeTo({ center: [points[0][1], points[0][0]], zoom: Math.max(this.zoom() - 1, 0) });
         return;
       }
       const bounds = new gl.LngLatBounds();
       for (const [lat, lng] of points) {
         bounds.extend([lng, lat]);
       }
-      map.fitBounds(bounds, { padding: 40, maxZoom: 16 });
+      map.fitBounds(bounds, { padding: 56, maxZoom: 14 });
     });
   }
 
