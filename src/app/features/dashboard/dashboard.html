@@ -10,14 +10,21 @@
         {{ (summary()?.scoped ? 'dash.sub.scoped' : 'dash.sub.fleet') | translate }}
       </p>
     </div>
-    <app-refresh-bar
-      [lastLoadedAt]="store.lastLoadedAt()"
-      [loading]="store.loading()"
-      [auto]="poller.enabled()"
-      [intervalMs]="refreshMs()"
-      (refresh)="poller.runNow()"
-      (toggleAuto)="poller.toggle()"
-    />
+    <div class="head-actions">
+      <app-refresh-bar
+        [lastLoadedAt]="store.lastLoadedAt()"
+        [loading]="store.loading()"
+        [auto]="poller.enabled()"
+        [intervalMs]="refreshMs()"
+        (refresh)="poller.runNow()"
+        (toggleAuto)="poller.toggle()"
+      />
+      <!-- The way into the full-screen live map, next to the freshness it
+           shares -- replaces the old "Full map" link under the map card. -->
+      <a class="live-link pulse" routerLink="/map" [title]="'dash.liveLocation.title' | translate">
+        <span class="dot" aria-hidden="true"></span>{{ 'dash.liveLocation' | translate }}
+      </a>
+    </div>
   </div>
 
   @if (store.error(); as message) {
@@ -66,7 +73,6 @@
             {{ 'dash.myLocation' | translate }}
           </button>
         }
-        <a routerLink="/map">{{ 'dash.fullMap' | translate }}</a>
       </div>
     </div>
 

@@ -141,3 +141,32 @@
 .map-actions {
   margin-left: auto;
 }
+
+/* Refresh controls and the live-location link share the header's right
+   side, in that order. */
+.head-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.live-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--live) 35%, transparent);
+  background: color-mix(in srgb, var(--live) 10%, transparent);
+  color: var(--live);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.live-link:hover {
+  background: color-mix(in srgb, var(--live) 18%, transparent);
+}
