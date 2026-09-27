@@ -20,6 +20,7 @@ import {
   parseTime,
   relativeTime,
   statusOf,
+  plausibleTopSpeed,
   trackDistanceKm,
 } from '../../core/format';
 import { Fix } from '../../core/models';
@@ -712,13 +713,10 @@ export class DeviceDetail {
     formatDistanceKm(trackDistanceKm(this.chronological())),
   );
 
+  // Plausible readings only -- see plausibleTopSpeed. One junk fix in a
+  // week of history used to become the headline "top speed".
   protected readonly topSpeed = computed(() =>
-    formatSpeed(
-      this.history().reduce<number | null>(
-        (max, fix) => (fix.speed_kmh !== null && (max === null || fix.speed_kmh > max) ? fix.speed_kmh : max),
-        null,
-      ),
-    ),
+    formatSpeed(plausibleTopSpeed(this.chronological())),
   );
 
   protected readonly fixQuality = computed(() => {

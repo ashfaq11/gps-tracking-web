@@ -5,6 +5,7 @@ import {
   formatNumber,
   formatTimestamp,
   parseTime,
+  plausibleTopSpeed,
   relativeTime,
   setFormatLocale,
   statusOf,
@@ -134,7 +135,7 @@ describe('trackSummary', () => {
     gps_fixed,
   });
 
-  it('reports the same distance trackDistanceKm would, the fastest fix, and the good-lock percentage', () => {
+  it('reports the same distance trackDistanceKm would, the fastest plausible fix, and the good-lock percentage', () => {
     const fixes = [
       withSpeed(0, 0, 20),
       withSpeed(0.01, 0, 65, false),
@@ -142,7 +143,8 @@ describe('trackSummary', () => {
     ];
     const summary = trackSummary(fixes);
     expect(summary.distance).toBe(`${trackDistanceKm(fixes).toFixed(2)} km`);
-    expect(summary.topSpeed).toBe('65 km/h');
+    // 65 came from a fix without a GPS lock, so it is not believed; 40 is.
+    expect(summary.topSpeed).toBe('40 km/h');
     expect(summary.gpsSignal).toBe('67%'); // 2 of 3 fixes had a good lock
   });
 
@@ -206,5 +208,44 @@ describe('formatNumber', () => {
   it('returns the placeholder for a missing value', () => {
     expect(formatNumber(null)).toBe('--');
     expect(formatNumber(undefined)).toBe('--');
+  });
+});
+
+describe('plausibleTopSpeed', () => {
+  const at = (speed_kmh: number | null, gps_fixed: boolean | null = true): Fix => ({
+    ...fix(12.97, 77.59),
+    speed_kmh,
+    gps_fixed,
+  });
+  const top = (...fixes: Fix[]) => plausibleTopSpeed(fixes);
+
+  it('ignores one-byte junk over the ceiling', () => {
+    expect(top(at(60), at(240), at(238), at(62))).toBe(62);
+  });
+
+  it('ignores readings taken without a GPS lock', () => {
+    expect(top(at(40), at(150, false), at(45))).toBe(45);
+  });
+
+  it('ignores an isolated spike above both neighbours', () => {
+    expect(top(at(40), at(170), at(40))).toBe(40);
+  });
+
+  it('believes a real ramp up', () => {
+    expect(top(at(60), at(110), at(150), at(140))).toBe(150);
+  });
+
+  it('judges an end fix by its one neighbour, and a lone fix as is', () => {
+    expect(top(at(190), at(30), at(35))).toBe(35);
+    expect(top(at(100))).toBe(100);
+  });
+
+  it('has nothing to report when nothing is plausible', () => {
+    expect(top()).toBeNull();
+    expect(top(at(null), at(250))).toBeNull();
+  });
+
+  it('feeds trackSummary, so the map popup agrees', () => {
+    expect(trackSummary([at(60), at(240), at(62)]).topSpeed).toBe('62 km/h');
   });
 });
