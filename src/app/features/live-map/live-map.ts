@@ -79,6 +79,7 @@ export class LiveMap {
       (id) => this.icons.iconFor(id),
       (key) => this.language.t(key),
       (id) => this.extraStats()[id] ?? null,
+      this.isAdmin(),
     ),
   );
 

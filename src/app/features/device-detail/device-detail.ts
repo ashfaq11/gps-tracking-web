@@ -244,10 +244,14 @@ export class DeviceDetail {
       { label: 'detail.stat.distance', value: this.distance() },
       { label: 'detail.stat.topSpeed', value: this.topSpeed() },
       { label: 'detail.stat.gpsSignal', value: this.fixQuality() },
-      {
-        label: 'detail.stat.position',
-        value: fix ? `${fix.latitude.toFixed(5)}, ${fix.longitude.toFixed(5)}` : '--',
-      },
+      ...(this.auth.isAdmin()
+        ? [
+            {
+              label: 'detail.stat.position',
+              value: fix ? `${fix.latitude.toFixed(5)}, ${fix.longitude.toFixed(5)}` : '--',
+            },
+          ]
+        : []),
     ];
     // With no window loaded these describe nothing -- 0 points, no distance.
     return this.isCurrent() ? cards.filter((card) => !WINDOW_STATS.has(card.label)) : cards;
@@ -549,7 +553,7 @@ export class DeviceDetail {
           [this.language.t('popup.type'), this.language.t(VEHICLE_ICON_LABEL_KEYS[icon])],
           ['Speed', formatSpeed(fix.speed_kmh)],
           ['Heading', formatCourse(fix.course_deg)],
-          ['Position', formatCoords(fix.latitude, fix.longitude)],
+          ...this.positionRow(fix),
           ...(halted
             ? ([[this.language.t('map.halted'), formatDurationMin(haltedMinutes)]] as const)
             : []),
@@ -717,7 +721,7 @@ export class DeviceDetail {
         ['Speed', formatSpeed(fix.speed_kmh)],
         ['Heading', formatCourse(fix.course_deg)],
         ['Satellites', fix.satellites?.toString() ?? '--'],
-        ['Position', formatCoords(fix.latitude, fix.longitude)],
+        ...this.positionRow(fix),
         ...(haltedMinutes !== null
           ? ([[this.language.t('map.halted'), formatDurationMin(haltedMinutes)]] as const)
           : []),
@@ -1179,6 +1183,12 @@ export class DeviceDetail {
         this.loading.set(false);
       },
     });
+  }
+
+  /** A popup's coordinates row -- admins only, like the history table's
+   * latitude/longitude columns; everyone else sees the spot on the map. */
+  private positionRow(fix: Fix): (readonly [string, string])[] {
+    return this.auth.isAdmin() ? [['Position', formatCoords(fix.latitude, fix.longitude)]] : [];
   }
 
   private finish(): void {

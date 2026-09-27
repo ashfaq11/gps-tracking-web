@@ -126,6 +126,7 @@ export class Dashboard {
       (id) => this.icons.iconFor(id),
       (key) => this.language.t(key),
       (id) => this.extraStats()[id] ?? null,
+      this.isAdmin(),
     ),
   );
 

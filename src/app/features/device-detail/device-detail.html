@@ -199,8 +199,10 @@
             <thead>
               <tr>
                 <th [title]="'detail.col.time.title' | translate">{{ 'detail.col.time' | translate }}</th>
-                <th>{{ 'detail.col.latitude' | translate }}</th>
-                <th>{{ 'detail.col.longitude' | translate }}</th>
+                @if (auth.isAdmin()) {
+                  <th>{{ 'detail.col.latitude' | translate }}</th>
+                  <th>{{ 'detail.col.longitude' | translate }}</th>
+                }
                 <th class="num">{{ 'detail.col.speed' | translate }}</th>
                 <th class="num">{{ 'detail.col.heading' | translate }}</th>
                 <th class="num" [title]="'detail.col.satellites.title' | translate">
@@ -231,8 +233,10 @@
                       <br /><span class="halted-note">{{ halted }}</span>
                     }
                   </td>
-                  <td class="mono">{{ fix.latitude.toFixed(6) }}</td>
-                  <td class="mono">{{ fix.longitude.toFixed(6) }}</td>
+                  @if (auth.isAdmin()) {
+                    <td class="mono">{{ fix.latitude.toFixed(6) }}</td>
+                    <td class="mono">{{ fix.longitude.toFixed(6) }}</td>
+                  }
                   <td class="num">{{ formatSpeed(fix.speed_kmh) }}</td>
                   <td class="num">{{ formatCourse(fix.course_deg) }}</td>
                   <td class="num">{{ fix.satellites ?? '--' }}</td>
