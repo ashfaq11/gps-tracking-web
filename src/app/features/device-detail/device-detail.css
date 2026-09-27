@@ -333,3 +333,7 @@ tr.pinned td:first-child {
   font-weight: 600;
   color: #6366f1;
 }
+
+.window-hint {
+  font-size: 0.8125rem;
+}

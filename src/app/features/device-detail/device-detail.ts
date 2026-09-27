@@ -40,6 +40,17 @@ import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { DeviceSubscriptionPanel } from './device-subscription';
 
 /**
+ * The default: the vehicle's current position and nothing else. Opening a
+ * device used to pull its last hour of history straight away -- several
+ * paged requests and a trail most visits never looked at. The route is now
+ * fetched only once a window (1h, 12h, ...) is picked.
+ */
+const CURRENT_ONLY = -2;
+
+/** Stat cards that summarise a loaded window, hidden when there is none. */
+const WINDOW_STATS = new Set(['detail.stat.pointsShown', 'detail.stat.distance', 'detail.stat.topSpeed']);
+
+/**
  * `hours: 0` means "everything", and `Custom` (hours: -1) hands the bounds to
  * the two date pickers instead. The presets stay because they are what gets
  * used minute to minute; the custom range is the escape hatch for "what
@@ -52,6 +63,7 @@ import { DeviceSubscriptionPanel } from './device-subscription';
  * different rule.
  */
 const WINDOWS = [
+  { label: 'Current', hours: CURRENT_ONLY, adminOnly: false },
   { label: '1h', hours: 1, adminOnly: false },
   { label: '12h', hours: 12, adminOnly: false },
   { label: '1d', hours: 24, adminOnly: false },
@@ -220,7 +232,7 @@ export class DeviceDetail {
     const fix = this.shownFix();
     const haltedMinutes = this.store.haltedMinutes(this.deviceId());
     const halted = haltedMinutes !== null && haltedMinutes >= HALTED_THRESHOLD_MIN;
-    return [
+    const cards = [
       { label: 'detail.stat.speed', value: formatSpeed(fix?.speed_kmh) },
       {
         label: 'detail.stat.halted',
@@ -237,6 +249,8 @@ export class DeviceDetail {
         value: fix ? `${fix.latitude.toFixed(5)}, ${fix.longitude.toFixed(5)}` : '--',
       },
     ];
+    // With no window loaded these describe nothing -- 0 points, no distance.
+    return this.isCurrent() ? cards.filter((card) => !WINDOW_STATS.has(card.label)) : cards;
   });
 
   /** WINDOWS filtered to what this account is allowed to pick -- 7d hides
@@ -274,6 +288,8 @@ export class DeviceDetail {
   protected readonly fromLocal = signal('');
   protected readonly toLocal = signal('');
   protected readonly isCustom = computed(() => this.window().hours === -1);
+  /** Showing the current position only -- no history fetched or drawn. */
+  protected readonly isCurrent = computed(() => this.window().hours === CURRENT_ONLY);
 
   /**
    * What Fetch last applied, for the custom window only -- null means
@@ -1120,6 +1136,16 @@ export class DeviceDetail {
     // without spending a request, and leave the previous results on screen.
     if (this.rangeError()) {
       this.loading.set(false);
+      return;
+    }
+    if (this.isCurrent()) {
+      // No history: the position comes from the shared store (see
+      // `latest`), which this refresh keeps current.
+      this.history.set([]);
+      this.newestInWindow.set(null);
+      this.selectedFixId.set(null);
+      this.store.refresh();
+      this.finish();
       return;
     }
     this.loading.set(true);
