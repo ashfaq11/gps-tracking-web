@@ -112,6 +112,34 @@ describe('TrackingStore, live fixes', () => {
     expect(ids).not.toContain('not-mine');
   });
 
+  it('takes ignition from a live fix, moving the timestamp only when it flips', () => {
+    signIn();
+    const device = () => store.fleet().find((e) => e.device.device_id === 'dev-a')?.device;
+
+    liveFixes.next(fix({ ignition: true, received_at: '2026-09-09T00:00:00Z' }));
+    expect(device()?.ignition).toBe(true);
+    expect(device()?.ignition_changed_at).toBe('2026-09-09T00:00:00Z');
+
+    liveFixes.next(fix({ ignition: true, received_at: '2026-09-09T00:01:00Z' }));
+    expect(device()?.ignition_changed_at).toBe('2026-09-09T00:00:00Z');
+
+    liveFixes.next(fix({ ignition: false, received_at: '2026-09-09T00:02:00Z' }));
+    expect(device()?.ignition).toBe(false);
+    expect(device()?.ignition_changed_at).toBe('2026-09-09T00:02:00Z');
+  });
+
+  it('leaves ignition alone when a live fix does not report it', () => {
+    // Most GT06 fixes carry no ignition; "not reported" must never read as off.
+    signIn();
+    liveFixes.next(fix({ ignition: true, received_at: '2026-09-09T00:00:00Z' }));
+    liveFixes.next(fix({ ignition: null, received_at: '2026-09-09T00:05:00Z' }));
+    liveFixes.next(fix({ received_at: '2026-09-09T00:06:00Z' }));
+
+    const device = store.fleet().find((e) => e.device.device_id === 'dev-a')?.device;
+    expect(device?.ignition).toBe(true);
+    expect(device?.ignition_changed_at).toBe('2026-09-09T00:00:00Z');
+  });
+
   it('treats a moving fix as not halted, even if halted_since is stale from before it moved', () => {
     signIn();
     liveFixes.next(fix({ device_id: 'dev-a', speed_kmh: 40 }));

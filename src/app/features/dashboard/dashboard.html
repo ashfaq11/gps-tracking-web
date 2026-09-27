@@ -197,6 +197,7 @@
                 <th>{{ 'dash.col.position' | translate }}</th>
               }
               <th class="num">{{ 'dash.col.speed' | translate }}</th>
+              <th>{{ 'dash.col.ignition' | translate }}</th>
               @if (isAdmin()) {
                 <th class="num" [title]="'dash.col.points.title' | translate">
                   {{ 'dash.col.points' | translate }}
@@ -226,6 +227,16 @@
                   </td>
                 }
                 <td class="num">{{ formatSpeed(entry.latest?.speed_kmh) }}</td>
+                <td>
+                  @if (entry.device.ignition != null) {
+                    <app-ignition-badge
+                      [ignition]="entry.device.ignition"
+                      [changedAt]="entry.device.ignition_changed_at"
+                    />
+                  } @else {
+                    <span class="faint">--</span>
+                  }
+                </td>
                 @if (isAdmin()) {
                   <td class="num">{{ formatNumber(entry.device.fix_count) }}</td>
                 }

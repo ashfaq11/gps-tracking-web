@@ -21,6 +21,7 @@ import { FixesChart } from '../../shared/ui/fixes-chart';
 import { DeviceName } from '../../shared/ui/device-name';
 import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { StatTile } from '../../shared/ui/stat-tile';
+import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { StatusBadge } from '../../shared/ui/status-badge';
 
 interface Range {
@@ -43,6 +44,7 @@ const RANGES: Range[] = [
     MapView,
     StatTile,
     StatusBadge,
+    IgnitionBadge,
     FixesChart,
     RefreshBar,
     RelativeTimePipe,

@@ -17,6 +17,7 @@ import { environment } from '../../../environments/environment';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
 import { RefreshBar } from '../../shared/ui/refresh-bar';
+import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { STATUS_KEYS, StatusBadge } from '../../shared/ui/status-badge';
 
 type SortKey = 'device' | 'lastSeen' | 'fixes' | 'speed';
@@ -27,6 +28,7 @@ type SortKey = 'device' | 'lastSeen' | 'fixes' | 'speed';
     RouterLink,
     FormsModule,
     StatusBadge,
+    IgnitionBadge,
     RefreshBar,
     RelativeTimePipe,
     DeviceName,

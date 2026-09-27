@@ -35,6 +35,12 @@ export interface Device {
    * latest fix reads 0 km/h -- derived from history, not this browser's
    * own memory, so it is right on a fresh page load too. */
   halted_since?: string | null;
+  /** Current ignition (ACC): the tracker's latest heartbeat, or any fix that
+   * reported it, whichever is newer. Null/undefined if it has never
+   * reported one -- which is "unknown", never "off". */
+  ignition?: boolean | null;
+  /** When ignition last switched on or off. */
+  ignition_changed_at?: string | null;
 }
 
 /** PATCH /devices/{id}. Any account that can see the device may call this --
@@ -117,6 +123,14 @@ export interface Fix {
   satellites: number | null;
   fixed_at: string | null;
   received_at: string;
+  /** Serving cell tower, when the tracker reported one. */
+  mcc?: number | null;
+  mnc?: number | null;
+  lac?: number | null;
+  cell_id?: number | null;
+  /** Ignition as reported by *this* packet -- null for most GT06 fixes,
+   * which do not carry it. The device's current state is Device.ignition. */
+  ignition?: boolean | null;
 }
 
 export interface StatsSummary {

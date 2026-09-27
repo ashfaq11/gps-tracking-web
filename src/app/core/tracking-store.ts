@@ -319,6 +319,10 @@ export class TrackingStore {
    * device not seen before gets a minimal stand-in row so it shows up
    * immediately; the next poll corrects `fix_count` (and `halted_since`,
    * which a push alone has no way to compute) to the API's exact figures.
+   *
+   * A fix that reports ignition moves it at once, by the same rule as the
+   * server's record_ignition(): only a flip resets `ignition_changed_at`.
+   * Heartbeat-only changes carry no fix, so those still arrive by poll.
    */
   private applyLiveFix(fix: Fix): void {
     if (!this.auth.canSee(fix.device_id)) {
@@ -328,17 +332,41 @@ export class TrackingStore {
     this.devicesRaw.update((devices) => {
       const at = devices.findIndex((device) => device.device_id === fix.device_id);
       if (at === -1) {
-        return [...devices, { device_id: fix.device_id, last_seen: fix.received_at, fix_count: 1 }];
+        return [
+          ...devices,
+          {
+            device_id: fix.device_id,
+            last_seen: fix.received_at,
+            fix_count: 1,
+            ...ignitionAfter({}, fix),
+          },
+        ];
       }
       const next = devices.slice();
       next[at] = {
         ...next[at],
         last_seen: fix.received_at,
         fix_count: next[at].fix_count + 1,
+        ...ignitionAfter(next[at], fix),
       };
       return next;
     });
   }
+}
+
+/** The ignition fields a device should hold after `fix`; empty (leave them
+ * alone) when the fix did not report ignition. */
+export function ignitionAfter(
+  device: Pick<Device, 'ignition' | 'ignition_changed_at'>,
+  fix: Pick<Fix, 'ignition' | 'received_at'>,
+): Pick<Device, 'ignition' | 'ignition_changed_at'> {
+  if (fix.ignition == null) {
+    return {};
+  }
+  if (fix.ignition === device.ignition) {
+    return { ignition: fix.ignition, ignition_changed_at: device.ignition_changed_at };
+  }
+  return { ignition: fix.ignition, ignition_changed_at: fix.received_at };
 }
 
 export function messageFor(error: unknown): string {
