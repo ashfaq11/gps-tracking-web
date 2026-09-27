@@ -1,9 +1,11 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { ApiFailure } from '../../core/api-error.interceptor';
 import { ApiService } from '../../core/api.service';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
+import { Language } from '../../core/language.service';
 import { formatDistanceKm, formatDurationMin, formatSpeed } from '../../core/format';
 import { TripReport } from '../../core/models';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
@@ -41,6 +43,7 @@ export class TripReportCard {
   private readonly store = inject(TrackingStore);
   protected readonly names = inject(DeviceNames);
   protected readonly icons = inject(DeviceIcons);
+  private readonly language = inject(Language);
 
   protected readonly periods = REPORT_PERIODS;
   protected readonly period = signal<ReportPeriod>('today');
@@ -108,7 +111,13 @@ export class TripReportCard {
       },
       error: (error: unknown) => {
         if (request === this.request) {
-          this.error.set(messageFor(error));
+          // A 404 here is the endpoint, not a vehicle: an API server
+          // deployed before reports existed. Say that, not "Not Found".
+          this.error.set(
+            error instanceof ApiFailure && error.isNotFound
+              ? this.language.t('report.unavailable')
+              : messageFor(error),
+          );
           this.loading.set(false);
         }
       },
