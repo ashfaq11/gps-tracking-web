@@ -186,3 +186,17 @@
   fill: currentColor;
   stroke: none;
 }
+
+/* On a phone the header's controls (refresh, locate, live location) take
+   a row of their own under the title, rather than squeezing the welcome
+   down to "Welc…". */
+@media (max-width: 600px) {
+  .page-head {
+    flex-wrap: wrap;
+  }
+
+  .head-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}

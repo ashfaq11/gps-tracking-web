@@ -19,6 +19,7 @@ import { formatDurationMin } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { Theme } from '../../core/theme.service';
 import { haltLabelFontSize } from './halt-label-size';
+import { markerZoomScale } from './marker-zoom-scale';
 import { Geofence } from '../../core/models';
 import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
 import { trailArrows } from './trail-arrows';
@@ -631,6 +632,8 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
   /** Whether the trail has per-fix points -- each carries its own heading
    * arrow then, so the sparse along-the-line arrows are left out. */
   private readonly hasPoints = computed(() => this.points().length > 0);
+  /** Marker size for the current zoom -- see markerZoomScale. */
+  private readonly zoomScale = signal(1);
 
   readonly markerClick = output<string>();
   readonly pointClick = output<number>();
@@ -709,6 +712,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     effect(() => {
       this.markers();
       this.selectedId();
+      this.zoomScale();
       if (this.ready()) {
         this.syncMarkers();
       }
@@ -939,6 +943,11 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       }
     });
     map.on('zoom', updateHaltLabelSizes);
+    // Vehicles shrink as the view widens (and grow back going in); only a
+    // change of step rebuilds the icons, via the scale in syncMarkers' key.
+    const updateZoomScale = () => this.zoomScale.set(markerZoomScale(map.getZoom()));
+    map.on('zoomend', updateZoomScale);
+    updateZoomScale();
 
     map.on('baselayerchange', (event: { name?: string }) => {
       if (event.name) {
@@ -1096,7 +1105,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
         marker.courseDeg === null || marker.courseDeg === undefined
           ? 'x'
           : Math.round(marker.courseDeg)
-      }|${isSelected}|${!!marker.halted}`;
+      }|${isSelected}|${!!marker.halted}|${this.zoomScale()}`;
       const existing = this.pins.get(marker.id);
 
       if (existing) {
@@ -1718,7 +1727,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       ? `<span class="halted-badge" title="${escapeAttr(this.language.t('map.halted'))}"><i></i><i></i></span>`
       : '';
 
-    const scale = this.markerScale();
+    const scale = this.markerScale() * this.zoomScale();
     // Base box is 65px (the CSS's --marker-scale default of 1); Leaflet
     // positions the marker off these numbers, not the CSS, so they have to
     // scale in step with it by hand.

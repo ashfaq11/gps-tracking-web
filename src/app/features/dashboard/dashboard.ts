@@ -23,6 +23,7 @@ import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { StatTile } from '../../shared/ui/stat-tile';
 import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { StatusBadge } from '../../shared/ui/status-badge';
+import { TripReportCard } from './trip-report';
 
 interface Range {
   label: string;
@@ -45,6 +46,7 @@ const RANGES: Range[] = [
     StatTile,
     StatusBadge,
     IgnitionBadge,
+    TripReportCard,
     FixesChart,
     RefreshBar,
     RelativeTimePipe,
@@ -73,6 +75,8 @@ export class Dashboard {
   protected readonly buckets = signal<readonly FixBucket[]>([]);
   protected readonly chartError = signal<string | null>(null);
   protected readonly refreshMs = signal(environment.refreshMs);
+  /** Bumped on every refresh; the trip report decides whether to reload. */
+  protected readonly refreshKey = signal(0);
 
   protected readonly counts = this.store.statusCounts;
 
@@ -192,6 +196,7 @@ export class Dashboard {
   protected load(): void {
     this.store.refresh(15, this.range().hours);
     this.loadChart();
+    this.refreshKey.update((key) => key + 1);
   }
 
   protected format(value: number | null | undefined): string {

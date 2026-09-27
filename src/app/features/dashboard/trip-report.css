@@ -1,0 +1,142 @@
+:host {
+  display: block;
+  margin-bottom: 14px;
+}
+
+.card-head {
+  flex-wrap: wrap;
+}
+
+.alert {
+  margin: 12px 16px 0;
+}
+
+/* Five headline figures in one band, divided by hairlines rather than five
+   more boxes -- the card is already the container. */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+  transition: opacity 0.15s ease;
+}
+
+.kpis.stale {
+  opacity: 0.55;
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  min-width: 0;
+}
+
+.kpi + .kpi {
+  border-left: 1px solid var(--border);
+}
+
+.kpi .label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.kpi .value {
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.kpi .hint {
+  font-size: 0.75rem;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+td.num,
+th.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.vehicle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.vehicle .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The value, with a thin bar under it: one hue, one direction, magnitude
+   only -- the number stays the source of truth. */
+.distance {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  min-width: 72px;
+}
+
+.bar {
+  display: block;
+  width: 72px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  overflow: hidden;
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.halts {
+  font-weight: 700;
+}
+
+.empty {
+  padding: 18px 16px;
+  margin: 0;
+}
+
+/* Two figures per row on a tablet, the fifth spanning; one per row is too
+   tall for a phone, so they stay two across there too. */
+@media (max-width: 860px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kpi + .kpi {
+    border-left: 0;
+  }
+
+  .kpi {
+    border-top: 1px solid var(--border);
+  }
+
+  .kpi:nth-child(-n + 2) {
+    border-top: 0;
+  }
+
+  .kpi:nth-child(even) {
+    border-left: 1px solid var(--border);
+  }
+
+  .kpi:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}

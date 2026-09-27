@@ -119,6 +119,10 @@
     </div>
   </section>
 
+  <!-- Both audiences: the API scopes the numbers, the card adapts its
+       title and adds owners for an admin. -->
+  <app-trip-report [fleet]="isAdmin()" [refreshKey]="refreshKey()" />
+
   @if (isAdmin()) {
   <div class="split">
     <section class="card">
