@@ -113,6 +113,26 @@ describe('AuthService', () => {
     expect(auth.isAuthenticated()).toBe(false);
   });
 
+  it('keeps the session when the API cannot be reached, to open offline', () => {
+    signIn();
+    let valid: boolean | undefined;
+    auth.verify().subscribe((result) => (valid = result));
+
+    http.expectOne(`${API}/auth/me`).error(new ProgressEvent('offline'));
+
+    expect(valid).toBe(true);
+    expect(auth.isAuthenticated()).toBe(true);
+  });
+
+  it('keeps the session through a server error too', () => {
+    signIn();
+    auth.verify().subscribe();
+
+    http.expectOne(`${API}/auth/me`).flush(null, { status: 503, statusText: 'Unavailable' });
+
+    expect(auth.isAuthenticated()).toBe(true);
+  });
+
   it('refreshes the cached scope from a verify', () => {
     signIn({ id: 2, username: 'dispatcher', role: 'user', devices: ['dev-a'] });
     auth.verify().subscribe();

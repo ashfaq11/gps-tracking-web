@@ -13,6 +13,7 @@ import type { Circle, LayerGroup, Map as LeafletMap, Marker, Polygon } from 'lea
 
 import { environment } from '../../../environments/environment';
 import { GeoPoint, Geofence, GeofenceKind } from '../../core/models';
+import { cachedTileLayer } from './cached-tile-layer';
 import { DEFAULT_VEHICLE_ICON, VehicleIcon, vehicleSvg } from './vehicle-icons';
 
 export interface DrawVehicle {
@@ -163,7 +164,7 @@ export class GeofenceDraw implements AfterViewInit, OnDestroy {
     this.L = L;
 
     const map = L.map(this.canvas().nativeElement, { zoomSnap: 0.25 }).setView([20.6, 78.9], 5);
-    L.tileLayer(STREETS.url, { maxZoom: 19, attribution: STREETS.attribution }).addTo(map);
+    cachedTileLayer(L, STREETS.url, { maxZoom: 19, attribution: STREETS.attribution }).addTo(map);
     this.map = map;
     this.otherLayer = L.layerGroup().addTo(map);
     this.vehicleLayer = L.layerGroup().addTo(map);

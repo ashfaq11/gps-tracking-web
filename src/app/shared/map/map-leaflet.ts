@@ -19,6 +19,7 @@ import { formatDurationMin } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { Theme } from '../../core/theme.service';
 import { haltLabelFontSize } from './halt-label-size';
+import { cachedTileLayer } from './cached-tile-layer';
 import { markerZoomScale } from './marker-zoom-scale';
 import { Geofence } from '../../core/models';
 import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
@@ -876,7 +877,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     }).setView([20, 0], 2);
 
     for (const basemap of AVAILABLE_BASEMAPS) {
-      const tiles = L.tileLayer(basemap.url, {
+      const tiles = cachedTileLayer(L, basemap.url, {
         maxZoom: basemap.maxZoom,
         maxNativeZoom: basemap.maxNativeZoom,
         attribution: basemap.attribution,
@@ -906,7 +907,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       this.baseLayers[basemap.name] = basemap.labels
         ? L.layerGroup([
             tiles,
-            L.tileLayer(basemap.labels, {
+            cachedTileLayer(L, basemap.labels, {
               maxZoom: basemap.maxZoom,
               maxNativeZoom: basemap.maxNativeZoom,
             }),
