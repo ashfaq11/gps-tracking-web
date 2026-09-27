@@ -1,0 +1,117 @@
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import { ApiService } from '../../core/api.service';
+import { DeviceIcons } from '../../core/device-icons.service';
+import { DeviceNames } from '../../core/device-names.service';
+import { formatDistanceKm, formatDurationMin, formatSpeed } from '../../core/format';
+import { TripReport } from '../../core/models';
+import { TrackingStore, messageFor } from '../../core/tracking-store';
+import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { MarkerPreview } from '../../shared/ui/marker-preview';
+import { REPORT_PERIODS, ReportPeriod, reportWindow } from './report-window';
+
+/** A heavier query than the headline counts, so a fast dashboard poll does
+ * not re-run it more often than this; changing the period always does. */
+const MIN_RELOAD_MS = 60_000;
+
+/**
+ * Trip report: distance, running time, halts and top speed, as headline
+ * figures and per vehicle.
+ *
+ * One component for both audiences. The API already scopes the report --
+ * an admin gets the whole fleet, a user only their own vehicles -- so what
+ * differs here is presentation: an admin reads "Fleet report" with an
+ * owner column to see whose vehicle is whose; a user reads "Trip report"
+ * about their own.
+ */
+@Component({
+  selector: 'app-trip-report',
+  imports: [RouterLink, TranslatePipe, MarkerPreview],
+  templateUrl: './trip-report.html',
+  styleUrl: './trip-report.css',
+})
+export class TripReportCard {
+  /** Whole-fleet view, with owners -- set for admins. */
+  readonly fleet = input(false);
+  /** Bumped by the dashboard on each refresh; see MIN_RELOAD_MS. */
+  readonly refreshKey = input(0);
+
+  private readonly api = inject(ApiService);
+  private readonly store = inject(TrackingStore);
+  protected readonly names = inject(DeviceNames);
+  protected readonly icons = inject(DeviceIcons);
+
+  protected readonly periods = REPORT_PERIODS;
+  protected readonly period = signal<ReportPeriod>('today');
+  protected readonly report = signal<TripReport | null>(null);
+  protected readonly loading = signal(false);
+  protected readonly error = signal<string | null>(null);
+  private loadedAt = 0;
+  private request = 0;
+
+  protected readonly formatDistance = formatDistanceKm;
+  protected readonly formatSpeed = formatSpeed;
+  protected readonly formatDuration = formatDurationMin;
+
+  /** Longest distance in the report -- the full width of each row's bar. */
+  private readonly maxDistance = computed(() =>
+    Math.max(0, ...(this.report()?.devices.map((d) => d.distance_km) ?? [])),
+  );
+
+  protected readonly rows = computed(() => {
+    const report = this.report();
+    if (!report) {
+      return [];
+    }
+    const owners = new Map(this.store.devices().map((d) => [d.device_id, d.owner_username ?? null]));
+    const max = this.maxDistance();
+    return report.devices.map((device) => ({
+      ...device,
+      owner: owners.get(device.device_id) ?? null,
+      share: max > 0 ? device.distance_km / max : 0,
+    }));
+  });
+
+  constructor() {
+    effect(() => {
+      this.refreshKey();
+      untracked(() => {
+        if (Date.now() - this.loadedAt >= MIN_RELOAD_MS) {
+          this.load();
+        }
+      });
+    });
+  }
+
+  protected setPeriod(period: ReportPeriod): void {
+    if (period !== this.period()) {
+      this.period.set(period);
+      this.report.set(null);
+      this.load();
+    }
+  }
+
+  private load(): void {
+    const { since, until } = reportWindow(this.period(), new Date());
+    const request = ++this.request;
+    this.loading.set(true);
+    this.api.tripReport(since.toISOString(), until.toISOString()).subscribe({
+      next: (report) => {
+        // A slow answer for a period since switched away from is dropped.
+        if (request === this.request) {
+          this.report.set(report);
+          this.error.set(null);
+          this.loadedAt = Date.now();
+          this.loading.set(false);
+        }
+      },
+      error: (error: unknown) => {
+        if (request === this.request) {
+          this.error.set(messageFor(error));
+          this.loading.set(false);
+        }
+      },
+    });
+  }
+}

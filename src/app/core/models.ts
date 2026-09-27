@@ -335,3 +335,36 @@ export interface GeofenceEvent {
   /** Whether the geofence's settings made this crossing send an alert. */
   alerted: boolean;
 }
+
+/** One vehicle's trips over a report window -- GET /stats/report. Rules are
+ * the API's (api/reports.py): distance between consecutive fixes, running
+ * time while moving (gaps over 10 min excluded), halts = stops of
+ * `halt_threshold_minutes` or longer. */
+export interface DeviceReport {
+  device_id: string;
+  distance_km: number;
+  max_speed_kmh: number | null;
+  running_minutes: number;
+  halt_count: number;
+  halt_minutes: number;
+  longest_halt_minutes: number;
+  fix_count: number;
+  first_fix_at: string | null;
+  last_fix_at: string | null;
+}
+
+export interface TripReport {
+  since: string;
+  until: string;
+  halt_threshold_minutes: number;
+  totals: {
+    devices: number;
+    distance_km: number;
+    max_speed_kmh: number | null;
+    running_minutes: number;
+    halt_count: number;
+    halt_minutes: number;
+  };
+  /** Longest distance first. Scoped server-side to what this account sees. */
+  devices: DeviceReport[];
+}

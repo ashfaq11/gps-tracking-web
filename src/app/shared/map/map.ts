@@ -1,4 +1,4 @@
-import { Component, DestroyRef, effect, inject, input, output, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 
 import { MapEngine, MapEngineKind } from '../../core/map-engine.service';
 import { TranslatePipe } from '../pipes/translate.pipe';
@@ -34,6 +34,11 @@ interface MapCamera {
          may exist, and a rebuilt map silently lost its context after a few
          toggles: the map reported style loaded, correct size and a normal
          fit, and drew nothing. One map per page means one context, ever. -->
+    <!-- MapLibre (about 1 MB of script, a WebGL context and a style
+         download) is only mounted once someone actually picks it: Leaflet
+         is the default, and most visits never switch. Once mounted it
+         stays, for the single-context reason above. -->
+    @if (maplibreMounted()) {
     <div class="pane" [class.inactive]="engine.current() !== 'maplibre'">
       <app-map-maplibre
         [active]="engine.current() === 'maplibre'"
@@ -55,6 +60,7 @@ interface MapCamera {
         (pointClick)="pointClick.emit($event)"
       />
     </div>
+    }
 
     <div class="pane" [class.inactive]="engine.current() === 'maplibre'">
       <app-map-leaflet
@@ -249,8 +255,15 @@ export class MapView {
    * MapLibre loads asynchronously and may not be ready on the first call.
    */
   private autoRecentred = false;
+  /** Latches true the first time MapLibre is the engine -- never back. */
+  protected readonly maplibreMounted = signal(false);
 
   constructor() {
+    effect(() => {
+      if (this.engine.current() === 'maplibre') {
+        this.maplibreMounted.set(true);
+      }
+    });
     const timers: ReturnType<typeof setTimeout>[] = [];
     inject(DestroyRef).onDestroy(() => timers.forEach(clearTimeout));
     effect(() => {

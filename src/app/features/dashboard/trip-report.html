@@ -1,0 +1,114 @@
+<section class="card report">
+  <div class="card-head">
+    <h2>{{ (fleet() ? 'report.title.fleet' : 'report.title.mine') | translate }}</h2>
+    <div class="segmented" role="radiogroup" [attr.aria-label]="'report.period' | translate">
+      @for (option of periods; track option) {
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="period() === option"
+          [class.active]="period() === option"
+          (click)="setPeriod(option)"
+        >
+          {{ 'report.period.' + option | translate }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (error(); as message) {
+    <p class="alert" role="alert">{{ message }}</p>
+  }
+
+  @if (report(); as data) {
+    <!-- Headline figures for the period, across every vehicle shown. -->
+    <div class="kpis" [class.stale]="loading()">
+      <div class="kpi">
+        <span class="label">{{ 'report.kpi.distance' | translate }}</span>
+        <span class="value">{{ formatDistance(data.totals.distance_km) }}</span>
+        <span class="hint">{{ 'report.vehicles' | translate: { count: data.totals.devices } }}</span>
+      </div>
+      <div class="kpi">
+        <span class="label">{{ 'report.kpi.running' | translate }}</span>
+        <span class="value">{{ formatDuration(data.totals.running_minutes) }}</span>
+        <span class="hint">{{ 'report.kpi.runningHint' | translate }}</span>
+      </div>
+      <div class="kpi">
+        <span class="label">{{ 'report.kpi.halts' | translate }}</span>
+        <span class="value">{{ data.totals.halt_count }}</span>
+        <span class="hint">{{ 'report.kpi.haltsHint' | translate: { minutes: data.halt_threshold_minutes } }}</span>
+      </div>
+      <div class="kpi">
+        <span class="label">{{ 'report.kpi.halted' | translate }}</span>
+        <span class="value">{{ formatDuration(data.totals.halt_minutes) }}</span>
+        <span class="hint">{{ 'report.kpi.haltedHint' | translate }}</span>
+      </div>
+      <div class="kpi">
+        <span class="label">{{ 'report.kpi.topSpeed' | translate }}</span>
+        <span class="value">{{ formatSpeed(data.totals.max_speed_kmh) }}</span>
+        <span class="hint">{{ 'report.kpi.topSpeedHint' | translate }}</span>
+      </div>
+    </div>
+
+    @if (rows().length) {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ 'report.col.vehicle' | translate }}</th>
+              @if (fleet()) {
+                <th>{{ 'report.col.owner' | translate }}</th>
+              }
+              <th class="num">{{ 'report.col.distance' | translate }}</th>
+              <th class="num">{{ 'report.col.running' | translate }}</th>
+              <th class="num">{{ 'report.col.topSpeed' | translate }}</th>
+              <th class="num" [title]="'report.kpi.haltsHint' | translate: { minutes: data.halt_threshold_minutes }">
+                {{ 'report.col.halts' | translate }}
+              </th>
+              <th class="num">{{ 'report.col.halted' | translate }}</th>
+              <th class="num">{{ 'report.col.longest' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.device_id) {
+              <tr>
+                <td>
+                  <a class="vehicle" [routerLink]="['/devices', row.device_id]">
+                    <app-marker-preview [icon]="icons.iconFor(row.device_id)" />
+                    <span class="name">{{ names.labelFor(row.device_id) }}</span>
+                  </a>
+                </td>
+                @if (fleet()) {
+                  <td class="faint">{{ row.owner ?? '--' }}</td>
+                }
+                <td class="num">
+                  <span class="distance">
+                    {{ formatDistance(row.distance_km) }}
+                    <!-- This vehicle's share of the longest trip; the
+                         number beside it is the exact value. -->
+                    <span class="bar" aria-hidden="true"><i [style.width.%]="row.share * 100"></i></span>
+                  </span>
+                </td>
+                <td class="num">{{ formatDuration(row.running_minutes) }}</td>
+                <td class="num">{{ formatSpeed(row.max_speed_kmh) }}</td>
+                <td class="num">
+                  @if (row.halt_count) {
+                    <span class="halts">{{ row.halt_count }}</span>
+                  } @else {
+                    <span class="faint">0</span>
+                  }
+                </td>
+                <td class="num">{{ row.halt_minutes ? formatDuration(row.halt_minutes) : '--' }}</td>
+                <td class="num">{{ row.longest_halt_minutes ? formatDuration(row.longest_halt_minutes) : '--' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="empty muted">{{ 'report.empty' | translate }}</p>
+    }
+  } @else if (loading()) {
+    <p class="empty muted">{{ 'report.loading' | translate }}</p>
+  }
+</section>

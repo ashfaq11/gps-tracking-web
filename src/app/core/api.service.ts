@@ -26,6 +26,7 @@ import {
   SelfUpdate,
   SignupRequest,
   StatsSummary,
+  TripReport,
   User,
   UserCreate,
   UserUpdate,
@@ -46,6 +47,12 @@ export class ApiService {
       .set('active_minutes', activeMinutes)
       .set('recent_hours', recentHours);
     return this.http.get<StatsSummary>(`${this.base}/stats/summary`, { params });
+  }
+
+  /** Per-vehicle trips over [since, until] -- at most 31 days. */
+  tripReport(since: string, until: string): Observable<TripReport> {
+    const params = new HttpParams().set('since', since).set('until', until);
+    return this.http.get<TripReport>(`${this.base}/stats/report`, { params });
   }
 
   fixesOverTime(hours = 24, bucketMinutes = 60): Observable<FixBucket[]> {
