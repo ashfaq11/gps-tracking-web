@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { Router, RouterLink } from '@angular/router';
@@ -6,7 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { User } from '../../core/models';
+import { DeviceSubscription, User } from '../../core/models';
 import { DeviceNames } from '../../core/device-names.service';
 import { Lang } from '../../core/i18n';
 import { DeviceIcons } from '../../core/device-icons.service';
@@ -19,17 +19,18 @@ import {
   VehicleIcon,
 } from '../../shared/map/vehicle-icons';
 import { createPoller } from '../../core/polling';
-import { digitsOnly } from '../../core/format';
+import { digitsOnly, formatTimestamp } from '../../core/format';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { VehicleNotifications } from '../../core/vehicle-notifications.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
+import { DeviceSubscriptionPanel } from '../device-detail/device-subscription';
 import { GeofencesPanel } from './geofences-panel';
 
 @Component({
   selector: 'app-settings',
   imports: [FormsModule, RouterLink, DeviceName, TranslatePipe, GeofencesPanel,
-    MarkerPreview,
+    MarkerPreview, DeviceSubscriptionPanel,
   ],
   templateUrl: './settings.html',
   styleUrl: './settings.css',
@@ -88,6 +89,7 @@ export class Settings {
     { id: 'addDevice', titleKey: 'settings.addDevice.title' },
     { id: 'deviceNames', titleKey: 'settings.deviceNames.title' },
     { id: 'geofences', titleKey: 'settings.geofences.title' },
+    { id: 'subscription', titleKey: 'sub.title' },
     { id: 'mapEngine', titleKey: 'settings.mapEngine.title' },
     { id: 'language', titleKey: 'settings.language.title' },
     { id: 'notifications', titleKey: 'settings.notifications.title' },
@@ -155,12 +157,48 @@ export class Settings {
     });
   }
 
+  // --- subscription (read-only for an owner) ---
+  //
+  // One GET /devices/{id}/subscription per vehicle, fetched the first time
+  // the tab is opened. There is no separate "start" date in the schema;
+  // installed_at -- when the tracker was fitted and put into service -- is
+  // the nearest thing, so that is what the Start column shows.
+  protected readonly subscriptions = signal<Record<string, DeviceSubscription | null>>({});
+  protected readonly subscriptionError = signal<string | null>(null);
+  protected readonly formatTimestamp = formatTimestamp;
+  /** The row whose full card (edit, renew, history, share code) is open --
+   * admin only; everyone else gets the table alone. */
+  protected readonly managing = signal<string | null>(null);
+
+  protected toggleManage(deviceId: string): void {
+    this.managing.update((open) => (open === deviceId ? null : deviceId));
+  }
+
+  protected subscriptionChanged(details: DeviceSubscription): void {
+    this.subscriptions.update((rows) => ({ ...rows, [details.device_id]: details }));
+  }
+
+  private loadSubscriptions(deviceIds: readonly string[]): void {
+    const known = this.subscriptions();
+    for (const deviceId of deviceIds) {
+      if (deviceId in known) {
+        continue;
+      }
+      // Mark as requested so the effect does not fire the same GET twice.
+      this.subscriptions.update((rows) => ({ ...rows, [deviceId]: null }));
+      this.api.deviceSubscription(deviceId).subscribe({
+        next: (details) => this.subscriptions.update((rows) => ({ ...rows, [deviceId]: details })),
+        error: (error: unknown) => this.subscriptionError.set(messageFor(error)),
+      });
+    }
+  }
+
   // --- my account (self-service) ---
   //
   // PATCH /auth/me -- deliberately narrower than an admin's edit: no role,
   // is_active or devices, so this can never touch anything but the caller's
   // own name and contact details, or their own password.
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
   protected readonly me = signal<User | null>(null);
@@ -244,6 +282,13 @@ export class Settings {
       const wanted = Settings.TABS.find((tab) => tab.id === section);
       if (wanted) {
         this.activeTab.set(wanted.id);
+      }
+    });
+
+    effect(() => {
+      if (this.activeTab() === 'subscription') {
+        const ids = this.store.devices().map((device) => device.device_id);
+        untracked(() => this.loadSubscriptions(ids));
       }
     });
 

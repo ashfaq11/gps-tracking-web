@@ -360,6 +360,9 @@ export const EN: Record<string, string> = {
   'detail.good': 'Good',
   // --- Subscription panel ---
   'sub.title': 'Subscription',
+  'sub.col.device': 'Device ID',
+  'sub.col.start': 'Start date',
+  'sub.col.end': 'End date',
   'sub.renew': 'Renew 1 year',
   'sub.edit': 'Edit',
   'sub.loading': 'Loading…',
@@ -783,6 +786,9 @@ export const HI: Record<string, string> = {
   'detail.good': 'अच्छा',
   // --- Subscription panel ---
   'sub.title': 'सदस्यता',
+  'sub.col.device': 'डिवाइस आईडी',
+  'sub.col.start': 'आरंभ तिथि',
+  'sub.col.end': 'समाप्ति तिथि',
   'sub.renew': '1 वर्ष नवीनीकृत करें',
   'sub.edit': 'संपादित करें',
   'sub.loading': 'लोड हो रहा है…',
@@ -1189,6 +1195,9 @@ export const KN: Record<string, string> = {
   'detail.good': 'ಉತ್ತಮ',
   // --- Subscription panel ---
   'sub.title': 'ಚಂದಾದಾರಿಕೆ',
+  'sub.col.device': 'ಸಾಧನ ಐಡಿ',
+  'sub.col.start': 'ಪ್ರಾರಂಭ ದಿನಾಂಕ',
+  'sub.col.end': 'ಅಂತಿಮ ದಿನಾಂಕ',
   'sub.renew': '1 ವರ್ಷ ನವೀಕರಿಸಿ',
   'sub.edit': 'ಸಂಪಾದಿಸಿ',
   'sub.loading': 'ಲೋಡ್ ಆಗುತ್ತಿದೆ…',
@@ -1617,6 +1626,9 @@ export const MR: Record<string, string> = {
   'detail.good': 'चांगले',
 
   'sub.title': 'सबस्क्रिप्शन',
+  'sub.col.device': 'डिव्हाइस आयडी',
+  'sub.col.start': 'सुरुवात तारीख',
+  'sub.col.end': 'समाप्ती तारीख',
   'sub.renew': '1 वर्ष नूतनीकरण करा',
   'sub.edit': 'संपादित करा',
   'sub.loading': 'लोड होत आहे…',
@@ -2066,6 +2078,9 @@ export const TA: Record<string, string> = {
   'detail.good': 'நல்லது',
 
   'sub.title': 'சந்தா',
+  'sub.col.device': 'சாதன ஐடி',
+  'sub.col.start': 'தொடக்க தேதி',
+  'sub.col.end': 'முடிவு தேதி',
   'sub.renew': '1 ஆண்டு புதுப்பி',
   'sub.edit': 'திருத்து',
   'sub.loading': 'ஏற்றுகிறது…',
@@ -2516,6 +2531,9 @@ export const ML: Record<string, string> = {
   'detail.good': 'നല്ലത്',
 
   'sub.title': 'സബ്സ്ക്രിപ്ഷൻ',
+  'sub.col.device': 'ഉപകരണ ഐഡി',
+  'sub.col.start': 'ആരംഭ തീയതി',
+  'sub.col.end': 'അവസാന തീയതി',
   'sub.renew': '1 വർഷം പുതുക്കുക',
   'sub.edit': 'തിരുത്തുക',
   'sub.loading': 'ലോഡ് ചെയ്യുന്നു…',
@@ -2966,6 +2984,9 @@ export const UR: Record<string, string> = {
   'detail.good': 'اچھا',
 
   'sub.title': 'سبسکرپشن',
+  'sub.col.device': 'ڈیوائس آئی ڈی',
+  'sub.col.start': 'آغاز کی تاریخ',
+  'sub.col.end': 'اختتام کی تاریخ',
   'sub.renew': '1 سال تجدید کریں',
   'sub.edit': 'ترمیم کریں',
   'sub.loading': 'لوڈ ہو رہا ہے…',

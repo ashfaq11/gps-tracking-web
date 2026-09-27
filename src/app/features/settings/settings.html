@@ -310,6 +310,109 @@
   <app-geofences-panel />
   }
 
+  @if (activeTab() === 'subscription') {
+  <section class="card">
+    <div class="card-head tab-title"><h2>{{ 'sub.title' | translate }}</h2></div>
+    <div class="card-body">
+      @if (subscriptionError(); as message) {
+        <p class="notice alert" role="alert">{{ message }}</p>
+      }
+      @if (!store.devices().length) {
+        <p class="notice muted" role="status">
+          {{ (store.hasLoaded() ? 'devices.empty.noMatch.body' : 'devices.loading') | translate }}
+        </p>
+      } @else {
+        <div class="table-wrap">
+          <table class="subscription-table">
+            <thead>
+              <tr>
+                <th>{{ 'sub.col.device' | translate }}</th>
+                <th>{{ 'sub.col.start' | translate }}</th>
+                <th>{{ 'sub.col.end' | translate }}</th>
+                @if (auth.isAdmin()) {
+                  <th>{{ 'sub.simExpiry' | translate }}</th>
+                }
+                <th>{{ 'sub.status' | translate }}</th>
+                @if (auth.isAdmin()) {
+                  <th></th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (device of store.devices(); track device.device_id) {
+                <tr>
+                  <td>
+                    <span class="mono">{{ device.device_id }}</span>
+                    @if (names.labelFor(device.device_id) !== device.device_id) {
+                      <span class="faint sub-name">{{ names.labelFor(device.device_id) }}</span>
+                    }
+                  </td>
+                  @if (subscriptions()[device.device_id]; as sub) {
+                    <td>
+                      @if (sub.installed_at) {
+                        {{ formatTimestamp(sub.installed_at) }}
+                      } @else {
+                        <span class="faint">{{ 'sub.notRecorded' | translate }}</span>
+                      }
+                    </td>
+                    <td>
+                      @if (sub.subscription_end_date) {
+                        {{ formatTimestamp(sub.subscription_end_date) }}
+                      } @else {
+                        <span class="faint">{{ 'sub.unmeteredNever' | translate }}</span>
+                      }
+                    </td>
+                    @if (auth.isAdmin()) {
+                      <td>
+                        @if (sub.sim_expiry_date) {
+                          {{ formatTimestamp(sub.sim_expiry_date) }}
+                        } @else {
+                          <span class="faint">{{ 'sub.notRecorded' | translate }}</span>
+                        }
+                      </td>
+                    }
+                    <td>
+                      @if (sub.subscription_status === 'active') {
+                        <span class="badge status-live"><span class="dot"></span>{{ 'sub.active' | translate }}</span>
+                      } @else {
+                        <span class="badge status-offline"><span class="dot"></span>{{ 'sub.expired' | translate }}</span>
+                      }
+                    </td>
+                  } @else {
+                    <td [attr.colspan]="auth.isAdmin() ? 4 : 3" class="faint">{{ 'sub.loading' | translate }}</td>
+                  }
+                  @if (auth.isAdmin()) {
+                    <td class="manage-cell">
+                      <button
+                        type="button"
+                        class="ghost"
+                        [attr.aria-expanded]="managing() === device.device_id"
+                        (click)="toggleManage(device.device_id)"
+                      >
+                        {{ (managing() === device.device_id ? 'sub.close' : 'sub.edit') | translate }}
+                      </button>
+                    </td>
+                  }
+                </tr>
+                @if (auth.isAdmin() && managing() === device.device_id) {
+                  <tr class="manage-row">
+                    <td colspan="6">
+                      <app-device-subscription
+                        [deviceId]="device.device_id"
+                        (changed)="subscriptionChanged($event)"
+                      />
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  </section>
+  }
+
   @if (activeTab() === 'mapEngine') {
   <section class="card">
     <div class="card-head tab-title"><h2>{{ 'settings.mapEngine.title' | translate }}</h2></div>

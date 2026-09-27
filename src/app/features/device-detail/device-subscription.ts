@@ -79,6 +79,9 @@ export class DeviceSubscriptionPanel {
   /** Fires when the drawer closes, so a caller that mounted this on demand
    * can unmount it again. */
   readonly closed = output<void>();
+  /** Fires after every successful write, so a caller showing the same
+   * dates elsewhere (Settings' table) can update in step. */
+  readonly changed = output<DeviceSubscription>();
 
   private readonly api = inject(ApiService);
   protected readonly auth = inject(AuthService);
@@ -231,6 +234,7 @@ export class DeviceSubscriptionPanel {
 
   private applyChange(details: DeviceSubscription): void {
     this.details.set(details);
+    this.changed.emit(details);
     this.saving.set(false);
     const wasEditing = this.editing();
     this.editing.set(false);

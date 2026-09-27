@@ -307,3 +307,22 @@ input.mismatch {
 .list-head + .device-list li {
   padding-inline: 12px;
 }
+
+.subscription-table .mono {
+  font-variant-numeric: tabular-nums;
+}
+
+.subscription-table .sub-name {
+  display: block;
+  font-size: 0.8rem;
+}
+
+.subscription-table .manage-cell {
+  text-align: right;
+}
+
+/* The full card sits under its row; its own top margin is spacing meant
+   for the device page, not a table cell. */
+.subscription-table .manage-row > td {
+  padding-top: 0;
+}
