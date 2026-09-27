@@ -1,0 +1,177 @@
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+
+import { ApiFailure } from '../../core/api-error.interceptor';
+import { ApiService } from '../../core/api.service';
+import { DeviceIcons } from '../../core/device-icons.service';
+import { DeviceNames } from '../../core/device-names.service';
+import { formatClock } from '../../core/format';
+import { Language } from '../../core/language.service';
+import { Geofence, GeofenceEvent, GeofenceReport } from '../../core/models';
+import { TrackingStore, messageFor } from '../../core/tracking-store';
+import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { MarkerPreview } from '../../shared/ui/marker-preview';
+import { dayWindow, shiftDate, toDateInput } from './day-window';
+import { GeofenceSummary } from './geofence-summary';
+
+/** The events endpoint's own maximum. One day of crossings rarely comes
+ * close; when it does, the page says so rather than implying completeness. */
+const EVENT_LIMIT = 500;
+
+/**
+ * Geofence report page: pick a day, see every crossing on it.
+ *
+ * The day travels in the URL (?date=YYYY-MM-DD), so a report can be
+ * bookmarked or shared. The summary covers the whole day; the geofence and
+ * vehicle filters narrow the timeline below it. Both are scoped by the API
+ * -- an admin sees every geofence, anyone else their own.
+ */
+@Component({
+  selector: 'app-geofence-report-page',
+  imports: [FormsModule, RouterLink, TranslatePipe, MarkerPreview, GeofenceSummary],
+  templateUrl: './geofence-report-page.html',
+  styleUrl: './geofence-report-page.css',
+})
+export class GeofenceReportPage {
+  private readonly api = inject(ApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly language = inject(Language);
+  private readonly store = inject(TrackingStore);
+  protected readonly names = inject(DeviceNames);
+  protected readonly icons = inject(DeviceIcons);
+
+  protected readonly today = toDateInput(new Date());
+  protected readonly yesterday = shiftDate(this.today, -1);
+  protected readonly date = signal(this.initialDate());
+  protected readonly geofenceId = signal<number | null>(null);
+  protected readonly deviceId = signal<string | null>(null);
+
+  protected readonly fences = signal<Geofence[]>([]);
+  protected readonly report = signal<GeofenceReport | null>(null);
+  private readonly rawEvents = signal<GeofenceEvent[]>([]);
+  protected readonly loading = signal(false);
+  protected readonly error = signal<string | null>(null);
+  /** False on an API server from before date filtering existed. */
+  protected readonly apiCurrent = signal(true);
+  private request = 0;
+
+  protected readonly formatClock = formatClock;
+
+  protected readonly vehicles = computed(() =>
+    this.store
+      .devices()
+      .map((d) => ({ id: d.device_id, label: this.names.labelFor(d.device_id) }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+  );
+
+  /**
+   * The day's crossings, oldest first. Filtered to the day here as well as
+   * by the API: an older API ignores the date and returns the latest
+   * crossings, and those must not be shown as this day's.
+   */
+  protected readonly events = computed(() => {
+    const window = dayWindow(this.date());
+    if (!window) {
+      return [];
+    }
+    return this.rawEvents()
+      .filter((e) => {
+        const at = Date.parse(e.occurred_at);
+        return at >= window.since.getTime() && at < window.until.getTime();
+      })
+      .sort((a, b) => Date.parse(a.occurred_at) - Date.parse(b.occurred_at) || a.id - b.id);
+  });
+
+  protected readonly capped = computed(() => this.rawEvents().length >= EVENT_LIMIT);
+
+  constructor() {
+    this.store.refresh();
+    this.api.geofences().subscribe({
+      next: (fences) => this.fences.set(fences),
+      error: () => {},
+    });
+    effect(() => {
+      this.date();
+      this.geofenceId();
+      this.deviceId();
+      untracked(() => this.load());
+    });
+  }
+
+  protected setDate(value: string): void {
+    if (!dayWindow(value) || value > this.today) {
+      return;
+    }
+    this.date.set(value);
+    void this.router.navigate([], { queryParams: { date: value }, replaceUrl: true });
+  }
+
+  protected step(days: number): void {
+    this.setDate(shiftDate(this.date(), days));
+  }
+
+  protected mapLink(event: GeofenceEvent): string {
+    return `https://www.google.com/maps?q=${event.latitude.toFixed(6)},${event.longitude.toFixed(6)}`;
+  }
+
+  private initialDate(): string {
+    const asked = this.route.snapshot.queryParamMap.get('date') ?? '';
+    return dayWindow(asked) && asked <= toDateInput(new Date()) ? asked : toDateInput(new Date());
+  }
+
+  private load(): void {
+    const window = dayWindow(this.date());
+    if (!window) {
+      return;
+    }
+    const since = window.since.toISOString();
+    // Inclusive on the API side; a millisecond short of the next midnight.
+    const until = new Date(window.until.getTime() - 1).toISOString();
+    const request = ++this.request;
+    this.loading.set(true);
+
+    this.api.geofenceReport(since, until).subscribe({
+      next: (report) => {
+        if (request === this.request) {
+          this.report.set(report);
+          this.apiCurrent.set(true);
+          this.error.set(null);
+          this.loading.set(false);
+        }
+      },
+      error: (error: unknown) => {
+        if (request !== this.request) {
+          return;
+        }
+        this.report.set(null);
+        const outdated = error instanceof ApiFailure && error.isNotFound;
+        this.apiCurrent.set(!outdated);
+        this.error.set(outdated ? this.language.t('geo.report.unavailable') : messageFor(error));
+        this.loading.set(false);
+      },
+    });
+
+    this.api
+      .geofenceEvents({
+        since,
+        until,
+        limit: EVENT_LIMIT,
+        geofenceId: this.geofenceId() ?? undefined,
+        deviceId: this.deviceId() ?? undefined,
+      })
+      .subscribe({
+        next: (events) => {
+          if (request === this.request) {
+            this.rawEvents.set(events);
+          }
+        },
+        error: () => {
+          if (request === this.request) {
+            this.rawEvents.set([]);
+          }
+        },
+      });
+  }
+}

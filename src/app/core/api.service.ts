@@ -27,6 +27,7 @@ import {
   SignupRequest,
   StatsSummary,
   TripReport,
+  GeofenceReport,
   User,
   UserCreate,
   UserUpdate,
@@ -278,10 +279,23 @@ export class ApiService {
     return this.http.delete<void>(`${this.base}/geofences/${id}`);
   }
 
+  /** Per-geofence crossings and time inside over [since, until] (<= 31 days). */
+  geofenceReport(since: string, until: string): Observable<GeofenceReport> {
+    const params = new HttpParams().set('since', since).set('until', until);
+    return this.http.get<GeofenceReport>(`${this.base}/geofences/report`, { params });
+  }
+
   /** The report, newest first. `afterId` returns only crossings newer than
    * one already seen -- how new alerts are picked up. */
   geofenceEvents(
-    options: { geofenceId?: number; deviceId?: string; afterId?: number; limit?: number } = {},
+    options: {
+      geofenceId?: number;
+      deviceId?: string;
+      afterId?: number;
+      limit?: number;
+      since?: string;
+      until?: string;
+    } = {},
   ): Observable<GeofenceEvent[]> {
     let params = new HttpParams().set('limit', options.limit ?? 100);
     if (options.geofenceId != null) {
@@ -289,6 +303,12 @@ export class ApiService {
     }
     if (options.deviceId) {
       params = params.set('device_id', options.deviceId);
+    }
+    if (options.since) {
+      params = params.set('since', options.since);
+    }
+    if (options.until) {
+      params = params.set('until', options.until);
     }
     if (options.afterId != null) {
       params = params.set('after_id', options.afterId);

@@ -1,0 +1,69 @@
+<div class="kpis" [class.stale]="stale()">
+  <div class="kpi">
+    <span class="label">{{ 'geo.kpi.crossings' | translate }}</span>
+    <span class="value">{{ report().totals.entries + report().totals.exits }}</span>
+    <span class="hint">{{ 'geo.kpi.crossingsHint' | translate: { in: report().totals.entries, out: report().totals.exits } }}</span>
+  </div>
+  <div class="kpi">
+    <span class="label">{{ 'geo.kpi.vehicles' | translate }}</span>
+    <span class="value">{{ report().totals.vehicles }}</span>
+    <span class="hint">{{ 'geo.kpi.vehiclesHint' | translate: { count: report().totals.geofences } }}</span>
+  </div>
+  <div class="kpi">
+    <span class="label">{{ 'geo.kpi.inside' | translate }}</span>
+    <span class="value">{{ formatDuration(timeInside()) }}</span>
+    <span class="hint">{{ 'geo.kpi.insideHint' | translate }}</span>
+  </div>
+  <div class="kpi">
+    <span class="label">{{ 'geo.kpi.alerts' | translate }}</span>
+    <span class="value">{{ report().totals.alerts }}</span>
+    <span class="hint">{{ 'geo.kpi.alertsHint' | translate }}</span>
+  </div>
+</div>
+
+@if (report().truncated) {
+  <p class="note faint">{{ 'geo.report.truncated' | translate }}</p>
+}
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>{{ 'geo.col.geofence' | translate }}</th>
+        <th class="num">{{ 'geo.col.in' | translate }}</th>
+        <th class="num">{{ 'geo.col.out' | translate }}</th>
+        <th>{{ 'geo.col.vehicles' | translate }}</th>
+        <th class="num">{{ 'geo.col.inside' | translate }}</th>
+        <th class="num">{{ 'geo.col.last' | translate }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.geofence_id) {
+        <tr [class.quiet]="row.quiet">
+          <td class="fence">{{ row.name }}</td>
+          <td class="num">{{ row.entries }}</td>
+          <td class="num">{{ row.exits }}</td>
+          <td>
+            @if (row.shown.length) {
+              <span class="vehicles">
+                @for (v of row.shown; track v.device_id) {
+                  <a class="vehicle" [routerLink]="['/devices', v.device_id]" [title]="names.labelFor(v.device_id)">
+                    <app-marker-preview [icon]="icons.iconFor(v.device_id)" />
+                    <span class="name">{{ names.labelFor(v.device_id) }}</span>
+                  </a>
+                }
+                @if (row.more) {
+                  <span class="faint more">+{{ row.more }}</span>
+                }
+              </span>
+            } @else {
+              <span class="faint">--</span>
+            }
+          </td>
+          <td class="num">{{ row.time_inside_minutes ? formatDuration(row.time_inside_minutes) : '--' }}</td>
+          <td class="num faint">{{ row.last_event_at ? (row.last_event_at | relativeTime) : '--' }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

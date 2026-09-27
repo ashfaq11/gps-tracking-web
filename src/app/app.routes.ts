@@ -45,6 +45,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/devices/devices').then((m) => m.Devices),
       },
       {
+        path: 'geofences',
+        title: 'Geofence report - GPS Tracking',
+        loadComponent: () =>
+          import('./features/geofence-report/geofence-report-page').then((m) => m.GeofenceReportPage),
+      },
+      {
         path: 'users',
         canActivate: [adminGuard],
         title: 'Users - GPS Tracking',
