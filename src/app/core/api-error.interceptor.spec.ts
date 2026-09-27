@@ -4,7 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
 
-import { apiErrorInterceptor } from './api-error.interceptor';
+import { ApiFailure, apiErrorInterceptor } from './api-error.interceptor';
 import { authInterceptor } from './auth.interceptor';
 import { AuthService } from './auth.service';
 import { User } from './models';
@@ -107,5 +107,24 @@ describe('apiErrorInterceptor, expired sessions', () => {
     http.expectOne(`${API}/devices`).flush(null, { status: 401, statusText: 'Unauthorized' });
 
     expect(navigateSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('ApiFailure.isMissingEndpoint', () => {
+  it('is true for a 404', () => {
+    expect(new ApiFailure('Not Found', 404).isMissingEndpoint).toBe(true);
+  });
+
+  it('is true for a path validation 422 -- an older server matched /{id}', () => {
+    const failure = new ApiFailure(
+      'path.geofence_id: Input should be a valid integer, unable to parse string as an integer',
+      422,
+    );
+    expect(failure.isMissingEndpoint).toBe(true);
+  });
+
+  it('is false for a query validation 422 or any other error', () => {
+    expect(new ApiFailure('query.since: Input should be a valid datetime', 422).isMissingEndpoint).toBe(false);
+    expect(new ApiFailure('Internal Server Error', 500).isMissingEndpoint).toBe(false);
   });
 });

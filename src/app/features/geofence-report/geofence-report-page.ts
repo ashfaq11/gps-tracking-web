@@ -146,7 +146,7 @@ export class GeofenceReportPage {
           return;
         }
         this.report.set(null);
-        const outdated = error instanceof ApiFailure && error.isNotFound;
+        const outdated = error instanceof ApiFailure && error.isMissingEndpoint;
         this.apiCurrent.set(!outdated);
         this.error.set(outdated ? this.language.t('geo.report.unavailable') : messageFor(error));
         this.loading.set(false);

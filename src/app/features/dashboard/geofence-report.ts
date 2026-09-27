@@ -89,7 +89,7 @@ export class GeofenceReportCard {
       error: (error: unknown) => {
         if (request === this.request) {
           this.error.set(
-            error instanceof ApiFailure && error.isNotFound
+            error instanceof ApiFailure && error.isMissingEndpoint
               ? this.language.t('geo.report.unavailable')
               : messageFor(error),
           );
