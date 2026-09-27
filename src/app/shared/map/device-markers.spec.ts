@@ -34,6 +34,15 @@ describe('toDeviceMarkers', () => {
     expect(marker.details).toContainEqual(['popup.type', 'marker.icon.truck']);
   });
 
+  it('shows the coordinates only when asked to (admins)', () => {
+    const labels = (show: boolean) =>
+      toDeviceMarkers([entry()], (id) => id, undefined, undefined, (k) => k, undefined, show)[0]
+        .details!.map(([label]) => label);
+
+    expect(labels(true)).toContain('popup.position');
+    expect(labels(false)).not.toContain('popup.position');
+  });
+
   it('defaults to a car when no icon has been chosen', () => {
     const [marker] = toDeviceMarkers([entry()], (id) => id);
 

@@ -63,12 +63,16 @@ describe('DeviceDetail — custom range', () => {
     historyCalls: Array<{ since?: string; until?: string }>;
   };
 
-  async function setup({ admin = false, window = '1h' } = {}): Promise<Harness> {
+  async function setup({
+    admin = false,
+    window = '1h',
+    fixes = [] as Fix[],
+  } = {}): Promise<Harness> {
     const historyCalls: Array<{ since?: string; until?: string }> = [];
     const fakeApi = {
       history: (_id: string, _limit: number, since?: string, until?: string) => {
         historyCalls.push({ since, until });
-        return of([]);
+        return of(fixes);
       },
       latest: () => of(null),
     };
@@ -104,6 +108,34 @@ describe('DeviceDetail — custom range', () => {
 
     return { fixture, component: fixture.componentInstance as never, historyCalls };
   }
+
+  it('shows latitude and longitude to an admin only', async () => {
+    const onePosition: Fix = {
+      id: 1,
+      device_id: 'dev-a',
+      latitude: 12.971599,
+      longitude: 77.594566,
+      speed_kmh: 30,
+      course_deg: 90,
+      satellites: 9,
+      gps_fixed: true,
+      fixed_at: new Date().toISOString(),
+      received_at: new Date().toISOString(),
+    } as Fix;
+
+    const user = await setup({ admin: false, fixes: [onePosition] });
+    const userPage = user.fixture.nativeElement as HTMLElement;
+    expect(userPage.querySelector('table')).not.toBeNull();
+    expect(userPage.textContent).not.toContain('detail.col.latitude');
+    expect(userPage.textContent).not.toContain('12.971599');
+    expect(userPage.textContent).not.toContain('detail.stat.position');
+
+    TestBed.resetTestingModule();
+    const admin = await setup({ admin: true, fixes: [onePosition] });
+    const adminPage = admin.fixture.nativeElement as HTMLElement;
+    expect(adminPage.textContent).toContain('detail.col.latitude');
+    expect(adminPage.textContent).toContain('12.971599');
+  });
 
   it('opens on the current position only, fetching no history', async () => {
     const { fixture, historyCalls } = await setup({ window: '' });
