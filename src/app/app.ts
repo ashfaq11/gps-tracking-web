@@ -31,7 +31,7 @@ interface MotionToast {
 }
 
 /** Keys into the icon set drawn in the template. */
-type IconName = 'grid' | 'pin' | 'list' | 'users' | 'gear';
+type IconName = 'grid' | 'pin' | 'list' | 'fence' | 'users' | 'gear';
 
 /** A section of the Settings page, reached as a sub-item of the Settings
  * link rather than from a second menu inside the page itself. */
@@ -80,6 +80,12 @@ const NAV: NavSection[] = [
       },
       { path: '/map', labelKey: 'nav.liveMap', icon: 'pin', hintKey: 'nav.liveMap.hint' },
       { path: '/devices', labelKey: 'nav.devices', icon: 'list', hintKey: 'nav.devices.hint' },
+      {
+        path: '/geofences',
+        labelKey: 'nav.geofences',
+        icon: 'fence',
+        hintKey: 'nav.geofences.hint',
+      },
     ],
   },
   {

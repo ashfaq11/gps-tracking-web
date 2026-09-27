@@ -368,3 +368,33 @@ export interface TripReport {
   /** Longest distance first. Scoped server-side to what this account sees. */
   devices: DeviceReport[];
 }
+
+/** GET /geofences/report -- per geofence over a window (api/geofence_report.py). */
+export interface GeofenceReportRow {
+  geofence_id: number;
+  name: string;
+  entries: number;
+  exits: number;
+  alerts: number;
+  /** Summed across vehicles, enter to exit (open visits run to the window's
+   * start or end). */
+  time_inside_minutes: number;
+  last_event_at: string | null;
+  vehicles: {
+    device_id: string;
+    entries: number;
+    exits: number;
+    time_inside_minutes: number;
+    last_event_at: string | null;
+  }[];
+}
+
+export interface GeofenceReport {
+  since: string;
+  until: string;
+  totals: { geofences: number; entries: number; exits: number; alerts: number; vehicles: number };
+  /** Every geofence this account can see, most crossings first. */
+  geofences: GeofenceReportRow[];
+  /** More crossings than one report reads; figures cover the newest. */
+  truncated: boolean;
+}

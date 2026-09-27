@@ -1,0 +1,130 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1 class="tab-title">{{ 'geo.page.title' | translate }}</h1>
+      <p class="sub">{{ 'geo.page.subtitle' | translate }}</p>
+    </div>
+  </div>
+
+  <div class="card filters">
+    <div class="day">
+      <button type="button" class="ghost step" (click)="step(-1)" [attr.aria-label]="'geo.page.prev' | translate">‹</button>
+      <input
+        type="date"
+        [max]="today"
+        [ngModel]="date()"
+        (ngModelChange)="setDate($event)"
+        [attr.aria-label]="'geo.page.date' | translate"
+      />
+      <button
+        type="button"
+        class="ghost step"
+        (click)="step(1)"
+        [disabled]="date() >= today"
+        [attr.aria-label]="'geo.page.next' | translate"
+      >›</button>
+      <div class="segmented">
+        <button type="button" [class.active]="date() === today" (click)="setDate(today)">
+          {{ 'report.period.today' | translate }}
+        </button>
+        <button type="button" [class.active]="date() === yesterday" (click)="setDate(yesterday)">
+          {{ 'report.period.yesterday' | translate }}
+        </button>
+      </div>
+    </div>
+    <div class="narrow">
+      <label>
+        <span>{{ 'geo.col.geofence' | translate }}</span>
+        <select [ngModel]="geofenceId()" (ngModelChange)="geofenceId.set($event)">
+          <option [ngValue]="null">{{ 'geo.page.allGeofences' | translate }}</option>
+          @for (fence of fences(); track fence.id) {
+            <option [ngValue]="fence.id">{{ fence.name }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        <span>{{ 'geo.page.vehicle' | translate }}</span>
+        <select [ngModel]="deviceId()" (ngModelChange)="deviceId.set($event)">
+          <option [ngValue]="null">{{ 'geo.page.allVehicles' | translate }}</option>
+          @for (vehicle of vehicles(); track vehicle.id) {
+            <option [ngValue]="vehicle.id">{{ vehicle.label }}</option>
+          }
+        </select>
+      </label>
+    </div>
+  </div>
+
+  @if (error(); as message) {
+    <p class="alert" role="alert">{{ message }}</p>
+  }
+
+  @if (report(); as data) {
+    <section class="card">
+      <div class="card-head">
+        <h2>{{ 'geo.page.summary' | translate }}</h2>
+      </div>
+      @if (!data.geofences.length) {
+        <p class="empty muted">
+          {{ 'geo.report.none' | translate }}
+          <a routerLink="/settings" [queryParams]="{ section: 'geofences' }">{{ 'geo.report.create' | translate }}</a>
+        </p>
+      } @else {
+        <app-geofence-summary [report]="data" [stale]="loading()" />
+      }
+    </section>
+  }
+
+  <section class="card timeline" [class.stale]="loading()">
+    <div class="card-head">
+      <h2>{{ 'geo.page.timeline' | translate }}</h2>
+      <span class="faint count">{{ 'geo.page.count' | translate: { count: events().length } }}</span>
+    </div>
+
+    @if (events().length) {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ 'geo.page.time' | translate }}</th>
+              <th>{{ 'geo.page.vehicle' | translate }}</th>
+              <th>{{ 'geo.page.event' | translate }}</th>
+              <th>{{ 'geo.col.geofence' | translate }}</th>
+              <th class="center">{{ 'geo.page.alert' | translate }}</th>
+              <th>{{ 'geo.page.location' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (event of events(); track event.id) {
+              <tr>
+                <td class="when">{{ formatClock(event.occurred_at) }}</td>
+                <td>
+                  <span class="vehicle">
+                    <app-marker-preview [icon]="icons.iconFor(event.device_id)" />
+                    <a [routerLink]="['/devices', event.device_id]">{{ names.labelFor(event.device_id) }}</a>
+                  </span>
+                </td>
+                <td>
+                  <span class="badge" [class.status-live]="event.kind === 'enter'" [class.status-stale]="event.kind === 'exit'">
+                    {{ (event.kind === 'enter' ? 'geo.entered' : 'geo.left') | translate }}
+                  </span>
+                </td>
+                <td>{{ event.geofence_name }}</td>
+                <td class="center">{{ event.alerted ? '✓' : '' }}</td>
+                <td>
+                  <a [href]="mapLink(event)" target="_blank" rel="noopener">{{ 'geo.page.map' | translate }}</a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (capped()) {
+        <p class="note faint">{{ 'geo.page.capped' | translate }}</p>
+      }
+    } @else if (loading()) {
+      <p class="empty muted">{{ 'report.loading' | translate }}</p>
+    } @else {
+      <p class="empty muted">{{ 'geo.page.noEvents' | translate }}</p>
+    }
+  </section>
+</div>

@@ -1,0 +1,118 @@
+:host {
+  display: block;
+}
+
+/* The trip report's KPI band, four across. */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+  transition: opacity 0.15s ease;
+}
+
+.kpis.stale {
+  opacity: 0.55;
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  min-width: 0;
+}
+
+.kpi + .kpi {
+  border-left: 1px solid var(--border);
+}
+
+.kpi .label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.kpi .value {
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.kpi .hint {
+  font-size: 0.75rem;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note {
+  margin: 8px 16px 0;
+  font-size: 0.75rem;
+}
+
+td.num,
+th.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.fence {
+  font-weight: 600;
+}
+
+/* A geofence nobody crossed this period: listed, so it is not mistaken for
+   missing, but receded. */
+tr.quiet td {
+  color: var(--text-faint);
+}
+
+tr.quiet .fence {
+  font-weight: 500;
+}
+
+.vehicles {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.vehicle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 180px;
+}
+
+.vehicle .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.more {
+  font-size: 0.75rem;
+}
+
+@media (max-width: 860px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kpi + .kpi {
+    border-left: 0;
+  }
+
+  .kpi:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+
+  .kpi:nth-child(even) {
+    border-left: 1px solid var(--border);
+  }
+}
+

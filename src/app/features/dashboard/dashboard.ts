@@ -23,6 +23,7 @@ import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { StatTile } from '../../shared/ui/stat-tile';
 import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { StatusBadge } from '../../shared/ui/status-badge';
+import { GeofenceReportCard } from './geofence-report';
 import { TripReportCard } from './trip-report';
 
 interface Range {
@@ -47,6 +48,7 @@ const RANGES: Range[] = [
     StatusBadge,
     IgnitionBadge,
     TripReportCard,
+    GeofenceReportCard,
     FixesChart,
     RefreshBar,
     RelativeTimePipe,

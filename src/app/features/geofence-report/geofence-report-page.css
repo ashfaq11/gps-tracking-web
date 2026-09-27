@@ -1,0 +1,102 @@
+.card {
+  margin-bottom: 14px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 12px 16px;
+}
+
+.day,
+.narrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.narrow {
+  align-items: flex-end;
+}
+
+.narrow label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.narrow select {
+  min-width: 160px;
+}
+
+.step {
+  font-size: 1.125rem;
+  line-height: 1;
+  padding: 6px 10px;
+}
+
+input[type='date'] {
+  width: auto;
+}
+
+.alert {
+  margin: 0 0 14px;
+}
+
+.empty {
+  padding: 18px 16px;
+  margin: 0;
+}
+
+.note {
+  margin: 0;
+  padding: 10px 16px;
+  font-size: 0.8125rem;
+}
+
+.count {
+  font-size: 0.8125rem;
+}
+
+.timeline {
+  transition: opacity 0.15s;
+}
+
+.timeline.stale {
+  opacity: 0.6;
+}
+
+.when {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.vehicle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.center {
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .filters,
+  .narrow,
+  .narrow label {
+    width: 100%;
+  }
+
+  .narrow select {
+    width: 100%;
+    min-width: 0;
+  }
+}

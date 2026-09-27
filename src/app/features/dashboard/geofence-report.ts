@@ -1,0 +1,106 @@
+import { Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import { ApiFailure } from '../../core/api-error.interceptor';
+import { ApiService } from '../../core/api.service';
+import { DeviceIcons } from '../../core/device-icons.service';
+import { DeviceNames } from '../../core/device-names.service';
+import { Language } from '../../core/language.service';
+import { GeofenceEvent, GeofenceReport } from '../../core/models';
+import { messageFor } from '../../core/tracking-store';
+import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
+import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { MarkerPreview } from '../../shared/ui/marker-preview';
+import { GeofenceSummary } from '../geofence-report/geofence-summary';
+import { REPORT_PERIODS, ReportPeriod, reportWindow } from './report-window';
+
+/** Same throttle as the trip report: a fast dashboard poll must not re-run
+ * a month of crossings; changing the period always does. */
+const MIN_RELOAD_MS = 60_000;
+const RECENT_CROSSINGS = 8;
+
+/**
+ * Geofence report: per geofence over a period, how often vehicles came and
+ * went, which vehicles, and how long they spent inside -- plus the latest
+ * crossings as they happened.
+ *
+ * The API scopes both (an admin every geofence, a user their own geofences
+ * and vehicles). "Recent crossings" uses the long-standing /geofences/events
+ * endpoint, so it shows even on an API server deployed before
+ * /geofences/report existed; the period figures then say the API needs
+ * updating instead of "Not Found".
+ */
+@Component({
+  selector: 'app-geofence-report',
+  imports: [RouterLink, TranslatePipe, RelativeTimePipe, MarkerPreview, GeofenceSummary],
+  templateUrl: './geofence-report.html',
+  styleUrl: './geofence-report.css',
+})
+export class GeofenceReportCard {
+  /** Bumped by the dashboard on each refresh; see MIN_RELOAD_MS. */
+  readonly refreshKey = input(0);
+
+  private readonly api = inject(ApiService);
+  private readonly language = inject(Language);
+  protected readonly names = inject(DeviceNames);
+  protected readonly icons = inject(DeviceIcons);
+
+  protected readonly periods = REPORT_PERIODS;
+  protected readonly period = signal<ReportPeriod>('today');
+  protected readonly report = signal<GeofenceReport | null>(null);
+  protected readonly recent = signal<GeofenceEvent[]>([]);
+  protected readonly loading = signal(false);
+  protected readonly error = signal<string | null>(null);
+  private loadedAt = 0;
+  private request = 0;
+
+  constructor() {
+    effect(() => {
+      this.refreshKey();
+      untracked(() => {
+        if (Date.now() - this.loadedAt >= MIN_RELOAD_MS) {
+          this.load();
+        }
+      });
+    });
+  }
+
+  protected setPeriod(period: ReportPeriod): void {
+    if (period !== this.period()) {
+      this.period.set(period);
+      this.report.set(null);
+      this.load();
+    }
+  }
+
+  private load(): void {
+    const { since, until } = reportWindow(this.period(), new Date());
+    const request = ++this.request;
+    this.loading.set(true);
+    this.api.geofenceReport(since.toISOString(), until.toISOString()).subscribe({
+      next: (report) => {
+        if (request === this.request) {
+          this.report.set(report);
+          this.error.set(null);
+          this.loadedAt = Date.now();
+          this.loading.set(false);
+        }
+      },
+      error: (error: unknown) => {
+        if (request === this.request) {
+          this.error.set(
+            error instanceof ApiFailure && error.isNotFound
+              ? this.language.t('geo.report.unavailable')
+              : messageFor(error),
+          );
+          this.loading.set(false);
+        }
+      },
+    });
+    // The latest crossings, whatever the period -- a live feed, not a total.
+    this.api.geofenceEvents({ limit: RECENT_CROSSINGS }).subscribe({
+      next: (events) => this.recent.set(events),
+      error: () => this.recent.set([]),
+    });
+  }
+}

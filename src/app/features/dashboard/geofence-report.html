@@ -1,0 +1,59 @@
+<section class="card geo">
+  <div class="card-head">
+    <h2>
+      {{ 'geo.report.title' | translate }}
+      <a class="full" routerLink="/geofences">{{ 'geo.report.full' | translate }}</a>
+    </h2>
+    <div class="segmented" role="radiogroup" [attr.aria-label]="'report.period' | translate">
+      @for (option of periods; track option) {
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="period() === option"
+          [class.active]="period() === option"
+          (click)="setPeriod(option)"
+        >
+          {{ 'report.period.' + option | translate }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (error(); as message) {
+    <p class="alert" role="alert">{{ message }}</p>
+  }
+
+  @if (report(); as data) {
+    @if (!data.geofences.length) {
+      <p class="empty muted">
+        {{ 'geo.report.none' | translate }}
+        <a routerLink="/settings" [queryParams]="{ section: 'geofences' }">{{ 'geo.report.create' | translate }}</a>
+      </p>
+    } @else {
+      <app-geofence-summary [report]="data" [stale]="loading()" />
+    }
+  } @else if (loading() && !error()) {
+    <p class="empty muted">{{ 'report.loading' | translate }}</p>
+  }
+
+  <!-- The live feed: shown whatever the period, and even when the period
+       figures cannot load (an older API has only this endpoint). -->
+  @if (recent().length) {
+    <div class="recent">
+      <h3>{{ 'geo.recent' | translate }}</h3>
+      <ul>
+        @for (event of recent(); track event.id) {
+          <li>
+            <app-marker-preview [icon]="icons.iconFor(event.device_id)" />
+            <a class="name" [routerLink]="['/devices', event.device_id]">{{ names.labelFor(event.device_id) }}</a>
+            <span class="badge" [class.status-live]="event.kind === 'enter'" [class.status-stale]="event.kind === 'exit'">
+              {{ (event.kind === 'enter' ? 'geo.entered' : 'geo.left') | translate }}
+            </span>
+            <span class="fence">{{ event.geofence_name }}</span>
+            <span class="when faint">{{ event.occurred_at | relativeTime }}</span>
+          </li>
+        }
+      </ul>
+    </div>
+  }
+</section>
