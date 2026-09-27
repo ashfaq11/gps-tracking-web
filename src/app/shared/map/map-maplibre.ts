@@ -26,6 +26,8 @@ import { formatDurationMin } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { Theme } from '../../core/theme.service';
 import { haltLabelFontSize } from './halt-label-size';
+import { Geofence } from '../../core/models';
+import { geofenceFeatures } from './geofence-shapes';
 import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
 import { trailArrows } from './trail-arrows';
 import { DEFAULT_VEHICLE_ICON, vehicleSvg } from './vehicle-icons';
@@ -49,6 +51,9 @@ const STATUS_COLORS: Record<string, string> = {
  * costs the reader the one thing they already know how to read on a map.
  */
 const CURRENT_BLUE = '#4285f4';
+
+/** The red the geofence editor draws with -- see map-leaflet.ts. */
+const GEOFENCE_COLOR = '#dc2626';
 const PIN_RED = '#ea4335';
 
 /**
@@ -592,6 +597,8 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
   readonly zoom = input(13);
   /** Multiplies every marker's size (65px box at 1). */
   readonly markerScale = input(1);
+  /** Geofence boundaries, drawn beneath trails and vehicles. */
+  readonly geofences = input<readonly Geofence[]>([]);
 
   readonly markerClick = output<string>();
   readonly pointClick = output<number>();
@@ -622,6 +629,8 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
   /** Bound once; see bindPointHandlers. */
   private pointHandlersBound = false;
   private pointPopup?: GlPopup;
+  /** Bound once; see bindGeofenceHandlers. */
+  private geofenceHandlersBound = false;
   /** Halted-duration captions, one per parked vehicle, keyed by marker id. */
   private readonly haltLabels = new Map<string, GlMarker>();
   /** In-flight glide animations, by marker id. */
@@ -789,6 +798,13 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     });
 
     effect(() => {
+      this.geofences();
+      if (this.ready()) {
+        this.syncGeofences();
+      }
+    });
+
+    effect(() => {
       this.pin();
       if (this.ready()) {
         this.syncPin();
@@ -941,6 +957,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       if (!this.ready()) {
         return;
       }
+      this.syncGeofences();
       this.syncTrack();
       this.syncPoints();
       this.syncViewer();
@@ -1816,6 +1833,64 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     this.programmatic(() =>
       map.easeTo({ center: [viewer.lng, viewer.lat], zoom: Math.max(map.getZoom(), 14) }),
     );
+  }
+
+  /**
+   * Fence outlines, as one GeoJSON source. Circles become 64-sided polygons
+   * via the same geodesicCircle the accuracy ring uses. Like the trail, the
+   * layers are re-added after every style swap (see the 'style.load'
+   * handler), and slotted under the trail so a route is never hidden.
+   */
+  private syncGeofences(): void {
+    const map = this.map;
+    if (!map || !this.styleReady) {
+      return;
+    }
+    if (!map.getSource('geofences')) {
+      map.addSource('geofences', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    }
+    const below = ['viewer-accuracy', 'trail-gap', 'trail-line'].find((id) => map.getLayer(id));
+    if (!map.getLayer('geofence-fill')) {
+      map.addLayer(
+        {
+          id: 'geofence-fill',
+          type: 'fill',
+          source: 'geofences',
+          paint: { 'fill-color': GEOFENCE_COLOR, 'fill-opacity': 0.08 },
+        },
+        below,
+      );
+    }
+    if (!map.getLayer('geofence-line')) {
+      map.addLayer(
+        {
+          id: 'geofence-line',
+          type: 'line',
+          source: 'geofences',
+          layout: { 'line-join': 'round' },
+          paint: { 'line-color': GEOFENCE_COLOR, 'line-width': 2 },
+        },
+        below,
+      );
+    }
+    this.bindGeofenceHandlers(map);
+
+    this.setGeoJson('geofences', geofenceFeatures(this.geofences(), geodesicCircle));
+  }
+
+  /** Tapping inside a fence names it -- the raster build's sticky tooltip. */
+  private bindGeofenceHandlers(map: GlMap): void {
+    if (this.geofenceHandlersBound || !this.gl) {
+      return;
+    }
+    this.geofenceHandlersBound = true;
+    map.on('click', 'geofence-fill', (event) => {
+      const name = event.features?.[0]?.properties?.['name'];
+      if (typeof name === 'string' && name) {
+        // setText, not setHTML: a fence name is whatever its owner typed.
+        new this.gl!.Popup({ offset: 8 }).setLngLat(event.lngLat).setText(name).addTo(map);
+      }
+    });
   }
 
   private syncPin(): void {

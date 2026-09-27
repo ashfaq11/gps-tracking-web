@@ -136,8 +136,53 @@
   }
 }
 
-/* No title on the map card -- the map says what it is -- so the actions
-   keep to the right on their own. */
-.map-actions {
-  margin-left: auto;
+/* Refresh controls, the locate button and the live-location link share the
+   header's right side, in that order. */
+.head-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.live-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--live) 35%, transparent);
+  background: color-mix(in srgb, var(--live) 10%, transparent);
+  color: var(--live);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.live-link:hover {
+  background: color-mix(in srgb, var(--live) 18%, transparent);
+}
+
+/* Kept small, the size of the refresh bar's own buttons beside it. */
+.locate {
+  display: inline-grid;
+  place-items: center;
+  padding: 5px;
+  line-height: 0;
+}
+
+.locate svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.locate svg .fill {
+  fill: currentColor;
+  stroke: none;
 }

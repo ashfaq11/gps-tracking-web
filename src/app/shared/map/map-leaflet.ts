@@ -19,6 +19,7 @@ import { formatDurationMin } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { Theme } from '../../core/theme.service';
 import { haltLabelFontSize } from './halt-label-size';
+import { Geofence } from '../../core/models';
 import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
 import { trailArrows } from './trail-arrows';
 import { DEFAULT_VEHICLE_ICON, vehicleSvg } from './vehicle-icons';
@@ -42,6 +43,17 @@ const STATUS_COLORS: Record<string, string> = {
  * costs the reader the one thing they already know how to read on a map.
  */
 const CURRENT_BLUE = '#4285f4';
+
+/** The red the geofence editor draws with, so a fence reads the same on
+ * the live map as where it was drawn. */
+const GEOFENCE_COLOR = '#dc2626';
+const GEOFENCE_PANE = 'geofences';
+const GEOFENCE_STYLE = {
+  color: GEOFENCE_COLOR,
+  weight: 2,
+  fillColor: GEOFENCE_COLOR,
+  fillOpacity: 0.08,
+};
 const PIN_RED = '#ea4335';
 
 /**
@@ -541,6 +553,31 @@ const FOCUS_ZOOM = 16;
     :host ::ng-deep .leaflet-tooltip.halt-label::before {
       display: none;
     }
+
+    /* Trail heading arrows: small enough that a dense trail still reads as
+       a route, with a soft shadow so they lift off the line beneath. */
+    :host ::ng-deep .trail-heading {
+      display: block;
+      width: 12px;
+      height: 12px;
+      filter: drop-shadow(0 0.5px 1px rgba(0, 0, 0, 0.35));
+    }
+
+    /* A stop on the trail: the compact "P" badge navigation apps use for
+       where a vehicle parked, in the halted indigo the live marker uses. */
+    :host ::ng-deep .trail-stop {
+      display: grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      box-sizing: border-box;
+      border-radius: 50%;
+      background: #6366f1;
+      border: 2px solid #fff;
+      color: #fff;
+      font: 800 10px/1 system-ui, sans-serif;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    }
   `,
 })
 export class MapLeaflet implements AfterViewInit, OnDestroy {
@@ -589,6 +626,11 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
    * live map -- vehicles that overlap and become unreadable in a compact
    * view read fine once the map has real room. */
   readonly markerScale = input(1);
+  /** Geofence boundaries, in their own pane beneath trails and vehicles. */
+  readonly geofences = input<readonly Geofence[]>([]);
+  /** Whether the trail has per-fix points -- each carries its own heading
+   * arrow then, so the sparse along-the-line arrows are left out. */
+  private readonly hasPoints = computed(() => this.points().length > 0);
 
   readonly markerClick = output<string>();
   readonly pointClick = output<number>();
@@ -612,6 +654,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
   private endpoints: CircleMarker[] = [];
   private pointLayer?: LayerGroup;
   private pinLayer?: LayerGroup;
+  private geofenceLayer?: LayerGroup;
   private viewerLayer?: LayerGroup;
   private dropped?: Marker;
   /** Fit once on first data even when autoFit is off, so the map is not at 0,0. */
@@ -674,6 +717,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     effect(() => {
       this.track();
       this.theme.resolved();
+      this.hasPoints();
       if (this.ready()) {
         this.syncTrack();
       }
@@ -754,6 +798,13 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     // Dropping a pin also moves the map to it: the point of clicking a row
     // in the history table is to see where that fix was, and a pin placed
     // off-screen answers nothing.
+    effect(() => {
+      this.geofences();
+      if (this.ready()) {
+        this.syncGeofences();
+      }
+    });
+
     effect(() => {
       const pin = this.pin();
       if (!this.ready()) {
@@ -902,6 +953,11 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
 
     this.addFullscreenControl(L, map);
 
+    // Vector layers stack in the order they were added, so a fence loaded
+    // after the trail would cover it. A pane of its own under the overlay
+    // pane (z-index 400) keeps every fence beneath trails and vehicles.
+    map.createPane(GEOFENCE_PANE).style.zIndex = '350';
+    this.geofenceLayer = L.layerGroup().addTo(map);
     this.trackLayer = L.layerGroup().addTo(map);
     this.pointLayer = L.layerGroup().addTo(map);
     this.markerLayer = L.layerGroup().addTo(map);
@@ -909,6 +965,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     this.viewerLayer = L.layerGroup().addTo(map);
     this.map = map;
     this.ready.set(true);
+    this.syncGeofences();
 
     // Leaflet measures the container on creation; if the map was laid out
     // after that (a flex parent settling, a hidden tab) it reads zero and
@@ -1259,8 +1316,10 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     // nowhere, on top of each other -- and gave the drive one. Walking
     // metres instead puts them where there is actually trail to label, and
     // a parked cluster (no distance between its points) gets none.
-    const arrowCount = Math.min(10, Math.max(2, Math.floor(points.length / 25)));
-    for (const arrow of trailArrows(routes, arrowCount)) {
+    const arrowCount = this.hasPoints()
+      ? 0
+      : Math.min(10, Math.max(2, Math.floor(points.length / 25)));
+    for (const arrow of arrowCount ? trailArrows(routes, arrowCount) : []) {
       L.marker(arrow.at as [number, number], {
         interactive: false,
         keyboard: false,
@@ -1315,10 +1374,11 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     this.pointLayer.clearLayers();
 
     const palette = this.trailColors();
-    for (const point of this.points()) {
+    const points = this.points();
+    points.forEach((point, index) => {
       // An invisible, generous hit target under each mark. The marks are
       // deliberately small so a dense trail reads as a route rather than a
-      // string of beads, and nobody can reliably click a 2px dot -- so the
+      // string of beads, and nobody can reliably click a 10px arrow -- so the
       // target is sized for a fingertip and the mark is sized for the eye.
       // A hair of opacity rather than none: a shape with nothing painted is
       // not hit-tested by the SVG renderer.
@@ -1330,34 +1390,71 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
         bubblingMouseEvents: false,
       }).on('click', () => this.pointClick.emit(point.id));
 
-      // Stops stay prominent -- they are the part of a trail worth finding.
-      const dot = L.circleMarker([point.lat, point.lng], {
-        radius: point.halted ? 5 : 2.2,
-        color: point.halted ? '#fff' : palette.outline,
-        weight: point.halted ? 1.6 : 0.8,
-        fillColor: point.halted ? HALTED_INDIGO : palette.dot,
-        fillOpacity: 0.9,
-        interactive: false,
-      });
-
+      let mark: Layer;
       if (point.haltedMinutes != null) {
-        // One point per stop (see device-detail.ts's `stops`) carries a
-        // permanent label instead of a hover-only one, so every stop the
-        // trip made is visible on the trail at a glance, not just the one
-        // happening right now.
+        // One point per stop (see device-detail.ts's `stops`) carries the
+        // stop badge and a permanent duration caption, so every stop the
+        // trip made is visible at a glance -- the "P" pin navigation apps
+        // use for a place the vehicle sat, rather than a bigger dot.
+        const stop = L.marker([point.lat, point.lng], {
+          icon: L.divIcon({
+            className: '',
+            html: '<span class="trail-stop">P</span>',
+            iconSize: [18, 18],
+            iconAnchor: [9, 9],
+            tooltipAnchor: [0, -9],
+          }),
+          interactive: false,
+          keyboard: false,
+          zIndexOffset: 500,
+        });
         const text = formatDurationMin(point.haltedMinutes);
         const tooltipOptions = { permanent: true, direction: 'top' as const, className: 'halt-label' as const };
-        dot.bindTooltip(text, tooltipOptions);
-        const el = dot.getTooltip()?.getElement();
+        stop.bindTooltip(text, tooltipOptions);
+        const el = stop.getTooltip()?.getElement();
         if (el) {
           el.style.fontSize = `${haltLabelFontSize(this.map?.getZoom?.() ?? 13, text.length)}rem`;
         }
+        mark = stop;
+      } else if (point.halted) {
+        // The rest of a stop: the badge above already says "stopped here",
+        // so these only need to show where the fixes were, quietly.
+        mark = L.circleMarker([point.lat, point.lng], {
+          radius: 2.5,
+          color: '#fff',
+          weight: 0.8,
+          fillColor: HALTED_INDIGO,
+          fillOpacity: 0.7,
+          interactive: false,
+        });
+        hit.bindTooltip(point.label ?? '', { direction: 'top' });
       } else {
+        const heading = headingAt(points, index);
+        mark =
+          heading === null
+            ? L.circleMarker([point.lat, point.lng], {
+                radius: 2.2,
+                color: palette.outline,
+                weight: 0.8,
+                fillColor: palette.dot,
+                fillOpacity: 0.9,
+                interactive: false,
+              })
+            : L.marker([point.lat, point.lng], {
+                icon: L.divIcon({
+                  className: '',
+                  html: trailArrowSvg(palette.arrow, heading),
+                  iconSize: [12, 12],
+                  iconAnchor: [6, 6],
+                }),
+                interactive: false,
+                keyboard: false,
+              });
         hit.bindTooltip(point.label ?? '', { direction: 'top' });
       }
-      hit.addTo(this.pointLayer);
-      dot.addTo(this.pointLayer);
-    }
+      hit.addTo(this.pointLayer!);
+      mark.addTo(this.pointLayer!);
+    });
   }
 
   /**
@@ -1478,6 +1575,36 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       return;
     }
     this.programmatic(() => map.setView([viewer.lat, viewer.lng], Math.max(map.getZoom(), 14)));
+  }
+
+  /** Outlines only frame the fleet; they never move the view themselves. */
+  private syncGeofences(): void {
+    const L = this.leaflet;
+    const layer = this.geofenceLayer;
+    if (!L || !layer) {
+      return;
+    }
+    layer.clearLayers();
+    const style = { ...GEOFENCE_STYLE, pane: GEOFENCE_PANE };
+    for (const fence of this.geofences()) {
+      let shape: Layer | undefined;
+      if (fence.kind === 'circle' && fence.center && fence.radius_m) {
+        shape = L.circle([fence.center.lat, fence.center.lng], { ...style, radius: fence.radius_m });
+      } else if (fence.vertices && fence.vertices.length >= 3) {
+        shape = L.polygon(
+          fence.vertices.map((p) => [p.lat, p.lng] as [number, number]),
+          style,
+        );
+      }
+      if (!shape) {
+        continue;
+      }
+      // A text node, not a string: Leaflet treats string content as HTML,
+      // and a fence name is whatever its owner typed.
+      const label = document.createElement('span');
+      label.textContent = fence.name;
+      shape.bindTooltip(label, { sticky: true, className: 'geofence-label' }).addTo(layer);
+    }
   }
 
   private syncPin(): void {
@@ -1610,6 +1737,41 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       popupAnchor: [0, -boxSize * (30 / 65)],
     });
   }
+}
+
+/**
+ * Which way to point a trail arrow at `points[index]`: the fix's own GPS
+ * course when it has one, else the direction of travel from the fix
+ * before it (the next one in the array -- history arrives newest-first),
+ * else towards the fix after it. Null when there is no neighbour to go by,
+ * or the neighbour sits on the same spot -- a bearing to yourself is noise.
+ */
+function headingAt(points: readonly MapPoint[], index: number): number | null {
+  const point = points[index];
+  if (point.courseDeg !== null && point.courseDeg !== undefined) {
+    return point.courseDeg;
+  }
+  const here: [number, number] = [point.lat, point.lng];
+  const older = points[index + 1];
+  if (older && (older.lat !== point.lat || older.lng !== point.lng)) {
+    return bearing([older.lat, older.lng], here);
+  }
+  const newer = points[index - 1];
+  if (newer && (newer.lat !== point.lat || newer.lng !== point.lng)) {
+    return bearing(here, [newer.lat, newer.lng]);
+  }
+  return null;
+}
+
+/** A small navigation arrow -- the shape Google Maps and friends use for a
+ * heading -- filled in the trail colour, white-edged so it reads on any
+ * basemap, turned to `heading`. */
+function trailArrowSvg(color: string, heading: number): string {
+  return (
+    `<svg class="trail-heading" viewBox="0 0 12 12" style="rotate:${Math.round(heading)}deg" aria-hidden="true">` +
+    `<path d="M6 1.2 10.2 10.4 6 8.3 1.8 10.4Z" fill="${color}" stroke="#fff" ` +
+    'stroke-width="1.1" stroke-linejoin="round"/></svg>'
+  );
 }
 
 /** Initial bearing from a to b, in degrees, 0 = north. */

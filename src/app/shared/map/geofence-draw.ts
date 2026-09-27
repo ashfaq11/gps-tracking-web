@@ -13,12 +13,19 @@ import type { Circle, LayerGroup, Map as LeafletMap, Marker, Polygon } from 'lea
 
 import { environment } from '../../../environments/environment';
 import { GeoPoint, Geofence, GeofenceKind } from '../../core/models';
+import { DEFAULT_VEHICLE_ICON, VehicleIcon, vehicleSvg } from './vehicle-icons';
 
 export interface DrawVehicle {
   id: string;
   label: string;
   lat: number;
   lng: number;
+  /** The shape the dashboard map draws for this vehicle. */
+  icon?: VehicleIcon;
+  /** Heading to turn the glyph to; null/omitted draws it at rest, facing
+   * north -- the caller passes one only for a live, moving vehicle, the
+   * same rule the fleet map uses. */
+  courseDeg?: number | null;
 }
 
 const STREETS = {
@@ -76,8 +83,27 @@ const STREETS = {
       background: var(--danger);
     }
 
+    /* The vehicle as the dashboard map draws it -- its own glyph, centred
+       on the position -- with its name tagged underneath. The marker box is
+       0x0 at the position, so the glyph's centre is pulled onto it. */
     :host ::ng-deep .gf-vehicle {
-      padding: 2px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translate(-50%, -16px);
+      width: max-content;
+    }
+
+    :host ::ng-deep .gf-vehicle .veh {
+      width: 32px;
+      height: 32px;
+      display: block;
+      filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.18));
+    }
+
+    :host ::ng-deep .gf-vehicle .name {
+      margin-top: 1px;
+      padding: 1px 6px;
       border-radius: 999px;
       background: var(--accent);
       color: #fff;
@@ -85,8 +111,6 @@ const STREETS = {
       font-weight: 600;
       white-space: nowrap;
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-      transform: translate(-50%, -50%);
-      display: inline-block;
     }
   `,
 })
@@ -279,9 +303,15 @@ export class GeofenceDraw implements AfterViewInit, OnDestroy {
     layer.clearLayers();
     for (const v of this.vehicles()) {
       const label = v.label.replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`);
+      const rotate = v.courseDeg !== null && v.courseDeg !== undefined;
+      const glyph = vehicleSvg(v.icon ?? DEFAULT_VEHICLE_ICON, Math.round(v.courseDeg ?? 0), rotate);
       L.marker([v.lat, v.lng], {
         interactive: false,
-        icon: L.divIcon({ className: '', html: `<span class="gf-vehicle">${label}</span>`, iconSize: [0, 0] }),
+        icon: L.divIcon({
+          className: '',
+          html: `<div class="gf-vehicle">${glyph}<span class="name">${label}</span></div>`,
+          iconSize: [0, 0],
+        }),
       }).addTo(layer);
     }
     // Until something is drawn, follow the vehicles being picked -- pick

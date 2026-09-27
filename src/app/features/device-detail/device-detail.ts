@@ -672,6 +672,7 @@ export class DeviceDetail {
         label: `${formatClock(fixTime(fix))} · ${formatSpeed(fix.speed_kmh)}`,
         halted: halted.has(fix.id),
         haltedMinutes: labelMinutes.get(fix.id) ?? null,
+        courseDeg: fix.course_deg,
       }));
   });
 

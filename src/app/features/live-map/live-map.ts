@@ -10,6 +10,7 @@ import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { Language } from '../../core/language.service';
 import { trackSummary } from '../../core/format';
+import { Geofence } from '../../core/models';
 import { TrackingStore } from '../../core/tracking-store';
 import { environment } from '../../../environments/environment';
 import { MapView } from '../../shared/map/map';
@@ -19,7 +20,6 @@ import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
 import { RefreshBar } from '../../shared/ui/refresh-bar';
-import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { StatusBadge } from '../../shared/ui/status-badge';
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -40,7 +40,6 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
     DecimalPipe,
     MapView,
     StatusBadge,
-    IgnitionBadge,
     RefreshBar,
     RelativeTimePipe,
     DeviceName,
@@ -67,6 +66,10 @@ export class LiveMap {
   /** See dashboard.ts's own copy of this -- fetched only for a clicked
    * marker, not the whole fleet on every poll. */
   private readonly extraStats = signal<Record<string, ExtraStats>>({});
+
+  /** Every geofence this account can see -- the API scopes the list. */
+  protected readonly geofences = signal<Geofence[]>([]);
+  protected readonly showGeofences = signal(true);
 
   protected readonly markers = computed<MapMarker[]>(() =>
     toDeviceMarkers(
@@ -116,6 +119,12 @@ export class LiveMap {
 
   constructor() {
     this.store.refresh();
+    // Once per visit, not per poll: fences change only when someone edits
+    // them in Settings, and a failure just leaves the map without outlines.
+    this.api.geofences().subscribe({
+      next: (fences) => this.geofences.set(fences),
+      error: () => {},
+    });
   }
 
   protected select(deviceId: string): void {

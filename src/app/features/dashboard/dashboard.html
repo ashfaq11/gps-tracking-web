@@ -10,14 +10,40 @@
         {{ (summary()?.scoped ? 'dash.sub.scoped' : 'dash.sub.fleet') | translate }}
       </p>
     </div>
-    <app-refresh-bar
-      [lastLoadedAt]="store.lastLoadedAt()"
-      [loading]="store.loading()"
-      [auto]="poller.enabled()"
-      [intervalMs]="refreshMs()"
-      (refresh)="poller.runNow()"
-      (toggleAuto)="poller.toggle()"
-    />
+    <div class="head-actions">
+      <app-refresh-bar
+        [lastLoadedAt]="store.lastLoadedAt()"
+        [loading]="store.loading()"
+        [auto]="poller.enabled()"
+        [intervalMs]="refreshMs()"
+        (refresh)="poller.runNow()"
+        (toggleAuto)="poller.toggle()"
+      />
+      <!-- Icon only, like the live map's: the target is the location button
+           every maps app has, and the header has little room on a phone. -->
+      @if (viewer.supported) {
+        <button
+          type="button"
+          class="locate"
+          [class.active]="viewer.active()"
+          (click)="showMe()"
+          [attr.aria-pressed]="viewer.active()"
+          [attr.aria-label]="'dash.myLocation.title' | translate"
+          [title]="'dash.myLocation.title' | translate"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="6.5" />
+            <circle cx="12" cy="12" r="2.4" class="fill" />
+            <path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22" />
+          </svg>
+        </button>
+      }
+      <!-- The way into the full-screen live map, next to the freshness it
+           shares -- replaces the old "Full map" link under the map card. -->
+      <a class="live-link pulse" routerLink="/map" [title]="'dash.liveLocation.title' | translate">
+        <span class="dot" aria-hidden="true"></span>{{ 'dash.liveLocation' | translate }}
+      </a>
+    </div>
   </div>
 
   @if (store.error(); as message) {
@@ -53,23 +79,6 @@
   </div>
 
   <section class="card map-card">
-    <div class="card-head">
-      <div class="row map-actions">
-        @if (viewer.supported) {
-          <button
-            type="button"
-            [class.active]="viewer.active()"
-            (click)="showMe()"
-            [attr.aria-pressed]="viewer.active()"
-            [title]="'dash.myLocation.title' | translate"
-          >
-            {{ 'dash.myLocation' | translate }}
-          </button>
-        }
-        <a routerLink="/map">{{ 'dash.fullMap' | translate }}</a>
-      </div>
-    </div>
-
     @if (viewer.error(); as message) {
       <p class="alert map-alert" role="alert">{{ message }}</p>
     }
