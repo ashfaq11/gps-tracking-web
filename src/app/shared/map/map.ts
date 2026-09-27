@@ -2,6 +2,7 @@ import { Component, DestroyRef, effect, inject, input, output, untracked, viewCh
 
 import { MapEngine, MapEngineKind } from '../../core/map-engine.service';
 import { TranslatePipe } from '../pipes/translate.pipe';
+import { Geofence } from '../../core/models';
 import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
 import { MapLeaflet } from './map-leaflet';
 import { MapMaplibre } from './map-maplibre';
@@ -49,6 +50,7 @@ interface MapCamera {
         [autoFit]="autoFit()"
         [zoom]="zoom()"
         [markerScale]="markerScale()"
+        [geofences]="geofences()"
         (markerClick)="markerClick.emit($event)"
         (pointClick)="pointClick.emit($event)"
       />
@@ -69,6 +71,7 @@ interface MapCamera {
         [autoFit]="autoFit()"
         [zoom]="zoom()"
         [markerScale]="markerScale()"
+        [geofences]="geofences()"
         (markerClick)="markerClick.emit($event)"
         (pointClick)="pointClick.emit($event)"
       />
@@ -229,6 +232,8 @@ export class MapView {
   readonly autoFit = input(true);
   readonly zoom = input(13);
   readonly markerScale = input(1);
+  /** Geofence boundaries, drawn beneath trails and vehicles. */
+  readonly geofences = input<readonly Geofence[]>([]);
 
   readonly markerClick = output<string>();
   readonly pointClick = output<number>();

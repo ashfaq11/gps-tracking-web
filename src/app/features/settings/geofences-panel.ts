@@ -4,12 +4,14 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
+import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
-import { formatShortTimestamp } from '../../core/format';
+import { formatShortTimestamp, statusOf } from '../../core/format';
 import { GeoPoint, Geofence, GeofenceEvent, GeofenceIn, GeofenceKind } from '../../core/models';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { DrawVehicle, GeofenceDraw } from '../../shared/map/geofence-draw';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { MarkerPreview } from '../../shared/ui/marker-preview';
 
 interface Draft {
   /** null for a new geofence. */
@@ -33,7 +35,7 @@ const RADIUS_STEPS = [50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000,
  */
 @Component({
   selector: 'app-geofences-panel',
-  imports: [FormsModule, RouterLink, GeofenceDraw, TranslatePipe],
+  imports: [FormsModule, RouterLink, GeofenceDraw, MarkerPreview, TranslatePipe],
   templateUrl: './geofences-panel.html',
   styleUrl: './geofences-panel.css',
 })
@@ -41,6 +43,7 @@ export class GeofencesPanel {
   private readonly api = inject(ApiService);
   private readonly store = inject(TrackingStore);
   protected readonly names = inject(DeviceNames);
+  private readonly icons = inject(DeviceIcons);
 
   protected readonly fences = signal<Geofence[]>([]);
   protected readonly events = signal<GeofenceEvent[]>([]);
@@ -57,11 +60,16 @@ export class GeofencesPanel {
   protected readonly radiusSteps = RADIUS_STEPS;
   protected readonly formatTime = formatShortTimestamp;
 
-  /** Every vehicle this account can see, by name. */
+  /** Every vehicle this account can see, by name, with its map icon. */
   protected readonly vehicles = computed(() =>
     this.store
       .devices()
-      .map((d) => ({ id: d.device_id, label: this.names.labelFor(d.device_id) }))
+      .map((d) => ({
+        id: d.device_id,
+        label: this.names.labelFor(d.device_id),
+        icon: this.icons.iconFor(d.device_id),
+        lastSeen: d.last_seen,
+      }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   );
 
@@ -77,7 +85,18 @@ export class GeofencesPanel {
       }
       const fix = this.store.latestFor(v.id);
       if (fix) {
-        out.push({ id: v.id, label: v.label, lat: fix.latitude, lng: fix.longitude });
+        // Turned to its heading only while it is reporting and moving, as on
+        // the fleet map: a parked or silent vehicle's course is stale.
+        const status = statusOf(v.lastSeen);
+        const moving = (fix.speed_kmh ?? 0) > 0 && (status === 'live' || status === 'idle');
+        out.push({
+          id: v.id,
+          label: v.label,
+          lat: fix.latitude,
+          lng: fix.longitude,
+          icon: v.icon,
+          courseDeg: moving ? fix.course_deg : null,
+        });
       }
     }
     return out;

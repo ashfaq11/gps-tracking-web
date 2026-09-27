@@ -54,6 +54,9 @@ export interface MapPoint {
    * drawn there -- every point in the stop is still coloured via `halted`
    * above, but only one of them carries the label. */
   haltedMinutes?: number | null;
+  /** Heading at this fix, degrees clockwise from north -- drawn as a small
+   * arrow. Null/omitted falls back to the direction towards the next point. */
+  courseDeg?: number | null;
 }
 
 /** A dropped pin -- the standard red teardrop for "this exact spot". */

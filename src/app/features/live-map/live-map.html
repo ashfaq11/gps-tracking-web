@@ -28,26 +28,54 @@
       </button>
     </div>
 
+    <!-- One row of equal chips: an icon says what each does at a glance,
+         a short label names it, and the full description is the tooltip. -->
     <div class="panel-controls">
       <button
         type="button"
+        class="chip"
         [class.active]="follow()"
         (click)="follow.set(!follow())"
         [attr.aria-pressed]="follow()"
         [title]="'map.follow.title' | translate"
       >
-        {{ 'map.follow' | translate }}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 19.5 21 12 16.8 4.5 21Z" /></svg>
+        <span>{{ 'map.follow.short' | translate }}</span>
       </button>
 
       @if (viewer.supported) {
+        <!-- Icon only: the target is the location button every maps app
+             has, and it leaves the row room for the two labels. -->
         <button
           type="button"
-        [class.active]="viewer.active()"
-        (click)="showMe()"
-        [attr.aria-pressed]="viewer.active()"
-        [title]="'dash.myLocation.title' | translate"
+          class="chip icon-only"
+          [class.active]="viewer.active()"
+          (click)="showMe()"
+          [attr.aria-pressed]="viewer.active()"
+          [attr.aria-label]="'map.locate' | translate"
+          [title]="'dash.myLocation.title' | translate"
         >
-          {{ 'dash.myLocation' | translate }}
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="outline">
+            <circle cx="12" cy="12" r="6.5" />
+            <circle cx="12" cy="12" r="2.4" class="fill" />
+            <path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22" />
+          </svg>
+        </button>
+      }
+
+      @if (geofences().length) {
+        <button
+          type="button"
+          class="chip"
+          [class.active]="showGeofences()"
+          (click)="showGeofences.set(!showGeofences())"
+          [attr.aria-pressed]="showGeofences()"
+          [title]="'map.geofences.title' | translate"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="outline">
+            <path d="M4 7.5 12 3.5l8 4v9l-8 4-8-4Z" stroke-dasharray="3 2.2" />
+          </svg>
+          <span>{{ 'map.geofences' | translate }}</span>
         </button>
       }
     </div>
@@ -83,10 +111,6 @@
             @if (isAdmin()) {
               <app-status-badge [lastSeen]="entry.device.last_seen" />
             }
-            <app-ignition-badge
-              [ignition]="entry.device.ignition"
-              [changedAt]="entry.device.ignition_changed_at"
-            />
             <span class="meta faint">
               {{ entry.device.last_seen | relativeTime }} · {{ entry.latest.speed_kmh ?? 0 }} km/h
             </span>
@@ -120,6 +144,7 @@
       [autoFit]="true"
       [animateMoves]="true"
       [viewer]="viewer.position()"
+      [geofences]="showGeofences() ? geofences() : []"
       (markerClick)="select($event)"
     />
 

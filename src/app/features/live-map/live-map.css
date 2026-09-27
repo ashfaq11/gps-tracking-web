@@ -101,9 +101,53 @@
 
 .panel-controls {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: flex-start;
+  gap: 6px;
+}
+
+/* Equal-width chips that share the row; a label too long for its share
+   (some translations are) ends in an ellipsis, the tooltip has it whole. */
+.panel-controls > .chip {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.panel-controls > .chip.icon-only {
+  flex: none;
+  padding: 6px 9px;
+}
+
+.panel-controls > .chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panel-controls > .chip svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.panel-controls > .chip svg.outline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.panel-controls > .chip svg.outline .fill {
+  fill: currentColor;
+  stroke: none;
 }
 
 .device-list {
@@ -232,16 +276,8 @@
     min-width: 0;
   }
 
-  .panel-controls {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .panel-controls > button {
-    padding: 4px 8px;
-    font-size: 0.75rem;
+  .panel-controls > .chip {
+    padding: 5px 6px;
   }
 }
 

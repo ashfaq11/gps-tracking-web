@@ -25,6 +25,7 @@
               [checked]="d.deviceIds.includes(v.id)"
               (change)="toggleVehicle(v.id, $any($event.target).checked)"
             />
+            <app-marker-preview [icon]="v.icon" />
             <span>{{ v.label }}</span>
           </label>
         } @empty {
