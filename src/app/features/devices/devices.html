@@ -88,6 +88,7 @@
               <th class="num sortable" (click)="sortBy('speed')">
                 {{ 'devices.col.speed' | translate }} {{ indicator('speed') }}
               </th>
+              <th>{{ 'devices.col.ignition' | translate }}</th>
               @if (isAdmin()) {
                 <th class="num" [title]="'devices.col.satellites.title' | translate">
                   {{ 'devices.col.satellites' | translate }}
@@ -130,6 +131,16 @@
                   </td>
                 }
                 <td class="num">{{ formatSpeed(entry.latest?.speed_kmh) }}</td>
+                <td>
+                  @if (entry.device.ignition != null) {
+                    <app-ignition-badge
+                      [ignition]="entry.device.ignition"
+                      [changedAt]="entry.device.ignition_changed_at"
+                    />
+                  } @else {
+                    <span class="faint">--</span>
+                  }
+                </td>
                 @if (isAdmin()) {
                   <td class="num">{{ entry.latest?.satellites ?? '--' }}</td>
                   <td class="num">{{ formatNumber(entry.device.fix_count) }}</td>

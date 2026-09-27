@@ -34,6 +34,7 @@ import { DEFAULT_VEHICLE_ICON, VEHICLE_ICON_LABEL_KEYS } from '../../shared/map/
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
+import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { DeviceSubscriptionPanel } from './device-subscription';
 
@@ -183,6 +184,7 @@ function todayRangeIso(): { since: string; until: string } {
     RelativeTimePipe,
     DeviceName,
     DeviceSubscriptionPanel,
+    IgnitionBadge,
     TranslatePipe,
   ],
   templateUrl: './device-detail.html',

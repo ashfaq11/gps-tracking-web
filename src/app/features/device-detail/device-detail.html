@@ -3,6 +3,10 @@
     <div>
       <div class="title-line">
         <h1><app-device-name [deviceId]="deviceId()" [idShownElsewhere]="named()" /></h1>
+        <app-ignition-badge
+          [ignition]="deviceRow()?.ignition"
+          [changedAt]="deviceRow()?.ignition_changed_at"
+        />
       </div>
       <p class="faint id-line">
         @if (named()) {

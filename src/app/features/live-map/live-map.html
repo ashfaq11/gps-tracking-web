@@ -83,6 +83,10 @@
             @if (isAdmin()) {
               <app-status-badge [lastSeen]="entry.device.last_seen" />
             }
+            <app-ignition-badge
+              [ignition]="entry.device.ignition"
+              [changedAt]="entry.device.ignition_changed_at"
+            />
             <span class="meta faint">
               {{ entry.device.last_seen | relativeTime }} · {{ entry.latest.speed_kmh ?? 0 }} km/h
             </span>

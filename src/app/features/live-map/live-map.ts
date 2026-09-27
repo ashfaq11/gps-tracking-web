@@ -19,6 +19,7 @@ import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
 import { RefreshBar } from '../../shared/ui/refresh-bar';
+import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { StatusBadge } from '../../shared/ui/status-badge';
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -39,6 +40,7 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
     DecimalPipe,
     MapView,
     StatusBadge,
+    IgnitionBadge,
     RefreshBar,
     RelativeTimePipe,
     DeviceName,
