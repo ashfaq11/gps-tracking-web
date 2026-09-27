@@ -2,8 +2,10 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of, tap } from 'rxjs';
 
 import { ApiService } from './api.service';
+import { clearFleetSnapshots } from './fleet-snapshot';
 import { DeviceScope, Role, Session, isExpired, sessionFrom } from './session';
 import { SignupRequest, User } from './models';
+import { clearTileCache } from './tile-cache';
 
 const STORAGE_KEY = 'gps.session';
 
@@ -79,6 +81,10 @@ export class AuthService {
     const hadToken = this.session() !== null;
     this.session.set(null);
     safeRemove();
+    // Whatever this account left on the device goes with it: the saved
+    // fleet (positions) and the map tiles viewed.
+    clearFleetSnapshots();
+    void clearTileCache().catch(() => undefined);
     return hadToken ? this.api.logout().pipe(catchError(() => of(void 0))) : of(void 0);
   }
 
@@ -96,9 +102,22 @@ export class AuthService {
     return this.api.me().pipe(
       tap((user) => this.applyUser(user)),
       map(() => true),
-      catchError(() => {
+      catchError((error: unknown) => {
+        // Unreachable (a phone with no signal, the API restarting) or a
+        // server error says nothing about the token, so keep the session:
+        // the app opens on its saved fleet and map tiles, and the first
+        // real 401 once the API answers signs out through the interceptor.
+        // Only an actual refusal drops the session here.
+        // Read structurally: ApiFailure and HttpErrorResponse both carry it,
+        // and importing ApiFailure would loop back through the interceptor.
+        const status = (error as { status?: unknown } | null)?.status;
+        if (status === 0 || (typeof status === 'number' && status >= 500)) {
+          return of(true);
+        }
         this.session.set(null);
         safeRemove();
+        clearFleetSnapshots();
+        void clearTileCache().catch(() => undefined);
         return of(false);
       }),
     );

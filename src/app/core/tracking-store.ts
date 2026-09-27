@@ -6,6 +6,7 @@ import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
 import { ApiFailure } from './api-error.interceptor';
 import { parseTime, statusOf } from './format';
+import { loadFleetSnapshot, saveFleetSnapshot } from './fleet-snapshot';
 import { LiveSocket } from './live-socket.service';
 import { Device, DeviceStatus, DeviceWithFix, Fix, Health, StatsSummary } from './models';
 
@@ -63,6 +64,8 @@ export class TrackingStore {
   private readonly errorState = signal<string | null>(null);
   private readonly loadedAt = signal<number | null>(null);
   private readonly motionEventsState = signal<MotionEvent[]>([]);
+  /** True from restoring a saved fleet until the first live refresh lands. */
+  private restoredFromSnapshot = false;
 
   constructor() {
     // The socket already only ever receives fixes for devices this account
@@ -70,6 +73,24 @@ export class TrackingStore {
     // costs nothing and keeps this store from trusting the transport alone.
     const subscription = this.liveSocket.fixes$.subscribe((fix) => this.applyLiveFix(fix));
     inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
+    this.restoreSnapshot();
+  }
+
+  /**
+   * Last session's fleet, shown until the first refresh answers (see
+   * fleet-snapshot.ts). loadedAt is the snapshot's own time, so "Updated
+   * 3h ago" says plainly how old these positions are.
+   */
+  private restoreSnapshot(): void {
+    const userId = this.auth.current()?.userId;
+    const snapshot = userId === undefined ? null : loadFleetSnapshot(userId);
+    if (!snapshot) {
+      return;
+    }
+    this.devicesRaw.set(snapshot.devices);
+    this.latestByDevice.set(snapshot.latest);
+    this.loadedAt.set(snapshot.savedAt);
+    this.restoredFromSnapshot = true;
   }
 
   /** Devices the signed-in role may see, most recently seen first. A device
@@ -203,7 +224,11 @@ export class TrackingStore {
       return;
     }
 
-    const previous = this.latestByDevice();
+    // Motion toasts compare this refresh with the last one. After a restore
+    // the "last one" is the saved snapshot, possibly hours old, and every
+    // vehicle that moved since would toast as if it had just happened.
+    const previous = this.restoredFromSnapshot ? {} : this.latestByDevice();
+    this.restoredFromSnapshot = false;
     const visibleIds = new Set(visible.map((device) => device.device_id));
 
     // One request for the whole fleet's latest fixes (GET /devices/latest)
@@ -222,6 +247,10 @@ export class TrackingStore {
         this.latestByDevice.set(next);
         this.loadingState.set(false);
         this.detectMotionChanges(previous, next);
+        const userId = this.auth.current()?.userId;
+        if (userId !== undefined) {
+          saveFleetSnapshot(userId, { savedAt: Date.now(), devices: this.devicesRaw(), latest: next });
+        }
       },
       error: () => this.loadingState.set(false),
     });
