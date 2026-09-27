@@ -35,6 +35,19 @@ class StubSubscription {
   readonly closed = output<void>();
 }
 
+/**
+ * The page opens on the current position alone and fetches history only
+ * once a window is picked -- as a user would, pick one before looking at
+ * the trail, table or replay.
+ */
+function pickWindow(fixture: { componentInstance: unknown }, label: string): void {
+  const page = fixture.componentInstance as {
+    windows: () => { label: string }[];
+    selectWindow: (option: unknown) => void;
+  };
+  page.selectWindow(page.windows().find((w) => w.label === label));
+}
+
 describe('DeviceDetail — custom range', () => {
   type Harness = {
     fixture: ReturnType<typeof TestBed.createComponent<DeviceDetail>>;
@@ -50,7 +63,7 @@ describe('DeviceDetail — custom range', () => {
     historyCalls: Array<{ since?: string; until?: string }>;
   };
 
-  async function setup({ admin = false } = {}): Promise<Harness> {
+  async function setup({ admin = false, window = '1h' } = {}): Promise<Harness> {
     const historyCalls: Array<{ since?: string; until?: string }> = [];
     const fakeApi = {
       history: (_id: string, _limit: number, since?: string, until?: string) => {
@@ -83,11 +96,41 @@ describe('DeviceDetail — custom range', () => {
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
+    if (window) {
+      pickWindow(fixture, window);
+    }
     fixture.detectChanges();
     await fixture.whenStable();
 
     return { fixture, component: fixture.componentInstance as never, historyCalls };
   }
+
+  it('opens on the current position only, fetching no history', async () => {
+    const { fixture, historyCalls } = await setup({ window: '' });
+    const page = fixture.nativeElement as HTMLElement;
+
+    expect(historyCalls).toEqual([]);
+    expect(page.querySelector('.segmented button.active')?.textContent?.trim()).toBe(
+      'detail.window.current',
+    );
+    // Nothing to replay or list until a window is picked.
+    expect(page.querySelector('.replay')).toBeNull();
+    expect(page.textContent).not.toContain('detail.history');
+  });
+
+  it('fetches the route only once a window is picked', async () => {
+    const { component, fixture, historyCalls } = await setup({ window: '' });
+
+    component.selectWindow(component.windows().find((w) => w.label === '1h')!);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(historyCalls.length).toBe(1);
+    const since = Date.parse(historyCalls[0].since!);
+    expect(Date.now() - since).toBeGreaterThan(3_590_000);
+    expect(Date.now() - since).toBeLessThan(3_610_000);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.replay')).not.toBeNull();
+  });
 
   it('hides the 7d preset from a non-admin account', async () => {
     const { component } = await setup({ admin: false });
@@ -245,6 +288,7 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
+    pickWindow(fixture, '1h');
     fixture.detectChanges();
     await fixture.whenStable();
     return fixture.componentInstance as unknown as { points: () => MapPoint[] };
@@ -480,6 +524,7 @@ describe('DeviceDetail — the device\'s own marker shows halted state', () => {
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
+    pickWindow(fixture, '1h');
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -534,6 +579,7 @@ describe('DeviceDetail — populates the shared store when opened directly', () 
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
+    pickWindow(fixture, '1h');
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -584,6 +630,7 @@ describe('DeviceDetail — halted stat tile', () => {
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
+    pickWindow(fixture, '1h');
     fixture.detectChanges();
     await fixture.whenStable();
     return fixture.componentInstance as unknown as {
@@ -646,6 +693,7 @@ describe('DeviceDetail — halted note in the history table', () => {
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
+    pickWindow(fixture, '1h');
     fixture.detectChanges();
     await fixture.whenStable();
     return fixture.componentInstance as unknown as { haltedNoteFor: (id: number) => string | null };
@@ -723,6 +771,7 @@ describe('DeviceDetail — a stop collapses to one row in the history table', ()
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
+    pickWindow(fixture, '1h');
     fixture.detectChanges();
     await fixture.whenStable();
     return fixture.componentInstance as unknown as { historyRows: () => Fix[] };
@@ -797,6 +846,7 @@ describe('DeviceDetail — pinning a row far from the current position', () => {
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
+    pickWindow(fixture, '1h');
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -900,6 +950,7 @@ describe('DeviceDetail — playback over a halt', () => {
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
+    pickWindow(fixture, '1h');
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -1060,6 +1111,7 @@ describe('DeviceDetail — trail gaps', () => {
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
+    pickWindow(fixture, '1h');
     fixture.detectChanges();
     await fixture.whenStable();
     return (fixture.componentInstance as unknown as {
@@ -1196,6 +1248,7 @@ describe('DeviceDetail — the trail is straight lines, not a routed guess', () 
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
+    pickWindow(fixture, '1h');
     fixture.detectChanges();
     await fixture.whenStable();
     return (fixture.componentInstance as unknown as {
