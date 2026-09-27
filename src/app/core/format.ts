@@ -222,6 +222,41 @@ export function formatDistanceKm(km: number): string {
  * so a fleet map's popup can show the same numbers for the same window
  * without recomputing them its own way and risking the two disagreeing.
  */
+/** Above any real road speed for this fleet, below the 240-255 junk a GT06
+ * sends in its one-byte speed field. */
+export const MAX_PLAUSIBLE_SPEED_KMH = 200;
+/** A reading this far above both neighbours is a glitch: vehicles ramp. */
+export const SPIKE_KMH = 50;
+
+/**
+ * The fastest speed worth believing, or null if none is: readings without a
+ * GPS lock, over MAX_PLAUSIBLE_SPEED_KMH, or spiking more than SPIKE_KMH
+ * above both neighbours (e.g. 40 -> 240 -> 40) are ignored. A missing
+ * neighbour speed counts as 0; a fix at either end is judged by the one
+ * neighbour it has. `fixes` in time order, either direction -- neighbours
+ * are the same both ways. The same rules as the API's trip report
+ * (api/reports.py plausible_top_speed), so the two never disagree.
+ */
+export function plausibleTopSpeed(fixes: readonly Fix[]): number | null {
+  let best: number | null = null;
+  fixes.forEach((fix, i) => {
+    const speed = fix.speed_kmh;
+    if (speed === null || fix.gps_fixed === false || speed > MAX_PLAUSIBLE_SPEED_KMH) {
+      return;
+    }
+    const neighbours = [fixes[i - 1], fixes[i + 1]]
+      .filter((n): n is Fix => n !== undefined)
+      .map((n) => n.speed_kmh ?? 0);
+    if (neighbours.length && neighbours.every((n) => speed > n + SPIKE_KMH)) {
+      return;
+    }
+    if (best === null || speed > best) {
+      best = speed;
+    }
+  });
+  return best;
+}
+
 export function trackSummary(fixes: readonly Fix[]): {
   distance: string;
   topSpeed: string;
@@ -229,12 +264,7 @@ export function trackSummary(fixes: readonly Fix[]): {
 } {
   return {
     distance: formatDistanceKm(trackDistanceKm(fixes)),
-    topSpeed: formatSpeed(
-      fixes.reduce<number | null>(
-        (max, fix) => (fix.speed_kmh !== null && (max === null || fix.speed_kmh > max) ? fix.speed_kmh : max),
-        null,
-      ),
-    ),
+    topSpeed: formatSpeed(plausibleTopSpeed(fixes)),
     gpsSignal: fixes.length
       ? `${Math.round((fixes.filter((fix) => fix.gps_fixed !== false).length / fixes.length) * 100)}%`
       : '--',
