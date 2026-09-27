@@ -136,14 +136,8 @@
   }
 }
 
-/* No title on the map card -- the map says what it is -- so the actions
-   keep to the right on their own. */
-.map-actions {
-  margin-left: auto;
-}
-
-/* Refresh controls and the live-location link share the header's right
-   side, in that order. */
+/* Refresh controls, the locate button and the live-location link share the
+   header's right side, in that order. */
 .head-actions {
   display: flex;
   align-items: center;
@@ -169,4 +163,26 @@
 
 .live-link:hover {
   background: color-mix(in srgb, var(--live) 18%, transparent);
+}
+
+/* Kept small, the size of the refresh bar's own buttons beside it. */
+.locate {
+  display: inline-grid;
+  place-items: center;
+  padding: 5px;
+  line-height: 0;
+}
+
+.locate svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.locate svg .fill {
+  fill: currentColor;
+  stroke: none;
 }
