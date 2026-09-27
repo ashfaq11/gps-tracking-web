@@ -20,7 +20,7 @@ import { Language } from '../../core/language.service';
 import { Theme } from '../../core/theme.service';
 import { haltLabelFontSize } from './halt-label-size';
 import { cachedTileLayer } from './cached-tile-layer';
-import { markerZoomScale } from './marker-zoom-scale';
+import { COMPACT_SCALE, effectiveMarkerScale } from './marker-zoom-scale';
 import { Geofence } from '../../core/models';
 import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
 import { trailArrows } from './trail-arrows';
@@ -291,8 +291,8 @@ const FOCUS_ZOOM = 16;
       position: absolute;
       inset: 0;
       margin: auto;
-      width: calc(46px * var(--marker-scale, 1));
-      height: calc(46px * var(--marker-scale, 1));
+      width: calc(36px * var(--marker-scale, 1));
+      height: calc(36px * var(--marker-scale, 1));
       border-radius: 50%;
       background: var(--pin-color);
       z-index: 0;
@@ -309,6 +309,13 @@ const FOCUS_ZOOM = 16;
         transform: scale(2);
         opacity: 0;
       }
+    }
+
+    /* Zoomed out, a pulse several times the vehicle's size is what reads
+       as "the markers are still big" -- the heading caret alone says the
+       vehicle is moving. */
+    :host ::ng-deep .device-pin.compact .pulse {
+      display: none;
     }
 
     /* No disc at all -- just the bare vehicle glyph. No border, no
@@ -633,8 +640,13 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
   /** Whether the trail has per-fix points -- each carries its own heading
    * arrow then, so the sparse along-the-line arrows are left out. */
   private readonly hasPoints = computed(() => this.points().length > 0);
-  /** Marker size for the current zoom -- see markerZoomScale. */
-  private readonly zoomScale = signal(1);
+  /** The zoom, for sizing vehicle markers -- see markerZoomScale. */
+  private readonly zoomLevel = signal(16);
+  /** Vehicle marker size: the page's own scale times the zoom's, floored.
+   * A computed, so markers only rebuild when the size actually steps. */
+  private readonly scale = computed(() =>
+    effectiveMarkerScale(this.markerScale(), this.zoomLevel()),
+  );
 
   readonly markerClick = output<string>();
   readonly pointClick = output<number>();
@@ -713,7 +725,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     effect(() => {
       this.markers();
       this.selectedId();
-      this.zoomScale();
+      this.scale();
       if (this.ready()) {
         this.syncMarkers();
       }
@@ -946,7 +958,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     map.on('zoom', updateHaltLabelSizes);
     // Vehicles shrink as the view widens (and grow back going in); only a
     // change of step rebuilds the icons, via the scale in syncMarkers' key.
-    const updateZoomScale = () => this.zoomScale.set(markerZoomScale(map.getZoom()));
+    const updateZoomScale = () => this.zoomLevel.set(map.getZoom());
     map.on('zoomend', updateZoomScale);
     updateZoomScale();
 
@@ -1106,7 +1118,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
         marker.courseDeg === null || marker.courseDeg === undefined
           ? 'x'
           : Math.round(marker.courseDeg)
-      }|${isSelected}|${!!marker.halted}|${this.zoomScale()}`;
+      }|${isSelected}|${!!marker.halted}|${this.scale()}`;
       const existing = this.pins.get(marker.id);
 
       if (existing) {
@@ -1728,7 +1740,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       ? `<span class="halted-badge" title="${escapeAttr(this.language.t('map.halted'))}"><i></i><i></i></span>`
       : '';
 
-    const scale = this.markerScale() * this.zoomScale();
+    const scale = this.scale();
     // Base box is 65px (the CSS's --marker-scale default of 1); Leaflet
     // positions the marker off these numbers, not the CSS, so they have to
     // scale in step with it by hand.
@@ -1737,7 +1749,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     return L.divIcon({
       className: '',
       html:
-        `<div class="device-pin${current ? ' current' : ''}${selected ? ' selected' : ''}" ` +
+        `<div class="device-pin${current ? ' current' : ''}${selected ? ' selected' : ''}${scale <= COMPACT_SCALE ? ' compact' : ''}" ` +
         `style="--pin-color:${pinColor};--marker-scale:${scale}">` +
         `${pulse}${arrow}` +
         `<span class="disc">${vehicleSvg(marker.icon ?? DEFAULT_VEHICLE_ICON, course, showHeading)}</span>${haltedBadge}` +
