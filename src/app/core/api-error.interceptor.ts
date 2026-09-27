@@ -31,6 +31,17 @@ export class ApiFailure extends Error {
   get isNotFound(): boolean {
     return this.status === 404;
   }
+
+  /**
+   * The server has no such endpoint -- it predates it. Usually a 404, but a
+   * new literal route (GET /geofences/report) on an older server falls
+   * through to a parameterised one (GET /geofences/{geofence_id}) and fails
+   * path validation with a 422 instead. Only meaningful for requests that
+   * carry no path parameters of their own.
+   */
+  get isMissingEndpoint(): boolean {
+    return this.isNotFound || (this.status === 422 && this.message.startsWith('path.'));
+  }
 }
 
 function describe(error: HttpErrorResponse): string {
