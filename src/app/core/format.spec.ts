@@ -1,5 +1,6 @@
 import { densify } from '../shared/ui/fixes-chart';
 import {
+  cleanRoute,
   fixTime,
   formatDurationMin,
   formatNumber,
@@ -247,5 +248,72 @@ describe('plausibleTopSpeed', () => {
 
   it('feeds trackSummary, so the map popup agrees', () => {
     expect(trackSummary([at(60), at(240), at(62)]).topSpeed).toBe('62 km/h');
+  });
+});
+
+describe('cleanRoute', () => {
+  // ~111 m per 0.001 degree of latitude.
+  let id = 0;
+  const at = (seconds: number, lat: number, speed = 40, extra: Partial<Fix> = {}): Fix => ({
+    id: ++id,
+    device_id: 'd',
+    latitude: lat,
+    longitude: 77.59,
+    speed_kmh: speed,
+    course_deg: 0,
+    gps_fixed: true,
+    satellites: 8,
+    fixed_at: new Date(Date.UTC(2026, 8, 28, 10, 0, seconds)).toISOString(),
+    received_at: new Date(Date.UTC(2026, 8, 28, 10, 0, seconds)).toISOString(),
+    ...extra,
+  });
+  const lats = (fixes: Fix[]) => cleanRoute(fixes).map((f) => f.latitude);
+
+  it('drops a dirty point: one far jump out and straight back', () => {
+    // Driving north at 40 km/h (~110 m per 10 s); one fix lands ~2 km away.
+    const route = [at(0, 12.97), at(10, 12.971), at(20, 12.99), at(30, 12.973), at(40, 12.974)];
+    expect(lats(route)).toEqual([12.97, 12.971, 12.973, 12.974]);
+  });
+
+  it('drops a jump while parked, minutes apart', () => {
+    const route = [at(0, 12.97, 0), at(60, 12.98, 0), at(120, 12.97, 0)];
+    expect(lats(route)).toEqual([12.97, 12.97]);
+  });
+
+  it('keeps a real errand from a parked spot hours apart', () => {
+    const route = [at(0, 12.97, 0), at(3600, 12.98, 0), at(7200, 12.97, 0)];
+    expect(lats(route)).toHaveLength(3);
+  });
+
+  it('keeps a real U-turn: the jump matches the reported speed', () => {
+    // 60 km/h: ~500 m out in 30 s, and back.
+    const route = [at(0, 12.97, 60), at(30, 12.9745, 60), at(60, 12.9702, 60)];
+    expect(lats(route)).toHaveLength(3);
+  });
+
+  it('keeps ordinary driving and small jitter untouched', () => {
+    const route = [at(0, 12.97), at(10, 12.971), at(20, 12.9712), at(30, 12.972)];
+    expect(lats(route)).toHaveLength(4);
+  });
+
+  it('leaves out fixes without a GPS lock, and 0,0', () => {
+    const route = [
+      at(0, 12.97),
+      at(10, 12.95, 40, { gps_fixed: false }),
+      at(20, 0, 40, { longitude: 0 }),
+      at(30, 12.971),
+    ];
+    expect(lats(route)).toEqual([12.97, 12.971]);
+  });
+
+  it('does not drop the first or last fix of a window', () => {
+    const route = [at(0, 12.99), at(10, 12.971), at(20, 12.972), at(30, 12.99)];
+    expect(lats(route)).toHaveLength(4);
+  });
+
+  it('shortens the distance a dirty point used to add', () => {
+    const route = [at(0, 12.97), at(10, 12.971), at(20, 12.99), at(30, 12.973), at(40, 12.974)];
+    expect(trackDistanceKm(route)).toBeGreaterThan(4);
+    expect(trackDistanceKm(cleanRoute(route))).toBeLessThan(0.5);
   });
 });

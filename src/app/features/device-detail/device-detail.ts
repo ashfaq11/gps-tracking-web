@@ -6,6 +6,7 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import {
   HALTED_THRESHOLD_MIN,
+  cleanRoute,
   fixTime,
   formatClock,
   formatCoords,
@@ -421,11 +422,17 @@ export class DeviceDetail {
    * more broken the route.
    */
   protected readonly chronological = computed(() =>
-    [...this.history()].sort(
-      (a, b) =>
-        (parseTime(fixTime(a)) ?? 0) - (parseTime(fixTime(b)) ?? 0) ||
-        Date.parse(a.received_at) - Date.parse(b.received_at) ||
-        a.id - b.id,
+    // Cleaned of positions the tracker did not really occupy -- no-lock
+    // fixes and isolated "dirty point" jumps (see cleanRoute) -- so the
+    // route, replay, stops and distance all follow the real path. The
+    // history table reads history() and still lists every fix.
+    cleanRoute(
+      [...this.history()].sort(
+        (a, b) =>
+          (parseTime(fixTime(a)) ?? 0) - (parseTime(fixTime(b)) ?? 0) ||
+          Date.parse(a.received_at) - Date.parse(b.received_at) ||
+          a.id - b.id,
+      ),
     ),
   );
 
@@ -685,7 +692,12 @@ export class DeviceDetail {
     // A halted fix is never dropped: recent ones carry permanent labels and
     // older ones remain visible as clickable indigo dots whose selected pin
     // shows the full halt duration.
-    const fixes = this.history();
+    //
+    // Only fixes on the cleaned route (see `chronological`): a dirty point
+    // left off the line must not stay behind as a stray dot. Its history
+    // row still pins it on the map when clicked.
+    const onRoute = new Set(this.chronological().map((fix) => fix.id));
+    const fixes = this.history().filter((fix) => onRoute.has(fix.id));
     const stride = Math.max(1, Math.ceil(fixes.length / MAX_TRAIL_DOTS));
     return fixes
       .filter((fix, index) => index % stride === 0 || halted.has(fix.id))

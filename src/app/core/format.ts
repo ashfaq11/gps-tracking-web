@@ -212,6 +212,72 @@ export function trackDistanceKm(fixes: readonly Fix[]): number {
   return metres / 1000;
 }
 
+/** An out-and-back jump shorter than this is left alone: GPS jitter and
+ * ordinary manoeuvring live below it. */
+export const ROUTE_SPIKE_MIN_M = 300;
+
+/**
+ * The fixes a route should be drawn (and measured) through: the same fixes,
+ * minus the ones a tracker reports that are not really where it was.
+ *
+ * - No GPS lock (`gps_fixed` false): the tracker says itself the position
+ *   is stale or made up. Kept in the history table, left off the route.
+ * - 0,0: an unset position, not a spot in the Gulf of Guinea.
+ * - An isolated jump -- a "dirty point": one fix far from both neighbours
+ *   while the neighbours are close to each other, reached faster than the
+ *   tracker says it was moving. The speed test is what keeps a real U-turn:
+ *   there the jump matches the reported speed. A parked tracker (reporting 0)
+ *   that jumps away and back within minutes is a jump too; hours apart it
+ *   may be a real errand, so it stays.
+ *
+ * `fixes` must be chronological (oldest first); so is the result.
+ */
+export function cleanRoute(fixes: readonly Fix[]): Fix[] {
+  const usable = fixes.filter(
+    (fix) => fix.gps_fixed !== false && !(fix.latitude === 0 && fix.longitude === 0),
+  );
+  const kept: Fix[] = [];
+  for (let i = 0; i < usable.length; i++) {
+    const previous = kept[kept.length - 1];
+    const next = usable[i + 1];
+    if (previous && next && isRouteSpike(previous, usable[i], next)) {
+      continue;
+    }
+    kept.push(usable[i]);
+  }
+  return kept;
+}
+
+function isRouteSpike(before: Fix, fix: Fix, after: Fix): boolean {
+  const out = haversineMetres(before, fix);
+  const back = haversineMetres(fix, after);
+  if (out < ROUTE_SPIKE_MIN_M || back < ROUTE_SPIKE_MIN_M) {
+    return false;
+  }
+  // Out and back: the neighbours are much closer to each other than to it.
+  if (haversineMetres(before, after) > Math.min(out, back) / 2) {
+    return false;
+  }
+  const secondsOut = secondsBetween(before, fix);
+  const secondsBack = secondsBetween(fix, after);
+  const reported = Math.max(before.speed_kmh ?? 0, fix.speed_kmh ?? 0, after.speed_kmh ?? 0);
+  if (reported === 0) {
+    return secondsOut < 300 && secondsBack < 300;
+  }
+  const limit = reported * 2 + 30;
+  return kmh(out, secondsOut) > limit && kmh(back, secondsBack) > limit;
+}
+
+function secondsBetween(a: Fix, b: Fix): number {
+  const from = parseTime(fixTime(a));
+  const to = parseTime(fixTime(b));
+  return from !== null && to !== null ? (to - from) / 1000 : 0;
+}
+
+function kmh(metres: number, seconds: number): number {
+  return seconds > 0 ? (metres / seconds) * 3.6 : Infinity;
+}
+
 export function formatDistanceKm(km: number): string {
   return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(km < 10 ? 2 : 1)} km`;
 }
