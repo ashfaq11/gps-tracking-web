@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { ApiFailure } from '../../core/api-error.interceptor';
+import { ApiCache, CLOSED_TTL_MS, RECENT_TTL_MS } from '../../core/api-cache';
 import { ApiService } from '../../core/api.service';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
@@ -35,6 +36,7 @@ const EVENT_LIMIT = 500;
 })
 export class GeofenceReportPage {
   private readonly api = inject(ApiService);
+  private readonly cache = inject(ApiCache);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly language = inject(Language);
@@ -131,36 +133,42 @@ export class GeofenceReportPage {
     const until = new Date(window.until.getTime() - 1).toISOString();
     const request = ++this.request;
     this.loading.set(true);
+    // Today is still happening; any earlier day is settled.
+    const day = this.date();
+    const ttl = day === this.today ? RECENT_TTL_MS : CLOSED_TTL_MS;
 
-    this.api.geofenceReport(since, until).subscribe({
-      next: (report) => {
-        if (request === this.request) {
-          this.report.set(report);
-          this.apiCurrent.set(true);
-          this.error.set(null);
+    // Today's report is the Reports page's "Today" too (midnight to now --
+    // nothing has happened later yet), so the two share one answer.
+    const reportKey = day === this.today ? 'geofence-report:today' : `geofence-report:day:${day}`;
+    this.cache
+      .get(reportKey, ttl, () => this.api.geofenceReport(since, until))
+      .subscribe({
+        next: (report) => {
+          if (request === this.request) {
+            this.report.set(report);
+            this.apiCurrent.set(true);
+            this.error.set(null);
+            this.loading.set(false);
+          }
+        },
+        error: (error: unknown) => {
+          if (request !== this.request) {
+            return;
+          }
+          this.report.set(null);
+          const outdated = error instanceof ApiFailure && error.isMissingEndpoint;
+          this.apiCurrent.set(!outdated);
+          this.error.set(outdated ? this.language.t('geo.report.unavailable') : messageFor(error));
           this.loading.set(false);
-        }
-      },
-      error: (error: unknown) => {
-        if (request !== this.request) {
-          return;
-        }
-        this.report.set(null);
-        const outdated = error instanceof ApiFailure && error.isMissingEndpoint;
-        this.apiCurrent.set(!outdated);
-        this.error.set(outdated ? this.language.t('geo.report.unavailable') : messageFor(error));
-        this.loading.set(false);
-      },
-    });
+        },
+      });
 
-    this.api
-      .geofenceEvents({
-        since,
-        until,
-        limit: EVENT_LIMIT,
-        geofenceId: this.geofenceId() ?? undefined,
-        deviceId: this.deviceId() ?? undefined,
-      })
+    const geofenceId = this.geofenceId() ?? undefined;
+    const deviceId = this.deviceId() ?? undefined;
+    this.cache
+      .get(`geofence-events:day:${day}:${geofenceId ?? ''}:${deviceId ?? ''}`, ttl, () =>
+        this.api.geofenceEvents({ since, until, limit: EVENT_LIMIT, geofenceId, deviceId }),
+      )
       .subscribe({
         next: (events) => {
           if (request === this.request) {
