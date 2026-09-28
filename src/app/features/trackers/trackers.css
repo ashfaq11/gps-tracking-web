@@ -1,0 +1,79 @@
+.card {
+  margin-bottom: 14px;
+}
+
+.count {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-left: 6px;
+}
+
+.note {
+  padding: 16px;
+}
+
+.alert {
+  margin: 0 0 14px;
+}
+
+.empty {
+  padding: 16px;
+  margin: 0;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.add {
+  display: flex;
+  gap: 8px;
+}
+
+.add input {
+  width: 16rem;
+  max-width: 100%;
+}
+
+.search {
+  width: 14rem;
+  max-width: 100%;
+}
+
+.actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.actions button + button {
+  margin-left: 6px;
+}
+
+button.confirm {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+}
+
+.source {
+  color: var(--text-muted);
+  border-color: var(--border-strong);
+}
+
+.footnote {
+  font-size: 0.8125rem;
+  margin: 4px 2px 0;
+}
+
+@media (max-width: 600px) {
+  .add,
+  .add input,
+  .search {
+    width: 100%;
+  }
+}

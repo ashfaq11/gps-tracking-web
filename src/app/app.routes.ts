@@ -63,6 +63,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/users/users').then((m) => m.Users),
       },
       {
+        path: 'trackers',
+        canActivate: [adminGuard],
+        title: 'Trackers - GPS Tracking',
+        loadComponent: () => import('./features/trackers/trackers').then((m) => m.Trackers),
+      },
+      {
         path: 'settings',
         title: 'Settings - GPS Tracking',
         loadComponent: () => import('./features/settings/settings').then((m) => m.Settings),
