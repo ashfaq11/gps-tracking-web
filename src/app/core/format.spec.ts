@@ -291,6 +291,31 @@ describe('cleanRoute', () => {
     expect(lats(route)).toHaveLength(3);
   });
 
+  it('drops a small dirty point a few hundred metres off at city speed', () => {
+    // 12:06:17 at 32 km/h, 12:06:27 reads 44 km/h but sits ~250 m off to the
+    // side, 12:06:43 back on the road at 13 km/h. 44 km/h covers ~120 m in
+    // 10 s, so ~250 m in 10 s is not where the vehicle was.
+    const side = (seconds: number, lat: number, lon: number, speed: number) =>
+      at(seconds, lat, speed, { longitude: lon });
+    const route = [
+      side(0, 12.97, 77.59, 32),
+      side(10, 12.9705, 77.5923, 44), // ~250 m east of the road
+      side(26, 12.9711, 77.59, 13),
+      side(36, 12.9714, 77.59, 11),
+    ];
+    expect(cleanRoute(route).map((f) => f.longitude)).toEqual([77.59, 77.59, 77.59]);
+  });
+
+  it('keeps hard acceleration: the distance matches the speed', () => {
+    const route = [at(0, 12.97, 10), at(10, 12.9708, 45), at(20, 12.972, 45)];
+    expect(lats(route)).toHaveLength(3);
+  });
+
+  it('keeps a parked tracker wandering a few metres', () => {
+    const route = [at(0, 12.97, 0), at(30, 12.9702, 0), at(60, 12.97, 0)];
+    expect(lats(route)).toHaveLength(3);
+  });
+
   it('keeps ordinary driving and small jitter untouched', () => {
     const route = [at(0, 12.97), at(10, 12.971), at(20, 12.9712), at(30, 12.972)];
     expect(lats(route)).toHaveLength(4);
