@@ -223,9 +223,15 @@ export function hasGpsLock(fix: Fix): boolean {
   return fix.gps_fixed !== false && fix.satellites !== 0;
 }
 
-/** An out-and-back jump shorter than this is left alone: GPS jitter and
- * ordinary manoeuvring live below it. */
-export const ROUTE_SPIKE_MIN_M = 300;
+/** GPS wander a parked or crawling tracker shows without moving at all. */
+export const ROUTE_JITTER_M = 40;
+/** Headroom on the reported speed: it is a snapshot, and a vehicle speeds
+ * up and slows down between fixes. */
+const ROUTE_SPEED_SLACK = 1.5;
+/** Past this between fixes, the speeds sampled no longer bound where the
+ * vehicle could have gone (a parked tracker heartbeats every half hour; an
+ * errand fits in between), so no fix is judged by them. */
+const ROUTE_SPIKE_MAX_GAP_S = 300;
 
 /**
  * The fixes a route should be drawn (and measured) through: the same fixes,
@@ -235,12 +241,14 @@ export const ROUTE_SPIKE_MIN_M = 300;
  *   the position is stale or made up. Kept in the history table, left off
  *   the route.
  * - 0,0: an unset position, not a spot in the Gulf of Guinea.
- * - An isolated jump -- a "dirty point": one fix far from both neighbours
- *   while the neighbours are close to each other, reached faster than the
- *   tracker says it was moving. The speed test is what keeps a real U-turn:
- *   there the jump matches the reported speed. A parked tracker (reporting 0)
- *   that jumps away and back within minutes is a jump too; hours apart it
- *   may be a real errand, so it stays.
+ * - A "dirty point": one fix farther from both neighbours than the speeds
+ *   the tracker reported allow, while those neighbours agree with each
+ *   other. The position is what goes wrong (a signal bouncing off
+ *   buildings puts it 50-250 m off); the reported speed comes from the
+ *   Doppler shift and stays right -- so position disagreeing with speed is
+ *   the tell. A real U-turn or hard acceleration agrees with its speed and
+ *   stays. Fixes minutes apart are never judged this way (see
+ *   ROUTE_SPIKE_MAX_GAP_S).
  *
  * `fixes` must be chronological (oldest first); so is the result.
  */
@@ -261,33 +269,32 @@ export function cleanRoute(fixes: readonly Fix[]): Fix[] {
 }
 
 function isRouteSpike(before: Fix, fix: Fix, after: Fix): boolean {
-  const out = haversineMetres(before, fix);
-  const back = haversineMetres(fix, after);
-  if (out < ROUTE_SPIKE_MIN_M || back < ROUTE_SPIKE_MIN_M) {
-    return false;
-  }
-  // Out and back: the neighbours are much closer to each other than to it.
-  if (haversineMetres(before, after) > Math.min(out, back) / 2) {
-    return false;
-  }
   const secondsOut = secondsBetween(before, fix);
   const secondsBack = secondsBetween(fix, after);
-  const reported = Math.max(before.speed_kmh ?? 0, fix.speed_kmh ?? 0, after.speed_kmh ?? 0);
-  if (reported === 0) {
-    return secondsOut < 300 && secondsBack < 300;
+  if (secondsOut > ROUTE_SPIKE_MAX_GAP_S || secondsBack > ROUTE_SPIKE_MAX_GAP_S) {
+    return false;
   }
-  const limit = reported * 2 + 30;
-  return kmh(out, secondsOut) > limit && kmh(back, secondsBack) > limit;
+  return (
+    haversineMetres(before, fix) > routeReach(before, fix, secondsOut) &&
+    haversineMetres(fix, after) > routeReach(fix, after, secondsBack) &&
+    // The neighbours agree with each other -- it is this fix that is off,
+    // not a stretch of missing data.
+    haversineMetres(before, after) <= routeReach(before, after, secondsOut + secondsBack)
+  );
+}
+
+/** The farthest a vehicle could plausibly have gone between two fixes: the
+ * average of the speeds reported at either end, with headroom, plus the
+ * wander a still tracker shows. */
+function routeReach(a: Fix, b: Fix, seconds: number): number {
+  const metresPerSecond = ((a.speed_kmh ?? 0) + (b.speed_kmh ?? 0)) / 2 / 3.6;
+  return metresPerSecond * Math.max(seconds, 0) * ROUTE_SPEED_SLACK + ROUTE_JITTER_M;
 }
 
 function secondsBetween(a: Fix, b: Fix): number {
   const from = parseTime(fixTime(a));
   const to = parseTime(fixTime(b));
   return from !== null && to !== null ? (to - from) / 1000 : 0;
-}
-
-function kmh(metres: number, seconds: number): number {
-  return seconds > 0 ? (metres / seconds) * 3.6 : Infinity;
 }
 
 export function formatDistanceKm(km: number): string {
