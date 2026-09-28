@@ -347,9 +347,12 @@ export function trackSummary(fixes: readonly Fix[]): {
   topSpeed: string;
   gpsSignal: string;
 } {
+  // History arrives newest *received* first; distance and neighbour-based
+  // speed checks need the order the fixes were taken (see byFixTime).
+  const ordered = byFixTime(fixes);
   return {
-    distance: formatDistanceKm(trackDistanceKm(fixes)),
-    topSpeed: formatSpeed(plausibleTopSpeed(fixes)),
+    distance: formatDistanceKm(trackDistanceKm(ordered)),
+    topSpeed: formatSpeed(plausibleTopSpeed(ordered)),
     gpsSignal: fixes.length
       ? `${Math.round((fixes.filter(hasGpsLock).length / fixes.length) * 100)}%`
       : '--',
@@ -374,6 +377,23 @@ export function fixTime(fix: Fix): string {
     return fix.received_at;
   }
   return fix.fixed_at!;
+}
+
+/**
+ * Fixes oldest first, in the order the device took them (`fixTime`), not
+ * the order the API received them. A tracker out of coverage keeps fixing
+ * and uploads the backlog in one burst on reconnect, interleaved with live
+ * fixes; in arrival order those late fixes zig-zag the route back to where
+ * the vehicle used to be. Ties fall back to arrival, then id, so the order
+ * is stable.
+ */
+export function byFixTime(fixes: readonly Fix[]): Fix[] {
+  return [...fixes].sort(
+    (a, b) =>
+      (parseTime(fixTime(a)) ?? 0) - (parseTime(fixTime(b)) ?? 0) ||
+      Date.parse(a.received_at) - Date.parse(b.received_at) ||
+      a.id - b.id,
+  );
 }
 
 /** Slack for a device clock running slightly ahead of the server's. */

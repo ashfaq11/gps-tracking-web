@@ -1,5 +1,6 @@
 import { densify } from '../shared/ui/fixes-chart';
 import {
+  byFixTime,
   cleanRoute,
   fixTime,
   formatDurationMin,
@@ -151,6 +152,53 @@ describe('trackSummary', () => {
 
   it('reads -- for an empty window rather than dividing by zero', () => {
     expect(trackSummary([])).toEqual({ distance: '0 m', topSpeed: '--', gpsSignal: '--' });
+  });
+
+  it('measures distance in fix order, so a buffered burst does not zig-zag it', () => {
+    // Newest received first, as the API returns it: the 10:02 fix was
+    // buffered and uploaded after the live 10:03 one.
+    const at = (id: number, lat: number, fixed: string, received: string): Fix => ({
+      ...withSpeed(lat, 0, 40),
+      id,
+      fixed_at: fixed,
+      received_at: received,
+    });
+    const history = [
+      at(2, 0.02, '2026-09-06T10:02:00Z', '2026-09-06T10:04:00Z'),
+      at(3, 0.03, '2026-09-06T10:03:00Z', '2026-09-06T10:03:05Z'),
+      at(1, 0.01, '2026-09-06T10:01:00Z', '2026-09-06T10:01:05Z'),
+    ];
+    // Straight north 0.01 -> 0.03 degrees: ~2.22 km, not the ~4.4 km that
+    // arrival order (0.02 -> 0.03 -> 0.01) would add up.
+    expect(trackSummary(history).distance).toBe('2.22 km');
+  });
+});
+
+describe('byFixTime', () => {
+  const at = (id: number, fixed_at: string | null, received_at: string): Fix => ({
+    ...fix(0, 0),
+    id,
+    fixed_at,
+    received_at,
+  });
+
+  it('orders by when the device took the fix, not when it arrived', () => {
+    const history = [
+      at(3, '2026-09-06T10:01:00Z', '2026-09-06T10:05:00Z'), // backlog, uploaded late
+      at(2, '2026-09-06T10:04:00Z', '2026-09-06T10:04:01Z'),
+      at(1, '2026-09-06T10:00:00Z', '2026-09-06T10:00:01Z'),
+    ];
+    expect(byFixTime(history).map((f) => f.id)).toEqual([1, 3, 2]);
+  });
+
+  it('breaks ties on arrival, then id, and leaves the input alone', () => {
+    const history = [
+      at(3, null, '2026-09-06T10:00:00Z'),
+      at(2, null, '2026-09-06T10:00:00Z'),
+      at(1, null, '2026-09-06T09:59:00Z'),
+    ];
+    expect(byFixTime(history).map((f) => f.id)).toEqual([1, 2, 3]);
+    expect(history.map((f) => f.id)).toEqual([3, 2, 1]);
   });
 });
 
