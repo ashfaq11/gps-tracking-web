@@ -31,7 +31,7 @@ interface MotionToast {
 }
 
 /** Keys into the icon set drawn in the template. */
-type IconName = 'grid' | 'pin' | 'list' | 'report' | 'fence' | 'users' | 'gear';
+type IconName = 'grid' | 'pin' | 'list' | 'report' | 'fence' | 'users' | 'shield' | 'gear';
 
 /** A section of the Settings page, reached as a sub-item of the Settings
  * link rather than from a second menu inside the page itself. */
@@ -94,6 +94,7 @@ const NAV: NavSection[] = [
     adminOnly: true,
     items: [
       { path: '/users', labelKey: 'nav.users', icon: 'users', hintKey: 'nav.users.hint' },
+      { path: '/trackers', labelKey: 'nav.trackers', icon: 'shield', hintKey: 'nav.trackers.hint' },
     ],
   },
   {

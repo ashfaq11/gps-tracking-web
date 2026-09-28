@@ -421,3 +421,22 @@ export interface DeviceCommand {
   /** 'ignition_on', 'no_reply', 'connection_lost', 'tracker_reported_failure'. */
   error: string | null;
 }
+
+/** A tracker the gateway accepts at login -- GET /trackers/allowlist. */
+export interface AllowedTracker {
+  device_id: string;
+  added_at: string;
+  added_by: string | null;
+  /** existing: already reporting when the allowlist was switched on;
+   * owner: someone claimed or was assigned it; admin: approved by hand. */
+  source: 'existing' | 'owner' | 'admin';
+}
+
+/** An unknown tracker the gateway refused -- GET /trackers/attempts. */
+export interface LoginAttempt {
+  device_id: string;
+  first_seen: string;
+  last_seen: string;
+  attempts: number;
+  last_peer: string | null;
+}

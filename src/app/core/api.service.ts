@@ -35,6 +35,8 @@ import {
   VapidKey,
   DeviceCommand,
   RelayAction,
+  AllowedTracker,
+  LoginAttempt,
 } from './models';
 
 /** Geofences change only when edited, and edits here clear the memory. */
@@ -202,6 +204,36 @@ export class ApiService {
   deviceSubscription(deviceId: string): Observable<DeviceSubscription> {
     return this.http.get<DeviceSubscription>(
       `${this.base}/devices/${encodeURIComponent(deviceId)}/subscription`,
+    );
+  }
+
+  // --- tracker allowlist (admin only) ---
+  //
+  // Which IMEIs the gateway accepts at login; see api/routers/trackers.py.
+
+  allowedTrackers(): Observable<AllowedTracker[]> {
+    return this.http.get<AllowedTracker[]>(`${this.base}/trackers/allowlist`);
+  }
+
+  allowTracker(deviceId: string): Observable<AllowedTracker> {
+    return this.http.post<AllowedTracker>(`${this.base}/trackers/allowlist`, {
+      device_id: deviceId,
+    });
+  }
+
+  removeTracker(deviceId: string): Observable<void> {
+    return this.http.delete<void>(
+      `${this.base}/trackers/allowlist/${encodeURIComponent(deviceId)}`,
+    );
+  }
+
+  trackerAttempts(): Observable<LoginAttempt[]> {
+    return this.http.get<LoginAttempt[]>(`${this.base}/trackers/attempts`);
+  }
+
+  dismissTrackerAttempt(deviceId: string): Observable<void> {
+    return this.http.delete<void>(
+      `${this.base}/trackers/attempts/${encodeURIComponent(deviceId)}`,
     );
   }
 

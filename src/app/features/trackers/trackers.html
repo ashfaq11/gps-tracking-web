@@ -1,0 +1,161 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1 class="tab-title">{{ 'trackers.title' | translate }}</h1>
+      <p class="sub">{{ 'trackers.subtitle' | translate }}</p>
+    </div>
+    <button type="button" (click)="load()" [disabled]="loading()">
+      {{ 'trackers.refresh' | translate }}
+    </button>
+  </div>
+
+  @if (unavailable()) {
+    <p class="card note faint">{{ 'trackers.unavailable' | translate }}</p>
+  } @else {
+    @if (error(); as message) {
+      <p class="alert" role="alert">{{ message }}</p>
+    }
+
+    <section class="card">
+      <div class="card-head">
+        <h2>
+          {{ 'trackers.waiting' | translate }} <span class="count">{{ attempts().length }}</span>
+        </h2>
+      </div>
+      @if (attempts().length) {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ 'trackers.col.imei' | translate }}</th>
+                <th class="num">{{ 'trackers.col.attempts' | translate }}</th>
+                <th>{{ 'trackers.col.lastTry' | translate }}</th>
+                <th>{{ 'trackers.col.from' | translate }}</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (attempt of attempts(); track attempt.device_id) {
+                <tr>
+                  <td class="mono">{{ attempt.device_id }}</td>
+                  <td class="num">{{ attempt.attempts }}</td>
+                  <td>{{ attempt.last_seen | relativeTime }}</td>
+                  <td class="mono faint">{{ attempt.last_peer ?? '--' }}</td>
+                  <td class="actions">
+                    <button
+                      type="button"
+                      class="primary"
+                      [disabled]="isBusy(attempt.device_id)"
+                      (click)="approve(attempt.device_id)"
+                    >
+                      {{ 'trackers.approve' | translate }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ghost"
+                      [disabled]="isBusy(attempt.device_id)"
+                      (click)="dismiss(attempt.device_id)"
+                    >
+                      {{ 'trackers.dismiss' | translate }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (loaded()) {
+        <p class="empty faint">{{ 'trackers.waitingNone' | translate }}</p>
+      }
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>
+          {{ 'trackers.allowed' | translate }} <span class="count">{{ allowed().length }}</span>
+        </h2>
+      </div>
+      <div class="tools">
+        <form class="add" (ngSubmit)="addNew()">
+          <input
+            name="newImei"
+            inputmode="numeric"
+            autocomplete="off"
+            [placeholder]="'trackers.addPlaceholder' | translate"
+            [ngModel]="newImei()"
+            (ngModelChange)="newImei.set($event)"
+          />
+          <button type="submit" [disabled]="!newImeiValid()">
+            {{ 'trackers.add' | translate }}
+          </button>
+        </form>
+        <input
+          class="search"
+          name="query"
+          type="search"
+          [placeholder]="'trackers.search' | translate"
+          [ngModel]="query()"
+          (ngModelChange)="query.set($event)"
+        />
+      </div>
+      @if (filtered().length) {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ 'trackers.col.imei' | translate }}</th>
+                <th>{{ 'trackers.col.vehicle' | translate }}</th>
+                <th>{{ 'trackers.col.how' | translate }}</th>
+                <th>{{ 'trackers.col.added' | translate }}</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (tracker of filtered(); track tracker.device_id) {
+                <tr>
+                  <td class="mono">{{ tracker.device_id }}</td>
+                  <td>
+                    {{
+                      names.hasName(tracker.device_id) ? names.labelFor(tracker.device_id) : '--'
+                    }}
+                  </td>
+                  <td>
+                    <span class="badge source">{{
+                      'trackers.source.' + tracker.source | translate
+                    }}</span>
+                  </td>
+                  <td class="faint">
+                    {{ tracker.added_at | relativeTime }}
+                    @if (tracker.added_by) {
+                      · {{ tracker.added_by }}
+                    }
+                  </td>
+                  <td class="actions">
+                    <button
+                      type="button"
+                      class="ghost"
+                      [class.confirm]="confirmingRemove() === tracker.device_id"
+                      [disabled]="isBusy(tracker.device_id)"
+                      (click)="remove(tracker.device_id)"
+                    >
+                      {{
+                        (confirmingRemove() === tracker.device_id
+                          ? 'trackers.removeConfirm'
+                          : 'trackers.remove'
+                        ) | translate
+                      }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (loaded()) {
+        <p class="empty faint">{{ 'trackers.none' | translate }}</p>
+      }
+    </section>
+
+    <p class="footnote faint">{{ 'trackers.note' | translate }}</p>
+  }
+</div>
