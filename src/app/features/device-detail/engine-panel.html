@@ -16,6 +16,31 @@
   @if (unavailable()) {
     <p class="body faint">{{ 'engine.unavailable' | translate }}</p>
   } @else {
+    <div class="switch-row">
+      <label class="switch">
+        <input
+          type="checkbox"
+          role="switch"
+          [checked]="enabled() === true"
+          [disabled]="enabled() === null || switching()"
+          (change)="toggle()"
+        />
+        <span class="track" aria-hidden="true"><span class="knob"></span></span>
+        <span class="switch-label">
+          {{ 'engine.switch' | translate }}:
+          <strong>{{ (enabled() ? 'engine.switch.on' : 'engine.switch.off') | translate }}</strong>
+        </span>
+      </label>
+      @if (switchedBy().at; as at) {
+        <span class="faint changed"
+          >{{ at | relativeTime }}
+          @if (switchedBy().by; as by) {
+            · {{ by }}
+          }
+        </span>
+      }
+    </div>
+
     <div class="body">
       @if (confirming(); as action) {
         <div class="confirm" role="alertdialog" [attr.aria-label]="'engine.title' | translate">
@@ -58,7 +83,9 @@
             {{ 'engine.restore' | translate }}
           </button>
         </div>
-        @if (!canCut()) {
+        @if (enabled() === false) {
+          <p class="hint faint">{{ 'engine.disabledHint' | translate }}</p>
+        } @else if (enabled() && !canCut()) {
           <p class="hint faint">{{ 'engine.cutHint' | translate }}</p>
         }
       }

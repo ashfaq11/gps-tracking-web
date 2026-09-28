@@ -4,7 +4,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { ApiFailure } from '../../core/api-error.interceptor';
 import { ApiService } from '../../core/api.service';
 import { Language } from '../../core/language.service';
-import { DeviceCommand, RelayAction } from '../../core/models';
+import { DeviceCommand, RelayAction, RelayState } from '../../core/models';
 import { EnginePanel } from './engine-panel';
 
 function command(overrides: Partial<DeviceCommand> = {}): DeviceCommand {
@@ -29,12 +29,28 @@ describe('EnginePanel', () => {
   let sent: RelayAction[];
   let history: DeviceCommand[];
   let sendResult: () => Observable<DeviceCommand>;
-  let loadResult: (() => Observable<DeviceCommand[]>) | null;
+  let loadResult: (() => Observable<RelayState>) | null;
+  let enabled: boolean;
+  let switched: boolean[];
+
+  const state = (): RelayState => ({
+    device_id: 'dev-a',
+    enabled,
+    changed_at: enabled ? new Date().toISOString() : null,
+    changed_by: enabled ? 'admin' : null,
+    commands: history,
+  });
 
   async function setup(ignition: boolean | null) {
     sent = [];
+    switched = [];
     const fakeApi = {
-      deviceCommands: () => (loadResult ? loadResult() : of(history)),
+      relayState: () => (loadResult ? loadResult() : of(state())),
+      setRelayEnabled: (_id: string, value: boolean) => {
+        switched.push(value);
+        enabled = value;
+        return of(state());
+      },
       sendRelayCommand: (_id: string, action: RelayAction) => {
         sent.push(action);
         return sendResult();
@@ -65,6 +81,7 @@ describe('EnginePanel', () => {
 
   beforeEach(() => {
     loadResult = null;
+    enabled = true;
     history = [];
     sendResult = () => of(command({ id: 9, status: 'queued', reply: null }));
   });
@@ -143,5 +160,26 @@ describe('EnginePanel', () => {
     const fixture = await setup(false);
     expect(fixture.nativeElement.textContent).toContain('engine.unavailable');
     expect(fixture.nativeElement.querySelectorAll('button').length).toBe(0);
+  });
+
+  it('with cut-off switched off, offers restore but not a cut', async () => {
+    enabled = false;
+    const fixture = await setup(false);
+    expect(button(fixture, 'engine.cut').disabled).toBe(true);
+    expect(button(fixture, 'engine.restore').disabled).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('engine.disabledHint');
+    expect(fixture.nativeElement.textContent).toContain('engine.switch.off');
+  });
+
+  it('the switch turns cut-off on, which enables the cut', async () => {
+    enabled = false;
+    const fixture = await setup(false);
+    const toggle = fixture.nativeElement.querySelector('input[role="switch"]') as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    toggle.click();
+    fixture.detectChanges();
+    expect(switched).toEqual([true]);
+    expect(fixture.nativeElement.textContent).toContain('engine.switch.on');
+    expect(button(fixture, 'engine.cut').disabled).toBe(false);
   });
 });

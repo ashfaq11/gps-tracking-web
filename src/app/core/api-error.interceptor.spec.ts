@@ -123,6 +123,10 @@ describe('ApiFailure.isMissingEndpoint', () => {
     expect(failure.isMissingEndpoint).toBe(true);
   });
 
+  it('is true for a 405 -- the path exists, but not for this method yet', () => {
+    expect(new ApiFailure('Method Not Allowed', 405).isMissingEndpoint).toBe(true);
+  });
+
   it('is false for a query validation 422 or any other error', () => {
     expect(new ApiFailure('query.since: Input should be a valid datetime', 422).isMissingEndpoint).toBe(false);
     expect(new ApiFailure('Internal Server Error', 500).isMissingEndpoint).toBe(false);

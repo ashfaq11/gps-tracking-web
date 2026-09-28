@@ -11,7 +11,7 @@ import {
 
 import { ApiFailure } from '../../core/api-error.interceptor';
 import { ApiService } from '../../core/api.service';
-import { DeviceCommand, RelayAction } from '../../core/models';
+import { DeviceCommand, RelayAction, RelayState } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
@@ -27,12 +27,14 @@ const POLL_FOR_MS = 90_000;
  * fuel, "RELAY,0#" restore) and follow it to the tracker's answer.
  *
  * Admin only -- the page mounts this only for an admin, and the API refuses
- * anyone else. A cut is only offered while the ignition is off; the API and
- * the gateway both enforce that too, so this button is a convenience, not
- * the safety. The command history doubles as the audit log.
+ * anyone else. Engine cut-off is switched on per device by an admin (off by
+ * default), and a cut is only offered while it is on and the ignition is
+ * off; the API and the gateway enforce both too, so this button is a
+ * convenience, not the safety. Restore is always offered. The command
+ * history doubles as the audit log.
  *
- * API calls: the history once when opened, then only while a command is
- * pending (every POLL_MS, for at most POLL_FOR_MS).
+ * API calls: the switch and history in one call when opened, then only
+ * while a command is pending (every POLL_MS, for at most POLL_FOR_MS).
  */
 @Component({
   selector: 'app-engine-panel',
@@ -49,6 +51,13 @@ export class EnginePanel {
   private readonly api = inject(ApiService);
 
   protected readonly commands = signal<DeviceCommand[]>([]);
+  /** Cut-off switched on for this device; null until loaded. */
+  protected readonly enabled = signal<boolean | null>(null);
+  protected readonly switchedBy = signal<{ at: string | null; by: string | null }>({
+    at: null,
+    by: null,
+  });
+  protected readonly switching = signal(false);
   protected readonly confirming = signal<RelayAction | null>(null);
   protected readonly sending = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -57,8 +66,8 @@ export class EnginePanel {
   private pollTimer: ReturnType<typeof setTimeout> | undefined;
   private pollUntil = 0;
 
-  /** A cut is only offered while the ignition is known to be off. */
-  protected readonly canCut = computed(() => this.ignition() === false);
+  /** A cut is only offered while cut-off is on and the ignition is known off. */
+  protected readonly canCut = computed(() => this.enabled() === true && this.ignition() === false);
 
   protected readonly pending = computed(
     () => this.commands().find((c) => c.status === 'queued' || c.status === 'sent') ?? null,
@@ -76,10 +85,30 @@ export class EnginePanel {
       untracked(() => {
         this.stopPolling();
         this.commands.set([]);
+        this.enabled.set(null);
         this.confirming.set(null);
         this.error.set(null);
         this.load(id);
       });
+    });
+  }
+
+  protected toggle(): void {
+    const next = !this.enabled();
+    const id = this.deviceId();
+    this.switching.set(true);
+    this.error.set(null);
+    this.api.setRelayEnabled(id, next).subscribe({
+      next: (state) => {
+        this.switching.set(false);
+        if (id === this.deviceId()) {
+          this.apply(state);
+        }
+      },
+      error: (error: unknown) => {
+        this.switching.set(false);
+        this.error.set(messageFor(error));
+      },
     });
   }
 
@@ -116,13 +145,19 @@ export class EnginePanel {
     });
   }
 
+  private apply(state: RelayState): void {
+    this.enabled.set(state.enabled);
+    this.switchedBy.set({ at: state.changed_at, by: state.changed_by });
+    this.commands.set(state.commands);
+  }
+
   private load(id: string): void {
-    this.api.deviceCommands(id).subscribe({
-      next: (list) => {
+    this.api.relayState(id).subscribe({
+      next: (state) => {
         if (id !== this.deviceId()) {
           return;
         }
-        this.commands.set(list);
+        this.apply(state);
         if (this.pending()) {
           if (!this.pollUntil) {
             this.pollUntil = Date.now() + POLL_FOR_MS;

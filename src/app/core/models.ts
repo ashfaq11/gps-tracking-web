@@ -440,3 +440,14 @@ export interface LoginAttempt {
   attempts: number;
   last_peer: string | null;
 }
+
+/** A device's engine cut-off -- GET /devices/{id}/relay. */
+export interface RelayState {
+  device_id: string;
+  /** Switched on by an admin for this device; off by default. Only a cut
+   * needs it -- restore is always allowed. */
+  enabled: boolean;
+  changed_at: string | null;
+  changed_by: string | null;
+  commands: DeviceCommand[];
+}

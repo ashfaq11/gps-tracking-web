@@ -35,6 +35,7 @@ import {
   VapidKey,
   DeviceCommand,
   RelayAction,
+  RelayState,
   AllowedTracker,
   LoginAttempt,
 } from './models';
@@ -246,6 +247,22 @@ export class ApiService {
     return this.http.post<DeviceCommand>(
       `${this.base}/devices/${encodeURIComponent(deviceId)}/relay`,
       { action },
+    );
+  }
+
+  /** The switch and recent commands in one call. */
+  relayState(deviceId: string, limit = 5): Observable<RelayState> {
+    const params = new HttpParams().set('limit', limit);
+    return this.http.get<RelayState>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/relay`,
+      { params },
+    );
+  }
+
+  setRelayEnabled(deviceId: string, enabled: boolean): Observable<RelayState> {
+    return this.http.put<RelayState>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/relay/enabled`,
+      { enabled },
     );
   }
 
