@@ -1,12 +1,21 @@
 import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { auditTime, firstValueFrom } from 'rxjs';
 
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
+import { LiveSocket } from './live-socket.service';
 import { GeofenceEvent } from './models';
 
 const STORAGE_KEY = 'gps.geofence.lastSeenEvent';
 const POLL_MS = 60_000;
+/**
+ * While the live socket is connected, a crossing can only follow a new
+ * position -- the server detects it on insert -- so a check is run once a
+ * position arrives (at most one per POLL_MS, however many vehicles are
+ * moving), and the timer only backs that up at this slower pace. A parked
+ * fleet then costs a request every few minutes instead of every minute.
+ */
+const LIVE_FALLBACK_MS = 5 * 60_000;
 /** Catching up after the app was closed: announce at most this many, the
  * newest -- a day's worth of a vehicle bouncing in and out of a fence is
  * not something anyone wants as a wall of pop-ups. */
@@ -29,6 +38,7 @@ const MAX_CATCH_UP = 3;
 export class GeofenceAlerts {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
+  private readonly live = inject(LiveSocket);
 
   /** The latest batch of new alerting crossings, oldest first. Replaced,
    * never appended to -- the app shell announces each batch once. */
@@ -36,9 +46,19 @@ export class GeofenceAlerts {
 
   private timer: ReturnType<typeof setInterval> | null = null;
   private busy = false;
+  private checkedAt = 0;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.stop());
+    // The first position after a quiet spell is checked up to POLL_MS
+    // later -- the same worst-case delay as the plain poll, with no
+    // request at all while nothing moves.
+    const positions = this.live.fixes$.pipe(auditTime(POLL_MS)).subscribe(() => {
+      if (this.timer && this.visible()) {
+        void this.check();
+      }
+    });
+    inject(DestroyRef).onDestroy(() => positions.unsubscribe());
     effect(() => {
       const signedIn = this.auth.isAuthenticated();
       untracked(() => (signedIn ? this.start() : this.stop()));
@@ -51,10 +71,15 @@ export class GeofenceAlerts {
     }
     void this.check();
     this.timer = setInterval(() => {
-      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+      const quietFor = Date.now() - this.checkedAt;
+      if (this.visible() && (!this.live.connected() || quietFor >= LIVE_FALLBACK_MS)) {
         void this.check();
       }
     }, POLL_MS);
+  }
+
+  private visible(): boolean {
+    return typeof document === 'undefined' || document.visibilityState !== 'hidden';
   }
 
   private stop(): void {
@@ -71,6 +96,7 @@ export class GeofenceAlerts {
       return;
     }
     this.busy = true;
+    this.checkedAt = Date.now();
     try {
       const lastSeen = readLastSeen();
       if (lastSeen === null) {

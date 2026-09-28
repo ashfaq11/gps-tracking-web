@@ -183,10 +183,10 @@ export class Dashboard {
 
   // Off by default -- a plain browse should not keep polling in the
   // background; Refresh and the Auto toggle are right there if wanted.
-  protected readonly poller = createPoller(() => this.load(), this.refreshMs, false);
+  protected readonly poller = createPoller((manual) => this.load(manual), this.refreshMs, false);
 
   constructor() {
-    this.load();
+    this.load(false);
   }
 
   protected setRange(range: Range): void {
@@ -194,8 +194,13 @@ export class Dashboard {
     this.loadChart();
   }
 
-  protected load(): void {
-    this.store.refresh(15, this.range().hours);
+  /** `manual`: Refresh was pressed, so fetch even a fleet that is fresh. */
+  protected load(manual = true): void {
+    if (manual) {
+      this.store.refresh(15, this.range().hours, { summary: true });
+    } else {
+      this.store.refreshIfStale({ summary: true, recentHours: this.range().hours });
+    }
     this.loadChart();
     this.refreshKey.update((key) => key + 1);
   }

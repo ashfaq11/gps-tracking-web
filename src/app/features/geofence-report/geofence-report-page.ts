@@ -87,7 +87,7 @@ export class GeofenceReportPage {
   protected readonly capped = computed(() => this.rawEvents().length >= EVENT_LIMIT);
 
   constructor() {
-    this.store.refresh();
+    this.store.refreshIfStale();
     this.api.geofences().subscribe({
       next: (fences) => this.fences.set(fences),
       error: () => {},

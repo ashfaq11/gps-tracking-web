@@ -193,10 +193,14 @@ export class Devices {
 
   // Off by default -- a plain browse should not keep polling in the
   // background; Refresh and the Auto toggle are right there if wanted.
-  protected readonly poller = createPoller(() => this.store.refresh(), this.refreshMs, false);
+  protected readonly poller = createPoller(
+    (manual) => (manual ? this.store.refresh() : this.store.refreshIfStale()),
+    this.refreshMs,
+    false,
+  );
 
   constructor() {
-    this.store.refresh();
+    this.store.refreshIfStale();
   }
 
   protected sortBy(key: SortKey): void {

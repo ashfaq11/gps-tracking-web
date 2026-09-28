@@ -44,6 +44,17 @@ export interface MotionEvent {
  * seconds. Screens read the signals and call `refresh()`; nothing here polls
  * on its own, so a screen decides its own cadence with `createPoller`.
  */
+/** How long a fetched fleet counts as fresh for refreshIfStale. */
+const FRESH_MS = 60_000;
+/** The same while the live socket is connected and pushing positions --
+ * a fetch then only picks up what the socket does not carry (device names,
+ * icons, subscriptions, halted_since). */
+const LIVE_FRESH_MS = 5 * 60_000;
+/** /health backs only the sidebar's status pill; checking it on every
+ * refresh doubled as a heartbeat nobody needed. A failed refresh re-checks
+ * it straight away. */
+const HEALTH_EVERY_MS = 5 * 60_000;
+
 @Injectable({ providedIn: 'root' })
 export class TrackingStore {
   private readonly api = inject(ApiService);
@@ -66,6 +77,12 @@ export class TrackingStore {
   private readonly motionEventsState = signal<MotionEvent[]>([]);
   /** True from restoring a saved fleet until the first live refresh lands. */
   private restoredFromSnapshot = false;
+  /** When this tab last fetched devices + latest fixes from the API -- not
+   * `loadedAt`, which a restored snapshot sets to its own (old) time. */
+  private fetchedAt = 0;
+  private healthAt = 0;
+  private summaryAt = 0;
+  private summaryHours: number | null = null;
 
   constructor() {
     // The socket already only ever receives fixes for devices this account
@@ -166,7 +183,34 @@ export class TrackingStore {
   }
 
   /**
-   * Reload devices, their latest fixes, the summary and health.
+   * Refresh only if what is on screen is old -- what opening a page and an
+   * automatic poll tick call, so moving between screens does not re-fetch
+   * a fleet that arrived seconds ago. "Old" is FRESH_MS, or LIVE_FRESH_MS
+   * while the live socket is connected: it pushes every new position as it
+   * lands, so the store is current without asking. The Refresh button
+   * calls `refresh()` instead, which always fetches.
+   *
+   * `summary` asks for the dashboard's headline counts as well. When the
+   * fleet itself is fresh but those counts are not, only they are fetched.
+   */
+  refreshIfStale(options: { summary?: boolean; recentHours?: number } = {}): void {
+    const recentHours = options.recentHours ?? 24;
+    const maxAge = this.live() ? LIVE_FRESH_MS : FRESH_MS;
+    const now = Date.now();
+    const summaryStale =
+      !!options.summary && (now - this.summaryAt >= maxAge || this.summaryHours !== recentHours);
+    if (now - this.fetchedAt >= maxAge) {
+      this.refresh(15, recentHours, { summary: options.summary });
+    } else if (summaryStale) {
+      this.loadSummary(15, recentHours);
+    }
+  }
+
+  /**
+   * Reload devices and their latest fixes -- plus the dashboard's summary
+   * counts when asked, and health (the sidebar's status pill) when it has
+   * not been checked for HEALTH_EVERY_MS. Each is a request; the summary is
+   * shown only on the dashboard, so no other screen pays for it.
    *
    * Latest fixes are fetched per device because the API has no bulk endpoint
    * for them; the calls go out together rather than in sequence. A device
@@ -174,19 +218,38 @@ export class TrackingStore {
    * readable fix) is kept in the list without a position instead of failing
    * the whole refresh.
    */
-  refresh(activeMinutes = 15, recentHours = 24): void {
+  refresh(activeMinutes = 15, recentHours = 24, options: { summary?: boolean } = {}): void {
     this.loadingState.set(true);
+    const now = Date.now();
+    this.fetchedAt = now;
+    const wantHealth = now - this.healthAt >= HEALTH_EVERY_MS;
+    if (wantHealth) {
+      this.healthAt = now;
+    }
+    if (options.summary) {
+      this.summaryAt = now;
+      this.summaryHours = recentHours;
+    }
 
     forkJoin({
       devices: this.api.devices(),
-      summary: this.api.summary(activeMinutes, recentHours).pipe(catchError(() => of(null))),
-      health: this.api.health().pipe(catchError(() => of(null))),
+      summary: options.summary
+        ? this.api.summary(activeMinutes, recentHours).pipe(catchError(() => of(null)))
+        : of(null),
+      health: wantHealth
+        ? this.api.health().pipe(catchError(() => of(null)))
+        : of(undefined),
     })
       .pipe(
         map((result) => result),
         catchError((error: unknown) => {
           this.errorState.set(messageFor(error));
           this.loadingState.set(false);
+          // Failed, so nothing on screen is fresh: the next page or poll
+          // should try again rather than wait out FRESH_MS. Health too --
+          // the status pill should say what went wrong.
+          this.fetchedAt = 0;
+          this.healthAt = 0;
           return of(null);
         }),
       )
@@ -209,11 +272,26 @@ export class TrackingStore {
         if (result.summary) {
           this.summaryState.set(result.summary);
         }
-        this.healthState.set(result.health);
+        if (result.health !== undefined) {
+          this.healthState.set(result.health);
+        }
         this.errorState.set(null);
         this.loadedAt.set(Date.now());
         this.loadFixes(result.devices);
       });
+  }
+
+  /** Just the dashboard's headline counts, for a fleet that is otherwise
+   * fresh (see refreshIfStale). */
+  private loadSummary(activeMinutes: number, recentHours: number): void {
+    this.summaryAt = Date.now();
+    this.summaryHours = recentHours;
+    this.api.summary(activeMinutes, recentHours).subscribe({
+      next: (summary) => this.summaryState.set(summary),
+      error: () => {
+        this.summaryAt = 0;
+      },
+    });
   }
 
   private loadFixes(devices: readonly Device[]): void {
@@ -337,6 +415,10 @@ export class TrackingStore {
     this.errorState.set(null);
     this.loadedAt.set(null);
     this.loadingState.set(false);
+    this.fetchedAt = 0;
+    this.healthAt = 0;
+    this.summaryAt = 0;
+    this.summaryHours = null;
   }
 
   /**

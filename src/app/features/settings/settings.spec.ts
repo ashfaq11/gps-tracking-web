@@ -19,7 +19,7 @@ function setup(devices: ReturnType<typeof signal<Device[]>>) {
   const fakeStore = {
     devices,
     hasLoaded: () => true,
-    refresh: () => {},
+    refresh: () => {}, refreshIfStale: () => {},
     applyDeviceProfile: (deviceId: string, patch: Partial<Device>) =>
       devices.update((current) =>
         current.map((d) => (d.device_id === deviceId ? { ...d, ...patch } : d)),
@@ -71,7 +71,7 @@ describe('Settings — my account', () => {
   it('saves profile changes through PATCH /auth/me', async () => {
     const devices = signal<Device[]>([]);
     let sentBody: unknown;
-    const fakeStore = { devices, hasLoaded: () => true, refresh: () => {} };
+    const fakeStore = { devices, hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {} };
     const fakeApi = {
       me: () =>
         of({

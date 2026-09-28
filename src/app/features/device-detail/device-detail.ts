@@ -760,17 +760,20 @@ export class DeviceDetail {
    * fix a few seconds into every play. A replay is a look at the past and
    * nothing about it goes stale, so the poll can simply wait.
    */
-  protected readonly poller = createPoller(() => {
+  protected readonly poller = createPoller((manual) => {
     if (this.replayIndex() !== null || !this.liveRange()) {
       return;
     }
-    this.load();
+    this.load(manual);
     // deviceRow()/haltedMinutes() both read the shared store, not this
     // page's own history fetch -- without this, icon, name, subscription
     // state and halted_since all stay frozen at whatever they were when
     // this page happened to load, which is "never fetched at all" if this
     // was the first screen opened this session (see the constructor below).
-    this.store.refresh();
+    // Current mode's load() already refreshes the store -- once is enough.
+    if (!this.isCurrent()) {
+      this.refreshStore(manual);
+    }
   }, this.refreshMs, false); // off by default -- Refresh/Auto are right there if wanted
 
   constructor() {
@@ -889,8 +892,15 @@ export class DeviceDetail {
     // first, `store.devices()` would be empty and everything derived from
     // it (icon, name, subscription state, halted duration) silently fell
     // back to nothing instead of this device's real values.
-    if (!this.store.hasLoaded()) {
+    this.store.refreshIfStale();
+  }
+
+  /** Refresh pressed: always fetch. Otherwise only if the store is old. */
+  private refreshStore(manual: boolean): void {
+    if (manual) {
       this.store.refresh();
+    } else {
+      this.store.refreshIfStale();
     }
   }
 
@@ -1131,7 +1141,8 @@ export class DeviceDetail {
     );
   }
 
-  protected load(): void {
+  /** `manual`: Refresh was pressed -- see refreshStore. */
+  protected load(manual = false): void {
     const deviceId = this.deviceId();
     if (!deviceId) {
       return;
@@ -1148,7 +1159,7 @@ export class DeviceDetail {
       this.history.set([]);
       this.newestInWindow.set(null);
       this.selectedFixId.set(null);
-      this.store.refresh();
+      this.refreshStore(manual);
       this.finish();
       return;
     }

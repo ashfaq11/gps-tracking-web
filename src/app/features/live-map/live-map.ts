@@ -116,10 +116,14 @@ export class LiveMap {
 
   // On by default: this is the live-tracking screen. Still one click away
   // to turn off via the Auto toggle in the refresh bar.
-  protected readonly poller = createPoller(() => this.store.refresh(), this.refreshMs, true);
+  protected readonly poller = createPoller(
+    (manual) => (manual ? this.store.refresh() : this.store.refreshIfStale()),
+    this.refreshMs,
+    true,
+  );
 
   constructor() {
-    this.store.refresh();
+    this.store.refreshIfStale();
     // Once per visit, not per poll: fences change only when someone edits
     // them in Settings, and a failure just leaves the map without outlines.
     this.api.geofences().subscribe({

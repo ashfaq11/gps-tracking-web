@@ -76,7 +76,7 @@ describe('DeviceDetail — custom range', () => {
       },
       latest: () => of(null),
     };
-    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => null, latestFor: () => null };
+    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
     const fakeAuth = { isAdmin: () => admin };
@@ -298,7 +298,7 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
 
   async function setupWithHistory(history: Fix[]) {
     const fakeApi = { history: () => of(history), latest: () => of(history[0] ?? null) };
-    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => null, latestFor: () => null };
+    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
 
@@ -531,7 +531,7 @@ describe('DeviceDetail — the device\'s own marker shows halted state', () => {
     const fakeStore = {
       devices: signal([]),
       hasLoaded: () => true,
-      refresh: () => {},
+      refresh: () => {}, refreshIfStale: () => {},
       haltedMinutes: () => 25,
       latestFor: () => null,
     };
@@ -571,7 +571,7 @@ describe('DeviceDetail — the device\'s own marker shows halted state', () => {
 });
 
 describe('DeviceDetail — populates the shared store when opened directly', () => {
-  it('calls store.refresh() itself rather than relying on another screen to have', async () => {
+  it('refreshes the store itself rather than relying on another screen to have', async () => {
     // The bug this guards: deviceRow()/haltedMinutes() both read
     // TrackingStore.devices(), but this page never populated it -- only
     // Dashboard/Devices/Users/Settings did. Opened via a bookmark or a
@@ -585,6 +585,10 @@ describe('DeviceDetail — populates the shared store when opened directly', () 
       devices: signal([]),
       hasLoaded: () => false, // nothing else has loaded the store yet
       refresh: () => {
+        refreshCalls++;
+      },
+      // What opening the page calls: fetch unless the store is fresh.
+      refreshIfStale: () => {
         refreshCalls++;
       },
       haltedMinutes: () => null,
@@ -637,7 +641,7 @@ describe('DeviceDetail — halted stat tile', () => {
     const fakeStore = {
       devices: signal([]),
       hasLoaded: () => true,
-      refresh: () => {},
+      refresh: () => {}, refreshIfStale: () => {},
       haltedMinutes: () => haltedMinutes,
       latestFor: () => null,
     };
@@ -702,7 +706,7 @@ describe('DeviceDetail — halted note in the history table', () => {
 
   async function setupWithHistory(history: Fix[]) {
     const fakeApi = { history: () => of(history), latest: () => of(history[0] ?? null) };
-    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => null, latestFor: () => null };
+    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string, params?: Record<string, string | number>) =>
       params ? `${key}:${JSON.stringify(params)}` : key };
@@ -781,7 +785,7 @@ describe('DeviceDetail — a stop collapses to one row in the history table', ()
 
   async function setupWithHistory(history: Fix[]) {
     const fakeApi = { history: () => of(history), latest: () => of(history[0] ?? null) };
-    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => null, latestFor: () => null };
+    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
 
@@ -856,7 +860,7 @@ describe('DeviceDetail — pinning a row far from the current position', () => {
     };
     const current: Fix = { ...distant, id: 1, latitude: 12.9721, longitude: 77.5951, speed_kmh: 0 };
     const fakeApi = { history: () => of([current, distant]), latest: () => of(current) };
-    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, haltedMinutes: () => null, latestFor: () => null };
+    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
 
@@ -959,7 +963,7 @@ describe('DeviceDetail — playback over a halt', () => {
     const fakeStore = {
       devices: signal([]),
       hasLoaded: () => true,
-      refresh: () => {},
+      refresh: () => {}, refreshIfStale: () => {},
       haltedMinutes: () => null,
       latestFor: () => null,
     };
@@ -1126,7 +1130,7 @@ describe('DeviceDetail — trail gaps', () => {
           useValue: {
             devices: signal([]),
             hasLoaded: () => true,
-            refresh: () => {},
+            refresh: () => {}, refreshIfStale: () => {},
             haltedMinutes: () => null,
             latestFor: () => null,
           },
@@ -1263,7 +1267,7 @@ describe('DeviceDetail — the trail is straight lines, not a routed guess', () 
           useValue: {
             devices: signal([]),
             hasLoaded: () => true,
-            refresh: () => {},
+            refresh: () => {}, refreshIfStale: () => {},
             haltedMinutes: () => null,
             latestFor: () => null,
           },

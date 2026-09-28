@@ -169,7 +169,6 @@ describe('TrackingStore, live fixes', () => {
       .flush([
         { device_id: 'dev-a', last_seen: '2026-09-09T00:00:00Z', fix_count: 5, halted_since: twentyMinAgo },
       ]);
-    http.expectOne((r) => r.url === `${API}/stats/summary`).flush(null);
     http.expectOne((r) => r.url === `${API}/health`).flush(null);
     http
       .expectOne((r) => r.url === `${API}/devices/latest`)
@@ -191,11 +190,11 @@ describe('TrackingStore, device profile writes racing a refresh', () => {
     return { device_id: 'dev-a', last_seen: '2026-09-09T00:00:00Z', fix_count: 1, icon: 'car', ...overrides };
   }
 
-  /** Answers every request `refresh()` fires, with the given device list. */
+  /** Answers every request `refresh()` fires, with the given device list.
+   * Health goes out on the first refresh only (see HEALTH_EVERY_MS). */
   function flushRefresh(devices: Device[]): void {
     http.expectOne((r) => r.url === `${API}/devices`).flush(devices);
-    http.expectOne((r) => r.url === `${API}/stats/summary`).flush(null);
-    http.expectOne((r) => r.url === `${API}/health`).flush(null);
+    http.match((r) => r.url === `${API}/health`).forEach((request) => request.flush(null));
     http.expectOne((r) => r.url === `${API}/devices/latest`).flush({});
   }
 
@@ -256,5 +255,99 @@ describe('TrackingStore, device profile writes racing a refresh', () => {
     flushRefresh([device({ icon: 'car' })]);
 
     expect(store.devices()[0].icon).toBe('car');
+  });
+});
+
+describe('TrackingStore, keeping API calls to a minimum', () => {
+  let store: TrackingStore;
+  let http: HttpTestingController;
+  const connected = signal(false);
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    connected.set(false);
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: LiveSocket, useValue: { fixes$: new Subject<Fix>().asObservable(), connected } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const auth = TestBed.inject(AuthService);
+    auth.signOut().subscribe();
+    http.match(() => true).forEach((request) => request.flush(null));
+    store = TestBed.inject(TrackingStore);
+    auth.signIn('admin', 'password').subscribe();
+    http
+      .expectOne(`${API}/auth/login`)
+      .flush({ token: 'tok', expires_at: '2099-01-01T00:00:00Z', user: user() });
+  });
+
+  afterEach(() => http.verify());
+
+  /** The URLs of every request now pending, answered so they complete. */
+  function answer(): string[] {
+    const requests = http.match(() => true);
+    for (const request of requests) {
+      const url = request.request.url;
+      request.flush(url.endsWith('/devices') ? [] : url.endsWith('/devices/latest') ? {} : null);
+    }
+    return requests.map((request) => request.request.url.replace(API, '')).sort();
+  }
+
+  it('fetches devices and positions, with health only the first time and no summary', () => {
+    store.refresh();
+    expect(answer()).toEqual(['/devices', '/health']);
+    store.refresh();
+    expect(answer()).toEqual(['/devices']);
+  });
+
+  it('opening another page right after a refresh costs no request', () => {
+    store.refresh();
+    answer();
+    store.refreshIfStale();
+    expect(answer()).toEqual([]);
+  });
+
+  it('the dashboard asks for its summary; a fresh fleet then fetches only that', () => {
+    store.refresh();
+    answer();
+    store.refreshIfStale({ summary: true });
+    expect(answer()).toEqual(['/stats/summary']);
+    store.refreshIfStale({ summary: true });
+    expect(answer()).toEqual([]);
+  });
+
+  it('a stale fleet is fetched again', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-09-28T10:00:00Z'));
+      store.refresh();
+      answer();
+      vi.setSystemTime(new Date('2026-09-28T10:01:01Z'));
+      store.refreshIfStale();
+      expect(answer()).toEqual(['/devices']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('while the live socket pushes positions, waits five minutes instead of one', () => {
+    vi.useFakeTimers();
+    try {
+      connected.set(true);
+      vi.setSystemTime(new Date('2026-09-28T10:00:00Z'));
+      store.refresh();
+      answer();
+      vi.setSystemTime(new Date('2026-09-28T10:04:00Z'));
+      store.refreshIfStale();
+      expect(answer()).toEqual([]);
+      vi.setSystemTime(new Date('2026-09-28T10:05:01Z'));
+      store.refreshIfStale();
+      expect(answer()).toEqual(['/devices', '/health']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

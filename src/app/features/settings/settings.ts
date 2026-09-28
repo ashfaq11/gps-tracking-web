@@ -121,7 +121,13 @@ export class Settings {
       .filter((device) => this.names.matches(device.device_id, needle));
   });
 
-  protected readonly poller = createPoller(() => this.store.refresh(), this.refreshMs);
+  // Off by default: nothing on a settings screen changes by itself, so
+  // polling here only cost requests. Refresh is still there.
+  protected readonly poller = createPoller(
+    (manual) => (manual ? this.store.refresh() : this.store.refreshIfStale()),
+    this.refreshMs,
+    false,
+  );
 
   // --- add a device (self-serve second vehicle) ---
   //
@@ -292,7 +298,7 @@ export class Settings {
       }
     });
 
-    this.store.refresh();
+    this.store.refreshIfStale();
     this.api.me().subscribe((user) => {
       this.me.set(user);
       this.profileFullName.set(user.full_name ?? '');
