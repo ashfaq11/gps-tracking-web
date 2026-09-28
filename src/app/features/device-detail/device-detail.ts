@@ -6,6 +6,7 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import {
   HALTED_THRESHOLD_MIN,
+  byFixTime,
   cleanRoute,
   hasGpsLock,
   fixTime,
@@ -427,14 +428,7 @@ export class DeviceDetail {
     // fixes and isolated "dirty point" jumps (see cleanRoute) -- so the
     // route, replay, stops and distance all follow the real path. The
     // history table reads history() and still lists every fix.
-    cleanRoute(
-      [...this.history()].sort(
-        (a, b) =>
-          (parseTime(fixTime(a)) ?? 0) - (parseTime(fixTime(b)) ?? 0) ||
-          Date.parse(a.received_at) - Date.parse(b.received_at) ||
-          a.id - b.id,
-      ),
-    ),
+    cleanRoute(byFixTime(this.history())),
   );
 
   /**
@@ -1203,7 +1197,11 @@ export class DeviceDetail {
         // the store's copy (see `latest`), which store.refresh() -- run right
         // after this, below -- already fetches; a call of our own here just
         // duplicated that request every cycle.
-        this.newestInWindow.set(fixes[0] ?? null);
+        //
+        // Newest by fix time, not arrival: the first row can be a buffered
+        // fix from minutes ago that only just uploaded, and the marker would
+        // sit back down the route instead of at its end.
+        this.newestInWindow.set(byFixTime(fixes).at(-1) ?? null);
         this.finish();
       },
       error: (error: unknown) => {
