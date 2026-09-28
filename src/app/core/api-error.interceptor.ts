@@ -40,7 +40,13 @@ export class ApiFailure extends Error {
    * carry no path parameters of their own.
    */
   get isMissingEndpoint(): boolean {
-    return this.isNotFound || (this.status === 422 && this.message.startsWith('path.'));
+    // 405: the path exists on the older server, but not for this method
+    // (GET /devices/{id}/relay where only POST was there yet).
+    return (
+      this.isNotFound ||
+      this.status === 405 ||
+      (this.status === 422 && this.message.startsWith('path.'))
+    );
   }
 }
 
@@ -64,8 +70,9 @@ function describe(error: HttpErrorResponse): string {
     return detail
       .map((item) => {
         const problem = item as { field?: string; error?: string };
-        return problem.field ? `${problem.field}: ${problem.error ?? 'invalid'}`
-                             : (problem.error ?? 'invalid');
+        return problem.field
+          ? `${problem.field}: ${problem.error ?? 'invalid'}`
+          : (problem.error ?? 'invalid');
       })
       .join('; ');
   }
