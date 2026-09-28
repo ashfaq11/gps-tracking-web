@@ -212,6 +212,17 @@ export function trackDistanceKm(fixes: readonly Fix[]): number {
   return metres / 1000;
 }
 
+/**
+ * Whether a fix really had a GPS lock. The tracker's own flag first; but a
+ * position from 0 satellites is never a fix, whatever the flag says -- it
+ * is what a tracker sends right after powering up: its last saved spot,
+ * often from wherever it was hours ago, flagged "fixed" anyway. An unknown
+ * satellite count (null) is not held against it.
+ */
+export function hasGpsLock(fix: Fix): boolean {
+  return fix.gps_fixed !== false && fix.satellites !== 0;
+}
+
 /** An out-and-back jump shorter than this is left alone: GPS jitter and
  * ordinary manoeuvring live below it. */
 export const ROUTE_SPIKE_MIN_M = 300;
@@ -220,8 +231,9 @@ export const ROUTE_SPIKE_MIN_M = 300;
  * The fixes a route should be drawn (and measured) through: the same fixes,
  * minus the ones a tracker reports that are not really where it was.
  *
- * - No GPS lock (`gps_fixed` false): the tracker says itself the position
- *   is stale or made up. Kept in the history table, left off the route.
+ * - No GPS lock (see hasGpsLock -- the tracker's flag, or 0 satellites):
+ *   the position is stale or made up. Kept in the history table, left off
+ *   the route.
  * - 0,0: an unset position, not a spot in the Gulf of Guinea.
  * - An isolated jump -- a "dirty point": one fix far from both neighbours
  *   while the neighbours are close to each other, reached faster than the
@@ -234,7 +246,7 @@ export const ROUTE_SPIKE_MIN_M = 300;
  */
 export function cleanRoute(fixes: readonly Fix[]): Fix[] {
   const usable = fixes.filter(
-    (fix) => fix.gps_fixed !== false && !(fix.latitude === 0 && fix.longitude === 0),
+    (fix) => hasGpsLock(fix) && !(fix.latitude === 0 && fix.longitude === 0),
   );
   const kept: Fix[] = [];
   for (let i = 0; i < usable.length; i++) {
@@ -307,7 +319,7 @@ export function plausibleTopSpeed(fixes: readonly Fix[]): number | null {
   let best: number | null = null;
   fixes.forEach((fix, i) => {
     const speed = fix.speed_kmh;
-    if (speed === null || fix.gps_fixed === false || speed > MAX_PLAUSIBLE_SPEED_KMH) {
+    if (speed === null || !hasGpsLock(fix) || speed > MAX_PLAUSIBLE_SPEED_KMH) {
       return;
     }
     const neighbours = [fixes[i - 1], fixes[i + 1]]
@@ -332,7 +344,7 @@ export function trackSummary(fixes: readonly Fix[]): {
     distance: formatDistanceKm(trackDistanceKm(fixes)),
     topSpeed: formatSpeed(plausibleTopSpeed(fixes)),
     gpsSignal: fixes.length
-      ? `${Math.round((fixes.filter((fix) => fix.gps_fixed !== false).length / fixes.length) * 100)}%`
+      ? `${Math.round((fixes.filter(hasGpsLock).length / fixes.length) * 100)}%`
       : '--',
   };
 }

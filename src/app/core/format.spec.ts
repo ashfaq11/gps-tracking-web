@@ -296,6 +296,17 @@ describe('cleanRoute', () => {
     expect(lats(route)).toHaveLength(4);
   });
 
+  it('leaves out a position from 0 satellites even when flagged fixed', () => {
+    // A tracker powering up sends its last saved spot, 40 min before the trip.
+    const route = [at(0, 12.95, 0, { satellites: 0 }), at(2400, 12.97), at(2410, 12.971)];
+    expect(lats(route)).toEqual([12.97, 12.971]);
+  });
+
+  it('does not hold an unknown satellite count against a fix', () => {
+    const route = [at(0, 12.97, 40, { satellites: null }), at(10, 12.971)];
+    expect(lats(route)).toHaveLength(2);
+  });
+
   it('leaves out fixes without a GPS lock, and 0,0', () => {
     const route = [
       at(0, 12.97),

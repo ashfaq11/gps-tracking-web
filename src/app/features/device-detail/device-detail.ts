@@ -7,6 +7,7 @@ import { AuthService } from '../../core/auth.service';
 import {
   HALTED_THRESHOLD_MIN,
   cleanRoute,
+  hasGpsLock,
   fixTime,
   formatClock,
   formatCoords,
@@ -759,7 +760,7 @@ export class DeviceDetail {
     if (!fixes.length) {
       return '--';
     }
-    const good = fixes.filter((fix) => fix.gps_fixed !== false).length;
+    const good = fixes.filter(hasGpsLock).length;
     return `${Math.round((good / fixes.length) * 100)}%`;
   });
 
@@ -1064,6 +1065,7 @@ export class DeviceDetail {
   protected formatTimestamp = formatTimestamp;
   protected formatNumber = formatNumber;
   protected fixTime = fixTime;
+  protected hasGpsLock = hasGpsLock;
 
   /**
    * "Halted for 34 min" for a history row, only when that fix falls inside

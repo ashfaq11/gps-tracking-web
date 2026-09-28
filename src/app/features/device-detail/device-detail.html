@@ -241,7 +241,7 @@
                   <td class="num">{{ formatCourse(fix.course_deg) }}</td>
                   <td class="num">{{ fix.satellites ?? '--' }}</td>
                   <td>
-                    @if (fix.gps_fixed === false) {
+                    @if (!hasGpsLock(fix)) {
                       <span class="badge status-stale">
                         <span class="dot"></span>{{ 'detail.weakSignal' | translate }}
                       </span>
