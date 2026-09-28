@@ -1,0 +1,42 @@
+<section class="card">
+  <div class="card-head">
+    <h2>{{ 'dash.drive.title' | translate }}</h2>
+    <a class="all" routerLink="/reports">{{ 'dash.drive.all' | translate }}</a>
+  </div>
+
+  @if (error(); as message) {
+    <p class="alert" role="alert">{{ message }}</p>
+  }
+
+  @if (report(); as data) {
+    <div class="kpis" [class.stale]="loading()">
+      <div class="kpi">
+        <span class="label">{{ 'report.kpi.distance' | translate }}</span>
+        <span class="value">{{ formatDistance(data.totals.distance_km) }}</span>
+        <span class="hint">{{ 'report.vehicles' | translate: { count: data.totals.devices } }}</span>
+      </div>
+      <div class="kpi">
+        <span class="label">{{ 'report.kpi.running' | translate }}</span>
+        <span class="value">{{ formatDuration(data.totals.running_minutes) }}</span>
+        <span class="hint">{{ 'report.kpi.runningHint' | translate }}</span>
+      </div>
+      <div class="kpi">
+        <span class="label">{{ 'report.kpi.halts' | translate }}</span>
+        <span class="value">{{ data.totals.halt_count }}</span>
+        <span class="hint">{{ 'report.kpi.haltsHint' | translate: { minutes: data.halt_threshold_minutes } }}</span>
+      </div>
+      <div class="kpi">
+        <span class="label">{{ 'dash.drive.parked' | translate }}</span>
+        <span class="value">{{ formatDuration(data.totals.halt_minutes) }}</span>
+        <span class="hint">{{ 'report.kpi.haltedHint' | translate }}</span>
+      </div>
+      <div class="kpi">
+        <span class="label">{{ 'report.kpi.topSpeed' | translate }}</span>
+        <span class="value">{{ formatSpeed(data.totals.max_speed_kmh) }}</span>
+        <span class="hint">{{ 'report.kpi.topSpeedHint' | translate }}</span>
+      </div>
+    </div>
+  } @else if (loading() && !error()) {
+    <p class="empty muted">{{ 'report.loading' | translate }}</p>
+  }
+</section>

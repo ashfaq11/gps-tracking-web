@@ -119,10 +119,10 @@
     </div>
   </section>
 
-  <!-- Both audiences: the API scopes the numbers, the card adapts its
-       title and adds owners for an admin. -->
-  <app-trip-report [fleet]="isAdmin()" [refreshKey]="refreshKey()" />
-  <app-geofence-report [refreshKey]="refreshKey()" />
+  <!-- The last 24 hours at a glance; per-vehicle tables, other periods and
+       the geofence report are on the Reports page. The API scopes the
+       figures to what this account can see. -->
+  <app-driving-summary [refreshKey]="refreshKey()" />
 
   @if (isAdmin()) {
   <div class="split">

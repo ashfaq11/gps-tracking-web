@@ -1,0 +1,86 @@
+import { Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import { ApiFailure } from '../../core/api-error.interceptor';
+import { ApiService } from '../../core/api.service';
+import { formatDistanceKm, formatDurationMin, formatSpeed } from '../../core/format';
+import { Language } from '../../core/language.service';
+import { TripReport } from '../../core/models';
+import { messageFor } from '../../core/tracking-store';
+import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+
+/** Same throttle the full report uses: a fast dashboard poll must not
+ * re-run a day of fixes every few seconds. */
+const MIN_RELOAD_MS = 60_000;
+const WINDOW_MS = 24 * 3_600_000;
+
+/**
+ * The dashboard's driving summary: the last 24 hours, rolling, as five
+ * headline figures -- distance, running time, halts, parked time and top
+ * speed. The per-vehicle tables and other periods live on the Reports page;
+ * this is the at-a-glance answer to "how did the fleet drive today".
+ *
+ * Scoped by the API like the full report: an admin's figures cover the whole
+ * fleet, anyone else's their own vehicles.
+ */
+@Component({
+  selector: 'app-driving-summary',
+  imports: [RouterLink, TranslatePipe],
+  templateUrl: './driving-summary.html',
+  styleUrl: './driving-summary.css',
+})
+export class DrivingSummary {
+  /** Bumped by the dashboard on each refresh; see MIN_RELOAD_MS. */
+  readonly refreshKey = input(0);
+
+  private readonly api = inject(ApiService);
+  private readonly language = inject(Language);
+
+  protected readonly report = signal<TripReport | null>(null);
+  protected readonly loading = signal(false);
+  protected readonly error = signal<string | null>(null);
+  private loadedAt = 0;
+  private request = 0;
+
+  protected readonly formatDistance = formatDistanceKm;
+  protected readonly formatDuration = formatDurationMin;
+  protected readonly formatSpeed = formatSpeed;
+
+  constructor() {
+    effect(() => {
+      this.refreshKey();
+      untracked(() => {
+        if (Date.now() - this.loadedAt >= MIN_RELOAD_MS) {
+          this.load();
+        }
+      });
+    });
+  }
+
+  private load(): void {
+    const until = new Date();
+    const since = new Date(until.getTime() - WINDOW_MS);
+    const request = ++this.request;
+    this.loading.set(true);
+    this.api.tripReport(since.toISOString(), until.toISOString()).subscribe({
+      next: (report) => {
+        if (request === this.request) {
+          this.report.set(report);
+          this.error.set(null);
+          this.loadedAt = Date.now();
+          this.loading.set(false);
+        }
+      },
+      error: (error: unknown) => {
+        if (request === this.request) {
+          this.error.set(
+            error instanceof ApiFailure && error.isMissingEndpoint
+              ? this.language.t('report.unavailable')
+              : messageFor(error),
+          );
+          this.loading.set(false);
+        }
+      },
+    });
+  }
+}

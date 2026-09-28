@@ -45,6 +45,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/devices/devices').then((m) => m.Devices),
       },
       {
+        path: 'reports',
+        loadComponent: () =>
+          import('./features/reports/reports-page').then((m) => m.ReportsPage),
+        title: 'Reports - GPS Tracking',
+      },
+      {
         path: 'geofences',
         title: 'Geofence report - GPS Tracking',
         loadComponent: () =>
