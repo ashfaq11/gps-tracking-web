@@ -38,6 +38,7 @@ import { DeviceName } from '../../shared/ui/device-name';
 import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { DeviceSubscriptionPanel } from './device-subscription';
+import { EnginePanel } from './engine-panel';
 
 /**
  * The default: the vehicle's current position and nothing else. Opening a
@@ -197,6 +198,7 @@ function todayRangeIso(): { since: string; until: string } {
     RelativeTimePipe,
     DeviceName,
     DeviceSubscriptionPanel,
+    EnginePanel,
     IgnitionBadge,
     TranslatePipe,
   ],
@@ -213,6 +215,7 @@ export class DeviceDetail {
   /** Whether this vehicle has a name. Without one the heading is the IMEI
    * itself, so the line under it leaves the IMEI out rather than repeat it. */
   protected readonly named = computed(() => this.names.hasName(this.deviceId()));
+  protected readonly vehicleLabel = computed(() => this.names.labelFor(this.deviceId()));
   private readonly language = inject(Language);
   protected readonly auth = inject(AuthService);
 
