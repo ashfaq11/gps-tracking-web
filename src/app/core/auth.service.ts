@@ -1,6 +1,7 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of, tap } from 'rxjs';
 
+import { ApiCache } from './api-cache';
 import { ApiService } from './api.service';
 import { clearFleetSnapshots } from './fleet-snapshot';
 import { DeviceScope, Role, Session, isExpired, sessionFrom } from './session';
@@ -41,6 +42,16 @@ export class AuthService {
   readonly role = computed<Role | null>(() => this.session()?.role ?? null);
   readonly isAdmin = computed(() => this.session()?.role === 'admin');
   readonly token = computed(() => this.session()?.token ?? null);
+
+  constructor() {
+    // Remembered API answers belong to one signed-in account: forget them
+    // whenever that changes -- sign-in, sign-out, an expired session.
+    const cache = inject(ApiCache);
+    effect(() => {
+      this.token();
+      cache.clear();
+    });
+  }
 
   /** Emits null on success, or a message to show the user. */
   signIn(username: string, password: string): Observable<string | null> {

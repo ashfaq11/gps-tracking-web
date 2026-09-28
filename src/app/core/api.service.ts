@@ -1,8 +1,9 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 
 import { environment } from '../../environments/environment';
+import { ApiCache } from './api-cache';
 import {
   Device,
   DeviceClaimRequest,
@@ -34,10 +35,14 @@ import {
   VapidKey,
 } from './models';
 
+/** Geofences change only when edited, and edits here clear the memory. */
+const GEOFENCES_TTL_MS = 5 * 60_000;
+
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiBaseUrl}/api/v1`;
+  private readonly cache = inject(ApiCache);
 
   health(): Observable<Health> {
     return this.http.get<Health>(`${this.base}/health`);
@@ -263,20 +268,36 @@ export class ApiService {
 
   // --- geofences ---
 
-  geofences(): Observable<Geofence[]> {
-    return this.http.get<Geofence[]>(`${this.base}/geofences`);
+  /**
+   * The geofences, remembered for GEOFENCES_TTL_MS -- they change only when
+   * someone edits them, and every edit made here clears the memory (along
+   * with every geofence report). `fresh` skips it, for the editor itself.
+   */
+  geofences(options: { fresh?: boolean } = {}): Observable<Geofence[]> {
+    if (options.fresh) {
+      this.cache.invalidate('geofences');
+    }
+    return this.cache.get('geofences', GEOFENCES_TTL_MS, () =>
+      this.http.get<Geofence[]>(`${this.base}/geofences`),
+    );
   }
 
   createGeofence(body: GeofenceIn): Observable<Geofence> {
-    return this.http.post<Geofence>(`${this.base}/geofences`, body);
+    return this.http
+      .post<Geofence>(`${this.base}/geofences`, body)
+      .pipe(tap(() => this.cache.invalidate('geofence')));
   }
 
   updateGeofence(id: number, body: Partial<GeofenceIn>): Observable<Geofence> {
-    return this.http.patch<Geofence>(`${this.base}/geofences/${id}`, body);
+    return this.http
+      .patch<Geofence>(`${this.base}/geofences/${id}`, body)
+      .pipe(tap(() => this.cache.invalidate('geofence')));
   }
 
   deleteGeofence(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.base}/geofences/${id}`);
+    return this.http
+      .delete<void>(`${this.base}/geofences/${id}`)
+      .pipe(tap(() => this.cache.invalidate('geofence')));
   }
 
   /** Per-geofence crossings and time inside over [since, until] (<= 31 days). */

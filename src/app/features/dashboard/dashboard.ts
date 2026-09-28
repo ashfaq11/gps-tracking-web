@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
+import { ApiCache, RECENT_TTL_MS } from '../../core/api-cache';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DeviceIcons } from '../../core/device-icons.service';
@@ -58,6 +59,7 @@ const RANGES: Range[] = [
 })
 export class Dashboard {
   private readonly api = inject(ApiService);
+  private readonly cache = inject(ApiCache);
   private readonly router = inject(Router);
   protected readonly store = inject(TrackingStore);
   protected readonly names = inject(DeviceNames);
@@ -197,6 +199,7 @@ export class Dashboard {
   /** `manual`: Refresh was pressed, so fetch even a fleet that is fresh. */
   protected load(manual = true): void {
     if (manual) {
+      this.cache.invalidate('fixes:');
       this.store.refresh(15, this.range().hours, { summary: true });
     } else {
       this.store.refreshIfStale({ summary: true, recentHours: this.range().hours });
@@ -211,12 +214,16 @@ export class Dashboard {
 
   private loadChart(): void {
     const { hours, bucketMinutes } = this.range();
-    this.api.fixesOverTime(hours, bucketMinutes).subscribe({
-      next: (buckets) => {
-        this.buckets.set(buckets);
-        this.chartError.set(null);
-      },
-      error: (error: unknown) => this.chartError.set(messageFor(error)),
-    });
+    this.cache
+      .get(`fixes:${hours}:${bucketMinutes}`, RECENT_TTL_MS, () =>
+        this.api.fixesOverTime(hours, bucketMinutes),
+      )
+      .subscribe({
+        next: (buckets) => {
+          this.buckets.set(buckets);
+          this.chartError.set(null);
+        },
+        error: (error: unknown) => this.chartError.set(messageFor(error)),
+      });
   }
 }

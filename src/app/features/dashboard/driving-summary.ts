@@ -2,6 +2,7 @@ import { Component, effect, inject, input, signal, untracked } from '@angular/co
 import { RouterLink } from '@angular/router';
 
 import { ApiFailure } from '../../core/api-error.interceptor';
+import { ApiCache, RECENT_TTL_MS } from '../../core/api-cache';
 import { ApiService } from '../../core/api.service';
 import { formatDistanceKm, formatDurationMin, formatSpeed } from '../../core/format';
 import { Language } from '../../core/language.service';
@@ -34,6 +35,7 @@ export class DrivingSummary {
   readonly refreshKey = input(0);
 
   private readonly api = inject(ApiService);
+  private readonly cache = inject(ApiCache);
   private readonly language = inject(Language);
 
   protected readonly report = signal<TripReport | null>(null);
@@ -62,25 +64,30 @@ export class DrivingSummary {
     const since = new Date(until.getTime() - WINDOW_MS);
     const request = ++this.request;
     this.loading.set(true);
-    this.api.tripReport(since.toISOString(), until.toISOString()).subscribe({
-      next: (report) => {
-        if (request === this.request) {
-          this.report.set(report);
-          this.error.set(null);
-          this.loadedAt = Date.now();
-          this.loading.set(false);
-        }
-      },
-      error: (error: unknown) => {
-        if (request === this.request) {
-          this.error.set(
-            error instanceof ApiFailure && error.isMissingEndpoint
-              ? this.language.t('report.unavailable')
-              : messageFor(error),
-          );
-          this.loading.set(false);
-        }
-      },
-    });
+    // Keyed by meaning, not URL: the window rolls with every call.
+    this.cache
+      .get('trip-report:24h', RECENT_TTL_MS, () =>
+        this.api.tripReport(since.toISOString(), until.toISOString()),
+      )
+      .subscribe({
+        next: (report) => {
+          if (request === this.request) {
+            this.report.set(report);
+            this.error.set(null);
+            this.loadedAt = Date.now();
+            this.loading.set(false);
+          }
+        },
+        error: (error: unknown) => {
+          if (request === this.request) {
+            this.error.set(
+              error instanceof ApiFailure && error.isMissingEndpoint
+                ? this.language.t('report.unavailable')
+                : messageFor(error),
+            );
+            this.loading.set(false);
+          }
+        },
+      });
   }
 }

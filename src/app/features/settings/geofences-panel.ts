@@ -137,7 +137,7 @@ export class GeofencesPanel {
     this.loading.set(true);
     try {
       const [fences, events] = await Promise.all([
-        firstValueFrom(this.api.geofences()),
+        firstValueFrom(this.api.geofences({ fresh: true })),
         firstValueFrom(this.api.geofenceEvents({ limit: 50 })),
       ]);
       this.fences.set(fences);

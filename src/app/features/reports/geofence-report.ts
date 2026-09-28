@@ -2,6 +2,7 @@ import { Component, effect, inject, input, signal, untracked } from '@angular/co
 import { RouterLink } from '@angular/router';
 
 import { ApiFailure } from '../../core/api-error.interceptor';
+import { ApiCache, CLOSED_TTL_MS, RECENT_TTL_MS } from '../../core/api-cache';
 import { ApiService } from '../../core/api.service';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
@@ -41,6 +42,7 @@ export class GeofenceReportCard {
   readonly refreshKey = input(0);
 
   private readonly api = inject(ApiService);
+  private readonly cache = inject(ApiCache);
   private readonly language = inject(Language);
   protected readonly names = inject(DeviceNames);
   protected readonly icons = inject(DeviceIcons);
@@ -74,33 +76,44 @@ export class GeofenceReportCard {
   }
 
   private load(): void {
-    const { since, until } = reportWindow(this.period(), new Date());
+    const period = this.period();
+    const { since, until } = reportWindow(period, new Date());
     const request = ++this.request;
     this.loading.set(true);
-    this.api.geofenceReport(since.toISOString(), until.toISOString()).subscribe({
-      next: (report) => {
-        if (request === this.request) {
-          this.report.set(report);
-          this.error.set(null);
-          this.loadedAt = Date.now();
-          this.loading.set(false);
-        }
-      },
-      error: (error: unknown) => {
-        if (request === this.request) {
-          this.error.set(
-            error instanceof ApiFailure && error.isMissingEndpoint
-              ? this.language.t('geo.report.unavailable')
-              : messageFor(error),
-          );
-          this.loading.set(false);
-        }
-      },
-    });
+    this.cache
+      .get(
+        `geofence-report:${period}`,
+        period === 'yesterday' ? CLOSED_TTL_MS : RECENT_TTL_MS,
+        () => this.api.geofenceReport(since.toISOString(), until.toISOString()),
+      )
+      .subscribe({
+        next: (report) => {
+          if (request === this.request) {
+            this.report.set(report);
+            this.error.set(null);
+            this.loadedAt = Date.now();
+            this.loading.set(false);
+          }
+        },
+        error: (error: unknown) => {
+          if (request === this.request) {
+            this.error.set(
+              error instanceof ApiFailure && error.isMissingEndpoint
+                ? this.language.t('geo.report.unavailable')
+                : messageFor(error),
+            );
+            this.loading.set(false);
+          }
+        },
+      });
     // The latest crossings, whatever the period -- a live feed, not a total.
-    this.api.geofenceEvents({ limit: RECENT_CROSSINGS }).subscribe({
-      next: (events) => this.recent.set(events),
-      error: () => this.recent.set([]),
-    });
+    this.cache
+      .get('geofence-events:recent', RECENT_TTL_MS, () =>
+        this.api.geofenceEvents({ limit: RECENT_CROSSINGS }),
+      )
+      .subscribe({
+        next: (events) => this.recent.set(events),
+        error: () => this.recent.set([]),
+      });
   }
 }

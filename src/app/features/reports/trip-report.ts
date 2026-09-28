@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { RouterLink } from '@angular/router';
 
 import { ApiFailure } from '../../core/api-error.interceptor';
+import { ApiCache, CLOSED_TTL_MS, RECENT_TTL_MS } from '../../core/api-cache';
 import { ApiService } from '../../core/api.service';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
@@ -40,6 +41,7 @@ export class TripReportCard {
   readonly refreshKey = input(0);
 
   private readonly api = inject(ApiService);
+  private readonly cache = inject(ApiCache);
   private readonly store = inject(TrackingStore);
   protected readonly names = inject(DeviceNames);
   protected readonly icons = inject(DeviceIcons);
@@ -96,31 +98,36 @@ export class TripReportCard {
   }
 
   private load(): void {
-    const { since, until } = reportWindow(this.period(), new Date());
+    const period = this.period();
+    const { since, until } = reportWindow(period, new Date());
     const request = ++this.request;
     this.loading.set(true);
-    this.api.tripReport(since.toISOString(), until.toISOString()).subscribe({
-      next: (report) => {
-        // A slow answer for a period since switched away from is dropped.
-        if (request === this.request) {
-          this.report.set(report);
-          this.error.set(null);
-          this.loadedAt = Date.now();
-          this.loading.set(false);
-        }
-      },
-      error: (error: unknown) => {
-        if (request === this.request) {
-          // A 404 here is the endpoint, not a vehicle: an API server
-          // deployed before reports existed. Say that, not "Not Found".
-          this.error.set(
-            error instanceof ApiFailure && error.isNotFound
-              ? this.language.t('report.unavailable')
-              : messageFor(error),
-          );
-          this.loading.set(false);
-        }
-      },
-    });
+    this.cache
+      .get(`trip-report:${period}`, period === 'yesterday' ? CLOSED_TTL_MS : RECENT_TTL_MS, () =>
+        this.api.tripReport(since.toISOString(), until.toISOString()),
+      )
+      .subscribe({
+        next: (report) => {
+          // A slow answer for a period since switched away from is dropped.
+          if (request === this.request) {
+            this.report.set(report);
+            this.error.set(null);
+            this.loadedAt = Date.now();
+            this.loading.set(false);
+          }
+        },
+        error: (error: unknown) => {
+          if (request === this.request) {
+            // A 404 here is the endpoint, not a vehicle: an API server
+            // deployed before reports existed. Say that, not "Not Found".
+            this.error.set(
+              error instanceof ApiFailure && error.isNotFound
+                ? this.language.t('report.unavailable')
+                : messageFor(error),
+            );
+            this.loading.set(false);
+          }
+        },
+      });
   }
 }
