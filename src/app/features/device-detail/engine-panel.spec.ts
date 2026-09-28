@@ -29,11 +29,12 @@ describe('EnginePanel', () => {
   let sent: RelayAction[];
   let history: DeviceCommand[];
   let sendResult: () => Observable<DeviceCommand>;
+  let loadResult: (() => Observable<DeviceCommand[]>) | null;
 
   async function setup(ignition: boolean | null) {
     sent = [];
     const fakeApi = {
-      deviceCommands: () => of(history),
+      deviceCommands: () => (loadResult ? loadResult() : of(history)),
       sendRelayCommand: (_id: string, action: RelayAction) => {
         sent.push(action);
         return sendResult();
@@ -63,6 +64,7 @@ describe('EnginePanel', () => {
   }
 
   beforeEach(() => {
+    loadResult = null;
     history = [];
     sendResult = () => of(command({ id: 9, status: 'queued', reply: null }));
   });
@@ -134,5 +136,12 @@ describe('EnginePanel', () => {
     expect(text).toContain('Cut off the fuel supply: Success!');
     expect(text).toContain('engine.error.no_reply');
     expect(fixture.nativeElement.querySelectorAll('.history li').length).toBe(2);
+  });
+
+  it('says the API needs updating on a server without engine cut-off', async () => {
+    loadResult = () => throwError(() => new ApiFailure('Not Found', 404));
+    const fixture = await setup(false);
+    expect(fixture.nativeElement.textContent).toContain('engine.unavailable');
+    expect(fixture.nativeElement.querySelectorAll('button').length).toBe(0);
   });
 });

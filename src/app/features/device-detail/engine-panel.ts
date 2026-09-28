@@ -9,6 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 
+import { ApiFailure } from '../../core/api-error.interceptor';
 import { ApiService } from '../../core/api.service';
 import { DeviceCommand, RelayAction } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
@@ -51,6 +52,8 @@ export class EnginePanel {
   protected readonly confirming = signal<RelayAction | null>(null);
   protected readonly sending = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** An API server from before engine cut-off existed. */
+  protected readonly unavailable = signal(false);
   private pollTimer: ReturnType<typeof setTimeout> | undefined;
   private pollUntil = 0;
 
@@ -127,7 +130,13 @@ export class EnginePanel {
           this.schedulePoll(id);
         }
       },
-      error: (error: unknown) => this.error.set(messageFor(error)),
+      error: (error: unknown) => {
+        if (error instanceof ApiFailure && error.isMissingEndpoint) {
+          this.unavailable.set(true);
+        } else {
+          this.error.set(messageFor(error));
+        }
+      },
     });
   }
 
