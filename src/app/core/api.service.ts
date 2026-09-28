@@ -33,6 +33,8 @@ import {
   UserCreate,
   UserUpdate,
   VapidKey,
+  DeviceCommand,
+  RelayAction,
 } from './models';
 
 /** Geofences change only when edited, and edits here clear the memory. */
@@ -200,6 +202,26 @@ export class ApiService {
   deviceSubscription(deviceId: string): Observable<DeviceSubscription> {
     return this.http.get<DeviceSubscription>(
       `${this.base}/devices/${encodeURIComponent(deviceId)}/subscription`,
+    );
+  }
+
+  // --- engine cut-off (admin only) ---
+  //
+  // A cut is refused (409) unless the ignition is off; the gateway checks
+  // again at delivery. See api/routers/devices.py.
+
+  sendRelayCommand(deviceId: string, action: RelayAction): Observable<DeviceCommand> {
+    return this.http.post<DeviceCommand>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/relay`,
+      { action },
+    );
+  }
+
+  deviceCommands(deviceId: string, limit = 5): Observable<DeviceCommand[]> {
+    const params = new HttpParams().set('limit', limit);
+    return this.http.get<DeviceCommand[]>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/commands`,
+      { params },
     );
   }
 

@@ -398,3 +398,26 @@ export interface GeofenceReport {
   /** More crossings than one report reads; figures cover the newest. */
   truncated: boolean;
 }
+
+export type RelayAction = 'cut' | 'restore';
+export type CommandStatus = 'queued' | 'sent' | 'confirmed' | 'failed' | 'expired' | 'superseded';
+
+/** A command to a tracker's relay (engine cut-off) -- GET /devices/{id}/commands.
+ * Also the audit log: who asked, when, and what the tracker answered. */
+export interface DeviceCommand {
+  id: number;
+  device_id: string;
+  action: RelayAction;
+  /** The exact text sent, e.g. "RELAY,1#". */
+  command: string;
+  status: CommandStatus;
+  requested_by: string | null;
+  requested_at: string;
+  expires_at: string;
+  sent_at: string | null;
+  completed_at: string | null;
+  /** The tracker's answer, verbatim. */
+  reply: string | null;
+  /** 'ignition_on', 'no_reply', 'connection_lost', 'tracker_reported_failure'. */
+  error: string | null;
+}

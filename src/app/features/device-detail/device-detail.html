@@ -258,5 +258,10 @@
     </section>
   }
 
+  <!-- Engine cut-off: admins only, as the API itself requires. -->
+  @if (auth.isAdmin()) {
+    <app-engine-panel [deviceId]="deviceId()" [ignition]="deviceRow()?.ignition" [label]="vehicleLabel()" />
+  }
+
   <app-device-subscription [deviceId]="deviceId()" />
 </div>
