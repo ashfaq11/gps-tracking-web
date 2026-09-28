@@ -27,7 +27,11 @@ export interface Poller {
  * toggle are still right there when it is actually wanted.
  */
 export function createPoller(
-  task: () => void,
+  /** `manual` is true for Refresh and for switching Auto on -- the user
+   * asked for fresh data -- and false for a timer tick or the tab coming
+   * back into view, which a task may skip when its data is still fresh
+   * (TrackingStore.refreshIfStale). */
+  task: (manual: boolean) => void,
   intervalMs: Signal<number>,
   initialEnabled = true,
 ): Poller {
@@ -39,7 +43,7 @@ export function createPoller(
     const nowVisible = !document.hidden;
     visible.set(nowVisible);
     if (nowVisible && enabled()) {
-      task();
+      task(false);
     }
   };
   document.addEventListener('visibilitychange', onVisibility);
@@ -56,7 +60,7 @@ export function createPoller(
   const restart = () => {
     stop();
     if (enabled() && visible() && period > 0) {
-      timer = setInterval(task, period);
+      timer = setInterval(() => task(false), period);
     }
   };
   destroyRef.onDestroy(stop);
@@ -75,18 +79,18 @@ export function createPoller(
     setEnabled: (value: boolean) => {
       enabled.set(value);
       if (value) {
-        task();
+        task(true);
       }
     },
     toggle: () => {
       const next = !enabled();
       enabled.set(next);
       if (next) {
-        task();
+        task(true);
       }
     },
     runNow: () => {
-      task();
+      task(true);
       // Re-arm, so a manual refresh does not leave the next automatic one
       // firing a fraction of a second later.
       restart();
