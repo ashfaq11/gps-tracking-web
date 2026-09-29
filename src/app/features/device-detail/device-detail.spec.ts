@@ -137,12 +137,19 @@ describe('DeviceDetail — custom range', () => {
     expect(userPage.textContent).not.toContain('detail.col.latitude');
     expect(userPage.textContent).not.toContain('12.971599');
     expect(userPage.textContent).not.toContain('detail.stat.position');
+    // Heading and satellites are admin diagnostics too; GPS signal is not.
+    for (const key of ['detail.col.heading', 'detail.col.satellites', 'detail.stat.heading']) {
+      expect(userPage.textContent).not.toContain(key);
+    }
+    expect(userPage.textContent).toContain('detail.col.gpsSignal');
 
     TestBed.resetTestingModule();
     const admin = await setup({ admin: true, fixes: [onePosition] });
     const adminPage = admin.fixture.nativeElement as HTMLElement;
     expect(adminPage.textContent).toContain('detail.col.latitude');
     expect(adminPage.textContent).toContain('12.971599');
+    expect(adminPage.textContent).toContain('detail.col.heading');
+    expect(adminPage.textContent).toContain('detail.col.satellites');
   });
 
   it('opens on the current position only, fetching no history', async () => {
