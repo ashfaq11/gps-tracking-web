@@ -120,11 +120,6 @@
   white-space: nowrap;
 }
 
-.panel-controls > .chip.icon-only {
-  flex: none;
-  padding: 6px 9px;
-}
-
 .panel-controls > .chip span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -143,11 +138,6 @@
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
-}
-
-.panel-controls > .chip svg.outline .fill {
-  fill: currentColor;
-  stroke: none;
 }
 
 .device-list {
@@ -305,17 +295,4 @@
   background: #a855f7;
   box-shadow: 0 0 0 3px color-mix(in srgb, #a855f7 30%, transparent);
   flex: none;
-}
-
-.nearest {
-  margin: 0;
-  font-size: 0.8125rem;
-  padding: 7px 9px;
-  border-radius: var(--radius-sm);
-  background: var(--accent-soft);
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
-  display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
-  align-items: baseline;
 }
