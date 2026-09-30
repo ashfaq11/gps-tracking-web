@@ -74,9 +74,11 @@ export class EnginePanel {
   );
 
   /** What the relay was last confirmed to do; null if never. */
-  protected readonly relayState = computed<RelayAction | null>(
-    () => this.commands().find((c) => c.status === 'confirmed')?.action ?? null,
-  );
+  protected readonly relayState = computed<RelayAction | null>(() => {
+    // The relay endpoint lists only cut/restore; the guard narrows the type.
+    const action = this.commands().find((c) => c.status === 'confirmed')?.action;
+    return action === 'cut' || action === 'restore' ? action : null;
+  });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.stopPolling());

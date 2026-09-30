@@ -34,6 +34,7 @@ import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { environment } from '../../../environments/environment';
 import { MapView } from '../../shared/map/map';
 import { MapMarker, MapPin, MapPoint, MapTrack } from '../../shared/map/map.types';
+import { unrecordedCorners } from '../../shared/map/unrecorded-corners';
 import { DEFAULT_VEHICLE_ICON, VEHICLE_ICON_LABEL_KEYS } from '../../shared/map/vehicle-icons';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
@@ -42,6 +43,7 @@ import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { DeviceSubscriptionPanel } from './device-subscription';
 import { EnginePanel } from './engine-panel';
+import { TrackerPanel } from './tracker-panel';
 
 /**
  * The default: the vehicle's current position and nothing else. Opening a
@@ -202,6 +204,7 @@ function todayRangeIso(): { since: string; until: string } {
     DeviceName,
     DeviceSubscriptionPanel,
     EnginePanel,
+    TrackerPanel,
     IgnitionBadge,
     TranslatePipe,
   ],
@@ -464,9 +467,16 @@ export class DeviceDetail {
    */
   private readonly rawGaps = computed(() => gapIndices(this.chronological()));
 
+  /** Edges that cut straight across a turn the tracker never reported
+   * (unrecorded-corners.ts): drawn dashed like a gap, so the map says "path
+   * not recorded here" rather than claiming a road through the buildings. */
+  private readonly cornerGaps = computed(() =>
+    unrecordedCorners(this.chronological(), this.rawGaps()),
+  );
+
   protected readonly track = computed<MapTrack>(() => ({
     points: this.rawTrackPoints(),
-    gaps: this.rawGaps(),
+    gaps: [...this.rawGaps(), ...this.cornerGaps()].sort((a, b) => a - b),
   }));
 
   /** The fix the replay head is on -- what the popup and telemetry describe. */

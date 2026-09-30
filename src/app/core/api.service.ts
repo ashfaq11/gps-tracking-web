@@ -36,6 +36,7 @@ import {
   DeviceCommand,
   RelayAction,
   RelayState,
+  TrackerState,
   AllowedTracker,
   LoginAttempt,
 } from './models';
@@ -263,6 +264,32 @@ export class ApiService {
     return this.http.put<RelayState>(
       `${this.base}/devices/${encodeURIComponent(deviceId)}/relay/enabled`,
       { enabled },
+    );
+  }
+
+  // --- tracker settings (admin only) ---
+
+  trackerState(deviceId: string, limit = 5): Observable<TrackerState> {
+    const params = new HttpParams().set('limit', limit);
+    return this.http.get<TrackerState>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/tracker`,
+      { params },
+    );
+  }
+
+  /** Queues the tracker's TIMER,T1,T2#. */
+  setTrackerInterval(deviceId: string, movingS: number, parkedS: number): Observable<DeviceCommand> {
+    return this.http.post<DeviceCommand>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/tracker/interval`,
+      { moving_s: movingS, parked_s: parkedS },
+    );
+  }
+
+  /** Queues PARAM#; the tracker's answer arrives as the command's reply. */
+  readTrackerParams(deviceId: string): Observable<DeviceCommand> {
+    return this.http.post<DeviceCommand>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/tracker/params`,
+      {},
     );
   }
 

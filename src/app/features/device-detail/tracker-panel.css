@@ -1,0 +1,29 @@
+.hint {
+  margin: 0;
+}
+
+.intervals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.intervals input {
+  width: 100%;
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8125rem;
+}
+
+/* The tracker's own words, verbatim -- long, and wraps anywhere. */
+.settings code {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
