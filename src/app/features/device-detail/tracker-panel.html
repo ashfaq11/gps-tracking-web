@@ -1,0 +1,118 @@
+<section class="card tracker">
+  <div class="card-head">
+    <h2>{{ 'tracker.title' | translate }}</h2>
+  </div>
+
+  @if (unavailable()) {
+    <p class="body faint">{{ 'tracker.unavailable' | translate }}</p>
+  } @else {
+    <div class="body">
+      <p class="hint faint">{{ 'tracker.intro' | translate }}</p>
+      <div class="intervals">
+        <label class="field">
+          <span>{{ 'tracker.moving' | translate }}</span>
+          <input
+            type="number"
+            name="movingS"
+            [min]="movingMin"
+            [max]="intervalMax"
+            step="1"
+            [ngModel]="movingS()"
+            (ngModelChange)="movingS.set(+$event)"
+          />
+        </label>
+        <label class="field">
+          <span>{{ 'tracker.parked' | translate }}</span>
+          <input
+            type="number"
+            name="parkedS"
+            [min]="parkedMin"
+            [max]="intervalMax"
+            step="1"
+            [ngModel]="parkedS()"
+            (ngModelChange)="parkedS.set(+$event)"
+          />
+        </label>
+      </div>
+      @if (invalid()) {
+        <p class="hint faint">
+          {{
+            'tracker.limits' | translate: { moving: movingMin, parked: parkedMin, max: intervalMax }
+          }}
+        </p>
+      }
+      <div class="actions">
+        <button
+          type="button"
+          class="primary"
+          [disabled]="invalid() || sending() || !!pending()"
+          (click)="apply()"
+        >
+          {{ 'tracker.apply' | translate }}
+        </button>
+        <button type="button" [disabled]="sending() || !!pending()" (click)="read()">
+          {{ 'tracker.read' | translate }}
+        </button>
+      </div>
+
+      @if (error(); as message) {
+        <p class="alert" role="alert">{{ message }}</p>
+      }
+
+      @if (pending(); as command) {
+        <p class="progress" aria-live="polite">
+          <span class="spinner" aria-hidden="true"></span>
+          {{ 'engine.status.' + command.status | translate }}
+        </p>
+      }
+
+      @if (settings(); as answer) {
+        <div class="settings">
+          <span class="faint"
+            >{{ 'tracker.settings' | translate }} ·
+            {{ answer.completed_at ?? answer.requested_at | relativeTime }}</span
+          >
+          <code>{{ answer.reply }}</code>
+        </div>
+      }
+    </div>
+
+    <div class="history">
+      <h3>{{ 'engine.history' | translate }}</h3>
+      @if (commands().length) {
+        <ul>
+          @for (command of commands(); track command.id) {
+            <li>
+              <span class="what">{{ 'tracker.action.' + command.action | translate }}</span>
+              <span class="mono faint">{{ command.command }}</span>
+              <span
+                class="badge"
+                [class.status-live]="command.status === 'confirmed'"
+                [class.status-idle]="command.status === 'queued' || command.status === 'sent'"
+                [class.status-stale]="command.status === 'failed'"
+                [class.status-offline]="
+                  command.status === 'expired' || command.status === 'superseded'
+                "
+              >
+                {{ 'engine.status.' + command.status | translate }}
+              </span>
+              <span class="when faint"
+                >{{ command.requested_at | relativeTime }}
+                @if (command.requested_by) {
+                  · {{ command.requested_by }}
+                }
+              </span>
+              @if (command.error) {
+                <span class="detail">{{ 'engine.error.' + command.error | translate }}</span>
+              } @else if (command.reply) {
+                <span class="detail faint">“{{ command.reply }}”</span>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="faint none">{{ 'tracker.none' | translate }}</p>
+      }
+    </div>
+  }
+</section>
