@@ -7,7 +7,7 @@ import { Subject } from 'rxjs';
 import { AuthService } from './auth.service';
 import { LiveSocket } from './live-socket.service';
 import { Device, Fix, User } from './models';
-import { TrackingStore } from './tracking-store';
+import { PARKED_DRIFT_KMH, TrackingStore, haltAfter, haltedMinutesOf } from './tracking-store';
 import { environment } from '../../environments/environment';
 
 const API = `${environment.apiBaseUrl}/api/v1`;
@@ -157,6 +157,21 @@ describe('TrackingStore, live fixes', () => {
     liveFixes.next(fix({ device_id: 'dev-a', speed_kmh: 0 }));
 
     expect(store.haltedMinutes('dev-a')).toBeNull();
+  });
+
+  it('keeps a late backlog fix out of "latest", so its old speed cannot blank the halt', () => {
+    signIn();
+    liveFixes.next(
+      fix({ speed_kmh: 0, fixed_at: '2026-09-09T00:10:00Z', received_at: '2026-09-09T00:10:00Z' }),
+    );
+    // Taken at 00:02 while still driving, uploaded after the stop.
+    liveFixes.next(
+      fix({ speed_kmh: 35, fixed_at: '2026-09-09T00:02:00Z', received_at: '2026-09-09T00:11:00Z' }),
+    );
+    expect(store.latestFor('dev-a')?.speed_kmh).toBe(0);
+    // ...but it does tell us when the vehicle was last moving.
+    const device = store.fleet().find((e) => e.device.device_id === 'dev-a')?.device;
+    expect(device?.halted_since).toBe('2026-09-09T00:02:00Z');
   });
 
   it('reports minutes elapsed since the API\'s own halted_since, once a refresh supplies it', () => {
@@ -349,5 +364,51 @@ describe('TrackingStore, keeping API calls to a minimum', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('haltedMinutesOf', () => {
+  const now = Date.parse('2026-09-09T01:00:00Z');
+  const stopped = fix({ speed_kmh: 0 });
+
+  it('counts from halted_since while the latest fix reads 0 km/h, for any stop length', () => {
+    expect(haltedMinutesOf({ halted_since: '2026-09-09T00:56:00Z' }, stopped, now)).toBe(4);
+    expect(haltedMinutesOf({ halted_since: '2026-09-09T00:20:00Z' }, stopped, now)).toBe(40);
+  });
+
+  it('is null while moving, with no position, or with no halted_since yet', () => {
+    expect(haltedMinutesOf({ halted_since: '2026-09-09T00:20:00Z' }, fix({ speed_kmh: 40 }), now)).toBeNull();
+    expect(haltedMinutesOf({ halted_since: '2026-09-09T00:20:00Z' }, null, now)).toBeNull();
+    expect(haltedMinutesOf({}, stopped, now)).toBeNull();
+  });
+
+  it('treats GPS drift with the ignition off as parked since the ignition went off', () => {
+    const drifting = fix({ speed_kmh: PARKED_DRIFT_KMH - 7 });
+    const parked = { ignition: false, ignition_changed_at: '2026-09-09T00:30:00Z' };
+    expect(haltedMinutesOf(parked, drifting, now)).toBe(30);
+    // Ignition on, or unknown: a reading above 0 is movement.
+    expect(haltedMinutesOf({ ...parked, ignition: true }, drifting, now)).toBeNull();
+    expect(haltedMinutesOf({ ...parked, ignition: null }, drifting, now)).toBeNull();
+    // Too fast to be drift, whatever the ignition says.
+    expect(haltedMinutesOf(parked, fix({ speed_kmh: PARKED_DRIFT_KMH + 5 }), now)).toBeNull();
+  });
+
+  it('never goes negative when a tracker clock runs slightly ahead', () => {
+    expect(haltedMinutesOf({ halted_since: '2026-09-09T01:03:00Z' }, stopped, now)).toBe(0);
+  });
+
+  it('accepts a timestamp without a zone as UTC', () => {
+    expect(haltedMinutesOf({ halted_since: '2026-09-09T00:50:00' }, stopped, now)).toBe(10);
+  });
+});
+
+describe('haltAfter', () => {
+  it('moves halted_since to a newer moving fix, and ignores stationary or older ones', () => {
+    const device = { halted_since: '2026-09-09T00:05:00Z' };
+    expect(haltAfter(device, fix({ speed_kmh: 30, fixed_at: '2026-09-09T00:09:00Z', received_at: '2026-09-09T00:09:00Z' }))).toEqual({
+      halted_since: '2026-09-09T00:09:00Z',
+    });
+    expect(haltAfter(device, fix({ speed_kmh: 0, received_at: '2026-09-09T00:09:00Z' }))).toEqual({});
+    expect(haltAfter(device, fix({ speed_kmh: 30, fixed_at: '2026-09-09T00:01:00Z', received_at: '2026-09-09T00:09:00Z' }))).toEqual({});
   });
 });

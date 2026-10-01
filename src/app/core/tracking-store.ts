@@ -5,7 +5,7 @@ import { catchError, map } from 'rxjs/operators';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
 import { ApiFailure } from './api-error.interceptor';
-import { parseTime, statusOf } from './format';
+import { fixTime, parseTime, statusOf } from './format';
 import { loadFleetSnapshot, saveFleetSnapshot } from './fleet-snapshot';
 import { LiveSocket } from './live-socket.service';
 import { Device, DeviceStatus, DeviceWithFix, Fix, Health, StatsSummary } from './models';
@@ -166,20 +166,14 @@ export class TrackingStore {
   }
 
   /**
-   * Minutes this device has read 0 km/h, or null if it is currently moving
-   * (or there is nothing to go on yet). Derived from `halted_since` -- the
-   * API's own answer, computed from history -- rather than this browser
-   * having watched it happen, so it is correct on a fresh page load and for
-   * a device nobody has had open before.
+   * Minutes this device has been stopped, or null if it is moving (or there
+   * is nothing to go on yet). See haltedMinutesOf for the rules.
    */
   haltedMinutes(deviceId: string): number | null {
-    const fix = this.latestByDevice()[deviceId];
-    if (!fix || (fix.speed_kmh ?? 0) !== 0) {
-      return null;
-    }
-    const since = this.devicesRaw().find((d) => d.device_id === deviceId)?.halted_since;
-    const at = since ? Date.parse(since) : NaN;
-    return Number.isNaN(at) ? null : (Date.now() - at) / 60_000;
+    return haltedMinutesOf(
+      this.devicesRaw().find((d) => d.device_id === deviceId),
+      this.latestByDevice()[deviceId],
+    );
   }
 
   /**
@@ -439,7 +433,13 @@ export class TrackingStore {
     if (!this.auth.canSee(fix.device_id)) {
       return;
     }
-    this.latestByDevice.update((current) => ({ ...current, [fix.device_id]: fix }));
+    // A backlog upload (taken minutes ago, out of coverage) arrives after
+    // newer live fixes: it belongs in history, not on the map as "now" --
+    // where its old speed would also read as moving and blank the halt.
+    const current = this.latestByDevice()[fix.device_id];
+    if (!current || newerOrSame(fix, current)) {
+      this.latestByDevice.update((latest) => ({ ...latest, [fix.device_id]: fix }));
+    }
     this.devicesRaw.update((devices) => {
       const at = devices.findIndex((device) => device.device_id === fix.device_id);
       if (at === -1) {
@@ -458,11 +458,68 @@ export class TrackingStore {
         ...next[at],
         last_seen: fix.received_at,
         fix_count: next[at].fix_count + 1,
+        ...haltAfter(next[at], fix),
         ...ignitionAfter(next[at], fix),
       };
       return next;
     });
   }
+}
+
+/** Fix times compared, newest wins; equal times keep the later arrival. */
+function newerOrSame(fix: Fix, than: Fix): boolean {
+  return (parseTime(fixTime(fix)) ?? 0) >= (parseTime(fixTime(than)) ?? 0);
+}
+
+/**
+ * GPS drift: a parked tracker with the ignition off can still read a few
+ * km/h. Below this, ignition off counts as stopped.
+ */
+export const PARKED_DRIFT_KMH = 10;
+
+/**
+ * Minutes a device has been stopped, or null while it is moving or there is
+ * nothing to go on.
+ *
+ * - Latest fix at 0 km/h: stopped since `halted_since` -- the API's answer
+ *   from history (last fix with speed, by fix time), so it is right on a
+ *   fresh load and for a device nobody has had open. A device seen only
+ *   over the live socket has none until the next poll: unknown, not a guess
+ *   that would read "0m" for a vehicle parked all day.
+ * - Latest fix above 0 but under PARKED_DRIFT_KMH with the ignition known
+ *   off: GPS drift on a parked vehicle, stopped since the ignition went off.
+ * - Never negative: a tracker clock slightly ahead must not read as "-2m".
+ */
+export function haltedMinutesOf(
+  device: Pick<Device, 'halted_since' | 'ignition' | 'ignition_changed_at'> | undefined,
+  fix: Fix | null | undefined,
+  now = Date.now(),
+): number | null {
+  if (!fix) {
+    return null;
+  }
+  const speed = fix.speed_kmh ?? 0;
+  let since: number | null = null;
+  if (speed === 0) {
+    since = parseTime(device?.halted_since ?? null);
+  } else if (speed < PARKED_DRIFT_KMH && device?.ignition === false) {
+    since = parseTime(device.ignition_changed_at ?? null) ?? parseTime(device.halted_since ?? null);
+  }
+  return since === null ? null : Math.max(0, (now - since) / 60_000);
+}
+
+/** `halted_since` after a live fix: a moving fix moves it to that fix (the
+ * newest moving moment we know of); a stationary one leaves it alone. */
+export function haltAfter(
+  device: Pick<Device, 'halted_since'>,
+  fix: Fix,
+): Pick<Device, 'halted_since'> {
+  if ((fix.speed_kmh ?? 0) === 0) {
+    return {};
+  }
+  const at = fixTime(fix);
+  const known = parseTime(device.halted_since ?? null);
+  return known !== null && known >= (parseTime(at) ?? 0) ? {} : { halted_since: at };
 }
 
 /** The ignition fields a device should hold after `fix`; empty (leave them
