@@ -1,10 +1,8 @@
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { ViewerLocation } from '../../core/geolocation.service';
 import { createPoller } from '../../core/polling';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
@@ -22,22 +20,11 @@ import { DeviceName } from '../../shared/ui/device-name';
 import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { StatusBadge } from '../../shared/ui/status-badge';
 
-function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
-}
-
 /** Every device's latest position on one map. */
 @Component({
   selector: 'app-live-map',
   imports: [
     RouterLink,
-    DecimalPipe,
     MapView,
     StatusBadge,
     RefreshBar,
@@ -56,7 +43,6 @@ export class LiveMap {
   private readonly icons = inject(DeviceIcons);
   private readonly language = inject(Language);
   private readonly api = inject(ApiService);
-  protected readonly viewer = inject(ViewerLocation);
 
   protected readonly selected = signal<string | null>(null);
   protected readonly follow = signal(false);
@@ -87,32 +73,6 @@ export class LiveMap {
   protected readonly unplotted = computed(
     () => this.store.fleet().length - this.store.positioned().length,
   );
-
-  private readonly map = viewChild(MapView);
-
-  /** Distance from the viewer to each device, when both positions are known. */
-  protected readonly nearest = computed(() => {
-    const here = this.viewer.position();
-    if (!here) {
-      return null;
-    }
-    const ranked = this.store
-      .positioned()
-      .map((entry) => ({
-        entry,
-        km: haversineKm(here.lat, here.lng, entry.latest.latitude, entry.latest.longitude),
-      }))
-      .sort((a, b) => a.km - b.km);
-    return ranked[0] ?? null;
-  });
-
-  protected showMe(): void {
-    if (!this.viewer.active()) {
-      this.viewer.start();
-      return;
-    }
-    this.map()?.centreOnViewer();
-  }
 
   // On by default: this is the live-tracking screen. Still one click away
   // to turn off via the Auto toggle in the refresh bar.

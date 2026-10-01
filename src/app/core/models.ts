@@ -400,14 +400,16 @@ export interface GeofenceReport {
 }
 
 export type RelayAction = 'cut' | 'restore';
+/** Tracker settings: 'timer' sets the upload interval, 'param' reads settings back. */
+export type TrackerAction = 'timer' | 'param';
 export type CommandStatus = 'queued' | 'sent' | 'confirmed' | 'failed' | 'expired' | 'superseded';
 
-/** A command to a tracker's relay (engine cut-off) -- GET /devices/{id}/commands.
+/** A command to a tracker -- engine cut-off or settings -- GET /devices/{id}/commands.
  * Also the audit log: who asked, when, and what the tracker answered. */
 export interface DeviceCommand {
   id: number;
   device_id: string;
-  action: RelayAction;
+  action: RelayAction | TrackerAction;
   /** The exact text sent, e.g. "RELAY,1#". */
   command: string;
   status: CommandStatus;
@@ -449,5 +451,11 @@ export interface RelayState {
   enabled: boolean;
   changed_at: string | null;
   changed_by: string | null;
+  commands: DeviceCommand[];
+}
+
+/** Settings commands sent to a tracker -- GET /devices/{id}/tracker. */
+export interface TrackerState {
+  device_id: string;
   commands: DeviceCommand[];
 }

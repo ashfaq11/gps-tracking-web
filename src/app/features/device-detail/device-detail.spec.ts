@@ -7,6 +7,7 @@ import { DeviceDetail } from './device-detail';
 import { MapView } from '../../shared/map/map';
 import { DeviceSubscriptionPanel } from './device-subscription';
 import { EnginePanel } from './engine-panel';
+import { TrackerPanel } from './tracker-panel';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { TrackingStore } from '../../core/tracking-store';
@@ -26,6 +27,11 @@ class StubMap {
   readonly follow = input(false);
   readonly rotateToHeading = input(false);
   readonly pointClick = output<number>();
+}
+
+@Component({ selector: 'app-tracker-panel', template: '', standalone: true })
+class StubTracker {
+  readonly deviceId = input.required<string>();
 }
 
 @Component({ selector: 'app-engine-panel', template: '', standalone: true })
@@ -101,8 +107,8 @@ describe('DeviceDetail — custom range', () => {
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
       })
       .compileComponents();
 
@@ -137,12 +143,19 @@ describe('DeviceDetail — custom range', () => {
     expect(userPage.textContent).not.toContain('detail.col.latitude');
     expect(userPage.textContent).not.toContain('12.971599');
     expect(userPage.textContent).not.toContain('detail.stat.position');
+    // Heading and satellites are admin diagnostics too; GPS signal is not.
+    for (const key of ['detail.col.heading', 'detail.col.satellites', 'detail.stat.heading']) {
+      expect(userPage.textContent).not.toContain(key);
+    }
+    expect(userPage.textContent).toContain('detail.col.gpsSignal');
 
     TestBed.resetTestingModule();
     const admin = await setup({ admin: true, fixes: [onePosition] });
     const adminPage = admin.fixture.nativeElement as HTMLElement;
     expect(adminPage.textContent).toContain('detail.col.latitude');
     expect(adminPage.textContent).toContain('12.971599');
+    expect(adminPage.textContent).toContain('detail.col.heading');
+    expect(adminPage.textContent).toContain('detail.col.satellites');
   });
 
   it('opens on the current position only, fetching no history', async () => {
@@ -321,8 +334,8 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
       })
       .compileComponents();
 
@@ -557,8 +570,8 @@ describe('DeviceDetail — the device\'s own marker shows halted state', () => {
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
       })
       .compileComponents();
 
@@ -616,8 +629,8 @@ describe('DeviceDetail — populates the shared store when opened directly', () 
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
       })
       .compileComponents();
 
@@ -667,8 +680,8 @@ describe('DeviceDetail — halted stat tile', () => {
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
       })
       .compileComponents();
 
@@ -730,8 +743,8 @@ describe('DeviceDetail — halted note in the history table', () => {
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
       })
       .compileComponents();
 
@@ -808,8 +821,8 @@ describe('DeviceDetail — a stop collapses to one row in the history table', ()
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
       })
       .compileComponents();
 
@@ -883,8 +896,8 @@ describe('DeviceDetail — pinning a row far from the current position', () => {
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
       })
       .compileComponents();
 
@@ -987,8 +1000,8 @@ describe('DeviceDetail — playback over a halt', () => {
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
       })
       .compileComponents();
 
@@ -1148,8 +1161,8 @@ describe('DeviceDetail — trail gaps', () => {
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
       })
       .compileComponents();
 
@@ -1285,8 +1298,8 @@ describe('DeviceDetail — the trail is straight lines, not a routed guess', () 
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
       })
       .compileComponents();
 

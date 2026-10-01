@@ -43,26 +43,6 @@
         <span>{{ 'map.follow.short' | translate }}</span>
       </button>
 
-      @if (viewer.supported) {
-        <!-- Icon only: the target is the location button every maps app
-             has, and it leaves the row room for the two labels. -->
-        <button
-          type="button"
-          class="chip icon-only"
-          [class.active]="viewer.active()"
-          (click)="showMe()"
-          [attr.aria-pressed]="viewer.active()"
-          [attr.aria-label]="'map.locate' | translate"
-          [title]="'dash.myLocation.title' | translate"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true" class="outline">
-            <circle cx="12" cy="12" r="6.5" />
-            <circle cx="12" cy="12" r="2.4" class="fill" />
-            <path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22" />
-          </svg>
-        </button>
-      }
-
       @if (geofences().length) {
         <button
           type="button"
@@ -82,20 +62,6 @@
 
     @if (store.error(); as message) {
       <p class="alert" role="alert">{{ message }}</p>
-    }
-
-    @if (viewer.error(); as message) {
-      <p class="alert" role="alert">{{ message }}</p>
-    }
-
-    @if (nearest(); as closest) {
-      <p class="nearest">
-        {{ 'map.nearest' | translate }}
-        <a [routerLink]="['/devices', closest.entry.device.device_id]">
-          {{ names.labelFor(closest.entry.device.device_id) }}
-        </a>
-        <span class="faint">{{ closest.km < 1 ? (closest.km * 1000 | number: '1.0-0') + ' m' : (closest.km | number: '1.1-1') + ' km' }} {{ 'map.away' | translate }}</span>
-      </p>
     }
 
     <ul class="device-list">
@@ -143,7 +109,6 @@
       [rotateToHeading]="follow()"
       [autoFit]="true"
       [animateMoves]="true"
-      [viewer]="viewer.position()"
       [geofences]="showGeofences() ? geofences() : []"
       (markerClick)="select($event)"
     />

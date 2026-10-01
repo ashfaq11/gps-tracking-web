@@ -34,13 +34,17 @@ describe('toDeviceMarkers', () => {
     expect(marker.details).toContainEqual(['popup.type', 'marker.icon.truck']);
   });
 
-  it('shows the coordinates only when asked to (admins)', () => {
+  it('shows coordinates, heading and satellites only when asked to (admins)', () => {
     const labels = (show: boolean) =>
       toDeviceMarkers([entry()], (id) => id, undefined, undefined, (k) => k, undefined, show)[0]
         .details!.map(([label]) => label);
 
-    expect(labels(true)).toContain('popup.position');
-    expect(labels(false)).not.toContain('popup.position');
+    for (const diagnostic of ['popup.position', 'popup.heading', 'popup.satellites']) {
+      expect(labels(true)).toContain(diagnostic);
+      expect(labels(false)).not.toContain(diagnostic);
+    }
+    // Speed stays for everyone.
+    expect(labels(false)).toContain('popup.speed');
   });
 
   it('defaults to a car when no icon has been chosen', () => {

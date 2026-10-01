@@ -40,9 +40,9 @@ export function toDeviceMarkers(
    * whole history, so these three are unknown until the caller has fetched
    * that device's history separately (e.g. once its popup is opened). */
   extraStatsFor?: (deviceId: string) => ExtraStats | null,
-  /** Raw coordinates are for admins; an ordinary account sees the vehicle
-   * on the map, not its latitude and longitude. */
-  showCoordinates = true,
+  /** Tracker diagnostics -- raw coordinates, heading, satellite count --
+   * are for admins; an ordinary account sees the vehicle on the map. */
+  showDiagnostics = true,
 ): MapMarker[] {
   return entries.map(({ device, latest }) => {
     const haltedMinutes = haltedMinutesFor?.(device.device_id) ?? null;
@@ -55,10 +55,12 @@ export function toDeviceMarkers(
       [translate('popup.type'), translate(VEHICLE_ICON_LABEL_KEYS[icon])],
       [translate('popup.lastSeen'), relativeTime(device.last_seen)],
       [translate('popup.speed'), formatSpeed(latest.speed_kmh)],
-      [translate('popup.heading'), formatCourse(latest.course_deg)],
-      [translate('popup.satellites'), latest.satellites?.toString() ?? '--'],
-      ...(showCoordinates
-        ? ([[translate('popup.position'), formatCoords(latest.latitude, latest.longitude)]] as const)
+      ...(showDiagnostics
+        ? ([
+            [translate('popup.heading'), formatCourse(latest.course_deg)],
+            [translate('popup.satellites'), latest.satellites?.toString() ?? '--'],
+            [translate('popup.position'), formatCoords(latest.latitude, latest.longitude)],
+          ] as const)
         : []),
     ];
     if (extra) {

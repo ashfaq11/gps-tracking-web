@@ -204,10 +204,14 @@
                   <th>{{ 'detail.col.longitude' | translate }}</th>
                 }
                 <th class="num">{{ 'detail.col.speed' | translate }}</th>
-                <th class="num">{{ 'detail.col.heading' | translate }}</th>
-                <th class="num" [title]="'detail.col.satellites.title' | translate">
-                  {{ 'detail.col.satellites' | translate }}
-                </th>
+                <!-- Heading and satellite count are diagnostics for whoever
+                     runs the trackers (admin); GPS signal stays for everyone. -->
+                @if (auth.isAdmin()) {
+                  <th class="num">{{ 'detail.col.heading' | translate }}</th>
+                  <th class="num" [title]="'detail.col.satellites.title' | translate">
+                    {{ 'detail.col.satellites' | translate }}
+                  </th>
+                }
                 <th [title]="'detail.col.gpsSignal.title' | translate">
                   {{ 'detail.col.gpsSignal' | translate }}
                 </th>
@@ -238,8 +242,10 @@
                     <td class="mono">{{ fix.longitude.toFixed(6) }}</td>
                   }
                   <td class="num">{{ formatSpeed(fix.speed_kmh) }}</td>
-                  <td class="num">{{ formatCourse(fix.course_deg) }}</td>
-                  <td class="num">{{ fix.satellites ?? '--' }}</td>
+                  @if (auth.isAdmin()) {
+                    <td class="num">{{ formatCourse(fix.course_deg) }}</td>
+                    <td class="num">{{ fix.satellites ?? '--' }}</td>
+                  }
                   <td>
                     @if (!hasGpsLock(fix)) {
                       <span class="badge status-stale">
@@ -261,6 +267,9 @@
   <!-- Engine cut-off: admins only, as the API itself requires. -->
   @if (auth.isAdmin()) {
     <app-engine-panel [deviceId]="deviceId()" [ignition]="deviceRow()?.ignition" [label]="vehicleLabel()" />
+    <!-- How often it reports: more positions inside corners is what makes
+         the route follow the road. -->
+    <app-tracker-panel [deviceId]="deviceId()" />
   }
 
   <app-device-subscription [deviceId]="deviceId()" />
