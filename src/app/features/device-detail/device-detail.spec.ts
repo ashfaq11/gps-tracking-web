@@ -317,9 +317,11 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
     };
   }
 
-  async function setupWithHistory(history: Fix[]) {
+  /** `storeHalted`: what the live store says about the current halt, which
+   * decides whether the device's own marker carries its label. */
+  async function setupWithHistory(history: Fix[], storeHalted: number | null = null) {
     const fakeApi = { history: () => of(history), latest: () => of(history[0] ?? null) };
-    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
+    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => storeHalted, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
 
@@ -450,7 +452,7 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
         fix({ id: 2, received_at: '2026-09-10T10:00:00Z', speed_kmh: 0 }),
       ].reverse();
 
-      const component = await setupWithHistory(history);
+      const component = await setupWithHistory(history, 90);
       const points = component.points();
       const last = points.find((p) => p.id === 2)!;
 
@@ -479,13 +481,28 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
       fix({ id: 5, received_at: '2026-09-10T10:45:00Z', speed_kmh: 0 }),
     ].reverse();
 
-    const component = await setupWithHistory(history);
+    const component = await setupWithHistory(history, 45);
     const points = component.points();
 
     // Still coloured as part of the stop on the trail...
     expect(points.filter((p) => p.halted).map((p) => p.id).sort()).toEqual([2, 3, 4, 5]);
     // ...but none of them carries its own permanent label.
     expect(points.every((p) => p.haltedMinutes == null)).toBe(true);
+  });
+
+  it('labels the ongoing stop on the trail when the marker has no halt to show, rather than nowhere', async () => {
+    const history = [
+      fix({ id: 1, received_at: '2026-09-10T09:50:00Z', speed_kmh: 40 }),
+      fix({ id: 2, received_at: '2026-09-10T10:00:00Z', speed_kmh: 0 }),
+      fix({ id: 3, received_at: '2026-09-10T10:15:00Z', speed_kmh: 0 }),
+      fix({ id: 4, received_at: '2026-09-10T10:30:00Z', speed_kmh: 0 }),
+      fix({ id: 5, received_at: '2026-09-10T10:45:00Z', speed_kmh: 0 }),
+    ].reverse();
+
+    const component = await setupWithHistory(history, null);
+    const labeled = component.points().filter((p) => p.haltedMinutes != null);
+    expect(labeled).toHaveLength(1);
+    expect(labeled[0].haltedMinutes).toBeGreaterThanOrEqual(10);
   });
 
   it('keeps only the newest halt label at a repeated parking spot', async () => {

@@ -239,13 +239,22 @@ export class DeviceDetail {
     // signal) describe the whole window rather than one fix, and the halt
     // is a live state, so those stay as they are.
     const fix = this.shownFix();
+    // How long it has been stopped, for any stop -- the 10-minute threshold
+    // is for calling it a halt on the map, but a card reading "--" for a
+    // vehicle stopped 6 minutes looked broken. "Moving" when it is moving;
+    // "--" only when there is nothing to judge from.
     const haltedMinutes = this.store.haltedMinutes(this.deviceId());
-    const halted = haltedMinutes !== null && haltedMinutes >= HALTED_THRESHOLD_MIN;
+    const latestFix = this.store.latestFor(this.deviceId());
     const cards = [
       { label: 'detail.stat.speed', value: formatSpeed(fix?.speed_kmh) },
       {
         label: 'detail.stat.halted',
-        value: halted ? formatDurationMin(haltedMinutes) : '--',
+        value:
+          haltedMinutes !== null
+            ? formatDurationMin(haltedMinutes)
+            : (latestFix?.speed_kmh ?? 0) > 0
+              ? this.language.t('detail.halted.moving')
+              : '--',
       },
       // Heading and satellite count: tracker diagnostics, admin only.
       ...(this.auth.isAdmin()
@@ -670,11 +679,16 @@ export class DeviceDetail {
     const recentHaltCutoff =
       latestHistoryTime === null ? null : latestHistoryTime - RECENT_HALT_LABEL_WINDOW_MS;
     const latestLabelByLocation = new Map<string, { id: number; minutes: number; receivedAt: number }>();
+    // The ongoing stop is left to the marker only when the marker really
+    // shows it -- otherwise (no live halt known yet, say) the halt would be
+    // labelled nowhere.
+    const markerShowsHalt =
+      (this.store.haltedMinutes(this.deviceId()) ?? -1) >= HALTED_THRESHOLD_MIN;
     for (const stop of this.stops()) {
       for (const fix of stop.fixes) {
         halted.add(fix.id);
       }
-      const isOngoing = stop.fixes[stop.fixes.length - 1]?.id === latestId;
+      const isOngoing = stop.fixes[stop.fixes.length - 1]?.id === latestId && markerShowsHalt;
       if (stop.minutes >= HALTED_THRESHOLD_MIN && !isOngoing) {
         const key = `${stop.midpoint.latitude.toFixed(5)},${stop.midpoint.longitude.toFixed(5)}`;
         const receivedAt = Date.parse(stop.midpoint.received_at);
