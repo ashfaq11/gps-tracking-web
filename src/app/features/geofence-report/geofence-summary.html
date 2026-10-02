@@ -14,6 +14,13 @@
     <span class="value">{{ formatDuration(timeInside()) }}</span>
     <span class="hint">{{ 'geo.kpi.insideHint' | translate }}</span>
   </div>
+  @if (timeOutside() !== null) {
+    <div class="kpi">
+      <span class="label">{{ 'geo.kpi.outside' | translate }}</span>
+      <span class="value">{{ formatDuration(timeOutside()!) }}</span>
+      <span class="hint">{{ 'geo.kpi.outsideHint' | translate }}</span>
+    </div>
+  }
   <div class="kpi">
     <span class="label">{{ 'geo.kpi.alerts' | translate }}</span>
     <span class="value">{{ report().totals.alerts }}</span>
@@ -34,6 +41,7 @@
         <th class="num">{{ 'geo.col.out' | translate }}</th>
         <th>{{ 'geo.col.vehicles' | translate }}</th>
         <th class="num">{{ 'geo.col.inside' | translate }}</th>
+        <th class="num">{{ 'geo.col.outside' | translate }}</th>
         <th class="num">{{ 'geo.col.last' | translate }}</th>
       </tr>
     </thead>
@@ -61,6 +69,7 @@
             }
           </td>
           <td class="num">{{ row.time_inside_minutes ? formatDuration(row.time_inside_minutes) : '--' }}</td>
+          <td class="num">{{ row.time_outside_minutes ? formatDuration(row.time_outside_minutes) : '--' }}</td>
           <td class="num faint">{{ row.last_event_at ? (row.last_event_at | relativeTime) : '--' }}</td>
         </tr>
       }

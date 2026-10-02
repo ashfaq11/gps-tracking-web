@@ -386,12 +386,16 @@ export interface GeofenceReportRow {
   /** Summed across vehicles, enter to exit (open visits run to the window's
    * start or end). */
   time_inside_minutes: number;
+  /** The rest of the window, for the same vehicles: each one's inside +
+   * outside = the window. Missing from an older API. */
+  time_outside_minutes?: number;
   last_event_at: string | null;
   vehicles: {
     device_id: string;
     entries: number;
     exits: number;
     time_inside_minutes: number;
+    time_outside_minutes?: number;
     last_event_at: string | null;
   }[];
 }
@@ -399,7 +403,19 @@ export interface GeofenceReportRow {
 export interface GeofenceReport {
   since: string;
   until: string;
-  totals: { geofences: number; entries: number; exits: number; alerts: number; vehicles: number };
+  totals: {
+    geofences: number;
+    entries: number;
+    exits: number;
+    alerts: number;
+    vehicles: number;
+    /** Per vehicle, inside any geofence (overlaps once) and outside all of
+     * them, summed over vehicles: inside + outside = vehicles x window.
+     * Missing from an older API. */
+    window_minutes?: number;
+    time_inside_minutes?: number;
+    time_outside_minutes?: number;
+  };
   /** Every geofence this account can see, most crossings first. */
   geofences: GeofenceReportRow[];
   /** More crossings than one report reads; figures cover the newest. */
