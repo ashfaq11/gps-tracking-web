@@ -51,6 +51,7 @@ interface NavItem {
 }
 
 interface NavSection {
+  /** Empty: no heading -- a group of one item (Settings) needs none. */
   titleKey: string;
   adminOnly: boolean;
   items: NavItem[];
@@ -98,7 +99,7 @@ const NAV: NavSection[] = [
     ],
   },
   {
-    titleKey: 'nav.section.preferences',
+    titleKey: '',
     adminOnly: false,
     items: [
       {
@@ -110,14 +111,15 @@ const NAV: NavSection[] = [
         // needs a translation of its own (same trick the page's headings
         // already use).
         children: [
+          // Same order as the Settings page's own list. Geofences are
+          // drawn on the Geofences page, not here.
           { section: 'account', labelKey: 'settings.account.title' },
           { section: 'addDevice', labelKey: 'settings.addDevice.title' },
           { section: 'deviceNames', labelKey: 'settings.deviceNames.title' },
-          { section: 'geofences', labelKey: 'settings.geofences.title' },
           { section: 'subscription', labelKey: 'sub.title' },
-          { section: 'mapEngine', labelKey: 'settings.mapEngine.title' },
-          { section: 'language', labelKey: 'settings.language.title' },
           { section: 'notifications', labelKey: 'settings.notifications.title' },
+          { section: 'language', labelKey: 'settings.language.title' },
+          { section: 'mapEngine', labelKey: 'settings.mapEngine.title' },
         ],
       },
     ],

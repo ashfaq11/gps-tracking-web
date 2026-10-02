@@ -2,7 +2,7 @@
   <div class="card-head">
     <h2>
       {{ 'geo.report.title' | translate }}
-      <a class="full" routerLink="/geofences">{{ 'geo.report.full' | translate }}</a>
+      <a class="full" routerLink="/geofences" [queryParams]="{ tab: 'crossings' }">{{ 'geo.report.full' | translate }}</a>
     </h2>
     <div class="segmented" role="radiogroup" [attr.aria-label]="'report.period' | translate">
       @for (option of periods; track option) {
@@ -27,7 +27,7 @@
     @if (!data.geofences.length) {
       <p class="empty muted">
         {{ 'geo.report.none' | translate }}
-        <a routerLink="/settings" [queryParams]="{ section: 'geofences' }">{{ 'geo.report.create' | translate }}</a>
+        <a routerLink="/geofences" [queryParams]="{ tab: 'manage' }">{{ 'geo.report.create' | translate }}</a>
       </p>
     } @else {
       <app-geofence-summary [report]="data" [stale]="loading()" />

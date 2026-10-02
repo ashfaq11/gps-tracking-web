@@ -62,8 +62,10 @@
     </a>
 
     <nav [attr.aria-label]="'app.mainNav' | translate">
-      @for (section of sections(); track section.titleKey) {
-        <p class="section-title">{{ section.titleKey | translate }}</p>
+      @for (section of sections(); track $index) {
+        @if (section.titleKey) {
+          <p class="section-title">{{ section.titleKey | translate }}</p>
+        }
         <ul>
           @for (item of section.items; track item.path) {
             <li [class.submenu-open]="childrenVisible(item)">

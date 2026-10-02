@@ -15,13 +15,23 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
 import { dayWindow, shiftDate, toDateInput } from './day-window';
 import { GeofenceSummary } from './geofence-summary';
+import { GeofencesPanel } from './geofences-panel';
 
 /** The events endpoint's own maximum. One day of crossings rarely comes
  * close; when it does, the page says so rather than implying completeness. */
 const EVENT_LIMIT = 500;
 
+export type GeofenceTab = 'manage' | 'crossings';
+
 /**
- * Geofence report page: pick a day, see every crossing on it.
+ * The Geofences page: two tabs.
+ *
+ * - Manage (?tab=manage, the default): draw, edit and delete geofences and
+ *   pick the vehicles each one watches -- this used to live in Settings,
+ *   where nobody looking for "Geofences" found it.
+ * - Crossings (?tab=crossings): pick a day, see every crossing on it.
+ *
+ * A link carrying ?date= opens Crossings, since that is what it is about.
  *
  * The day travels in the URL (?date=YYYY-MM-DD), so a report can be
  * bookmarked or shared. The geofence and vehicle filters narrow both the
@@ -31,7 +41,7 @@ const EVENT_LIMIT = 500;
  */
 @Component({
   selector: 'app-geofence-report-page',
-  imports: [FormsModule, RouterLink, TranslatePipe, MarkerPreview, GeofenceSummary],
+  imports: [FormsModule, RouterLink, TranslatePipe, MarkerPreview, GeofenceSummary, GeofencesPanel],
   templateUrl: './geofence-report-page.html',
   styleUrl: './geofence-report-page.css',
 })
@@ -44,6 +54,8 @@ export class GeofenceReportPage {
   private readonly store = inject(TrackingStore);
   protected readonly names = inject(DeviceNames);
   protected readonly icons = inject(DeviceIcons);
+
+  protected readonly tab = signal<GeofenceTab>(this.initialTab());
 
   protected readonly today = toDateInput(new Date());
   protected readonly yesterday = shiftDate(this.today, -1);
@@ -95,7 +107,11 @@ export class GeofenceReportPage {
       next: (fences) => this.fences.set(fences),
       error: () => {},
     });
+    // Crossings are only fetched once that tab is open.
     effect(() => {
+      if (this.tab() !== 'crossings') {
+        return;
+      }
       this.date();
       this.geofenceId();
       this.deviceId();
@@ -103,12 +119,21 @@ export class GeofenceReportPage {
     });
   }
 
+  protected setTab(tab: GeofenceTab): void {
+    this.tab.set(tab);
+    const queryParams = tab === 'crossings' ? { tab, date: this.date() } : { tab, date: null };
+    void this.router.navigate([], { queryParams, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
   protected setDate(value: string): void {
     if (!dayWindow(value) || value > this.today) {
       return;
     }
     this.date.set(value);
-    void this.router.navigate([], { queryParams: { date: value }, replaceUrl: true });
+    void this.router.navigate([], {
+      queryParams: { tab: 'crossings', date: value },
+      replaceUrl: true,
+    });
   }
 
   protected step(days: number): void {
@@ -117,6 +142,15 @@ export class GeofenceReportPage {
 
   protected mapLink(event: GeofenceEvent): string {
     return `https://www.google.com/maps?q=${event.latitude.toFixed(6)},${event.longitude.toFixed(6)}`;
+  }
+
+  private initialTab(): GeofenceTab {
+    const params = this.route.snapshot.queryParamMap;
+    const asked = params.get('tab');
+    if (asked === 'manage' || asked === 'crossings') {
+      return asked;
+    }
+    return params.has('date') ? 'crossings' : 'manage';
   }
 
   private initialDate(): string {

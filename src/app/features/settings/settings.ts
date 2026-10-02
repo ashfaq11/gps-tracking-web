@@ -25,11 +25,10 @@ import { VehicleNotifications } from '../../core/vehicle-notifications.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
 import { DeviceSubscriptionPanel } from '../device-detail/device-subscription';
-import { GeofencesPanel } from './geofences-panel';
 
 @Component({
   selector: 'app-settings',
-  imports: [FormsModule, RouterLink, DeviceName, TranslatePipe, GeofencesPanel,
+  imports: [FormsModule, RouterLink, DeviceName, TranslatePipe,
     MarkerPreview, DeviceSubscriptionPanel,
   ],
   templateUrl: './settings.html',
@@ -88,11 +87,10 @@ export class Settings {
     { id: 'account', titleKey: 'settings.account.title' },
     { id: 'addDevice', titleKey: 'settings.addDevice.title' },
     { id: 'deviceNames', titleKey: 'settings.deviceNames.title' },
-    { id: 'geofences', titleKey: 'settings.geofences.title' },
     { id: 'subscription', titleKey: 'sub.title' },
-    { id: 'mapEngine', titleKey: 'settings.mapEngine.title' },
-    { id: 'language', titleKey: 'settings.language.title' },
     { id: 'notifications', titleKey: 'settings.notifications.title' },
+    { id: 'language', titleKey: 'settings.language.title' },
+    { id: 'mapEngine', titleKey: 'settings.mapEngine.title' },
   ] as const;
   protected readonly tabs = Settings.TABS;
   /** Null until a section is picked: /settings on its own lists them all,
@@ -281,6 +279,17 @@ export class Settings {
     // than blanking the page.
     effect(() => {
       const section = this.section();
+      // Geofences moved to their own page; old links and bookmarks follow.
+      if (section === 'geofences') {
+        untracked(
+          () =>
+            void this.router.navigate(['/geofences'], {
+              queryParams: { tab: 'manage' },
+              replaceUrl: true,
+            }),
+        );
+        return;
+      }
       if (section === undefined) {
         this.activeTab.set(null);
         return;

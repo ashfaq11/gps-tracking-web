@@ -84,7 +84,7 @@ describe('App', () => {
     await fixture.whenStable();
 
     const panel = (fixture.nativeElement as HTMLElement).querySelector('.panel');
-    expect(panel?.textContent).toContain('Devices');
+    expect(panel?.textContent).toContain('Vehicles');
     expect(panel?.textContent).toContain('Live map');
   });
 
@@ -105,7 +105,7 @@ describe('App', () => {
 
     // Showing a link that answers 403 is worse than not showing it.
     const panel = (fixture.nativeElement as HTMLElement).querySelector('.panel');
-    expect(panel?.textContent).toContain('Devices');
+    expect(panel?.textContent).toContain('Vehicles');
     expect(panel?.textContent).not.toContain('Users');
   });
 

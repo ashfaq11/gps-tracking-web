@@ -52,6 +52,10 @@ describe('Geofence report page filters', () => {
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(GeofenceReportPage);
+    // Crossings is the tab with the summary; Manage is the default.
+    (fixture.componentInstance as unknown as { tab: { set(v: string): void } }).tab.set(
+      'crossings',
+    );
     fixture.detectChanges();
     await fixture.whenStable();
     return fixture;
