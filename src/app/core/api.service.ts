@@ -410,9 +410,20 @@ export class ApiService {
       .pipe(tap(() => this.cache.invalidate('geofence')));
   }
 
-  /** Per-geofence crossings and time inside over [since, until] (<= 31 days). */
-  geofenceReport(since: string, until: string): Observable<GeofenceReport> {
-    const params = new HttpParams().set('since', since).set('until', until);
+  /** Per-geofence crossings and time inside over [since, until] (<= 31 days),
+   * optionally for one geofence and/or one vehicle. */
+  geofenceReport(
+    since: string,
+    until: string,
+    filter: { geofenceId?: number; deviceId?: string } = {},
+  ): Observable<GeofenceReport> {
+    let params = new HttpParams().set('since', since).set('until', until);
+    if (filter.geofenceId !== undefined) {
+      params = params.set('geofence_id', filter.geofenceId);
+    }
+    if (filter.deviceId !== undefined) {
+      params = params.set('device_id', filter.deviceId);
+    }
     return this.http.get<GeofenceReport>(`${this.base}/geofences/report`, { params });
   }
 
