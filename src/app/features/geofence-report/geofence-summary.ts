@@ -41,7 +41,14 @@ export class GeofenceSummary {
     })),
   );
 
-  protected readonly timeInside = computed(() =>
-    this.report().geofences.reduce((sum, fence) => sum + fence.time_inside_minutes, 0),
+  /** Per vehicle across geofences, as the API totals it -- a vehicle inside
+   * two overlapping geofences counts once. An older API without the total
+   * falls back to summing the geofences. */
+  protected readonly timeInside = computed(
+    () =>
+      this.report().totals.time_inside_minutes ??
+      this.report().geofences.reduce((sum, fence) => sum + fence.time_inside_minutes, 0),
   );
+
+  protected readonly timeOutside = computed(() => this.report().totals.time_outside_minutes ?? null);
 }
