@@ -24,9 +24,10 @@ const EVENT_LIMIT = 500;
  * Geofence report page: pick a day, see every crossing on it.
  *
  * The day travels in the URL (?date=YYYY-MM-DD), so a report can be
- * bookmarked or shared. The summary covers the whole day; the geofence and
- * vehicle filters narrow the timeline below it. Both are scoped by the API
- * -- an admin sees every geofence, anyone else their own.
+ * bookmarked or shared. The geofence and vehicle filters narrow both the
+ * summary and the timeline below it -- the two always describe the same
+ * crossings. Both are scoped by the API -- an admin sees every geofence,
+ * anyone else their own.
  */
 @Component({
   selector: 'app-geofence-report-page',
@@ -137,11 +138,19 @@ export class GeofenceReportPage {
     const day = this.date();
     const ttl = day === this.today ? RECENT_TTL_MS : CLOSED_TTL_MS;
 
-    // Today's report is the Reports page's "Today" too (midnight to now --
-    // nothing has happened later yet), so the two share one answer.
-    const reportKey = day === this.today ? 'geofence-report:today' : `geofence-report:day:${day}`;
+    const geofenceId = this.geofenceId() ?? undefined;
+    const deviceId = this.deviceId() ?? undefined;
+    const filtered = geofenceId !== undefined || deviceId !== undefined;
+    // Today's unfiltered report is the Reports page's "Today" too (midnight
+    // to now -- nothing has happened later yet), so the two share one answer.
+    // A filtered one is its own: the filters are part of what it means.
+    const reportKey = filtered
+      ? `geofence-report:day:${day}:${geofenceId ?? ''}:${deviceId ?? ''}`
+      : day === this.today
+        ? 'geofence-report:today'
+        : `geofence-report:day:${day}`;
     this.cache
-      .get(reportKey, ttl, () => this.api.geofenceReport(since, until))
+      .get(reportKey, ttl, () => this.api.geofenceReport(since, until, { geofenceId, deviceId }))
       .subscribe({
         next: (report) => {
           if (request === this.request) {
@@ -163,8 +172,6 @@ export class GeofenceReportPage {
         },
       });
 
-    const geofenceId = this.geofenceId() ?? undefined;
-    const deviceId = this.deviceId() ?? undefined;
     this.cache
       .get(`geofence-events:day:${day}:${geofenceId ?? ''}:${deviceId ?? ''}`, ttl, () =>
         this.api.geofenceEvents({ since, until, limit: EVENT_LIMIT, geofenceId, deviceId }),
