@@ -431,7 +431,15 @@ export interface AllowedTracker {
   added_by: string | null;
   /** existing: already reporting when the allowlist was switched on;
    * owner: someone claimed or was assigned it; admin: approved by hand. */
-  source: 'existing' | 'owner' | 'admin';
+  source: 'existing' | 'owner' | 'admin' | 'auto';
+}
+
+/** How the gateway treats a tracker nobody approved -- GET /trackers/settings.
+ * auto_approve false is "hold": refused until an admin approves it. */
+export interface TrackerSettings {
+  auto_approve: boolean;
+  changed_at: string | null;
+  changed_by: string | null;
 }
 
 /** An unknown tracker the gateway refused -- GET /trackers/attempts. */

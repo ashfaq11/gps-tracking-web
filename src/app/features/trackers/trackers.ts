@@ -1,11 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 
 import { ApiFailure } from '../../core/api-error.interceptor';
 import { ApiService } from '../../core/api.service';
 import { DeviceNames } from '../../core/device-names.service';
-import { AllowedTracker, LoginAttempt } from '../../core/models';
+import { AllowedTracker, LoginAttempt, TrackerSettings } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
@@ -15,11 +16,15 @@ const IMEI = /^\d{8,20}$/;
 /**
  * Tracker allowlist (admin): which IMEIs the gateway accepts at login.
  *
- * A newly installed tracker nobody owns yet is refused and shows up under
- * "Waiting for approval" -- approve it and its next attempt (seconds to
- * minutes later) connects. A tracker someone owns is allowed automatically.
+ * New trackers are either held or auto-approved, the admin's choice at the
+ * top of the page. Held (the default): a newly installed tracker nobody
+ * owns yet is refused and shows up under "Waiting for approval" -- approve
+ * it and its next attempt (seconds to minutes later) connects. Auto-approve:
+ * any tracker is admitted at its first login and listed as "Auto-approved".
+ * A tracker someone owns is allowed automatically either way.
  *
- * API calls: both lists once on open, then only on Refresh or after a change.
+ * API calls: both lists and the setting once on open, then only on Refresh
+ * or after a change.
  */
 @Component({
   selector: 'app-trackers',
@@ -33,6 +38,9 @@ export class Trackers {
 
   protected readonly allowed = signal<AllowedTracker[]>([]);
   protected readonly attempts = signal<LoginAttempt[]>([]);
+  /** Null until loaded, or on an API from before the setting existed. */
+  protected readonly settings = signal<TrackerSettings | null>(null);
+  protected readonly savingSettings = signal(false);
   protected readonly loading = signal(false);
   protected readonly loaded = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -66,10 +74,13 @@ export class Trackers {
     forkJoin({
       allowed: this.api.allowedTrackers(),
       attempts: this.api.trackerAttempts(),
+      // An older API without the setting still shows both lists.
+      settings: this.api.trackerSettings().pipe(catchError(() => of(null))),
     }).subscribe({
-      next: ({ allowed, attempts }) => {
+      next: ({ allowed, attempts, settings }) => {
         this.allowed.set(allowed);
         this.attempts.set(attempts);
+        this.settings.set(settings);
         this.error.set(null);
         this.loading.set(false);
         this.loaded.set(true);
@@ -81,6 +92,24 @@ export class Trackers {
         } else {
           this.error.set(messageFor(error));
         }
+      },
+    });
+  }
+
+  protected setAutoApprove(autoApprove: boolean): void {
+    if (this.savingSettings() || this.settings()?.auto_approve === autoApprove) {
+      return;
+    }
+    this.savingSettings.set(true);
+    this.error.set(null);
+    this.api.setTrackerAutoApprove(autoApprove).subscribe({
+      next: (settings) => {
+        this.settings.set(settings);
+        this.savingSettings.set(false);
+      },
+      error: (error: unknown) => {
+        this.savingSettings.set(false);
+        this.error.set(messageFor(error));
       },
     });
   }
