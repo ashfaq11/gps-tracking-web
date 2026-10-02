@@ -39,6 +39,7 @@ import {
   TrackerState,
   AllowedTracker,
   LoginAttempt,
+  TrackerSettings,
 } from './models';
 
 /** Geofences change only when edited, and edits here clear the memory. */
@@ -231,6 +232,17 @@ export class ApiService {
 
   trackerAttempts(): Observable<LoginAttempt[]> {
     return this.http.get<LoginAttempt[]>(`${this.base}/trackers/attempts`);
+  }
+
+  trackerSettings(): Observable<TrackerSettings> {
+    return this.http.get<TrackerSettings>(`${this.base}/trackers/settings`);
+  }
+
+  /** On: any new tracker is admitted at once. Off: held for approval. */
+  setTrackerAutoApprove(autoApprove: boolean): Observable<TrackerSettings> {
+    return this.http.put<TrackerSettings>(`${this.base}/trackers/settings`, {
+      auto_approve: autoApprove,
+    });
   }
 
   dismissTrackerAttempt(deviceId: string): Observable<void> {

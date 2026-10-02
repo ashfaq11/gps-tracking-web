@@ -38,6 +38,11 @@ describe('Trackers page', () => {
         calls.push(`dismiss ${id}`);
         return of(undefined);
       },
+      trackerSettings: () => of({ auto_approve: false, changed_at: null, changed_by: null }),
+      setTrackerAutoApprove: (on: boolean) => {
+        calls.push(`auto ${on}`);
+        return of({ auto_approve: on, changed_at: '2026-10-02T05:00:00Z', changed_by: 'admin' });
+      },
       ...api,
     };
     await TestBed.configureTestingModule({
@@ -120,6 +125,34 @@ describe('Trackers page', () => {
     add().click();
     fixture.detectChanges();
     expect(calls).toEqual(['allow 868120303372449']);
+  });
+
+  it('holds new trackers by default, and switches to auto-approve on one click', async () => {
+    const fixture = await setup();
+    const radio = (text: string) =>
+      [...fixture.nativeElement.querySelectorAll('[role="radio"]')].find(
+        (b) => b.textContent?.trim() === text,
+      ) as HTMLButtonElement;
+    expect(radio('trackers.mode.hold').getAttribute('aria-checked')).toBe('true');
+    expect(fixture.nativeElement.textContent).toContain('trackers.mode.holdHint');
+
+    radio('trackers.mode.auto').click();
+    fixture.detectChanges();
+    expect(calls).toEqual(['auto true']);
+    expect(radio('trackers.mode.auto').getAttribute('aria-checked')).toBe('true');
+    expect(fixture.nativeElement.textContent).toContain('trackers.mode.autoHint');
+
+    // Clicking the mode already on sends nothing.
+    radio('trackers.mode.auto').click();
+    expect(calls).toEqual(['auto true']);
+  });
+
+  it('still shows both lists on an API without the setting', async () => {
+    const fixture = await setup({
+      trackerSettings: () => throwError(() => new ApiFailure('Not Found', 404)),
+    });
+    expect(fixture.nativeElement.querySelector('[role="radio"]')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(3);
   });
 
   it('says the API needs updating on a server without the allowlist', async () => {
