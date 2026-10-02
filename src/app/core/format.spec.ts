@@ -1,6 +1,8 @@
 import { densify } from '../shared/ui/fixes-chart';
 import {
   byFixTime,
+  isoFromIstInput,
+  istInputFromIso,
   cleanRoute,
   fixTime,
   formatDurationMin,
@@ -399,5 +401,23 @@ describe('cleanRoute', () => {
     const route = [at(0, 12.97), at(10, 12.971), at(20, 12.99), at(30, 12.973), at(40, 12.974)];
     expect(trackDistanceKm(route)).toBeGreaterThan(4);
     expect(trackDistanceKm(cleanRoute(route))).toBeLessThan(0.5);
+  });
+});
+
+describe('IST date/time pickers', () => {
+  it('reads a datetime-local value as IST, whatever the browser zone', () => {
+    // 08:30 IST is 03:00 UTC.
+    expect(isoFromIstInput('2026-10-02T08:30')).toBe('2026-10-02T03:00:00.000Z');
+    // Just after IST midnight is still the previous day in UTC.
+    expect(isoFromIstInput('2026-10-02T00:10')).toBe('2026-10-01T18:40:00.000Z');
+    expect(isoFromIstInput('')).toBeUndefined();
+    expect(isoFromIstInput(null)).toBeUndefined();
+  });
+
+  it('shows an instant as IST wall-clock, and round-trips', () => {
+    expect(istInputFromIso('2026-10-01T18:40:00Z')).toBe('2026-10-02T00:10');
+    expect(istInputFromIso(isoFromIstInput('2026-12-31T23:59'))).toBe('2026-12-31T23:59');
+    expect(istInputFromIso(null)).toBe('');
+    expect(istInputFromIso('not a date')).toBe('');
   });
 });

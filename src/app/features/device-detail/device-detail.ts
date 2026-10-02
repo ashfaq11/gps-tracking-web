@@ -6,6 +6,9 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import {
   HALTED_THRESHOLD_MIN,
+  IST_OFFSET_MINUTES,
+  isoFromIstInput,
+  istInputFromIso,
   byFixTime,
   cleanRoute,
   hasGpsLock,
@@ -132,53 +135,11 @@ const RECENT_HALT_LABEL_WINDOW_MS = 2 * 24 * 60 * 60_000;
  */
 const PARKED_DWELL_MS = 5_000;
 
-/**
- * Every other timestamp in this app is displayed in Asia/Kolkata regardless
- * of the viewer's own machine (see core/format.ts's TIMEZONE -- "checking in
- * from abroad" should not change what time a fix reads as). The range picker
- * has to agree, so "8:30" here always means 8:30 IST, not 8:30 in whatever
- * zone the browser's OS happens to be set to.
- *
- * `new Date(datetimeLocalValue)` would have been wrong for exactly that
- * reason: it interprets the string in the BROWSER's local zone. That is
- * invisible and correct on a machine already set to IST, and silently wrong
- * -- by the zone's own offset, not necessarily 5:30 -- on any other one,
- * which is what made this look like it worked in testing and not for a
- * real user. India has no daylight saving, so the offset below is exact and
- * constant; nowhere else could get away with a hand-rolled fixed offset
- * like this.
- */
-const IST_OFFSET_MIN = 5 * 60 + 30;
-
-/** A `datetime-local` value ("2026-09-08T14:30"), always read as IST wall-clock. */
-function localInputToIso(value: string): string | undefined {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
-  if (!match) {
-    return undefined;
-  }
-  const [, year, month, day, hour, minute] = match.map(Number);
-  const utcMs =
-    Date.UTC(year, month - 1, day, hour, minute) - IST_OFFSET_MIN * 60_000;
-  return new Date(utcMs).toISOString();
-}
-
-/** The inverse, for seeding the pickers from a URL or a default -- always
- * rendered as IST wall-clock, never the browser's own zone. */
-function isoToLocalInput(iso: string): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) {
-    return '';
-  }
-  // Shift the instant forward by the IST offset, then read it back with the
-  // UTC accessors: that reports IST wall-clock fields no matter what zone
-  // this browser's Date object would otherwise apply.
-  const ist = new Date(at.getTime() + IST_OFFSET_MIN * 60_000);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return (
-    `${ist.getUTCFullYear()}-${pad(ist.getUTCMonth() + 1)}-${pad(ist.getUTCDate())}` +
-    `T${pad(ist.getUTCHours())}:${pad(ist.getUTCMinutes())}`
-  );
-}
+/** "Today" and the pickers both work in IST wall-clock -- see core/format.ts's
+ * isoFromIstInput for why never `new Date(datetimeLocalValue)`. */
+const IST_OFFSET_MIN = IST_OFFSET_MINUTES;
+const localInputToIso = isoFromIstInput;
+const isoToLocalInput = istInputFromIso;
 
 /** Today in IST, midnight through now -- what Custom opens on. Uses the
  * same IST-wall-clock shift isoToLocalInput/localInputToIso do: move the
