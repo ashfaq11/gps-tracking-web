@@ -29,6 +29,46 @@ export function setFormatLocale(locale: string): void {
  * the chart hours out of step with every timestamp beside it.
  */
 export const DISPLAY_TIMEZONE = TIMEZONE;
+
+/**
+ * Every timestamp in this app is shown in IST regardless of the viewer's own
+ * machine, so a date/time picker has to agree: "8:30" typed into one means
+ * 8:30 IST, not 8:30 in whatever zone the browser's OS is set to.
+ *
+ * `new Date(datetimeLocalValue)` is wrong for exactly that reason: it reads
+ * the string in the BROWSER's zone -- invisible on a machine set to IST,
+ * silently off by that zone's offset anywhere else. India has no daylight
+ * saving, so a fixed offset is exact.
+ */
+export const IST_OFFSET_MINUTES = 5 * 60 + 30;
+
+/** A `datetime-local` value ("2026-09-08T14:30") read as IST wall-clock,
+ * as an ISO instant; undefined if it is not one. */
+export function isoFromIstInput(value: string | null | undefined): string | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value ?? '');
+  if (!match) {
+    return undefined;
+  }
+  const [, year, month, day, hour, minute] = match.map(Number);
+  const utcMs = Date.UTC(year, month - 1, day, hour, minute) - IST_OFFSET_MINUTES * 60_000;
+  return new Date(utcMs).toISOString();
+}
+
+/** The inverse: an instant as an IST `datetime-local` value ('' if none). */
+export function istInputFromIso(iso: string | null | undefined): string {
+  const at = new Date(iso ?? '');
+  if (!iso || Number.isNaN(at.getTime())) {
+    return '';
+  }
+  // Shift forward by the IST offset, then read UTC fields: IST wall-clock
+  // whatever zone this browser's Date would otherwise apply.
+  const ist = new Date(at.getTime() + IST_OFFSET_MINUTES * 60_000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return (
+    `${ist.getUTCFullYear()}-${pad(ist.getUTCMonth() + 1)}-${pad(ist.getUTCDate())}` +
+    `T${pad(ist.getUTCHours())}:${pad(ist.getUTCMinutes())}`
+  );
+}
 export function displayLocale(): string {
   return _locale;
 }

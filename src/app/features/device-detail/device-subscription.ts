@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { formatTimestamp } from '../../core/format';
+import { formatTimestamp, isoFromIstInput, istInputFromIso } from '../../core/format';
 import {
   DeviceSubscription,
   DeviceSubscriptionHistoryEntry,
@@ -13,32 +13,10 @@ import { messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
-/**
- * `datetime-local` <-> ISO. Same convention (and the same minute-precision
- * rounding) as device-detail's own custom-range pickers.
- */
-function isoToLocalInput(iso: string | null | undefined): string {
-  if (!iso) {
-    return '';
-  }
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) {
-    return '';
-  }
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return (
-    `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}` +
-    `T${pad(at.getHours())}:${pad(at.getMinutes())}`
-  );
-}
-
-function localInputToIso(value: string): string | undefined {
-  if (!value) {
-    return undefined;
-  }
-  const at = new Date(value);
-  return Number.isNaN(at.getTime()) ? undefined : at.toISOString();
-}
+/** `datetime-local` <-> ISO, always as IST wall-clock -- the zone every
+ * other time on screen is shown in, whatever the browser's own zone. */
+const isoToLocalInput = istInputFromIso;
+const localInputToIso = isoFromIstInput;
 
 interface Draft {
   /** '' means "use the default term" for subscriptionEndDate specifically. */
