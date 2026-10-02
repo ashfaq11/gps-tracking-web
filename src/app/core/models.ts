@@ -348,6 +348,11 @@ export interface DeviceReport {
   halt_count: number;
   halt_minutes: number;
   longest_halt_minutes: number;
+  /** Stops under halt_threshold_minutes. With running, halts and no data
+   * these add up to the window. Missing from an older API. */
+  short_stop_minutes?: number;
+  /** Time not otherwise accounted for (tracker silent, offline). */
+  no_data_minutes?: number;
   fix_count: number;
   first_fix_at: string | null;
   last_fix_at: string | null;
@@ -364,6 +369,8 @@ export interface TripReport {
     running_minutes: number;
     halt_count: number;
     halt_minutes: number;
+    short_stop_minutes?: number;
+    no_data_minutes?: number;
   };
   /** Longest distance first. Scoped server-side to what this account sees. */
   devices: DeviceReport[];
