@@ -15,7 +15,7 @@
    more boxes -- the card is already the container. */
 .kpis {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   border-bottom: 1px solid var(--border);
   transition: opacity 0.15s ease;
 }
