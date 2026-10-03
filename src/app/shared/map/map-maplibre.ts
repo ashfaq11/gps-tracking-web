@@ -597,6 +597,13 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
   /** Refit the viewport whenever the content changes. Off once a user pans. */
   readonly autoFit = input(true);
   /**
+   * Frame only the vehicles that are moving, while any are -- the fleet
+   * map's "show me what is happening" rather than "show me everything",
+   * where one lorry parked in another state shrank the three on the road
+   * to dots. With nothing moving it frames them all, as before.
+   */
+  readonly focusMoving = input(false);
+  /**
    * Whether this engine is the one on screen. Both stay mounted (see
    * shared/map/map.ts), and a hidden pane sees no resize, so this is the
    * only signal that it is time to re-measure and re-frame.
@@ -693,7 +700,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
   private lastBearing: number | null = null;
 
   private readonly fitKey = computed(() => {
-    const markers = this.markers()
+    const markers = this.framed()
       .map((m) => `${m.id}:${m.lat.toFixed(5)},${m.lng.toFixed(5)}`)
       .join('|');
     const track = this.track()?.points.length ?? 0;
@@ -709,6 +716,25 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       if (this.ready()) {
         this.syncMarkers();
       }
+    });
+
+    // Following a vehicle starts by closing in on it. Play on a day-long
+    // route used to keep the whole route in frame, with the vehicle a dot
+    // crawling across it; pressing play is asking to watch the vehicle.
+    // Only where there is one vehicle the map is about (focusTarget) -- on
+    // the fleet map, follow keeps whatever zoom the viewer chose.
+    let following = false;
+    effect(() => {
+      const follow = this.follow();
+      const ready = this.ready();
+      untracked(() => {
+        if (ready && follow && !following && this.focusTarget()) {
+          this.userMovedMap = false;
+          this.focusVehicle = true;
+          this.fit();
+        }
+        following = ready && follow;
+      });
     });
 
     effect(() => {
@@ -1957,6 +1983,17 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     setTimeout(() => (this.movingProgrammatically = false), 400);
   }
 
+  /** What an automatic fit frames: the moving vehicles under focusMoving,
+   * while there are any, otherwise every marker. */
+  private framed(): readonly MapMarker[] {
+    const markers = this.markers();
+    if (!this.focusMoving()) {
+      return markers;
+    }
+    const moving = markers.filter((marker) => marker.moving);
+    return moving.length ? moving : markers;
+  }
+
   private fit(): void {
     const gl = this.gl;
     const map = this.map;
@@ -1964,7 +2001,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       return;
     }
 
-    const points: [number, number][] = this.markers().map((m) => [m.lat, m.lng]);
+    const points: [number, number][] = this.framed().map((m) => [m.lat, m.lng]);
     for (const point of this.track()?.points ?? []) {
       points.push([point[0], point[1]]);
     }
@@ -1981,7 +2018,10 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
         return;
       }
       if (points.length === 1) {
-        map.easeTo({ center: [points[0][1], points[0][0]], zoom: Math.max(this.zoom() - 1, 0) });
+        // Same close-in as Leaflet's for the one vehicle on the move.
+        const closeIn = this.focusMoving() && this.markers().length > 1;
+        const zoom = closeIn ? Math.max(this.zoom(), FOCUS_ZOOM - 1) : this.zoom();
+        map.easeTo({ center: [points[0][1], points[0][0]], zoom: Math.max(zoom - 1, 0) });
         return;
       }
       const bounds = new gl.LngLatBounds();

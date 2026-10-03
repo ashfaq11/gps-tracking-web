@@ -201,8 +201,13 @@
     <div class="card-body">
       <div class="row">
         <div class="row-text">
-          <p class="row-title">{{ 'settings.notifications.rowTitle' | translate }}</p>
-          <p class="row-hint">{{ 'settings.notifications.rowHint' | translate }}</p>
+          @if (notifications.onNative) {
+            <p class="row-title">{{ 'settings.notifications.phoneTitle' | translate }}</p>
+            <p class="row-hint">{{ 'settings.notifications.phoneHint' | translate }}</p>
+          } @else {
+            <p class="row-title">{{ 'settings.notifications.rowTitle' | translate }}</p>
+            <p class="row-hint">{{ 'settings.notifications.rowHint' | translate }}</p>
+          }
         </div>
         <button
           type="button"
@@ -224,6 +229,16 @@
         </p>
       } @else if (notifications.busy()) {
         <p class="notice muted" role="status">Turning on…</p>
+      } @else if (notifications.onNative && notifications.blocked()) {
+        <!-- Refused at the prompt, or switched off in Android's settings:
+             the button asks again, and opens those settings when Android
+             will no longer show the prompt. -->
+        <div class="notice alert" role="alert">
+          <p>{{ 'alerts.blocked.native' | translate }}</p>
+          <button type="button" (click)="notifications.allow()">
+            {{ 'alerts.allow' | translate }}
+          </button>
+        </div>
       } @else if (notifications.error(); as message) {
         <p class="notice alert" role="alert">{{ message }}</p>
       } @else if (notifications.enabled() && notifications.permission() === 'denied') {
@@ -234,14 +249,37 @@
       } @else if (notifications.active()) {
         <p class="notice muted" role="status">
           @if (notifications.onNative) {
-            On. This phone will get a notification whenever a device you can
-            see starts or stops moving, as long as the app is open or
-            recently used.
+            On. This phone will get a notification for each alert switched
+            on below, as long as the app is open or recently used.
           } @else {
             On. This browser will get an alert whenever a device you can see
             starts or stops moving.
           }
         </p>
+      }
+
+      <!-- Which alerts are wanted at all. In the app only: a browser's
+           start/stop and geofence pushes are sent by the server, which
+           these per-phone switches could not stop. -->
+      @if (notifications.onNative) {
+        @for (kind of alertKinds; track kind.id) {
+          <div class="row">
+            <div class="row-text">
+              <p class="row-title">{{ kind.titleKey | translate }}</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              class="switch"
+              [attr.aria-checked]="alerts.wants(kind.id)"
+              [attr.aria-label]="kind.titleKey | translate"
+              [class.on]="alerts.wants(kind.id)"
+              (click)="alerts.setWanted(kind.id, !alerts.wants(kind.id))"
+            >
+              <span class="knob"></span>
+            </button>
+          </div>
+        }
       }
     </div>
   </section>

@@ -99,6 +99,21 @@ describe('AndroidBack', () => {
     expect(exitApp).toHaveBeenCalledTimes(1);
   });
 
+  it('does not count a filter change as a screen to go back to', async () => {
+    await setup();
+    await router.navigateByUrl('/dashboard');
+    // What a report's filters do: rewrite the current entry, add none.
+    await router.navigateByUrl('/dashboard?vehicle=a', { replaceUrl: true });
+    await router.navigateByUrl('/dashboard?vehicle=b', { replaceUrl: true });
+
+    press();
+    press();
+    await settle();
+
+    expect(back).not.toHaveBeenCalled();
+    expect(exitApp).toHaveBeenCalledTimes(1);
+  });
+
   it('lets whatever is covering the screen have the press first', async () => {
     const dismissed = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
     await setup(dismissed);

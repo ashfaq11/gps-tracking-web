@@ -206,12 +206,19 @@ export class DeviceDetail {
     // "--" only when there is nothing to judge from.
     const haltedMinutes = this.store.haltedMinutes(this.deviceId());
     const latestFix = this.store.latestFor(this.deviceId());
+    // A tracker that went quiet mid-journey leaves a speed on its last
+    // fix. Days later "40 km/h · Moving" is not a reading, it is the last
+    // thing heard -- so outside a replay, a silent tracker says so instead.
+    const status = statusOf(latestFix?.received_at);
+    const silent =
+      this.replayIndex() === null && !!latestFix && (status === 'stale' || status === 'offline');
     const cards = [
-      { label: 'detail.stat.speed', value: formatSpeed(fix?.speed_kmh) },
+      { label: 'detail.stat.speed', value: silent ? '--' : formatSpeed(fix?.speed_kmh) },
       {
         label: 'detail.stat.halted',
-        value:
-          haltedMinutes !== null
+        value: silent
+          ? this.language.t(`status.${status}`)
+          : haltedMinutes !== null
             ? formatDurationMin(haltedMinutes)
             : (latestFix?.speed_kmh ?? 0) > 0
               ? this.language.t('detail.halted.moving')

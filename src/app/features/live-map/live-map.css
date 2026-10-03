@@ -203,14 +203,21 @@
 }
 
 @media (max-width: 860px) {
+  /* Phone: the map is the screen and the vehicle list is a sheet under
+     it. The list used to come first at its full length, so with more than
+     a handful of vehicles the live map opened on no map at all -- it was
+     a scroll away, below every row. */
   .layout {
     grid-template-columns: 1fr;
-    height: auto;
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 
   .panel {
     border-right: 0;
-    border-bottom: 1px solid var(--border);
+    border-top: 1px solid var(--border);
+    /* Room for about three vehicles; the rest scroll inside the sheet,
+       and collapsing it hands the map everything but one strip. */
+    max-height: 38dvh;
   }
 
   .layout.panel-collapsed {
@@ -219,7 +226,6 @@
 
   .panel-collapsed .panel {
     min-height: 48px;
-    border-bottom: 1px solid var(--border);
     align-items: stretch;
   }
 
@@ -240,7 +246,8 @@
   }
 
   .map {
-    height: 60dvh;
+    order: -1;
+    min-height: 0;
   }
 
   /* One wrapping row, not a column of full-size buttons: stacked, the

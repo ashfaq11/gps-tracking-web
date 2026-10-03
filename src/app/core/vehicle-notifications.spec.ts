@@ -153,6 +153,7 @@ describe('VehicleNotifications', () => {
         checkPermission: vi.fn().mockResolvedValue(permission),
         requestPermission: vi.fn().mockResolvedValue(permission),
         notify: vi.fn().mockResolvedValue(undefined),
+        openSettings: vi.fn().mockResolvedValue(undefined),
       };
       TestBed.overrideProvider(NativeNotifications, {
         useValue: native as unknown as NativeNotifications,
@@ -195,14 +196,47 @@ describe('VehicleNotifications', () => {
       expect(subscribeCalls.length).toBe(0);
     });
 
-    it('stays off when the OS prompt is refused', async () => {
+    it('stays off when the OS prompt is refused, and says it is blocked', async () => {
       const { service } = nativeService('denied');
 
       await service.setEnabled(true);
 
-      expect(service.enabled()).toBe(false);
       expect(service.active()).toBe(false);
+      expect(service.blocked()).toBe(true);
       expect(service.error()).toContain('not allowed');
+    });
+
+    it('is on by default, so a fresh install alerts once the OS allows it', async () => {
+      try {
+        localStorage.removeItem('gps.notifications.startStop');
+      } catch {
+        /* no storage in this environment -- already a fresh install */
+      }
+      const { service } = nativeService('granted');
+      await Promise.resolve();
+
+      expect(service.enabled()).toBe(true);
+      expect(service.active()).toBe(true);
+      expect(service.blocked()).toBe(false);
+    });
+
+    it('opens the system settings when the OS will no longer prompt', async () => {
+      const { native, service } = nativeService('denied');
+
+      await service.allow();
+
+      expect(native.openSettings).toHaveBeenCalled();
+    });
+
+    it('notices the permission being granted in system settings', async () => {
+      const { native, service } = nativeService('denied');
+      await service.setEnabled(true);
+
+      native.checkPermission.mockResolvedValue('granted');
+      await service.refreshPermission();
+
+      expect(service.active()).toBe(true);
+      expect(service.blocked()).toBe(false);
     });
 
     it('turns back off without calling the server', async () => {

@@ -32,6 +32,20 @@ export interface MotionEvent {
   deviceId: string;
   moving: boolean;
   speedKmh: number | null;
+  /** When the fix that crossed the line was taken, not when this browser
+   * noticed -- the two are hours apart after the phone has been asleep. */
+  at: number;
+}
+
+/**
+ * A device's ignition (ACC) switching on or off between one look and the
+ * next. Unknown to known is not a switch: a tracker that has never reported
+ * ignition is "unknown", never "off" (see Device.ignition).
+ */
+export interface IgnitionEvent {
+  deviceId: string;
+  on: boolean;
+  /** Device.ignition_changed_at -- when it switched, not when it was seen. */
   at: number;
 }
 
@@ -49,11 +63,14 @@ const FRESH_MS = 60_000;
 /** The same while the live socket is connected and pushing positions --
  * a fetch then only picks up what the socket does not carry (device names,
  * icons, subscriptions, halted_since). */
-const LIVE_FRESH_MS = 5 * 60_000;
+const LIVE_FRESH_MS = 2 * 60_000;
 /** /health backs only the sidebar's status pill; checking it on every
  * refresh doubled as a heartbeat nobody needed. A failed refresh re-checks
  * it straight away. */
 const HEALTH_EVERY_MS = 5 * 60_000;
+/** The shortest gap between two start/stop announcements for one vehicle
+ * off the live socket -- see detectLiveMotionChange. */
+const MOTION_QUIET_MS = 60_000;
 
 @Injectable({ providedIn: 'root' })
 export class TrackingStore {
@@ -75,6 +92,7 @@ export class TrackingStore {
   private readonly errorState = signal<string | null>(null);
   private readonly loadedAt = signal<number | null>(null);
   private readonly motionEventsState = signal<MotionEvent[]>([]);
+  private readonly ignitionEventsState = signal<IgnitionEvent[]>([]);
   /** True from restoring a saved fleet until the first live refresh lands. */
   private restoredFromSnapshot = false;
   /** When this tab last fetched devices + latest fixes from the API -- not
@@ -138,6 +156,8 @@ export class TrackingStore {
    * Replaced (not accumulated) each time -- a consumer wanting a running
    * toast list watches this and keeps its own history. */
   readonly motionEvents = this.motionEventsState.asReadonly();
+  /** Replaced per batch and never cleared, exactly like motionEvents. */
+  readonly ignitionEvents = this.ignitionEventsState.asReadonly();
 
   /** Devices paired with their latest fix, for the map and the list. */
   readonly fleet = computed<DeviceWithFix[]>(() => {
@@ -257,12 +277,17 @@ export class TrackingStore {
         // pending patch on top keeps the UI showing what the user just
         // chose until the write itself settles, instead of it flickering
         // back to the old value for one refresh cycle.
+        // Same reasoning as loadFixes' `previous`: after a restore the
+        // device list is last session's, and every ignition that switched
+        // since would be announced as if it had just happened.
+        const before = this.restoredFromSnapshot ? [] : this.devicesRaw();
         this.devicesRaw.set(
           result.devices.map((device) => {
             const pending = this.pendingProfilePatches.get(device.device_id);
             return pending ? { ...device, ...pending } : device;
           }),
         );
+        this.detectIgnitionChanges(before, result.devices);
         if (result.summary) {
           this.summaryState.set(result.summary);
         }
@@ -350,11 +375,77 @@ export class TrackingStore {
       const wasMoving = (before.speed_kmh ?? 0) > 0;
       const isMoving = (fix.speed_kmh ?? 0) > 0;
       if (wasMoving !== isMoving) {
-        events.push({ deviceId, moving: isMoving, speedKmh: fix.speed_kmh ?? null, at: Date.now() });
+        events.push({
+          deviceId,
+          moving: isMoving,
+          speedKmh: fix.speed_kmh ?? null,
+          at: parseTime(fixTime(fix)) ?? Date.now(),
+        });
       }
     }
     if (events.length) {
       this.motionEventsState.set(events);
+    }
+  }
+
+  /**
+   * The same crossing, seen on a pushed fix the moment it lands. While the
+   * socket is connected the poll above runs minutes apart, so on its own
+   * it announced "started moving" long after the vehicle had left; the
+   * poll then finds the latest fix already updated and nothing to add.
+   *
+   * A speed reading dithers around zero in traffic and at a kerb, and at
+   * a fix every ten seconds that would be an alert every ten seconds --
+   * hence one announcement per vehicle per MOTION_QUIET_MS.
+   */
+  private detectLiveMotionChange(before: Fix, fix: Fix): void {
+    const isMoving = (fix.speed_kmh ?? 0) > 0;
+    if ((before.speed_kmh ?? 0) > 0 === isMoving) {
+      return;
+    }
+    const now = Date.now();
+    if (now - (this.motionAnnouncedAt.get(fix.device_id) ?? 0) < MOTION_QUIET_MS) {
+      return;
+    }
+    this.motionAnnouncedAt.set(fix.device_id, now);
+    this.motionEventsState.set([
+      {
+        deviceId: fix.device_id,
+        moving: isMoving,
+        speedKmh: fix.speed_kmh ?? null,
+        at: parseTime(fixTime(fix)) ?? now,
+      },
+    ]);
+  }
+
+  private readonly motionAnnouncedAt = new Map<string, number>();
+
+  /**
+   * Ignition switching on or off, by comparing the device list before and
+   * after an update -- a poll's or a live fix's, so a switch is announced
+   * by whichever sees it first and the other finds nothing left to report.
+   * A device not in `previous`, or one whose ignition was unknown, is
+   * skipped: there is nothing to have switched from.
+   */
+  private detectIgnitionChanges(previous: readonly Device[], next: readonly Device[]): void {
+    const before = new Map(previous.map((device) => [device.device_id, device.ignition]));
+    const events: IgnitionEvent[] = [];
+    for (const device of next) {
+      const was = before.get(device.device_id);
+      if (was == null || device.ignition == null || was === device.ignition) {
+        continue;
+      }
+      if (!this.auth.canSee(device.device_id)) {
+        continue;
+      }
+      events.push({
+        deviceId: device.device_id,
+        on: device.ignition,
+        at: parseTime(device.ignition_changed_at) ?? Date.now(),
+      });
+    }
+    if (events.length) {
+      this.ignitionEventsState.set(events);
     }
   }
 
@@ -439,7 +530,11 @@ export class TrackingStore {
     const current = this.latestByDevice()[fix.device_id];
     if (!current || newerOrSame(fix, current)) {
       this.latestByDevice.update((latest) => ({ ...latest, [fix.device_id]: fix }));
+      if (current) {
+        this.detectLiveMotionChange(current, fix);
+      }
     }
+    const before = this.devicesRaw();
     this.devicesRaw.update((devices) => {
       const at = devices.findIndex((device) => device.device_id === fix.device_id);
       if (at === -1) {
@@ -463,6 +558,9 @@ export class TrackingStore {
       };
       return next;
     });
+    if (fix.ignition != null) {
+      this.detectIgnitionChanges(before, this.devicesRaw());
+    }
   }
 }
 

@@ -19,7 +19,7 @@ const DEFAULTS = {
   API_BASE_URL: '',
   API_PROXY_TARGET: 'http://127.0.0.1:8000',
   API_BASE_URL_PROD: '',
-  REFRESH_MS: '600000',
+  REFRESH_MS: '60000',
   MAP_TILE_NAME: '',
   MAP_TILE_URL: '',
   MAP_TILE_ATTRIBUTION: '',
@@ -76,7 +76,7 @@ const stripSlash = (url) => url.replace(/\/+$/, '');
 const generated = {
   apiBaseUrl: stripSlash(config.API_BASE_URL),
   apiBaseUrlProd: stripSlash(config.API_BASE_URL_PROD || config.API_BASE_URL),
-  refreshMs: number('REFRESH_MS', 600000),
+  refreshMs: number('REFRESH_MS', 60000),
   // The key is substituted here rather than in the app: the app should never
   // need to know how a given provider spells its query parameter.
   mapTileName: config.MAP_TILE_NAME || 'Custom',

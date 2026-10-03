@@ -22,6 +22,7 @@ import { createPoller } from '../../core/polling';
 import { digitsOnly, formatTimestamp } from '../../core/format';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { VehicleNotifications } from '../../core/vehicle-notifications.service';
+import { AlertCenter, AlertKind } from '../../core/alert-center.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
 import { DeviceSubscriptionPanel } from '../device-detail/device-subscription';
@@ -36,6 +37,12 @@ import { DeviceSubscriptionPanel } from '../device-detail/device-subscription';
 })
 export class Settings {
   protected readonly notifications = inject(VehicleNotifications);
+  protected readonly alerts = inject(AlertCenter);
+  protected readonly alertKinds: readonly { id: AlertKind; titleKey: string }[] = [
+    { id: 'ignition', titleKey: 'settings.notifications.kind.ignition' },
+    { id: 'motion', titleKey: 'settings.notifications.rowTitle' },
+    { id: 'geofence', titleKey: 'settings.notifications.kind.geofence' },
+  ];
   protected readonly store = inject(TrackingStore);
   protected readonly language = inject(Language);
   protected readonly names = inject(DeviceNames);
@@ -320,6 +327,9 @@ export class Settings {
   /** The toggle click handler -- async because turning it on may prompt the
    * browser's permission dialog, which only appears in response to a click. */
   protected async toggleStartStop(): Promise<void> {
-    await this.notifications.setEnabled(!this.notifications.enabled());
+    // `active`, not `enabled`: the switch shows whether alerts are really
+    // arriving, so a tap on one that looks off must turn it on -- even when
+    // the preference is already on and only the permission is missing.
+    await this.notifications.setEnabled(!this.notifications.active());
   }
 }

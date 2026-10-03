@@ -35,6 +35,9 @@ export interface MapMarker {
    * next to the marker (see map.ts's syncMarkers) so it reads at a glance
    * rather than only inside the popup. Ignored unless `halted` is true. */
   haltedMinutes?: number | null;
+  /** Reporting a speed above zero, and recently enough to believe it --
+   * what a map asked to `focusMoving` frames. */
+  moving?: boolean;
   /** Rows rendered in the popup, in order. Values are escaped as text. */
   details?: readonly (readonly [string, string])[];
 }

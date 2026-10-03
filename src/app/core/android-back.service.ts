@@ -88,11 +88,23 @@ export class AndroidBack {
 
   private trackDepth(): void {
     let trigger: string | null = null;
+    let replaced = false;
     this.router.events.subscribe((event) => {
       if (event instanceof NavigationStart) {
         trigger = event.navigationTrigger ?? 'imperative';
+        // A replaceUrl navigation (a report's filters, a Settings section
+        // settling on its default) rewrites the current entry instead of
+        // adding one. Counted as a step in, each filter change left Back
+        // believing there was a screen to return to: at the first screen it
+        // called location.back() into nothing, depth never came down, and
+        // the app could not be left with Back at all.
+        replaced = !!this.router.currentNavigation()?.extras.replaceUrl;
       } else if (event instanceof NavigationEnd) {
-        this.depth = trigger === 'popstate' ? Math.max(0, this.depth - 1) : this.depth + 1;
+        if (trigger === 'popstate') {
+          this.depth = Math.max(0, this.depth - 1);
+        } else if (!replaced || this.depth === 0) {
+          this.depth++;
+        }
       }
     });
   }

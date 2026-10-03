@@ -1,5 +1,6 @@
 import { Component, DestroyRef, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 
+import { AuthService } from '../../core/auth.service';
 import { MapEngine, MapEngineKind } from '../../core/map-engine.service';
 import { TranslatePipe } from '../pipes/translate.pipe';
 import { Geofence } from '../../core/models';
@@ -53,6 +54,7 @@ interface MapCamera {
         [animateMoves]="animateMoves()"
         [rotateToHeading]="rotateToHeading()"
         [autoFit]="autoFit()"
+        [focusMoving]="focusMoving()"
         [zoom]="zoom()"
         [markerScale]="markerScale()"
         [geofences]="geofences()"
@@ -75,6 +77,7 @@ interface MapCamera {
         [follow]="follow()"
         [animateMoves]="animateMoves()"
         [autoFit]="autoFit()"
+        [focusMoving]="focusMoving()"
         [zoom]="zoom()"
         [markerScale]="markerScale()"
         [geofences]="geofences()"
@@ -85,6 +88,10 @@ interface MapCamera {
 
     <!-- After the map in DOM order as well as above it in z-index, so it
          stays clickable over either engine's own controls. -->
+    <!-- Admins only: which library draws the map is a diagnostic choice,
+         and to a customer two unexplained product names over the middle of
+         the map are just in the way. -->
+    @if (isAdmin()) {
     <div class="segmented engine-switch" role="radiogroup" aria-label="Map engine">
       @for (option of options; track option.kind) {
         <button
@@ -98,6 +105,7 @@ interface MapCamera {
         </button>
       }
     </div>
+    }
 
     <!-- The recentre affordance every maps app has: puts the vehicles back
          in frame after panning away, without hunting for them by hand. -->
@@ -218,6 +226,7 @@ interface MapCamera {
 })
 export class MapView {
   protected readonly engine = inject(MapEngine);
+  protected readonly isAdmin = inject(AuthService).isAdmin;
 
   /** Both are product names, so they read the same in every language. */
   protected readonly options = [
@@ -236,6 +245,8 @@ export class MapView {
   readonly animateMoves = input(false);
   readonly rotateToHeading = input(false);
   readonly autoFit = input(true);
+  /** Frame only the moving vehicles while any are moving. */
+  readonly focusMoving = input(false);
   readonly zoom = input(13);
   readonly markerScale = input(1);
   /** Geofence boundaries, drawn beneath trails and vehicles. */

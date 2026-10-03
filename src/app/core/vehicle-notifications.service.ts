@@ -66,7 +66,13 @@ export class VehicleNotifications {
       'PushManager' in window &&
       'Notification' in window);
 
-  readonly enabled = signal(restore());
+  /**
+   * On unless switched off inside the Android app, where a tracking app
+   * that stays silent until someone finds a switch in Settings is not what
+   * anyone installed it for. Off until asked for in a browser, which will
+   * not show its permission prompt without a click anyway.
+   */
+  readonly enabled = signal(restore(this.onNative));
   readonly permission = signal<PermissionState>(this.currentPermission());
   /** True while turning the switch on -- registering the worker and the
    * subscription is a handful of round trips, not instant. */
@@ -76,6 +82,19 @@ export class VehicleNotifications {
   /** Effectively on: the switch is flipped AND the browser will actually
    * deliver one. */
   readonly active = computed(() => this.enabled() && this.permission() === 'granted');
+
+  /**
+   * Alerts are wanted and the phone or browser will not show them -- what
+   * the in-app warning is about. In the Android app that is any state but
+   * "allowed"; in a browser only once it has been asked for or refused, so
+   * a visitor who never wanted notifications is not nagged about them.
+   */
+  readonly blocked = computed(
+    () =>
+      this.supported &&
+      this.permission() !== 'granted' &&
+      (this.onNative ? this.enabled() : this.enabled() || this.permission() === 'denied'),
+  );
 
   constructor() {
     if (this.onNative) {
@@ -99,6 +118,33 @@ export class VehicleNotifications {
         });
       }
     });
+  }
+
+  /**
+   * Ask the OS again. The permission can change behind the app's back --
+   * someone following the warning into Android's settings and coming back
+   * is the whole point -- and nothing tells a WebView when it does.
+   */
+  async refreshPermission(): Promise<void> {
+    if (this.onNative) {
+      this.permission.set(await this.native.checkPermission());
+    } else {
+      this.permission.set(this.currentPermission());
+    }
+  }
+
+  /**
+   * The warning's button: get notifications allowed by whatever route is
+   * left. The prompt first; if the OS will no longer show one (refused
+   * before), its settings screen, which is the only place left to do it.
+   * From a click handler, like setEnabled.
+   */
+  async allow(): Promise<void> {
+    await this.setEnabled(true);
+    if (this.onNative && this.permission() !== 'granted') {
+      this.error.set(null);
+      await this.native.openSettings();
+    }
   }
 
   /**
@@ -128,14 +174,16 @@ export class VehicleNotifications {
     if (this.onNative) {
       this.busy.set(true);
       try {
+        // The preference is recorded whatever the OS answers: it is what
+        // the user asked for, and it is what lets the in-app warning keep
+        // saying so until the permission is actually granted.
+        this.enabled.set(true);
+        persist(true);
         const permission = await this.native.requestPermission();
         this.permission.set(permission === 'unsupported' ? 'denied' : permission);
         if (permission !== 'granted') {
           this.error.set('Notifications were not allowed.');
-          return;
         }
-        this.enabled.set(true);
-        persist(true);
       } finally {
         this.busy.set(false);
       }
@@ -170,6 +218,30 @@ export class VehicleNotifications {
       );
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  /**
+   * A notification raised by the open page itself, for an alert the server
+   * does not push (ignition). Through the worker's registration rather
+   * than `new Notification()`, which Android's Chrome refuses outright.
+   * Browser only -- the packaged app has NativeNotifications for this.
+   */
+  async show(title: string, body: string, deviceId: string): Promise<void> {
+    if (this.onNative || !this.active()) {
+      return;
+    }
+    try {
+      const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+      await registration?.showNotification(title, {
+        body,
+        icon: '/favicon.ico',
+        badge: '/favicon.ico',
+        tag: `ignition-${deviceId}`,
+        data: { deviceId },
+      });
+    } catch {
+      /* Best-effort; the in-app pop-up has already said it. */
     }
   }
 
@@ -262,11 +334,12 @@ function urlBase64ToUint8Array(base64Url: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-function restore(): boolean {
+function restore(fallback: boolean): boolean {
   try {
-    return localStorage.getItem(STORAGE_KEY) === '1';
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return stored === null ? fallback : stored === '1';
   } catch {
-    return false;
+    return fallback;
   }
 }
 

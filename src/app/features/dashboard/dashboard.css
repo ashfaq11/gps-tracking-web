@@ -127,8 +127,34 @@
 }
 
 @media (max-width: 600px) {
+  /* A share of the screen rather than a fixed 320px: about half of
+     whatever phone it is, so there is always a usable map and always some
+     page left around it to scroll by. */
   .map-frame {
-    height: 320px;
+    height: clamp(280px, 48dvh, 440px);
+  }
+
+  /* Vehicles first on a phone: the map moves above the count tiles, which
+     is what the app is opened for; the tiles are one short scroll down.
+     A wide screen fits both at once and keeps the tiles on top. */
+  .page {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .page-head {
+    order: -2;
+  }
+
+  .map-card {
+    order: -1;
+  }
+
+  /* Always two across. On a 360px phone the tiles fell to one column, and
+     four full-width tiles pushed the map entirely off the first screen. */
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
 }
 

@@ -105,8 +105,11 @@
   margin-bottom: 14px;
 }
 
+/* A share of the screen, not a fixed 440px: that was most of a small
+   phone, with no page left to scroll by, and under half of a desktop
+   monitor with empty space beneath it. */
 .map-card {
-  height: 440px;
+  height: clamp(340px, 58dvh, 640px);
 }
 
 .stats {

@@ -1,0 +1,153 @@
+.icon-button {
+  padding: 5px 8px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.alerts-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1490; /* above the map's panes, below the pop-ups (2000) */
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+/* Same stuck-:hover problem as the drawer's scrim. */
+.alerts-scrim:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.alerts-panel {
+  position: fixed;
+  left: calc(var(--panel-w) + 12px);
+  bottom: 12px;
+  z-index: 1500;
+  display: flex;
+  flex-direction: column;
+  width: min(380px, calc(100vw - var(--panel-w) - 24px));
+  max-height: min(560px, calc(100dvh - 24px));
+  background: var(--bg-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.alerts-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.alerts-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.alerts-clear {
+  font-size: 0.75rem;
+  padding: 4px 8px;
+}
+
+.alerts-warning {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--danger-soft);
+  border-bottom: 1px solid var(--border);
+  color: var(--alert-text);
+  font-size: 0.8125rem;
+}
+
+.alerts-warning.muted {
+  background: var(--bg-raised-2);
+  color: var(--text-muted);
+}
+
+.alerts-warning p {
+  margin: 0;
+}
+
+.alerts-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.alert-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-left: 3px solid var(--text-faint);
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.8125rem;
+  text-align: start;
+}
+
+.alert-row.tone-on {
+  border-left-color: var(--live);
+}
+
+.alert-row.kind-geofence {
+  border-left-color: var(--idle);
+}
+
+.alert-row.unread {
+  background: var(--accent-soft);
+  font-weight: 500;
+}
+
+.alert-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.alert-time {
+  flex: none;
+  color: var(--text-faint);
+  font-size: 0.75rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.alerts-empty {
+  margin: 0;
+  padding: 22px 14px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+@media (max-width: 860px) {
+  /* A sheet under the top bar, full width, the way a phone app's own
+     notification list opens. */
+  .alerts-panel {
+    top: var(--header-h);
+    left: 0;
+    right: 0;
+    bottom: auto;
+    width: auto;
+    max-height: calc(100dvh - var(--header-h) - 24px);
+    border-width: 0 0 1px;
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+
+  .alerts-scrim {
+    top: var(--header-h);
+  }
+}

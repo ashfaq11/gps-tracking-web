@@ -1,0 +1,67 @@
+<button
+  type="button"
+  class="alerts-scrim"
+  (click)="closed.emit()"
+  [attr.aria-label]="'common.dismiss' | translate"
+></button>
+<section class="alerts-panel" role="dialog" [attr.aria-label]="'alerts.title' | translate">
+  <header class="alerts-head">
+    <h2>{{ 'alerts.title' | translate }}</h2>
+    @if (alerts.history().length) {
+      <button type="button" class="ghost alerts-clear" (click)="alerts.clear()">
+        {{ 'alerts.clear' | translate }}
+      </button>
+    }
+    <button
+      type="button"
+      class="ghost icon-button"
+      (click)="closed.emit()"
+      [attr.aria-label]="'common.dismiss' | translate"
+    >
+      ✕
+    </button>
+  </header>
+
+  <!-- Why nothing is reaching the phone's own notification bar, with the
+       one button that fixes it -- the prompt, or Android's settings once
+       the prompt has been refused. -->
+  @if (notifications.blocked()) {
+    <div class="alerts-warning" role="alert">
+      <p>
+        {{ (notifications.onNative ? 'alerts.blocked.native' : 'alerts.blocked.web') | translate }}
+      </p>
+      <button type="button" (click)="notifications.allow()" [disabled]="notifications.busy()">
+        {{ 'alerts.allow' | translate }}
+      </button>
+    </div>
+  } @else if (notifications.supported && !notifications.active()) {
+    <div class="alerts-warning muted" role="status">
+      <p>{{ 'alerts.off' | translate }}</p>
+      <button type="button" (click)="notifications.allow()" [disabled]="notifications.busy()">
+        {{ 'alerts.turnOn' | translate }}
+      </button>
+    </div>
+  }
+
+  @if (alerts.history().length) {
+    <ul class="alerts-list">
+      @for (entry of alerts.history(); track entry.id) {
+        <li>
+          <button
+            type="button"
+            class="alert-row"
+            [class.unread]="!entry.read"
+            [class.tone-on]="entry.tone === 'on'"
+            [class.kind-geofence]="entry.kind === 'geofence'"
+            (click)="opened.emit(entry)"
+          >
+            <span class="alert-text">{{ entry.text }}</span>
+            <span class="alert-time">{{ formatAlertTime(entry.at) }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="alerts-empty">{{ 'alerts.empty' | translate }}</p>
+  }
+</section>

@@ -7,8 +7,9 @@ import { Subject } from 'rxjs';
 
 import { App } from './app';
 import { DeviceNames } from './core/device-names.service';
+import { AlertCenter } from './core/alert-center.service';
 import { NativeNotifications } from './core/native-notifications.service';
-import { MotionEvent, TrackingStore } from './core/tracking-store';
+import { IgnitionEvent, MotionEvent, TrackingStore } from './core/tracking-store';
 import { VehicleNotifications } from './core/vehicle-notifications.service';
 import { AuthService } from './core/auth.service';
 import { LiveSocket } from './core/live-socket.service';
@@ -136,6 +137,7 @@ describe('App', () => {
  */
 describe('App motion announcements', () => {
   let motionEvents: ReturnType<typeof signal<MotionEvent[]>>;
+  let ignitionEvents: ReturnType<typeof signal<IgnitionEvent[]>>;
   let deviceLabels: ReturnType<typeof signal<Record<string, string>>>;
   let notify: ReturnType<typeof vi.fn>;
 
@@ -145,6 +147,15 @@ describe('App motion announcements', () => {
 
   beforeEach(async () => {
     motionEvents = signal<MotionEvent[]>([]);
+    ignitionEvents = signal<IgnitionEvent[]>([]);
+    // The alert panel's history and per-kind switches persist per browser.
+    for (const key of ['gps.alerts.history', 'gps.alerts.kinds']) {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        /* no storage in this environment -- nothing to reset */
+      }
+    }
     deviceLabels = signal<Record<string, string>>({ 'dev-a': 'Truck 1' });
     notify = vi.fn().mockResolvedValue(undefined);
 
@@ -162,6 +173,8 @@ describe('App motion announcements', () => {
           provide: TrackingStore,
           useValue: {
             motionEvents,
+            ignitionEvents,
+            refreshIfStale: () => {},
             clear: () => {},
             error: signal(null),
             hasLoaded: signal(true),
@@ -175,8 +188,26 @@ describe('App motion announcements', () => {
           provide: DeviceNames,
           useValue: { labelFor: (id: string) => deviceLabels()[id] ?? id },
         },
-        { provide: NativeNotifications, useValue: { supported: true, notify, requestPermission: vi.fn() } },
-        { provide: VehicleNotifications, useValue: { active: () => true } },
+        {
+          provide: NativeNotifications,
+          useValue: {
+            supported: true,
+            notify,
+            onTap: vi.fn(),
+            requestPermission: vi.fn().mockResolvedValue('granted'),
+          },
+        },
+        {
+          provide: VehicleNotifications,
+          useValue: {
+            active: () => true,
+            blocked: () => false,
+            onNative: true,
+            supported: true,
+            show: vi.fn(),
+            refreshPermission: vi.fn().mockResolvedValue(undefined),
+          },
+        },
       ],
     }).compileComponents();
   });
@@ -229,5 +260,59 @@ describe('App motion announcements', () => {
 
     expect(notify).toHaveBeenCalledTimes(2);
     expect(notify.mock.calls[1][0]).toBe('Vehicle stopped');
+  });
+
+  it('says when it happened, and which vehicle a tap should open', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+
+    const at = Date.parse('2026-10-03T08:05:00Z'); // 1:35 pm IST
+    motionEvents.set([{ deviceId: 'dev-a', moving: true, speedKmh: 18, at }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(notify.mock.calls[0][1]).toMatch(/1:35/);
+    expect(notify.mock.calls[0][2]).toBe('dev-a');
+  });
+
+  it('announces ignition switching on and off', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+
+    ignitionEvents.set([{ deviceId: 'dev-a', on: true, at: Date.now() }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    ignitionEvents.set([{ deviceId: 'dev-a', on: false, at: Date.now() }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(notify.mock.calls.map((call) => call[0])).toEqual(['Ignition ON', 'Ignition OFF']);
+    expect(notify.mock.calls[0][1]).toContain('Truck 1');
+  });
+
+  it('stays silent for a kind of alert that is switched off', async () => {
+    TestBed.inject(AlertCenter).setWanted('ignition', false);
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+
+    ignitionEvents.set([{ deviceId: 'dev-a', on: true, at: Date.now() }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(notify).not.toHaveBeenCalled();
+    expect(TestBed.inject(AlertCenter).history().length).toBe(0);
+  });
+
+  it('keeps what it announced in the notification panel', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+
+    motionEvents.set(batch(true));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const alerts = TestBed.inject(AlertCenter);
+    expect(alerts.unread()).toBe(1);
+    expect(alerts.history()[0].text).toContain('Truck 1');
   });
 });

@@ -8,25 +8,49 @@ import {
   RouterOutlet,
 } from '@angular/router';
 
+import { AlertCenter, AlertEntry, AlertKind, AlertTone } from './core/alert-center.service';
 import { AndroidBack } from './core/android-back.service';
 import { AuthService } from './core/auth.service';
 import { DeviceNames } from './core/device-names.service';
+import { formatAlertTime, parseTime } from './core/format';
 import { GeofenceAlerts } from './core/geofence-alerts.service';
 import { GeofenceEvent } from './core/models';
 import { Language } from './core/language.service';
 import { NativeChrome } from './core/native-chrome.service';
+import { createPoller } from './core/polling';
 import { NativeNotifications } from './core/native-notifications.service';
 import { Theme } from './core/theme.service';
-import { MotionEvent, TrackingStore } from './core/tracking-store';
+import { IgnitionEvent, MotionEvent, TrackingStore } from './core/tracking-store';
 import { VehicleNotifications } from './core/vehicle-notifications.service';
 import { TranslatePipe } from './shared/pipes/translate.pipe';
+import { AlertsBell } from './shared/ui/alerts-bell';
+import { AlertsPanel } from './shared/ui/alerts-panel';
+
+/** How often the shell checks whether the fleet it holds has gone stale. */
+const BACKGROUND_REFRESH_MS = 60_000;
 
 interface MotionToast {
   id: number;
   deviceId: string;
   moving: boolean;
   text: string;
+  /** When the event happened, already formatted. */
+  time: string;
   /** Set for a geofence alert rather than a start/stop one. */
+  geofence?: 'exit' | 'enter';
+}
+
+/** Everything one alert needs to be shown in all three places at once. */
+interface Announcement {
+  kind: AlertKind;
+  tone: AlertTone;
+  deviceId: string;
+  /** The notification's heading in the phone's tray. */
+  title: string;
+  text: string;
+  at: number;
+  /** How long the pop-up stays. */
+  showMs: number;
   geofence?: 'exit' | 'enter';
 }
 
@@ -128,7 +152,7 @@ const NAV: NavSection[] = [
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, TranslatePipe],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, TranslatePipe, AlertsBell, AlertsPanel],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -144,13 +168,19 @@ export class App {
   // immediately, not only after a visit to /settings. Language works the
   // same way: the root `lang` attribute and date/number formatting must be
   // right from the first render, not just after a Settings visit.
-  private readonly notifications = inject(VehicleNotifications);
+  protected readonly notifications = inject(VehicleNotifications);
+  protected readonly alerts = inject(AlertCenter);
   private readonly nativeNotifications = inject(NativeNotifications);
   protected readonly androidBack = inject(AndroidBack);
   private readonly nativeChrome = inject(NativeChrome);
   private readonly names = inject(DeviceNames);
   private readonly geofenceAlerts = inject(GeofenceAlerts);
   private lastGeofenceBatch: readonly GeofenceEvent[] | null = null;
+  private lastIgnitionBatch: readonly IgnitionEvent[] | null = null;
+
+  /** The notification panel: what was announced, and why nothing is
+   * reaching the phone's tray if it is not. */
+  protected readonly alertsOpen = signal(false);
 
   protected readonly signedIn = this.auth.isAuthenticated;
   protected readonly username = this.auth.username;
@@ -270,6 +300,7 @@ export class App {
     this.router.events.subscribe((event) => {
       if (event instanceof NavigationEnd) {
         this.panelOpen.set(false);
+        this.closeAlerts();
         this.url.set(event.urlAfterRedirects);
         this.navigations++;
       }
@@ -277,7 +308,9 @@ export class App {
 
     // A no-op on web; on Android this is what makes the OS permission
     // prompt appear, once, at launch rather than on the first motion event.
-    void this.nativeNotifications.requestPermission();
+    void this.nativeNotifications
+      .requestPermission()
+      .then(() => this.notifications.refreshPermission());
 
     // Android's launch screen and system bars; also a no-op on web.
     this.nativeChrome.start();
@@ -286,12 +319,44 @@ export class App {
     // screen, and it is this component's state, so closing it is the one
     // piece the service cannot do for itself.
     this.androidBack.start(() => {
+      if (this.alertsOpen()) {
+        this.closeAlerts();
+        return true;
+      }
       if (!this.panelOpen()) {
         return false;
       }
       this.panelOpen.set(false);
       return true;
     });
+
+    // Alerts come from comparing one look at the fleet with the next, and
+    // until now only the live map looked on a timer -- on any other screen
+    // an ignition reported by heartbeat (which the socket does not carry)
+    // went unannounced until someone pressed Refresh. refreshIfStale keeps
+    // this cheap: it fetches only when what is held is actually old.
+    createPoller(() => {
+      if (this.signedIn()) {
+        this.store.refreshIfStale();
+      }
+    }, signal(BACKGROUND_REFRESH_MS));
+
+    // Tapping a notification in the tray opens the vehicle it was about,
+    // as it would in any other app, rather than wherever the app was left.
+    void this.nativeNotifications.onTap((deviceId) => {
+      this.closeAlerts();
+      void this.router.navigate(deviceId ? ['/devices', deviceId] : ['/dashboard']);
+    });
+
+    // Coming back to the app is when the permission may have changed --
+    // the warning sends people to the system settings to change it.
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          void this.notifications.refreshPermission();
+        }
+      });
+    }
 
     effect(() => {
       const batch = this.store.motionEvents();
@@ -314,6 +379,16 @@ export class App {
       untracked(() => this.announce(batch));
     });
 
+    // Ignition switching on or off, the same way.
+    effect(() => {
+      const batch = this.store.ignitionEvents();
+      if (batch === this.lastIgnitionBatch) {
+        return;
+      }
+      this.lastIgnitionBatch = batch;
+      untracked(() => this.announceIgnition(batch));
+    });
+
     // Geofence alerts, the same way: each batch announced once, untracked.
     effect(() => {
       const batch = this.geofenceAlerts.batch();
@@ -325,57 +400,115 @@ export class App {
     });
   }
 
-  /** Geofence crossings as pop-ups, and on Android in the notification
-   * tray (browsers with push on also get a push from the server). Longer
-   * on screen than a start/stop pop-up -- this is the one someone asked
-   * to be told about. */
-  private announceGeofence(events: readonly GeofenceEvent[]): void {
-    const notifyOs = this.notifications.active();
-    for (const event of events) {
-      const id = this.toastSeq++;
-      const text = this.language.t(
-        event.kind === 'exit' ? 'geofence.alert.exit' : 'geofence.alert.enter',
-        { vehicle: this.names.labelFor(event.device_id), fence: event.geofence_name },
-      );
-      this.toasts.update((list) => [
-        ...list,
-        { id, deviceId: event.device_id, moving: false, text, geofence: event.kind },
-      ]);
-      setTimeout(() => this.dismissToast(id), 12_000);
-      if (notifyOs) {
-        void this.nativeNotifications.notify(this.language.t('geofence.alert.title'), text);
+  /**
+   * One alert, everywhere it is shown: the pop-up, the notification panel,
+   * and the phone's tray. A kind switched off in Settings stops here, so
+   * it reaches none of them.
+   *
+   * The tray is gated on the Settings switch (`active()`), the other two
+   * are not -- with phone notifications off the app still says what it
+   * saw while it is the thing on screen.
+   */
+  private raise(alert: Announcement): void {
+    if (!this.alerts.wants(alert.kind)) {
+      return;
+    }
+    const { kind, tone, deviceId, text, at } = alert;
+    const time = formatAlertTime(at);
+    this.alerts.add({ kind, tone, deviceId, text, at });
+
+    const id = this.toastSeq++;
+    this.toasts.update((list) => [
+      ...list,
+      { id, deviceId, moving: tone === 'on', text, time, geofence: alert.geofence },
+    ]);
+    setTimeout(() => this.dismissToast(id), alert.showMs);
+
+    if (this.notifications.active()) {
+      const body = `${text} · ${time}`;
+      void this.nativeNotifications.notify(alert.title, body, deviceId);
+      // A browser is sent start/stop and geofence pushes by the server;
+      // ignition has no server push, so the open tab raises its own.
+      if (kind === 'ignition') {
+        void this.notifications.show(alert.title, body, deviceId);
       }
     }
   }
 
-  /** Turn one batch of motion events into toasts, and on Android into
-   * notifications. Called untracked -- see the effect above. */
-  private announce(events: readonly MotionEvent[]): void {
-    // Read once per batch rather than per event: the switch cannot
-    // meaningfully change midway through a synchronous loop.
-    const notifyOs = this.notifications.active();
-
+  /** Longer on screen than a start/stop pop-up -- this is the one someone
+   * asked to be told about. */
+  private announceGeofence(events: readonly GeofenceEvent[]): void {
     for (const event of events) {
-      const id = this.toastSeq++;
-      const label = this.names.labelFor(event.deviceId);
-      const text = event.moving
-        ? `${label} started moving${event.speedKmh ? ` — ${event.speedKmh} km/h` : ''}`
-        : `${label} stopped`;
-      this.toasts.update((list) => [...list, { id, deviceId: event.deviceId, moving: event.moving, text }]);
-      setTimeout(() => this.dismissToast(id), 6000);
-      // Same event, the Android-tray version -- see NativeNotifications'
-      // own doc comment for why this exists alongside VehicleNotifications
-      // (Web Push) rather than replacing it. Gated on the Settings switch
-      // the same way the web path is: without this, turning notifications
-      // off changed nothing on Android, since nothing else consults the
-      // preference on that path.
-      if (notifyOs) {
-        void this.nativeNotifications.notify(
-          event.moving ? 'Vehicle started moving' : 'Vehicle stopped',
-          text,
-        );
-      }
+      this.raise({
+        kind: 'geofence',
+        tone: event.kind === 'enter' ? 'on' : 'off',
+        deviceId: event.device_id,
+        title: this.language.t('geofence.alert.title'),
+        text: this.language.t(
+          event.kind === 'exit' ? 'geofence.alert.exit' : 'geofence.alert.enter',
+          { vehicle: this.names.labelFor(event.device_id), fence: event.geofence_name },
+        ),
+        at: parseTime(event.occurred_at) ?? Date.now(),
+        showMs: 12_000,
+        geofence: event.kind,
+      });
     }
+  }
+
+  private announceIgnition(events: readonly IgnitionEvent[]): void {
+    for (const event of events) {
+      const vehicle = this.names.labelFor(event.deviceId);
+      this.raise({
+        kind: 'ignition',
+        tone: event.on ? 'on' : 'off',
+        deviceId: event.deviceId,
+        title: this.language.t(event.on ? 'alert.ignition.onTitle' : 'alert.ignition.offTitle'),
+        text: this.language.t(event.on ? 'alert.ignition.on' : 'alert.ignition.off', { vehicle }),
+        at: event.at,
+        showMs: 8000,
+      });
+    }
+  }
+
+  /** Called untracked -- see the effect above. */
+  private announce(events: readonly MotionEvent[]): void {
+    for (const event of events) {
+      const vehicle = this.names.labelFor(event.deviceId);
+      const text = !event.moving
+        ? this.language.t('alert.motion.stop', { vehicle })
+        : event.speedKmh
+          ? this.language.t('alert.motion.startSpeed', { vehicle, speed: event.speedKmh })
+          : this.language.t('alert.motion.start', { vehicle });
+      this.raise({
+        kind: 'motion',
+        tone: event.moving ? 'on' : 'off',
+        deviceId: event.deviceId,
+        title: this.language.t(event.moving ? 'alert.motion.startTitle' : 'alert.motion.stopTitle'),
+        text,
+        at: event.at,
+        showMs: 6000,
+      });
+    }
+  }
+
+  protected openAlerts(): void {
+    this.panelOpen.set(false);
+    this.alertsOpen.set(true);
+    void this.notifications.refreshPermission();
+  }
+
+  /** Read once looked at: the unread dots are still there while the panel
+   * is open, and gone the next time. */
+  protected closeAlerts(): void {
+    if (this.alertsOpen()) {
+      this.alertsOpen.set(false);
+      this.alerts.markAllRead();
+    }
+  }
+
+  protected openAlert(entry: AlertEntry): void {
+    this.closeAlerts();
+    void this.router.navigate(['/devices', entry.deviceId]);
   }
 
   protected dismissToast(id: number): void {
@@ -419,6 +552,9 @@ export class App {
     // API: the token is already gone from this browser either way.
     this.auth.signOut().subscribe();
     this.store.clear();
+    // The next account on this phone should not read this one's alerts.
+    this.alertsOpen.set(false);
+    this.alerts.clear();
     void this.router.navigate(['/login']);
   }
 }

@@ -23,6 +23,30 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
 
 export const EN: Record<string, string> = {
+  'alerts.title': 'Notifications',
+  'alerts.clear': 'Clear all',
+  'alerts.empty': 'No alerts yet. Ignition, movement and geofence alerts will show up here.',
+  'alerts.blocked.native':
+    'Notifications are not allowed for this app, so alerts will not reach this phone.',
+  'alerts.blocked.web':
+    'Notifications are blocked for this site, so alerts will only show while this page is open.',
+  'alerts.allow': 'Allow notifications',
+  'alerts.off': 'Phone notifications are switched off. Alerts will only show inside the app.',
+  'alerts.turnOn': 'Turn on',
+  'alert.motion.start': '{vehicle} started moving',
+  'alert.motion.startSpeed': '{vehicle} started moving — {speed} km/h',
+  'alert.motion.stop': '{vehicle} stopped',
+  'alert.motion.startTitle': 'Vehicle started moving',
+  'alert.motion.stopTitle': 'Vehicle stopped',
+  'alert.ignition.on': '{vehicle} ignition ON',
+  'alert.ignition.off': '{vehicle} ignition OFF',
+  'alert.ignition.onTitle': 'Ignition ON',
+  'alert.ignition.offTitle': 'Ignition OFF',
+  'settings.notifications.phoneTitle': 'Phone notifications',
+  'settings.notifications.phoneHint':
+    'Show alerts in this phone\'s notification bar, not only inside the app.',
+  'settings.notifications.kind.ignition': 'Ignition on / off',
+  'settings.notifications.kind.geofence': 'Geofence entry / exit',
   'nav.section.monitor': 'Monitor',
   'nav.section.administration': 'Administration',
   'nav.section.preferences': 'Preferences',
@@ -657,6 +681,30 @@ export const EN: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+  'alerts.title': 'सूचनाएं',
+  'alerts.clear': 'सभी हटाएं',
+  'alerts.empty': 'अभी कोई अलर्ट नहीं। इग्निशन, चलने-रुकने और जियोफेंस के अलर्ट यहां दिखेंगे।',
+  'alerts.blocked.native':
+    'इस ऐप के लिए सूचनाओं की अनुमति नहीं है, इसलिए अलर्ट इस फ़ोन पर नहीं आएंगे।',
+  'alerts.blocked.web':
+    'इस साइट के लिए सूचनाएं ब्लॉक हैं, इसलिए अलर्ट केवल यह पेज खुला रहने पर दिखेंगे।',
+  'alerts.allow': 'सूचनाओं की अनुमति दें',
+  'alerts.off': 'फ़ोन सूचनाएं बंद हैं। अलर्ट केवल ऐप के अंदर दिखेंगे।',
+  'alerts.turnOn': 'चालू करें',
+  'alert.motion.start': '{vehicle} चलने लगा',
+  'alert.motion.startSpeed': '{vehicle} चलने लगा — {speed} किमी/घं',
+  'alert.motion.stop': '{vehicle} रुक गया',
+  'alert.motion.startTitle': 'वाहन चलने लगा',
+  'alert.motion.stopTitle': 'वाहन रुक गया',
+  'alert.ignition.on': '{vehicle} इग्निशन चालू',
+  'alert.ignition.off': '{vehicle} इग्निशन बंद',
+  'alert.ignition.onTitle': 'इग्निशन चालू',
+  'alert.ignition.offTitle': 'इग्निशन बंद',
+  'settings.notifications.phoneTitle': 'फ़ोन सूचनाएं',
+  'settings.notifications.phoneHint':
+    'अलर्ट केवल ऐप के अंदर नहीं, इस फ़ोन के नोटिफिकेशन बार में भी दिखाएं।',
+  'settings.notifications.kind.ignition': 'इग्निशन चालू / बंद',
+  'settings.notifications.kind.geofence': 'जियोफेंस में प्रवेश / निकास',
   'nav.section.monitor': 'निगरानी',
   'nav.section.administration': 'प्रशासन',
   'nav.section.preferences': 'प्राथमिकताएं',
@@ -1230,6 +1278,31 @@ export const HI: Record<string, string> = {
 };
 
 export const KN: Record<string, string> = {
+  'alerts.title': 'ಅಧಿಸೂಚನೆಗಳು',
+  'alerts.clear': 'ಎಲ್ಲವನ್ನೂ ತೆರವುಗೊಳಿಸಿ',
+  'alerts.empty':
+    'ಇನ್ನೂ ಯಾವುದೇ ಎಚ್ಚರಿಕೆಗಳಿಲ್ಲ. ಇಗ್ನಿಷನ್, ಚಲನೆ ಮತ್ತು ಜಿಯೋಫೆನ್ಸ್ ಎಚ್ಚರಿಕೆಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.',
+  'alerts.blocked.native':
+    'ಈ ಆ್ಯಪ್‌ಗೆ ಅಧಿಸೂಚನೆಗಳ ಅನುಮತಿ ಇಲ್ಲ, ಆದ್ದರಿಂದ ಎಚ್ಚರಿಕೆಗಳು ಈ ಫೋನ್‌ಗೆ ಬರುವುದಿಲ್ಲ.',
+  'alerts.blocked.web':
+    'ಈ ಸೈಟ್‌ಗೆ ಅಧಿಸೂಚನೆಗಳನ್ನು ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ, ಆದ್ದರಿಂದ ಈ ಪುಟ ತೆರೆದಿರುವಾಗ ಮಾತ್ರ ಎಚ್ಚರಿಕೆಗಳು ಕಾಣಿಸುತ್ತವೆ.',
+  'alerts.allow': 'ಅಧಿಸೂಚನೆಗಳನ್ನು ಅನುಮತಿಸಿ',
+  'alerts.off': 'ಫೋನ್ ಅಧಿಸೂಚನೆಗಳು ಆಫ್ ಆಗಿವೆ. ಎಚ್ಚರಿಕೆಗಳು ಆ್ಯಪ್ ಒಳಗೆ ಮಾತ್ರ ಕಾಣಿಸುತ್ತವೆ.',
+  'alerts.turnOn': 'ಆನ್ ಮಾಡಿ',
+  'alert.motion.start': '{vehicle} ಚಲಿಸಲು ಪ್ರಾರಂಭಿಸಿತು',
+  'alert.motion.startSpeed': '{vehicle} ಚಲಿಸಲು ಪ್ರಾರಂಭಿಸಿತು — {speed} ಕಿಮೀ/ಗಂ',
+  'alert.motion.stop': '{vehicle} ನಿಂತಿತು',
+  'alert.motion.startTitle': 'ವಾಹನ ಚಲಿಸಲು ಪ್ರಾರಂಭಿಸಿತು',
+  'alert.motion.stopTitle': 'ವಾಹನ ನಿಂತಿತು',
+  'alert.ignition.on': '{vehicle} ಇಗ್ನಿಷನ್ ಆನ್',
+  'alert.ignition.off': '{vehicle} ಇಗ್ನಿಷನ್ ಆಫ್',
+  'alert.ignition.onTitle': 'ಇಗ್ನಿಷನ್ ಆನ್',
+  'alert.ignition.offTitle': 'ಇಗ್ನಿಷನ್ ಆಫ್',
+  'settings.notifications.phoneTitle': 'ಫೋನ್ ಅಧಿಸೂಚನೆಗಳು',
+  'settings.notifications.phoneHint':
+    'ಎಚ್ಚರಿಕೆಗಳನ್ನು ಆ್ಯಪ್ ಒಳಗೆ ಮಾತ್ರವಲ್ಲ, ಈ ಫೋನ್‌ನ ನೋಟಿಫಿಕೇಶನ್ ಬಾರ್‌ನಲ್ಲೂ ತೋರಿಸಿ.',
+  'settings.notifications.kind.ignition': 'ಇಗ್ನಿಷನ್ ಆನ್ / ಆಫ್',
+  'settings.notifications.kind.geofence': 'ಜಿಯೋಫೆನ್ಸ್ ಪ್ರವೇಶ / ನಿರ್ಗಮನ',
   'nav.section.monitor': 'ಮೇಲ್ವಿಚಾರಣೆ',
   'nav.section.administration': 'ಆಡಳಿತ',
   'nav.section.preferences': 'ಆದ್ಯತೆಗಳು',
@@ -1788,6 +1861,30 @@ export const KN: Record<string, string> = {
 };
 
 export const MR: Record<string, string> = {
+  'alerts.title': 'सूचना',
+  'alerts.clear': 'सर्व काढा',
+  'alerts.empty': 'अजून कोणतेही अलर्ट नाहीत. इग्निशन, हालचाल आणि जिओफेन्स अलर्ट येथे दिसतील.',
+  'alerts.blocked.native':
+    'या ॲपसाठी सूचनांना परवानगी नाही, त्यामुळे अलर्ट या फोनवर येणार नाहीत.',
+  'alerts.blocked.web':
+    'या साइटसाठी सूचना ब्लॉक आहेत, त्यामुळे अलर्ट फक्त हे पान उघडे असताना दिसतील.',
+  'alerts.allow': 'सूचनांना परवानगी द्या',
+  'alerts.off': 'फोन सूचना बंद आहेत. अलर्ट फक्त ॲपमध्ये दिसतील.',
+  'alerts.turnOn': 'चालू करा',
+  'alert.motion.start': '{vehicle} चालू लागले',
+  'alert.motion.startSpeed': '{vehicle} चालू लागले — {speed} किमी/तास',
+  'alert.motion.stop': '{vehicle} थांबले',
+  'alert.motion.startTitle': 'वाहन चालू लागले',
+  'alert.motion.stopTitle': 'वाहन थांबले',
+  'alert.ignition.on': '{vehicle} इग्निशन चालू',
+  'alert.ignition.off': '{vehicle} इग्निशन बंद',
+  'alert.ignition.onTitle': 'इग्निशन चालू',
+  'alert.ignition.offTitle': 'इग्निशन बंद',
+  'settings.notifications.phoneTitle': 'फोन सूचना',
+  'settings.notifications.phoneHint':
+    'अलर्ट फक्त ॲपमध्ये नाही, या फोनच्या नोटिफिकेशन बारमध्येही दाखवा.',
+  'settings.notifications.kind.ignition': 'इग्निशन चालू / बंद',
+  'settings.notifications.kind.geofence': 'जिओफेन्स प्रवेश / बाहेर',
   'nav.section.monitor': 'मॉनिटर',
   'nav.section.administration': 'प्रशासन',
   'nav.section.preferences': 'प्राधान्ये',
@@ -2403,6 +2500,32 @@ export const MR: Record<string, string> = {
 };
 
 export const TA: Record<string, string> = {
+  'alerts.title': 'அறிவிப்புகள்',
+  'alerts.clear': 'அனைத்தையும் அழி',
+  'alerts.empty':
+    'இன்னும் எச்சரிக்கைகள் இல்லை. இக்னிஷன், நகர்வு மற்றும் ஜியோஃபென்ஸ் எச்சரிக்கைகள் இங்கே தோன்றும்.',
+  'alerts.blocked.native':
+    'இந்த ஆப்பிற்கு அறிவிப்பு அனுமதி இல்லை, எனவே எச்சரிக்கைகள் இந்த போனுக்கு வராது.',
+  'alerts.blocked.web':
+    'இந்த தளத்திற்கு அறிவிப்புகள் தடுக்கப்பட்டுள்ளன, எனவே இந்தப் பக்கம் திறந்திருக்கும்போது மட்டுமே எச்சரிக்கைகள் தோன்றும்.',
+  'alerts.allow': 'அறிவிப்புகளை அனுமதி',
+  'alerts.off':
+    'போன் அறிவிப்புகள் அணைக்கப்பட்டுள்ளன. எச்சரிக்கைகள் ஆப்பிற்குள் மட்டுமே தோன்றும்.',
+  'alerts.turnOn': 'இயக்கு',
+  'alert.motion.start': '{vehicle} நகரத் தொடங்கியது',
+  'alert.motion.startSpeed': '{vehicle} நகரத் தொடங்கியது — {speed} கிமீ/மணி',
+  'alert.motion.stop': '{vehicle} நின்றது',
+  'alert.motion.startTitle': 'வாகனம் நகரத் தொடங்கியது',
+  'alert.motion.stopTitle': 'வாகனம் நின்றது',
+  'alert.ignition.on': '{vehicle} இக்னிஷன் ஆன்',
+  'alert.ignition.off': '{vehicle} இக்னிஷன் ஆஃப்',
+  'alert.ignition.onTitle': 'இக்னிஷன் ஆன்',
+  'alert.ignition.offTitle': 'இக்னிஷன் ஆஃப்',
+  'settings.notifications.phoneTitle': 'போன் அறிவிப்புகள்',
+  'settings.notifications.phoneHint':
+    'எச்சரிக்கைகளை ஆப்பிற்குள் மட்டுமல்ல, இந்த போனின் அறிவிப்புப் பட்டியிலும் காட்டு.',
+  'settings.notifications.kind.ignition': 'இக்னிஷன் ஆன் / ஆஃப்',
+  'settings.notifications.kind.geofence': 'ஜியோஃபென்ஸ் நுழைவு / வெளியேற்றம்',
   'nav.section.monitor': 'கண்காணிப்பு',
   'nav.section.administration': 'நிர்வாகம்',
   'nav.section.preferences': 'விருப்பங்கள்',
@@ -3021,6 +3144,30 @@ export const TA: Record<string, string> = {
 };
 
 export const ML: Record<string, string> = {
+  'alerts.title': 'അറിയിപ്പുകൾ',
+  'alerts.clear': 'എല്ലാം മായ്ക്കുക',
+  'alerts.empty': 'ഇതുവരെ അലേർട്ടുകളില്ല. ഇഗ്നിഷൻ, ചലനം, ജിയോഫെൻസ് അലേർട്ടുകൾ ഇവിടെ കാണാം.',
+  'alerts.blocked.native':
+    'ഈ ആപ്പിന് അറിയിപ്പുകൾക്ക് അനുമതിയില്ല, അതിനാൽ അലേർട്ടുകൾ ഈ ഫോണിൽ വരില്ല.',
+  'alerts.blocked.web':
+    'ഈ സൈറ്റിന് അറിയിപ്പുകൾ തടഞ്ഞിരിക്കുന്നു, അതിനാൽ ഈ പേജ് തുറന്നിരിക്കുമ്പോൾ മാത്രമേ അലേർട്ടുകൾ കാണൂ.',
+  'alerts.allow': 'അറിയിപ്പുകൾ അനുവദിക്കുക',
+  'alerts.off': 'ഫോൺ അറിയിപ്പുകൾ ഓഫാണ്. അലേർട്ടുകൾ ആപ്പിനുള്ളിൽ മാത്രം കാണും.',
+  'alerts.turnOn': 'ഓൺ ചെയ്യുക',
+  'alert.motion.start': '{vehicle} നീങ്ങിത്തുടങ്ങി',
+  'alert.motion.startSpeed': '{vehicle} നീങ്ങിത്തുടങ്ങി — {speed} കി.മീ/മണി',
+  'alert.motion.stop': '{vehicle} നിർത്തി',
+  'alert.motion.startTitle': 'വാഹനം നീങ്ങിത്തുടങ്ങി',
+  'alert.motion.stopTitle': 'വാഹനം നിർത്തി',
+  'alert.ignition.on': '{vehicle} ഇഗ്നിഷൻ ഓൺ',
+  'alert.ignition.off': '{vehicle} ഇഗ്നിഷൻ ഓഫ്',
+  'alert.ignition.onTitle': 'ഇഗ്നിഷൻ ഓൺ',
+  'alert.ignition.offTitle': 'ഇഗ്നിഷൻ ഓഫ്',
+  'settings.notifications.phoneTitle': 'ഫോൺ അറിയിപ്പുകൾ',
+  'settings.notifications.phoneHint':
+    'അലേർട്ടുകൾ ആപ്പിനുള്ളിൽ മാത്രമല്ല, ഈ ഫോണിന്റെ നോട്ടിഫിക്കേഷൻ ബാറിലും കാണിക്കുക.',
+  'settings.notifications.kind.ignition': 'ഇഗ്നിഷൻ ഓൺ / ഓഫ്',
+  'settings.notifications.kind.geofence': 'ജിയോഫെൻസ് പ്രവേശനം / പുറത്തുകടക്കൽ',
   'nav.section.monitor': 'നിരീക്ഷണം',
   'nav.section.administration': 'ഭരണനിർവ്വഹണം',
   'nav.section.preferences': 'മുൻഗണനകൾ',
@@ -3639,6 +3786,30 @@ export const ML: Record<string, string> = {
 };
 
 export const UR: Record<string, string> = {
+  'alerts.title': 'اطلاعات',
+  'alerts.clear': 'سب صاف کریں',
+  'alerts.empty': 'ابھی کوئی الرٹ نہیں۔ اگنیشن، حرکت اور جیو فینس کے الرٹ یہاں دکھائی دیں گے۔',
+  'alerts.blocked.native':
+    'اس ایپ کے لیے اطلاعات کی اجازت نہیں ہے، اس لیے الرٹ اس فون پر نہیں آئیں گے۔',
+  'alerts.blocked.web':
+    'اس سائٹ کے لیے اطلاعات بلاک ہیں، اس لیے الرٹ صرف یہ صفحہ کھلا ہونے پر دکھائی دیں گے۔',
+  'alerts.allow': 'اطلاعات کی اجازت دیں',
+  'alerts.off': 'فون کی اطلاعات بند ہیں۔ الرٹ صرف ایپ کے اندر دکھائی دیں گے۔',
+  'alerts.turnOn': 'آن کریں',
+  'alert.motion.start': '{vehicle} چلنے لگی',
+  'alert.motion.startSpeed': '{vehicle} چلنے لگی — {speed} کلومیٹر/گھنٹہ',
+  'alert.motion.stop': '{vehicle} رک گئی',
+  'alert.motion.startTitle': 'گاڑی چلنے لگی',
+  'alert.motion.stopTitle': 'گاڑی رک گئی',
+  'alert.ignition.on': '{vehicle} اگنیشن آن',
+  'alert.ignition.off': '{vehicle} اگنیشن آف',
+  'alert.ignition.onTitle': 'اگنیشن آن',
+  'alert.ignition.offTitle': 'اگنیشن آف',
+  'settings.notifications.phoneTitle': 'فون کی اطلاعات',
+  'settings.notifications.phoneHint':
+    'الرٹ صرف ایپ کے اندر نہیں، اس فون کی نوٹیفکیشن بار میں بھی دکھائیں۔',
+  'settings.notifications.kind.ignition': 'اگنیشن آن / آف',
+  'settings.notifications.kind.geofence': 'جیو فینس میں داخلہ / اخراج',
   'nav.section.monitor': 'نگرانی',
   'nav.section.administration': 'انتظامیہ',
   'nav.section.preferences': 'ترجیحات',

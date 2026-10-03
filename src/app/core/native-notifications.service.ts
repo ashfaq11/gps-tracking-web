@@ -1,5 +1,17 @@
 import { Injectable } from '@angular/core';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
+/** Registered natively in MainActivity -- see NotificationSettingsPlugin.java. */
+const NotificationSettings = registerPlugin<{ open(): Promise<void> }>('NotificationSettings');
+
+/**
+ * One channel for every alert. Android 8+ files each notification under a
+ * channel, and the channel -- not the notification -- decides whether it
+ * makes a sound and drops down over whatever is on screen. The plugin's
+ * default channel is created at default importance, which only puts an
+ * icon in the status bar; an alert about a vehicle is meant to be seen.
+ */
+const CHANNEL_ID = 'vehicle-alerts';
 
 /**
  * Real Android notification-tray alerts, for the app packaged as a native
@@ -27,8 +39,8 @@ import { Capacitor } from '@capacitor/core';
 export class NativeNotifications {
   readonly supported = Capacitor.isNativePlatform();
 
-  private nextId = 1;
   private permissionAsked = false;
+  private channelReady: Promise<void> | null = null;
 
   /** What the OS currently says, without prompting -- 'unsupported' off
    * native, so callers can treat it the same shape as the DOM's
@@ -67,7 +79,58 @@ export class NativeNotifications {
     }
   }
 
-  async notify(title: string, body: string): Promise<void> {
+  /**
+   * Android's own notification settings for this app -- the only place the
+   * permission can be turned back on once the prompt has been refused:
+   * after that the OS answers every further request with "denied" without
+   * showing anything.
+   */
+  async openSettings(): Promise<void> {
+    if (!this.supported) {
+      return;
+    }
+    try {
+      await NotificationSettings.open();
+    } catch {
+      /* Nothing to fall back to; the in-app warning still says what to do. */
+    }
+  }
+
+  /** Run `open` with the vehicle a tapped notification was about. */
+  async onTap(open: (deviceId: string | null) => void): Promise<void> {
+    if (!this.supported) {
+      return;
+    }
+    try {
+      const { LocalNotifications } = await import('@capacitor/local-notifications');
+      await LocalNotifications.addListener('localNotificationActionPerformed', (action) => {
+        const deviceId: unknown = action.notification.extra?.deviceId;
+        open(typeof deviceId === 'string' ? deviceId : null);
+      });
+    } catch {
+      /* Tapping then just brings the app forward, which is Android's default. */
+    }
+  }
+
+  private ensureChannel(): Promise<void> {
+    this.channelReady ??= import('@capacitor/local-notifications')
+      .then(({ LocalNotifications }) =>
+        LocalNotifications.createChannel({
+          id: CHANNEL_ID,
+          name: 'Vehicle alerts',
+          description: 'Ignition, movement and geofence alerts',
+          importance: 4,
+          visibility: 1,
+          vibration: true,
+        }),
+      )
+      .catch(() => {
+        /* Falls back to the plugin's default channel. */
+      });
+    return this.channelReady;
+  }
+
+  async notify(title: string, body: string, deviceId?: string): Promise<void> {
     if (!this.supported) {
       return;
     }
@@ -79,13 +142,18 @@ export class NativeNotifications {
     }
     try {
       const { LocalNotifications } = await import('@capacitor/local-notifications');
+      await this.ensureChannel();
       await LocalNotifications.schedule({
         notifications: [
           {
-            id: this.nextId++,
+            // Unique across launches, not a counter from 1: Android replaces
+            // a notification whose id is reused, so after a restart the
+            // first new alert silently overwrote the oldest one in the tray.
+            id: uniqueId(),
             title,
             body,
-            schedule: { at: new Date() },
+            channelId: CHANNEL_ID,
+            extra: { deviceId: deviceId ?? null },
           },
         ],
       });
@@ -94,4 +162,13 @@ export class NativeNotifications {
          a failed local notification must not surface as an app error. */
     }
   }
+}
+
+let lastId = 0;
+
+/** A positive 32-bit id (Android's limit) that keeps climbing across
+ * launches and within one millisecond. */
+function uniqueId(): number {
+  lastId = Math.max(lastId + 1, Date.now() % 2_000_000_000);
+  return lastId;
 }

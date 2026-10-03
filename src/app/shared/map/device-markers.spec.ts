@@ -47,6 +47,23 @@ describe('toDeviceMarkers', () => {
     expect(labels(false)).toContain('popup.speed');
   });
 
+  it('counts a vehicle as moving only while its speed is recent', () => {
+    const now = new Date().toISOString();
+    const fresh = entry();
+    fresh.device.last_seen = now;
+    const parked = entry();
+    parked.device.last_seen = now;
+    parked.latest.speed_kmh = 0;
+    // Went silent mid-journey months ago: the last fix still says 10 km/h.
+    const silent = entry();
+
+    const [a, b, c] = toDeviceMarkers([fresh, parked, silent], (id) => id);
+
+    expect(a.moving).toBe(true);
+    expect(b.moving).toBe(false);
+    expect(c.moving).toBe(false);
+  });
+
   it('defaults to a car when no icon has been chosen', () => {
     const [marker] = toDeviceMarkers([entry()], (id) => id);
 

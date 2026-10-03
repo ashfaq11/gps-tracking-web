@@ -28,6 +28,9 @@ export type PositionedDevice = DeviceWithFix & { latest: Fix };
  * rows only appear once there is something real to say. */
 export type ExtraStats = { distance: string; topSpeed: string; gpsSignal: string };
 
+/** The longest stop that still gets a caption on the map: two days. */
+const HALT_LABEL_MAX_MIN = 2 * 24 * 60;
+
 export function toDeviceMarkers(
   entries: readonly PositionedDevice[],
   labelFor: (deviceId: string) => string,
@@ -74,16 +77,25 @@ export function toDeviceMarkers(
       details.push([translate('popup.halted'), formatDurationMin(haltedMinutes)]);
     }
 
+    const status = statusOf(device.last_seen);
     return {
       id: device.device_id,
       lat: latest.latitude,
       lng: latest.longitude,
       label: labelFor(device.device_id),
-      status: statusOf(device.last_seen),
+      status,
+      // A tracker that went silent mid-journey still has a speed on its
+      // last fix; hours later that is not a vehicle on the move.
+      moving: (latest.speed_kmh ?? 0) > 0 && (status === 'live' || status === 'idle'),
       courseDeg: latest.course_deg,
       icon,
       halted,
-      haltedMinutes,
+      // The permanent caption is for a stop someone may be waiting out. A
+      // vehicle parked for weeks keeps its halted badge and the popup's
+      // duration; captioned as well, a fleet of them buried the map under
+      // overlapping "Halted for 21d" labels.
+      haltedMinutes:
+        haltedMinutes !== null && haltedMinutes <= HALT_LABEL_MAX_MIN ? haltedMinutes : null,
       details,
     };
   });

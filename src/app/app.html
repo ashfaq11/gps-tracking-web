@@ -29,6 +29,7 @@
     <span class="brand-name">{{
       pageTitle().key ? (pageTitle().key! | translate) : pageTitle().text
     }}</span>
+    <app-alerts-bell [open]="alertsOpen()" (toggled)="alertsOpen() ? closeAlerts() : openAlerts()" />
   </header>
 
   @if (panelOpen()) {
@@ -161,6 +162,7 @@
         >
           {{ themeButton().icon }}
         </button>
+        <app-alerts-bell [open]="alertsOpen()" (toggled)="alertsOpen() ? closeAlerts() : openAlerts()" />
       </div>
 
       <button type="button" class="sign-out" (click)="signOut()">
@@ -191,13 +193,17 @@
         [class.geofence-exit]="toast.geofence === 'exit'"
         [class.geofence-enter]="toast.geofence === 'enter'"
       >
-        <span>{{ toast.text }}</span>
+        <span>{{ toast.text }} <small class="faint">{{ toast.time }}</small></span>
         <button type="button" class="toast-dismiss" (click)="dismissToast(toast.id)" aria-label="Dismiss">
           ✕
         </button>
       </div>
     }
   </div>
+}
+
+@if (signedIn() && alertsOpen()) {
+  <app-alerts-panel (closed)="closeAlerts()" (opened)="openAlert($event)" />
 }
 
 <!-- One nav row's icon and label, shared by both kinds of row above. -->

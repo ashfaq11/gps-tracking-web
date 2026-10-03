@@ -128,6 +128,35 @@ describe('TrackingStore, live fixes', () => {
     expect(device()?.ignition_changed_at).toBe('2026-09-09T00:02:00Z');
   });
 
+  it('announces a start off a live fix, once, without waiting for a poll', () => {
+    signIn();
+    liveFixes.next(fix({ speed_kmh: 0, received_at: '2026-09-09T00:00:00Z' }));
+    expect(store.motionEvents()).toEqual([]);
+
+    liveFixes.next(fix({ speed_kmh: 22, received_at: '2026-09-09T00:00:10Z' }));
+    expect(store.motionEvents().map((e) => e.moving)).toEqual([true]);
+    const announced = store.motionEvents();
+
+    // Speed dithering at a junction ten seconds later is not a new alert.
+    liveFixes.next(fix({ speed_kmh: 0, received_at: '2026-09-09T00:00:20Z' }));
+    expect(store.motionEvents()).toBe(announced);
+  });
+
+  it('announces ignition only when it actually switches', () => {
+    signIn();
+    liveFixes.next(fix({ ignition: true, received_at: '2026-09-09T00:00:00Z' }));
+    // Unknown to on is the tracker's first report, not a switch.
+    expect(store.ignitionEvents()).toEqual([]);
+
+    liveFixes.next(fix({ ignition: true, received_at: '2026-09-09T00:01:00Z' }));
+    expect(store.ignitionEvents()).toEqual([]);
+
+    liveFixes.next(fix({ ignition: false, received_at: '2026-09-09T00:02:00Z' }));
+    expect(store.ignitionEvents()).toEqual([
+      { deviceId: fix({}).device_id, on: false, at: Date.parse('2026-09-09T00:02:00Z') },
+    ]);
+  });
+
   it('leaves ignition alone when a live fix does not report it', () => {
     // Most GT06 fixes carry no ignition; "not reported" must never read as off.
     signIn();
@@ -348,19 +377,21 @@ describe('TrackingStore, keeping API calls to a minimum', () => {
     }
   });
 
-  it('while the live socket pushes positions, waits five minutes instead of one', () => {
+  it('while the live socket pushes positions, waits two minutes instead of one', () => {
     vi.useFakeTimers();
     try {
       connected.set(true);
       vi.setSystemTime(new Date('2026-09-28T10:00:00Z'));
       store.refresh();
       answer();
-      vi.setSystemTime(new Date('2026-09-28T10:04:00Z'));
+      vi.setSystemTime(new Date('2026-09-28T10:01:30Z'));
       store.refreshIfStale();
       expect(answer()).toEqual([]);
-      vi.setSystemTime(new Date('2026-09-28T10:05:01Z'));
+      // Two minutes, not five: this fetch is the only way an ignition
+      // reported by heartbeat reaches the app, and so its alert.
+      vi.setSystemTime(new Date('2026-09-28T10:02:01Z'));
       store.refreshIfStale();
-      expect(answer()).toEqual(['/devices', '/health']);
+      expect(answer()).toEqual(['/devices']);
     } finally {
       vi.useRealTimers();
     }

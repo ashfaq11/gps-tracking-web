@@ -202,6 +202,20 @@ export function formatClock(iso: string | null | undefined): string {
   return date ? date.toLocaleTimeString(_locale, { timeStyle: 'medium', timeZone: TIMEZONE }) : '--';
 }
 
+/**
+ * When an alert's event happened, as short as it can be said: "1:21 pm"
+ * for today, "02/10/26, 1:21 pm" for anything older -- an alert caught up
+ * on after the phone was asleep can be from yesterday, and a bare time
+ * would read as today's.
+ */
+export function formatAlertTime(at: number, now = Date.now()): string {
+  const day = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: TIMEZONE });
+  const date = new Date(at);
+  return day(at) === day(now)
+    ? date.toLocaleTimeString(_locale, { timeStyle: 'short', timeZone: TIMEZONE })
+    : date.toLocaleString(_locale, { dateStyle: 'short', timeStyle: 'short', timeZone: TIMEZONE });
+}
+
 /** Six decimals is ~11 cm -- past what a consumer GPS module resolves. */
 export function formatCoords(lat: number, lon: number): string {
   return `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
