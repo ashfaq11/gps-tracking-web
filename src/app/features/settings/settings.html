@@ -263,7 +263,7 @@
            these per-phone switches could not stop. -->
       @if (notifications.onNative) {
         @for (kind of alertKinds; track kind.id) {
-          <div class="row">
+          <div class="row kind-row">
             <div class="row-text">
               <p class="row-title">{{ kind.titleKey | translate }}</p>
             </div>

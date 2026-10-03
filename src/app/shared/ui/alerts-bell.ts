@@ -43,6 +43,13 @@ import { TranslatePipe } from '../pipes/translate.pipe';
       margin-left: auto;
     }
 
+    /* The drawer's copy is for wide screens, which have no top bar. */
+    @media (max-width: 860px) {
+      :host-context(.account) {
+        display: none;
+      }
+    }
+
     .bell {
       position: relative;
       padding: 5px 8px;

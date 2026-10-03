@@ -71,9 +71,21 @@
 }
 
 @media (max-width: 600px) {
-  /* Name, badge and time on one line; the geofence wraps beneath. */
+  /* Name, badge and time on one line; the geofence wraps beneath. Tight
+     within an entry and looser between entries, so each reads as one
+     item -- at an even 10px the geofence floated between two vehicles. */
+  .recent ul {
+    gap: 12px;
+  }
+
   .recent li {
     grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 0 10px;
+  }
+
+  /* The icon spans both lines, so the name and geofence sit beside it. */
+  .recent app-marker-preview {
+    grid-row: 1 / span 2;
   }
 
   .recent .fence {

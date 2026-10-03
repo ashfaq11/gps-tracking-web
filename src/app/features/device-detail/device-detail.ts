@@ -215,7 +215,8 @@ export class DeviceDetail {
     const cards = [
       { label: 'detail.stat.speed', value: silent ? '--' : formatSpeed(fix?.speed_kmh) },
       {
-        label: 'detail.stat.halted',
+        // "Halted: Offline" answered a question nobody asked.
+        label: silent ? 'devices.col.status' : 'detail.stat.halted',
         value: silent
           ? this.language.t(`status.${status}`)
           : haltedMinutes !== null

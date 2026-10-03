@@ -100,10 +100,14 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 24px;
+  /* The global .row wraps, which on a phone dropped the switch onto a line
+     of its own under the text it belongs to. */
+  flex-wrap: nowrap;
 }
 
 .row-text {
   max-width: 480px;
+  min-width: 0;
 }
 
 .row-title {
@@ -325,4 +329,13 @@ input.mismatch {
    for the device page, not a table cell. */
 .subscription-table .manage-row > td {
   padding-top: 0;
+}
+
+/* One line each, title left and switch right, at any width: the titles are
+   short, and stacked they read as three separate settings cards. */
+.row.kind-row {
+  align-items: center;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
 }

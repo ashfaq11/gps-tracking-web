@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
+import { AuthService } from '../../core/auth.service';
 import { ApiFailure } from '../../core/api-error.interceptor';
 import { ApiCache, CLOSED_TTL_MS, RECENT_TTL_MS } from '../../core/api-cache';
 import { ApiService } from '../../core/api.service';
@@ -51,6 +52,8 @@ export class GeofenceReportPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly language = inject(Language);
+  /** An admin is told what to fix; a customer only that it is not there. */
+  private readonly isAdmin = inject(AuthService).isAdmin;
   private readonly store = inject(TrackingStore);
   protected readonly names = inject(DeviceNames);
   protected readonly icons = inject(DeviceIcons);
@@ -201,7 +204,7 @@ export class GeofenceReportPage {
           this.report.set(null);
           const outdated = error instanceof ApiFailure && error.isMissingEndpoint;
           this.apiCurrent.set(!outdated);
-          this.error.set(outdated ? this.language.t('geo.report.unavailable') : messageFor(error));
+          this.error.set(outdated ? this.language.t(this.isAdmin() ? 'geo.report.unavailable' : 'report.unavailable.user') : messageFor(error));
           this.loading.set(false);
         },
       });

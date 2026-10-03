@@ -23,6 +23,7 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
 
 export const EN: Record<string, string> = {
+  'report.unavailable.user': 'Reports are not available right now. Please try again later.',
   'alerts.title': 'Notifications',
   'alerts.clear': 'Clear all',
   'alerts.empty': 'No alerts yet. Ignition, movement and geofence alerts will show up here.',
@@ -681,6 +682,7 @@ export const EN: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+  'report.unavailable.user': 'रिपोर्ट अभी उपलब्ध नहीं हैं। कृपया बाद में फिर कोशिश करें।',
   'alerts.title': 'सूचनाएं',
   'alerts.clear': 'सभी हटाएं',
   'alerts.empty': 'अभी कोई अलर्ट नहीं। इग्निशन, चलने-रुकने और जियोफेंस के अलर्ट यहां दिखेंगे।',
@@ -1278,6 +1280,7 @@ export const HI: Record<string, string> = {
 };
 
 export const KN: Record<string, string> = {
+  'report.unavailable.user': 'ವರದಿಗಳು ಈಗ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   'alerts.title': 'ಅಧಿಸೂಚನೆಗಳು',
   'alerts.clear': 'ಎಲ್ಲವನ್ನೂ ತೆರವುಗೊಳಿಸಿ',
   'alerts.empty':
@@ -1861,6 +1864,7 @@ export const KN: Record<string, string> = {
 };
 
 export const MR: Record<string, string> = {
+  'report.unavailable.user': 'अहवाल सध्या उपलब्ध नाहीत. कृपया नंतर पुन्हा प्रयत्न करा.',
   'alerts.title': 'सूचना',
   'alerts.clear': 'सर्व काढा',
   'alerts.empty': 'अजून कोणतेही अलर्ट नाहीत. इग्निशन, हालचाल आणि जिओफेन्स अलर्ट येथे दिसतील.',
@@ -2500,6 +2504,7 @@ export const MR: Record<string, string> = {
 };
 
 export const TA: Record<string, string> = {
+  'report.unavailable.user': 'அறிக்கைகள் தற்போது கிடைக்கவில்லை. பிறகு மீண்டும் முயற்சிக்கவும்.',
   'alerts.title': 'அறிவிப்புகள்',
   'alerts.clear': 'அனைத்தையும் அழி',
   'alerts.empty':
@@ -3144,6 +3149,7 @@ export const TA: Record<string, string> = {
 };
 
 export const ML: Record<string, string> = {
+  'report.unavailable.user': 'റിപ്പോർട്ടുകൾ ഇപ്പോൾ ലഭ്യമല്ല. ദയവായി പിന്നീട് വീണ്ടും ശ്രമിക്കുക.',
   'alerts.title': 'അറിയിപ്പുകൾ',
   'alerts.clear': 'എല്ലാം മായ്ക്കുക',
   'alerts.empty': 'ഇതുവരെ അലേർട്ടുകളില്ല. ഇഗ്നിഷൻ, ചലനം, ജിയോഫെൻസ് അലേർട്ടുകൾ ഇവിടെ കാണാം.',
@@ -3786,6 +3792,7 @@ export const ML: Record<string, string> = {
 };
 
 export const UR: Record<string, string> = {
+  'report.unavailable.user': 'رپورٹس ابھی دستیاب نہیں ہیں۔ براہ کرم بعد میں دوبارہ کوشش کریں۔',
   'alerts.title': 'اطلاعات',
   'alerts.clear': 'سب صاف کریں',
   'alerts.empty': 'ابھی کوئی الرٹ نہیں۔ اگنیشن، حرکت اور جیو فینس کے الرٹ یہاں دکھائی دیں گے۔',

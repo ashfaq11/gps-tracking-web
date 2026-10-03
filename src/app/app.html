@@ -136,10 +136,14 @@
     </nav>
 
     <div class="panel-foot">
+      <!-- Which database answers and whether the socket is up are for
+           whoever runs the server; to a customer "DB postgres" is noise. -->
+      @if (isAdmin()) {
       <span class="badge {{ apiState().cls }}" [title]="'app.apiHealth' | translate">
         <span class="dot"></span>{{ apiState().label }}
       </span>
-      @if (live()) {
+      }
+      @if (isAdmin() && live()) {
         <span
           class="badge status-live"
           [title]="'app.livePush' | translate"

@@ -1,6 +1,7 @@
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { AuthService } from '../../core/auth.service';
 import { ApiFailure } from '../../core/api-error.interceptor';
 import { ApiCache, RECENT_TTL_MS } from '../../core/api-cache';
 import { ApiService } from '../../core/api.service';
@@ -37,6 +38,8 @@ export class DrivingSummary {
   private readonly api = inject(ApiService);
   private readonly cache = inject(ApiCache);
   private readonly language = inject(Language);
+  /** An admin is told what to fix; a customer only that it is not there. */
+  private readonly isAdmin = inject(AuthService).isAdmin;
 
   protected readonly report = signal<TripReport | null>(null);
   protected readonly loading = signal(false);
@@ -82,7 +85,7 @@ export class DrivingSummary {
           if (request === this.request) {
             this.error.set(
               error instanceof ApiFailure && error.isMissingEndpoint
-                ? this.language.t('report.unavailable')
+                ? this.language.t(this.isAdmin() ? 'report.unavailable' : 'report.unavailable.user')
                 : messageFor(error),
             );
             this.loading.set(false);
