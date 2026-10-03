@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { ApiCache, RECENT_TTL_MS } from '../../core/api-cache';
@@ -8,7 +8,6 @@ import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { Language } from '../../core/language.service';
 import { formatNumber, formatSpeed, formatTimestamp, trackSummary } from '../../core/format';
-import { ViewerLocation } from '../../core/geolocation.service';
 import { FixBucket } from '../../core/models';
 import { createPoller } from '../../core/polling';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
@@ -66,7 +65,6 @@ export class Dashboard {
   private readonly icons = inject(DeviceIcons);
   private readonly language = inject(Language);
   private readonly auth = inject(AuthService);
-  protected readonly viewer = inject(ViewerLocation);
   protected readonly isAdmin = this.auth.isAdmin;
   protected readonly displayName = this.auth.displayName;
   protected readonly formatSpeed = formatSpeed;
@@ -116,7 +114,6 @@ export class Dashboard {
    * behind a nav link. The counts above it are context for the map, not a
    * substitute for it.
    */
-  private readonly map = viewChild(MapView);
 
   protected readonly markers = computed<MapMarker[]>(() =>
     toDeviceMarkers(
@@ -166,15 +163,6 @@ export class Dashboard {
   protected readonly unplotted = computed(
     () => this.store.fleet().length - this.store.positioned().length,
   );
-
-  /** First press asks the browser for a location; later ones re-centre on it. */
-  protected showMe(): void {
-    if (!this.viewer.active()) {
-      this.viewer.start();
-      return;
-    }
-    this.map()?.centreOnViewer();
-  }
 
   protected openSelected(): void {
     const id = this.selected();

@@ -19,25 +19,6 @@
         (refresh)="poller.runNow()"
         (toggleAuto)="poller.toggle()"
       />
-      <!-- Icon only, like the live map's: the target is the location button
-           every maps app has, and the header has little room on a phone. -->
-      @if (viewer.supported) {
-        <button
-          type="button"
-          class="locate"
-          [class.active]="viewer.active()"
-          (click)="showMe()"
-          [attr.aria-pressed]="viewer.active()"
-          [attr.aria-label]="'dash.myLocation.title' | translate"
-          [title]="'dash.myLocation.title' | translate"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="6.5" />
-            <circle cx="12" cy="12" r="2.4" class="fill" />
-            <path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22" />
-          </svg>
-        </button>
-      }
       <!-- The way into the full-screen live map, next to the freshness it
            shares -- replaces the old "Full map" link under the map card. -->
       <a class="live-link pulse" routerLink="/map" [title]="'dash.liveLocation.title' | translate">
@@ -79,15 +60,10 @@
   </div>
 
   <section class="card map-card">
-    @if (viewer.error(); as message) {
-      <p class="alert map-alert" role="alert">{{ message }}</p>
-    }
-
     <div class="map-frame">
       <app-map
         [markers]="markers()"
         [selectedId]="selected()"
-        [viewer]="viewer.position()"
         [autoFit]="true"
         [animateMoves]="true"
         [markerScale]="0.65"
