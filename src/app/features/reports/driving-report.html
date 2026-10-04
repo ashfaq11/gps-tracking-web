@@ -53,24 +53,21 @@
               <span
                 class="score"
                 [class]="'score ' + row.band"
-                [title]="(row.score === null ? 'driving.noScore' : 'driving.hint') | translate"
+                [title]="(row.score === null ? 'driving.noScore' : 'driving.how.score') | translate"
               >
                 {{ row.score ?? '--' }}
               </span>
             </div>
 
-            @if (row.factors.length) {
-              <ul class="factors">
-                @for (factor of row.factors; track factor.labelKey) {
-                  <li>
-                    <span class="label">{{ factor.labelKey | translate }}</span>
-                    <span class="value">{{ factor.value }}</span>
-                  </li>
-                }
-              </ul>
-            } @else if (row.score !== null) {
-              <p class="clean">{{ 'driving.clean' | translate }}</p>
-            } @else {
+            <ul class="factors">
+              @for (factor of row.factors; track factor.labelKey) {
+                <li [class.hit]="factor.hit">
+                  <span class="label">{{ factor.labelKey | translate }}</span>
+                  <span class="value">{{ factor.value }}</span>
+                </li>
+              }
+            </ul>
+            @if (row.score === null) {
               <p class="clean faint">{{ 'driving.noScore' | translate }}</p>
             }
 
@@ -90,7 +87,16 @@
           </li>
         }
       </ul>
-      <p class="foot faint">{{ 'driving.hint' | translate }}</p>
+      <!-- What each figure means and what it costs, for whoever is asked
+           "why is my score 62" -- closed until wanted. -->
+      <details class="how">
+        <summary>{{ 'driving.how' | translate }}</summary>
+        <ul>
+          @for (line of explanations; track line) {
+            <li>{{ line | translate: { limit: limit() } }}</li>
+          }
+        </ul>
+      </details>
     } @else {
       <p class="empty muted">{{ 'driving.empty' | translate }}</p>
     }

@@ -23,6 +23,14 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
 
 export const EN: Record<string, string> = {
+  'driving.how': 'How the score works',
+  'driving.how.score':
+    'Every vehicle starts at 100 and loses points for the items below. It needs at least 5 minutes of driving to be scored.',
+  'driving.how.overspeed': 'Overspeed: time driven above {limit} km/h. Up to 40 points.',
+  'driving.how.sudden':
+    'Sudden stops and starts: speed changing by 40 km/h or more within 15 seconds, counted per 100 km. Up to 30 points.',
+  'driving.how.night': 'Night driving: time driven between 11 pm and 5 am. Up to 15 points.',
+  'driving.how.idle': 'Idling: engine on while the vehicle is not moving. Up to 15 points.',
   'report.day': 'Pick a day',
   'nav.history': 'History',
   'nav.history.hint': 'Replay where a vehicle went on any day',
@@ -35,7 +43,6 @@ export const EN: Record<string, string> = {
   'driving.title': 'Driving behaviour',
   'driving.limit': 'Speed limit',
   'driving.noScore': 'Not enough driving to score',
-  'driving.clean': 'No issues in this period',
   'driving.overspeed': 'Overspeed',
   'driving.night': 'Night driving',
   'driving.suddenStops': 'Sudden stops',
@@ -47,8 +54,6 @@ export const EN: Record<string, string> = {
   'driving.event.long_halt': 'Parked for {duration}',
   'driving.more': '{count} more',
   'driving.empty': 'No vehicles drove in this period.',
-  'driving.hint':
-    'Scored out of 100 from overspeed, sudden stops and starts, night driving and idling.',
   'report.unavailable.user': 'Reports are not available right now. Please try again later.',
   'alerts.title': 'Notifications',
   'alerts.clear': 'Clear all',
@@ -706,6 +711,15 @@ export const EN: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+  'driving.how': 'स्कोर कैसे बनता है',
+  'driving.how.score':
+    'हर वाहन 100 से शुरू होता है और नीचे की बातों पर अंक घटते हैं। स्कोर के लिए कम से कम 5 मिनट की ड्राइविंग चाहिए।',
+  'driving.how.overspeed': 'तेज़ गति: {limit} किमी/घं से ऊपर चलने का समय। अधिकतम 40 अंक।',
+  'driving.how.sudden':
+    'अचानक रुकना और तेज़ी: 15 सेकंड में गति 40 किमी/घं या अधिक बदलना, प्रति 100 किमी। अधिकतम 30 अंक।',
+  'driving.how.night':
+    'रात में ड्राइविंग: रात 11 से सुबह 5 बजे के बीच चलने का समय। अधिकतम 15 अंक।',
+  'driving.how.idle': 'इंजन चालू, गाड़ी खड़ी: गाड़ी न चलते हुए इंजन चालू। अधिकतम 15 अंक।',
   'report.day': 'दिन चुनें',
   'nav.history': 'इतिहास',
   'nav.history.hint': 'किसी भी दिन वाहन कहां गया, दोबारा देखें',
@@ -718,7 +732,6 @@ export const HI: Record<string, string> = {
   'driving.title': 'ड्राइविंग व्यवहार',
   'driving.limit': 'गति सीमा',
   'driving.noScore': 'स्कोर के लिए पर्याप्त ड्राइविंग नहीं',
-  'driving.clean': 'इस अवधि में कोई समस्या नहीं',
   'driving.overspeed': 'तेज़ गति',
   'driving.night': 'रात में ड्राइविंग',
   'driving.suddenStops': 'अचानक रुकना',
@@ -730,8 +743,6 @@ export const HI: Record<string, string> = {
   'driving.event.long_halt': '{duration} से खड़ी',
   'driving.more': '{count} और',
   'driving.empty': 'इस अवधि में कोई वाहन नहीं चला।',
-  'driving.hint':
-    'तेज़ गति, अचानक रुकने और तेज़ी, रात की ड्राइविंग और खड़े इंजन के आधार पर 100 में से स्कोर।',
   'report.unavailable.user': 'रिपोर्ट अभी उपलब्ध नहीं हैं। कृपया बाद में फिर कोशिश करें।',
   'alerts.title': 'सूचनाएं',
   'alerts.clear': 'सभी हटाएं',
@@ -1328,6 +1339,15 @@ export const HI: Record<string, string> = {
 };
 
 export const KN: Record<string, string> = {
+  'driving.how': 'ಸ್ಕೋರ್ ಹೇಗೆ ಲೆಕ್ಕ ಹಾಕಲಾಗುತ್ತದೆ',
+  'driving.how.score':
+    'ಪ್ರತಿ ವಾಹನ 100 ರಿಂದ ಪ್ರಾರಂಭವಾಗಿ ಕೆಳಗಿನ ಅಂಶಗಳಿಗೆ ಅಂಕ ಕಳೆದುಕೊಳ್ಳುತ್ತದೆ. ಸ್ಕೋರ್‌ಗೆ ಕನಿಷ್ಠ 5 ನಿಮಿಷ ಚಾಲನೆ ಬೇಕು.',
+  'driving.how.overspeed': 'ಅತಿವೇಗ: {limit} ಕಿಮೀ/ಗಂ ಮೀರಿ ಚಲಿಸಿದ ಸಮಯ. ಗರಿಷ್ಠ 40 ಅಂಕ.',
+  'driving.how.sudden':
+    'ಹಠಾತ್ ನಿಲುಗಡೆ ಮತ್ತು ವೇಗವರ್ಧನೆ: 15 ಸೆಕೆಂಡ್‌ಗಳಲ್ಲಿ ವೇಗ 40 ಕಿಮೀ/ಗಂ ಅಥವಾ ಹೆಚ್ಚು ಬದಲಾಗುವುದು, ಪ್ರತಿ 100 ಕಿಮೀಗೆ. ಗರಿಷ್ಠ 30 ಅಂಕ.',
+  'driving.how.night':
+    'ರಾತ್ರಿ ಚಾಲನೆ: ರಾತ್ರಿ 11 ರಿಂದ ಬೆಳಿಗ್ಗೆ 5 ರ ನಡುವೆ ಚಲಿಸಿದ ಸಮಯ. ಗರಿಷ್ಠ 15 ಅಂಕ.',
+  'driving.how.idle': 'ಎಂಜಿನ್ ಆನ್, ವಾಹನ ನಿಂತಿದೆ: ವಾಹನ ಚಲಿಸದೆ ಎಂಜಿನ್ ಆನ್ ಇರುವುದು. ಗರಿಷ್ಠ 15 ಅಂಕ.',
   'report.day': 'ದಿನ ಆರಿಸಿ',
   'nav.history': 'ಇತಿಹಾಸ',
   'nav.history.hint': 'ಯಾವುದೇ ದಿನ ವಾಹನ ಎಲ್ಲಿಗೆ ಹೋಯಿತು ಎಂದು ಮರುಪ್ಲೇ ಮಾಡಿ',
@@ -1340,7 +1360,6 @@ export const KN: Record<string, string> = {
   'driving.title': 'ಚಾಲನಾ ವರ್ತನೆ',
   'driving.limit': 'ವೇಗದ ಮಿತಿ',
   'driving.noScore': 'ಸ್ಕೋರ್ ಮಾಡಲು ಸಾಕಷ್ಟು ಚಾಲನೆ ಇಲ್ಲ',
-  'driving.clean': 'ಈ ಅವಧಿಯಲ್ಲಿ ಯಾವುದೇ ಸಮಸ್ಯೆ ಇಲ್ಲ',
   'driving.overspeed': 'ಅತಿವೇಗ',
   'driving.night': 'ರಾತ್ರಿ ಚಾಲನೆ',
   'driving.suddenStops': 'ಹಠಾತ್ ನಿಲುಗಡೆ',
@@ -1352,8 +1371,6 @@ export const KN: Record<string, string> = {
   'driving.event.long_halt': '{duration} ನಿಲ್ಲಿಸಲಾಗಿದೆ',
   'driving.more': 'ಇನ್ನೂ {count}',
   'driving.empty': 'ಈ ಅವಧಿಯಲ್ಲಿ ಯಾವುದೇ ವಾಹನ ಚಲಿಸಿಲ್ಲ.',
-  'driving.hint':
-    'ಅತಿವೇಗ, ಹಠಾತ್ ನಿಲುಗಡೆ ಮತ್ತು ವೇಗವರ್ಧನೆ, ರಾತ್ರಿ ಚಾಲನೆ ಮತ್ತು ನಿಂತ ಎಂಜಿನ್ ಆಧಾರದ ಮೇಲೆ 100 ರಲ್ಲಿ ಸ್ಕೋರ್.',
   'report.unavailable.user': 'ವರದಿಗಳು ಈಗ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   'alerts.title': 'ಅಧಿಸೂಚನೆಗಳು',
   'alerts.clear': 'ಎಲ್ಲವನ್ನೂ ತೆರವುಗೊಳಿಸಿ',
@@ -1935,6 +1952,16 @@ export const KN: Record<string, string> = {
 };
 
 export const MR: Record<string, string> = {
+  'driving.how': 'गुण कसे ठरतात',
+  'driving.how.score':
+    'प्रत्येक वाहन 100 पासून सुरू होते आणि खालील बाबींसाठी गुण कमी होतात. गुणांसाठी किमान 5 मिनिटे ड्रायव्हिंग हवे.',
+  'driving.how.overspeed':
+    'अतिवेग: {limit} किमी/तास पेक्षा जास्त वेगाने चाललेला वेळ. कमाल 40 गुण.',
+  'driving.how.sudden':
+    'अचानक थांबणे व वेग वाढवणे: 15 सेकंदात वेग 40 किमी/तास किंवा अधिक बदलणे, प्रति 100 किमी. कमाल 30 गुण.',
+  'driving.how.night':
+    'रात्रीचे ड्रायव्हिंग: रात्री 11 ते पहाटे 5 दरम्यान चाललेला वेळ. कमाल 15 गुण.',
+  'driving.how.idle': 'इंजिन चालू, गाडी उभी: गाडी न चालता इंजिन चालू. कमाल 15 गुण.',
   'report.day': 'दिवस निवडा',
   'nav.history': 'इतिहास',
   'nav.history.hint': 'कोणत्याही दिवशी वाहन कुठे गेले ते पुन्हा पहा',
@@ -1947,7 +1974,6 @@ export const MR: Record<string, string> = {
   'driving.title': 'ड्रायव्हिंग वर्तन',
   'driving.limit': 'वेग मर्यादा',
   'driving.noScore': 'गुण देण्यासाठी पुरेसे ड्रायव्हिंग नाही',
-  'driving.clean': 'या कालावधीत कोणतीही समस्या नाही',
   'driving.overspeed': 'अतिवेग',
   'driving.night': 'रात्रीचे ड्रायव्हिंग',
   'driving.suddenStops': 'अचानक थांबणे',
@@ -1959,8 +1985,6 @@ export const MR: Record<string, string> = {
   'driving.event.long_halt': '{duration} उभी',
   'driving.more': 'आणखी {count}',
   'driving.empty': 'या कालावधीत कोणतेही वाहन चालले नाही.',
-  'driving.hint':
-    'अतिवेग, अचानक थांबणे व वेग वाढवणे, रात्रीचे ड्रायव्हिंग आणि उभे इंजिन यावरून 100 पैकी गुण.',
   'report.unavailable.user': 'अहवाल सध्या उपलब्ध नाहीत. कृपया नंतर पुन्हा प्रयत्न करा.',
   'alerts.title': 'सूचना',
   'alerts.clear': 'सर्व काढा',
@@ -2600,6 +2624,17 @@ export const MR: Record<string, string> = {
 };
 
 export const TA: Record<string, string> = {
+  'driving.how': 'மதிப்பெண் எப்படி கணக்கிடப்படுகிறது',
+  'driving.how.score':
+    'ஒவ்வொரு வாகனமும் 100 இல் தொடங்கி கீழே உள்ளவற்றுக்கு புள்ளிகளை இழக்கும். மதிப்பெண்ணுக்கு குறைந்தது 5 நிமிட ஓட்டம் தேவை.',
+  'driving.how.overspeed':
+    'அதிவேகம்: {limit} கிமீ/மணிக்கு மேல் ஓட்டிய நேரம். அதிகபட்சம் 40 புள்ளிகள்.',
+  'driving.how.sudden':
+    'திடீர் நிறுத்தம் மற்றும் வேகம்: 15 விநாடிகளில் வேகம் 40 கிமீ/மணி அல்லது அதற்கு மேல் மாறுவது, 100 கிமீக்கு. அதிகபட்சம் 30 புள்ளிகள்.',
+  'driving.how.night':
+    'இரவு ஓட்டம்: இரவு 11 முதல் காலை 5 வரை ஓட்டிய நேரம். அதிகபட்சம் 15 புள்ளிகள்.',
+  'driving.how.idle':
+    'இன்ஜின் ஆன், வாகனம் நின்றது: வாகனம் நகராமல் இன்ஜின் ஓடுவது. அதிகபட்சம் 15 புள்ளிகள்.',
   'report.day': 'நாளைத் தேர்ந்தெடுக்கவும்',
   'nav.history': 'வரலாறு',
   'nav.history.hint': 'எந்த நாளிலும் வாகனம் எங்கு சென்றது என மீண்டும் பார்க்கவும்',
@@ -2612,7 +2647,6 @@ export const TA: Record<string, string> = {
   'driving.title': 'ஓட்டுநர் நடத்தை',
   'driving.limit': 'வேக வரம்பு',
   'driving.noScore': 'மதிப்பெண் அளிக்க போதுமான ஓட்டம் இல்லை',
-  'driving.clean': 'இந்தக் காலத்தில் சிக்கல்கள் இல்லை',
   'driving.overspeed': 'அதிவேகம்',
   'driving.night': 'இரவு ஓட்டம்',
   'driving.suddenStops': 'திடீர் நிறுத்தம்',
@@ -2624,8 +2658,6 @@ export const TA: Record<string, string> = {
   'driving.event.long_halt': '{duration} நிறுத்தப்பட்டுள்ளது',
   'driving.more': 'மேலும் {count}',
   'driving.empty': 'இந்தக் காலத்தில் எந்த வாகனமும் ஓடவில்லை.',
-  'driving.hint':
-    'அதிவேகம், திடீர் நிறுத்தம் மற்றும் வேகம், இரவு ஓட்டம், நின்ற இன்ஜின் ஆகியவற்றின் அடிப்படையில் 100க்கு மதிப்பெண்.',
   'report.unavailable.user': 'அறிக்கைகள் தற்போது கிடைக்கவில்லை. பிறகு மீண்டும் முயற்சிக்கவும்.',
   'alerts.title': 'அறிவிப்புகள்',
   'alerts.clear': 'அனைத்தையும் அழி',
@@ -3269,6 +3301,17 @@ export const TA: Record<string, string> = {
 };
 
 export const ML: Record<string, string> = {
+  'driving.how': 'സ്കോർ എങ്ങനെ കണക്കാക്കുന്നു',
+  'driving.how.score':
+    'ഓരോ വാഹനവും 100-ൽ തുടങ്ങി താഴെയുള്ളവയ്ക്ക് പോയിന്റ് നഷ്ടപ്പെടും. സ്കോറിന് കുറഞ്ഞത് 5 മിനിറ്റ് ഡ്രൈവിംഗ് വേണം.',
+  'driving.how.overspeed':
+    'അമിതവേഗം: {limit} കി.മീ/മണിക്കൂറിന് മുകളിൽ ഓടിച്ച സമയം. പരമാവധി 40 പോയിന്റ്.',
+  'driving.how.sudden':
+    'പെട്ടെന്നുള്ള നിർത്തലും വേഗം കൂട്ടലും: 15 സെക്കൻഡിനുള്ളിൽ വേഗം 40 കി.മീ/മണിക്കൂറോ അതിലധികമോ മാറുന്നത്, 100 കി.മീറ്ററിന്. പരമാവധി 30 പോയിന്റ്.',
+  'driving.how.night':
+    'രാത്രി ഡ്രൈവിംഗ്: രാത്രി 11 മുതൽ രാവിലെ 5 വരെ ഓടിച്ച സമയം. പരമാവധി 15 പോയിന്റ്.',
+  'driving.how.idle':
+    'എഞ്ചിൻ ഓൺ, വാഹനം നിർത്തി: വാഹനം നീങ്ങാതെ എഞ്ചിൻ പ്രവർത്തിക്കുന്നത്. പരമാവധി 15 പോയിന്റ്.',
   'report.day': 'ദിവസം തിരഞ്ഞെടുക്കുക',
   'nav.history': 'ചരിത്രം',
   'nav.history.hint': 'ഏത് ദിവസവും വാഹനം എവിടെ പോയെന്ന് വീണ്ടും കാണുക',
@@ -3281,7 +3324,6 @@ export const ML: Record<string, string> = {
   'driving.title': 'ഡ്രൈവിംഗ് രീതി',
   'driving.limit': 'വേഗപരിധി',
   'driving.noScore': 'സ്കോർ നൽകാൻ വേണ്ടത്ര ഡ്രൈവിംഗ് ഇല്ല',
-  'driving.clean': 'ഈ കാലയളവിൽ പ്രശ്നങ്ങളില്ല',
   'driving.overspeed': 'അമിതവേഗം',
   'driving.night': 'രാത്രി ഡ്രൈവിംഗ്',
   'driving.suddenStops': 'പെട്ടെന്നുള്ള നിർത്തൽ',
@@ -3293,8 +3335,6 @@ export const ML: Record<string, string> = {
   'driving.event.long_halt': '{duration} നിർത്തിയിട്ടിരിക്കുന്നു',
   'driving.more': '{count} കൂടി',
   'driving.empty': 'ഈ കാലയളവിൽ ഒരു വാഹനവും ഓടിയില്ല.',
-  'driving.hint':
-    'അമിതവേഗം, പെട്ടെന്നുള്ള നിർത്തലും വേഗം കൂട്ടലും, രാത്രി ഡ്രൈവിംഗ്, നിർത്തിയിട്ട എഞ്ചിൻ എന്നിവ അടിസ്ഥാനമാക്കി 100-ൽ സ്കോർ.',
   'report.unavailable.user': 'റിപ്പോർട്ടുകൾ ഇപ്പോൾ ലഭ്യമല്ല. ദയവായി പിന്നീട് വീണ്ടും ശ്രമിക്കുക.',
   'alerts.title': 'അറിയിപ്പുകൾ',
   'alerts.clear': 'എല്ലാം മായ്ക്കുക',
@@ -3936,6 +3976,17 @@ export const ML: Record<string, string> = {
 };
 
 export const UR: Record<string, string> = {
+  'driving.how': 'اسکور کیسے بنتا ہے',
+  'driving.how.score':
+    'ہر گاڑی 100 سے شروع ہوتی ہے اور نیچے دی گئی باتوں پر پوائنٹس کم ہوتے ہیں۔ اسکور کے لیے کم از کم 5 منٹ کی ڈرائیونگ ضروری ہے۔',
+  'driving.how.overspeed':
+    'تیز رفتاری: {limit} کلومیٹر/گھنٹہ سے اوپر چلنے کا وقت۔ زیادہ سے زیادہ 40 پوائنٹس۔',
+  'driving.how.sudden':
+    'اچانک رکنا اور تیزی: 15 سیکنڈ میں رفتار 40 کلومیٹر/گھنٹہ یا زیادہ بدلنا، فی 100 کلومیٹر۔ زیادہ سے زیادہ 30 پوائنٹس۔',
+  'driving.how.night':
+    'رات کی ڈرائیونگ: رات 11 سے صبح 5 بجے کے درمیان چلنے کا وقت۔ زیادہ سے زیادہ 15 پوائنٹس۔',
+  'driving.how.idle':
+    'انجن آن، گاڑی کھڑی: گاڑی نہ چلتے ہوئے انجن آن۔ زیادہ سے زیادہ 15 پوائنٹس۔',
   'report.day': 'دن منتخب کریں',
   'nav.history': 'تاریخچہ',
   'nav.history.hint': 'کسی بھی دن گاڑی کہاں گئی، دوبارہ دیکھیں',
@@ -3948,7 +3999,6 @@ export const UR: Record<string, string> = {
   'driving.title': 'ڈرائیونگ کا رویہ',
   'driving.limit': 'رفتار کی حد',
   'driving.noScore': 'اسکور کے لیے کافی ڈرائیونگ نہیں',
-  'driving.clean': 'اس مدت میں کوئی مسئلہ نہیں',
   'driving.overspeed': 'تیز رفتاری',
   'driving.night': 'رات کی ڈرائیونگ',
   'driving.suddenStops': 'اچانک رکنا',
@@ -3960,8 +4010,6 @@ export const UR: Record<string, string> = {
   'driving.event.long_halt': '{duration} سے کھڑی',
   'driving.more': '{count} مزید',
   'driving.empty': 'اس مدت میں کوئی گاڑی نہیں چلی۔',
-  'driving.hint':
-    'تیز رفتاری، اچانک رکنے اور تیزی، رات کی ڈرائیونگ اور کھڑے انجن کی بنیاد پر 100 میں سے اسکور۔',
   'report.unavailable.user': 'رپورٹس ابھی دستیاب نہیں ہیں۔ براہ کرم بعد میں دوبارہ کوشش کریں۔',
   'alerts.title': 'اطلاعات',
   'alerts.clear': 'سب صاف کریں',

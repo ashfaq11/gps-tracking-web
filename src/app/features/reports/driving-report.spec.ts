@@ -74,11 +74,20 @@ describe('DrivingReportCard', () => {
     expect(scored.querySelector('.factors').textContent).toContain('Overspeed');
     expect(scored.querySelector('.factors').textContent).toContain('Sudden stops');
     expect(scored.querySelector('.events').textContent).toContain('112 km/h');
-    // Idling of a few seconds is not worth a chip.
-    expect(scored.querySelector('.factors').textContent).not.toContain('Idling');
+    // Every figure is listed, zero or not; only the costly ones are marked.
+    const figures = [...scored.querySelectorAll('.factors li')].map((li: Element) => ({
+      text: li.textContent?.replace(/\s+/g, ' ').trim(),
+      hit: li.classList.contains('hit'),
+    }));
+    expect(figures.length).toBe(7);
+    expect(figures).toContainEqual({ text: 'Night driving0m', hit: false });
+    expect(figures).toContainEqual({ text: 'Sudden stops3', hit: true });
+    expect(figures).toContainEqual({ text: 'Idling<1m', hit: false });
 
     expect(unscored.querySelector('.score').textContent.trim()).toBe('--');
     expect(unscored.textContent).toContain('Not enough driving');
+    // No ignition history is unknown, not zero.
+    expect(unscored.querySelector('.factors').textContent).toContain('--');
   });
 
   it('is not shown to a customer when the server has no driving report yet', async () => {

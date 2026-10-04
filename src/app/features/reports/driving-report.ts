@@ -30,10 +30,12 @@ const DEFAULT_LIMIT = 80;
  * it explains. */
 const MAX_EVENTS = 5;
 
-/** One figure behind the score, shown as a chip when it is not zero. */
+/** One figure on a vehicle's row. */
 interface Factor {
   labelKey: string;
   value: string;
+  /** It cost the score points. */
+  hit: boolean;
 }
 
 /**
@@ -84,6 +86,14 @@ export class DrivingReportCard {
   private request = 0;
 
   protected readonly formatDistance = formatDistanceKm;
+  /** The lines under "How the score works", in the order of the figures. */
+  protected readonly explanations = [
+    'driving.how.score',
+    'driving.how.overspeed',
+    'driving.how.sudden',
+    'driving.how.night',
+    'driving.how.idle',
+  ];
 
   protected readonly rows = computed(() =>
     (this.report()?.devices ?? []).map((device) => ({
@@ -130,25 +140,42 @@ export class DrivingReportCard {
     }
   }
 
+  /**
+   * Every figure, zero or not: a row of nothing but the ones that went
+   * wrong left no way to tell "no night driving" from "not measured". The
+   * ones that cost points are marked, so they still stand out.
+   */
   private factorsOf(device: DeviceDriving): Factor[] {
-    const factors: Factor[] = [];
-    if (device.overspeed_minutes > 0) {
-      factors.push({ labelKey: 'driving.overspeed', value: duration(device.overspeed_minutes) });
-    }
-    if (device.sudden_stops) {
-      factors.push({ labelKey: 'driving.suddenStops', value: `${device.sudden_stops}` });
-    }
-    if (device.sudden_starts) {
-      factors.push({ labelKey: 'driving.suddenStarts', value: `${device.sudden_starts}` });
-    }
-    if (device.night_minutes > 0) {
-      factors.push({ labelKey: 'driving.night', value: duration(device.night_minutes) });
-    }
-    // A few seconds between switching on and pulling away is not idling.
-    if ((device.idle_minutes ?? 0) >= 1) {
-      factors.push({ labelKey: 'driving.idle', value: duration(device.idle_minutes ?? 0) });
-    }
-    return factors;
+    return [
+      { labelKey: 'report.kpi.running', value: duration(device.driving_minutes), hit: false },
+      { labelKey: 'report.kpi.topSpeed', value: formatSpeed(device.max_speed_kmh), hit: false },
+      {
+        labelKey: 'driving.overspeed',
+        value: duration(device.overspeed_minutes),
+        hit: device.overspeed_minutes > 0,
+      },
+      {
+        labelKey: 'driving.suddenStops',
+        value: `${device.sudden_stops}`,
+        hit: device.sudden_stops > 0,
+      },
+      {
+        labelKey: 'driving.suddenStarts',
+        value: `${device.sudden_starts}`,
+        hit: device.sudden_starts > 0,
+      },
+      {
+        labelKey: 'driving.night',
+        value: duration(device.night_minutes),
+        hit: device.night_minutes > 0,
+      },
+      {
+        labelKey: 'driving.idle',
+        // Unknown until the vehicle has ignition history -- never "0m".
+        value: device.idle_minutes === null ? '--' : duration(device.idle_minutes),
+        hit: (device.idle_minutes ?? 0) >= 1,
+      },
+    ];
   }
 
   private describe(event: DrivingEvent): string {

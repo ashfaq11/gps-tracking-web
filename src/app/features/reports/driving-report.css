@@ -114,20 +114,18 @@
 
 .factors {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px 16px;
 }
 
 .factors li {
-  display: inline-flex;
-  gap: 6px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: var(--bg-raised-2);
-  font-size: 0.75rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8125rem;
 }
 
 .factors .label {
@@ -137,6 +135,12 @@
 .factors .value {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A figure that cost points, against the ones that did not. */
+.factors .hit .value {
+  color: var(--stale);
 }
 
 .clean {
@@ -187,10 +191,23 @@
   white-space: nowrap;
 }
 
-.foot {
-  margin: 0;
+.how {
   padding: 10px 16px;
   font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.how summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.how ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .empty {
