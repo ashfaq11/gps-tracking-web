@@ -5,41 +5,42 @@ import { Observable, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ApiCache } from './api-cache';
 import {
+  AllowedTracker,
   Device,
   DeviceClaimRequest,
+  DeviceCommand,
   DeviceProfile,
   DeviceProfileUpdate,
   DeviceSubscription,
   DeviceSubscriptionHistoryEntry,
   DeviceSubscriptionUpdate,
+  DrivingReport,
   Fix,
   FixBucket,
   Geofence,
   GeofenceEvent,
   GeofenceIn,
+  GeofenceReport,
   Health,
   IngestAccepted,
   LocationIn,
+  LoginAttempt,
   LoginResponse,
   PushSubscribeBody,
+  RelayAction,
+  RelayState,
   SecretCodeLocation,
   SecretCodeResponse,
   SelfUpdate,
   SignupRequest,
   StatsSummary,
+  TrackerSettings,
+  TrackerState,
   TripReport,
-  GeofenceReport,
   User,
   UserCreate,
   UserUpdate,
   VapidKey,
-  DeviceCommand,
-  RelayAction,
-  RelayState,
-  TrackerState,
-  AllowedTracker,
-  LoginAttempt,
-  TrackerSettings,
 } from './models';
 
 /** Geofences change only when edited, and edits here clear the memory. */
@@ -66,6 +67,16 @@ export class ApiService {
   tripReport(since: string, until: string): Observable<TripReport> {
     const params = new HttpParams().set('since', since).set('until', until);
     return this.http.get<TripReport>(`${this.base}/stats/report`, { params });
+  }
+
+  /** Per-vehicle driving score and the stretches behind it over
+   * [since, until] -- at most 8 days. */
+  drivingReport(since: string, until: string, speedLimitKmh: number): Observable<DrivingReport> {
+    const params = new HttpParams()
+      .set('since', since)
+      .set('until', until)
+      .set('speed_limit_kmh', speedLimitKmh);
+    return this.http.get<DrivingReport>(`${this.base}/stats/driving`, { params });
   }
 
   fixesOverTime(hours = 24, bucketMinutes = 60): Observable<FixBucket[]> {

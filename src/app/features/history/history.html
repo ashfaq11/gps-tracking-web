@@ -1,0 +1,64 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1 class="tab-title">{{ 'history.title' | translate }}</h1>
+      <p class="sub">{{ 'history.subtitle' | translate }}</p>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="days">
+      <div class="segmented" role="radiogroup" [attr.aria-label]="'history.day' | translate">
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="day() === today"
+          [class.active]="day() === today"
+          (click)="day.set(today)"
+        >
+          {{ 'report.period.today' | translate }}
+        </button>
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="day() === yesterday"
+          [class.active]="day() === yesterday"
+          (click)="day.set(yesterday)"
+        >
+          {{ 'report.period.yesterday' | translate }}
+        </button>
+      </div>
+      <input
+        #date
+        type="date"
+        [value]="day()"
+        [min]="earliest"
+        [max]="today"
+        (change)="pick(date.value)"
+        [attr.aria-label]="'history.day' | translate"
+      />
+    </div>
+
+    <ul class="vehicles">
+      @for (entry of vehicles(); track entry.device.device_id) {
+        <li>
+          <a [routerLink]="['/devices', entry.device.device_id]" [queryParams]="{ day: day() }">
+            <app-marker-preview [icon]="icons.iconFor(entry.device.device_id)" />
+            <span class="who">
+              <app-device-name [deviceId]="entry.device.device_id" />
+              <span class="seen faint">{{ entry.device.last_seen | relativeTime }}</span>
+            </span>
+            <span class="play">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+              {{ 'history.replay' | translate }}
+            </span>
+          </a>
+        </li>
+      } @empty {
+        <li class="empty muted">
+          {{ (store.hasLoaded() ? 'map.empty' : 'map.loading') | translate }}
+        </li>
+      }
+    </ul>
+  </section>
+</div>

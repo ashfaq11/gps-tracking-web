@@ -1,0 +1,100 @@
+<section class="card report">
+  <div class="card-head">
+    <h2>{{ 'driving.title' | translate }}</h2>
+    <div class="segmented" role="radiogroup" [attr.aria-label]="'report.period' | translate">
+      @for (option of periods; track option) {
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="day() === null && period() === option"
+          [class.active]="day() === null && period() === option"
+          (click)="setPeriod(option)"
+        >
+          {{ 'report.period.' + option | translate }}
+        </button>
+      }
+    </div>
+    <input
+      #dayPick
+      class="day-pick"
+      type="date"
+      [value]="day() ?? ''"
+      [class.active]="day() !== null"
+      [min]="days.earliest"
+      [max]="days.today"
+      (change)="setDay(dayPick.value)"
+      [attr.aria-label]="'report.day' | translate"
+    />
+    <label class="limit">
+      <span>{{ 'driving.limit' | translate }}</span>
+      <select #pick [value]="limit()" (change)="setLimit(pick.value)">
+        @for (option of limits; track option) {
+          <option [value]="option" [selected]="option === limit()">{{ option }} km/h</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (error(); as message) {
+    <p class="alert" role="alert">{{ message }}</p>
+  }
+
+  @if (report()) {
+    @if (rows().length) {
+      <ul class="vehicles" [class.stale]="loading()">
+        @for (row of rows(); track row.device_id) {
+          <li>
+            <div class="top">
+              <a class="vehicle" [routerLink]="['/devices', row.device_id]">
+                <app-marker-preview [icon]="icons.iconFor(row.device_id)" />
+                <span class="name">{{ names.labelFor(row.device_id) }}</span>
+              </a>
+              <span class="distance faint">{{ formatDistance(row.distance_km) }}</span>
+              <span
+                class="score"
+                [class]="'score ' + row.band"
+                [title]="(row.score === null ? 'driving.noScore' : 'driving.hint') | translate"
+              >
+                {{ row.score ?? '--' }}
+              </span>
+            </div>
+
+            @if (row.factors.length) {
+              <ul class="factors">
+                @for (factor of row.factors; track factor.labelKey) {
+                  <li>
+                    <span class="label">{{ factor.labelKey | translate }}</span>
+                    <span class="value">{{ factor.value }}</span>
+                  </li>
+                }
+              </ul>
+            } @else if (row.score !== null) {
+              <p class="clean">{{ 'driving.clean' | translate }}</p>
+            } @else {
+              <p class="clean faint">{{ 'driving.noScore' | translate }}</p>
+            }
+
+            @if (row.shown.length) {
+              <ul class="events">
+                @for (event of row.shown; track $index) {
+                  <li [class]="event.kind">
+                    <span class="text">{{ event.text }}</span>
+                    <span class="when faint">{{ event.when }}</span>
+                  </li>
+                }
+                @if (row.more) {
+                  <li class="more faint">{{ 'driving.more' | translate: { count: row.more } }}</li>
+                }
+              </ul>
+            }
+          </li>
+        }
+      </ul>
+      <p class="foot faint">{{ 'driving.hint' | translate }}</p>
+    } @else {
+      <p class="empty muted">{{ 'driving.empty' | translate }}</p>
+    }
+  } @else if (loading()) {
+    <p class="empty muted">{{ 'report.loading' | translate }}</p>
+  }
+</section>

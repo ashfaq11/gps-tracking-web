@@ -1,0 +1,116 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
+
+import { ApiFailure } from '../../core/api-error.interceptor';
+
+import { ApiService } from '../../core/api.service';
+import { DeviceIcons } from '../../core/device-icons.service';
+import { DeviceNames } from '../../core/device-names.service';
+import { DrivingReport } from '../../core/models';
+import { DrivingReportCard } from './driving-report';
+
+const REPORT: DrivingReport = {
+  since: '2026-10-03T18:30:00Z',
+  until: '2026-10-04T06:00:00Z',
+  speed_limit_kmh: 80,
+  devices: [
+    {
+      device_id: 'dev-a',
+      score: 62,
+      distance_km: 25.4,
+      driving_minutes: 25,
+      max_speed_kmh: 112,
+      overspeed_minutes: 4,
+      night_minutes: 0,
+      sudden_stops: 3,
+      sudden_starts: 0,
+      idle_minutes: 0.4,
+      events: [{ kind: 'overspeed', at: '2026-10-04T05:00:00Z', minutes: 4, max_speed_kmh: 112 }],
+    },
+    {
+      device_id: 'dev-b',
+      score: null,
+      distance_km: 0.2,
+      driving_minutes: 1,
+      max_speed_kmh: 20,
+      overspeed_minutes: 0,
+      night_minutes: 0,
+      sudden_stops: 0,
+      sudden_starts: 0,
+      idle_minutes: null,
+      events: [],
+    },
+  ],
+};
+
+describe('DrivingReportCard', () => {
+  let drivingReport: ReturnType<typeof vi.fn>;
+
+  async function render() {
+    drivingReport = vi.fn().mockReturnValue(of(REPORT));
+    await TestBed.configureTestingModule({
+      imports: [DrivingReportCard],
+      providers: [
+        provideRouter([]),
+        { provide: ApiService, useValue: { drivingReport } },
+        { provide: DeviceNames, useValue: { labelFor: (id: string) => `Truck ${id}` } },
+        { provide: DeviceIcons, useValue: { iconFor: () => 'car' } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(DrivingReportCard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('shows each vehicle with its score and what cost it points', async () => {
+    const fixture = await render();
+    const [scored, unscored] = fixture.nativeElement.querySelectorAll('.vehicles > li');
+
+    expect(scored.querySelector('.score').textContent.trim()).toBe('62');
+    expect(scored.querySelector('.score').classList).toContain('fair');
+    expect(scored.querySelector('.factors').textContent).toContain('Overspeed');
+    expect(scored.querySelector('.factors').textContent).toContain('Sudden stops');
+    expect(scored.querySelector('.events').textContent).toContain('112 km/h');
+    // Idling of a few seconds is not worth a chip.
+    expect(scored.querySelector('.factors').textContent).not.toContain('Idling');
+
+    expect(unscored.querySelector('.score').textContent.trim()).toBe('--');
+    expect(unscored.textContent).toContain('Not enough driving');
+  });
+
+  it('is not shown to a customer when the server has no driving report yet', async () => {
+    drivingReport = vi
+      .fn()
+      .mockReturnValue(throwError(() => new ApiFailure('Not Found', 404)));
+    await TestBed.configureTestingModule({
+      imports: [DrivingReportCard],
+      providers: [
+        provideRouter([]),
+        { provide: ApiService, useValue: { drivingReport } },
+        { provide: DeviceNames, useValue: { labelFor: (id: string) => id } },
+        { provide: DeviceIcons, useValue: { iconFor: () => 'car' } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(DrivingReportCard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.classList).toContain('absent');
+  });
+
+  it('asks again with the new speed limit when it is changed', async () => {
+    const fixture = await render();
+    expect(drivingReport.mock.calls[0][2]).toBe(80);
+
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('select');
+    select.value = '100';
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    expect(drivingReport.mock.calls.at(-1)?.[2]).toBe(100);
+  });
+});

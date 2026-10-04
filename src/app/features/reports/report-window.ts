@@ -33,3 +33,31 @@ export function reportWindow(
       return { since: midnight(29), until: now };
   }
 }
+
+/** How far back a single day can be picked in a report or the history
+ * screen. Three months covers "what happened last quarter"; older data is
+ * still stored, it is just not what these screens are for. */
+export const MAX_DAYS_BACK = 90;
+
+/** Today and the oldest pickable day, as date-input values in the display
+ * zone -- the `max` and `min` of every report's date picker. */
+export function pickableDays(now: Date, timeZone = DISPLAY_TIMEZONE): { today: string; earliest: string } {
+  const today = toDateInput(now, timeZone);
+  return { today, earliest: shiftDate(today, -MAX_DAYS_BACK) };
+}
+
+/** One picked day's window: its midnight to the next, or to now for a day
+ * still in progress. Null unless `day` is a real date inside the pickable
+ * range. */
+export function pickedDayWindow(
+  day: string,
+  now: Date,
+  timeZone = DISPLAY_TIMEZONE,
+): { since: Date; until: Date } | null {
+  const { today, earliest } = pickableDays(now, timeZone);
+  const window = dayWindow(day, timeZone);
+  if (!window || day < earliest || day > today) {
+    return null;
+  }
+  return { since: window.since, until: window.until > now ? now : window.until };
+}

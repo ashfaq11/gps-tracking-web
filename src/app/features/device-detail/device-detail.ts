@@ -1,4 +1,13 @@
-import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { EMPTY, Observable, expand, reduce } from 'rxjs';
 
@@ -47,6 +56,7 @@ import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { DeviceSubscriptionPanel } from './device-subscription';
 import { EnginePanel } from './engine-panel';
 import { TrackerPanel } from './tracker-panel';
+import { dayWindow } from '../geofence-report/day-window';
 
 /**
  * The default: the vehicle's current position and nothing else. Opening a
@@ -175,6 +185,9 @@ function todayRangeIso(): { since: string; until: string } {
 export class DeviceDetail {
   /** Bound from the :deviceId route param by withComponentInputBinding. */
   readonly deviceId = input.required<string>();
+  /** `?day=YYYY-MM-DD` (IST), from the History page: open on that day's
+   * route, ready to replay, instead of the current position. */
+  readonly day = input<string | undefined>(undefined);
 
   private readonly api = inject(ApiService);
   private readonly store = inject(TrackingStore);
@@ -784,6 +797,23 @@ export class DeviceDetail {
   }, this.refreshMs, false); // off by default -- Refresh/Auto are right there if wanted
 
   constructor() {
+    // Arriving from History with a day: the same thing as picking Custom
+    // and typing that day's bounds, done for the viewer. A day still in
+    // progress ends now, so the route is today's so far.
+    effect(() => {
+      const bounds = dayWindow(this.day() ?? '');
+      if (!bounds) {
+        return;
+      }
+      untracked(() => {
+        const until = new Date(Math.min(bounds.until.getTime(), Date.now()));
+        this.fromLocal.set(isoToLocalInput(bounds.since.toISOString()));
+        this.toLocal.set(isoToLocalInput(until.toISOString()));
+        this.window.set(WINDOWS.find((w) => w.hours === -1)!);
+        this.applyCustomRange();
+      });
+    });
+
     // Playback advances on animation frames rather than a timer, and by a
     // fraction of a fix rather than a whole one. A timer stepping whole
     // fixes made the marker hop from point to point -- at any speed slow

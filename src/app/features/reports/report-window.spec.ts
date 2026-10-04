@@ -1,4 +1,4 @@
-import { reportWindow } from './report-window';
+import { pickableDays, pickedDayWindow, reportWindow } from './report-window';
 
 describe('reportWindow', () => {
   // 3:30 pm IST on 27 Sept 2026. Instants are UTC throughout, so the
@@ -36,5 +36,30 @@ describe('reportWindow', () => {
   it('never exceeds the API cap of 31 days', () => {
     const { since, until } = reportWindow('30d', now);
     expect(until.getTime() - since.getTime()).toBeLessThanOrEqual(31 * 86_400_000);
+  });
+});
+
+describe('pickedDayWindow', () => {
+  // 4 Oct 2026, 3:00 pm IST.
+  const now = new Date('2026-10-04T09:30:00Z');
+
+  it('covers a finished day from its IST midnight to the next', () => {
+    const window = pickedDayWindow('2026-09-27', now)!;
+    expect(window.since.toISOString()).toBe('2026-09-26T18:30:00.000Z');
+    expect(window.until.toISOString()).toBe('2026-09-27T18:30:00.000Z');
+  });
+
+  it('ends a day still in progress at now', () => {
+    expect(pickedDayWindow('2026-10-04', now)!.until).toEqual(now);
+  });
+
+  it('refuses a day more than 90 days back, in the future, or not a date', () => {
+    const { earliest, today } = pickableDays(now);
+    expect([earliest, today]).toEqual(['2026-07-06', '2026-10-04']);
+    expect(pickedDayWindow('2026-07-06', now)).not.toBeNull();
+    expect(pickedDayWindow('2026-07-05', now)).toBeNull();
+    expect(pickedDayWindow('2026-10-05', now)).toBeNull();
+    expect(pickedDayWindow('2026-02-31', now)).toBeNull();
+    expect(pickedDayWindow('', now)).toBeNull();
   });
 });

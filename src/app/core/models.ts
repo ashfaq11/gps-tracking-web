@@ -358,6 +358,41 @@ export interface DeviceReport {
   last_fix_at: string | null;
 }
 
+/** A stretch of driving worth a second look -- api/driving.py. */
+export interface DrivingEvent {
+  kind: 'overspeed' | 'night_drive' | 'long_idle' | 'long_halt';
+  at: string;
+  minutes: number;
+  /** Overspeed only. */
+  max_speed_kmh?: number | null;
+}
+
+/** One vehicle's driving behaviour over a window -- GET /stats/driving.
+ * Rules are the API's (api/driving.py). */
+export interface DeviceDriving {
+  device_id: string;
+  /** 0-100, higher is better; null when the vehicle barely drove. */
+  score: number | null;
+  distance_km: number;
+  driving_minutes: number;
+  max_speed_kmh: number | null;
+  overspeed_minutes: number;
+  night_minutes: number;
+  sudden_stops: number;
+  sudden_starts: number;
+  /** Null when the vehicle has no ignition history yet: unknown, not zero. */
+  idle_minutes: number | null;
+  events: DrivingEvent[];
+}
+
+export interface DrivingReport {
+  since: string;
+  until: string;
+  speed_limit_kmh: number;
+  /** Lowest score first, unscored vehicles last. */
+  devices: DeviceDriving[];
+}
+
 export interface TripReport {
   since: string;
   until: string;

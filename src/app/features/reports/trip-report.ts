@@ -13,7 +13,13 @@ import { TripReport } from '../../core/models';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
-import { REPORT_PERIODS, ReportPeriod, reportWindow } from './report-window';
+import {
+  REPORT_PERIODS,
+  ReportPeriod,
+  pickableDays,
+  pickedDayWindow,
+  reportWindow,
+} from './report-window';
 
 /** A heavier query than the headline counts, so a fast dashboard poll does
  * not re-run it more often than this; changing the period always does. */
@@ -52,6 +58,9 @@ export class TripReportCard {
 
   protected readonly periods = REPORT_PERIODS;
   protected readonly period = signal<ReportPeriod>('today');
+  /** A single picked day, which then replaces the period; null otherwise. */
+  protected readonly day = signal<string | null>(null);
+  protected readonly days = pickableDays(new Date());
   protected readonly report = signal<TripReport | null>(null);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -93,8 +102,18 @@ export class TripReportCard {
   }
 
   protected setPeriod(period: ReportPeriod): void {
-    if (period !== this.period()) {
+    if (period !== this.period() || this.day() !== null) {
       this.period.set(period);
+      this.day.set(null);
+      this.report.set(null);
+      this.load();
+    }
+  }
+
+  /** A date typed or picked; ignored unless it is a real day in range. */
+  protected setDay(value: string): void {
+    if (value !== this.day() && pickedDayWindow(value, new Date())) {
+      this.day.set(value);
       this.report.set(null);
       this.load();
     }
@@ -102,11 +121,15 @@ export class TripReportCard {
 
   private load(): void {
     const period = this.period();
-    const { since, until } = reportWindow(period, new Date());
+    const day = this.day();
+    const now = new Date();
+    const { since, until } = (day && pickedDayWindow(day, now)) || reportWindow(period, now);
+    // A finished day cannot change; one still running can.
+    const closed = day ? day < this.days.today : period === 'yesterday';
     const request = ++this.request;
     this.loading.set(true);
     this.cache
-      .get(`trip-report:${period}`, period === 'yesterday' ? CLOSED_TTL_MS : RECENT_TTL_MS, () =>
+      .get(`trip-report:${day ?? period}`, closed ? CLOSED_TTL_MS : RECENT_TTL_MS, () =>
         this.api.tripReport(since.toISOString(), until.toISOString()),
       )
       .subscribe({

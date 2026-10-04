@@ -14,6 +14,7 @@ import { Geofence, GeofenceEvent, GeofenceReport } from '../../core/models';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
+import { MAX_DAYS_BACK } from '../reports/report-window';
 import { dayWindow, shiftDate, toDateInput } from './day-window';
 import { GeofenceSummary } from './geofence-summary';
 import { GeofencesPanel } from './geofences-panel';
@@ -62,6 +63,8 @@ export class GeofenceReportPage {
 
   protected readonly today = toDateInput(new Date());
   protected readonly yesterday = shiftDate(this.today, -1);
+  /** The oldest day that can be picked -- the same 90 days as the reports. */
+  protected readonly earliest = shiftDate(this.today, -MAX_DAYS_BACK);
   protected readonly date = signal(this.initialDate());
   protected readonly geofenceId = signal<number | null>(null);
   protected readonly deviceId = signal<string | null>(null);
@@ -129,7 +132,7 @@ export class GeofenceReportPage {
   }
 
   protected setDate(value: string): void {
-    if (!dayWindow(value) || value > this.today) {
+    if (!dayWindow(value) || value > this.today || value < this.earliest) {
       return;
     }
     this.date.set(value);
@@ -158,7 +161,9 @@ export class GeofenceReportPage {
 
   private initialDate(): string {
     const asked = this.route.snapshot.queryParamMap.get('date') ?? '';
-    return dayWindow(asked) && asked <= toDateInput(new Date()) ? asked : toDateInput(new Date());
+    const today = toDateInput(new Date());
+    const inRange = dayWindow(asked) && asked <= today && asked >= shiftDate(today, -MAX_DAYS_BACK);
+    return inRange ? asked : today;
   }
 
   private load(): void {

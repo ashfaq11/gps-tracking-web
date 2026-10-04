@@ -140,3 +140,16 @@ th.num {
     grid-column: 1 / -1;
   }
 }
+
+/* The one-day picker beside the period buttons; outlined like the active
+   period while it is the thing in force. */
+.day-pick {
+  width: auto;
+  padding: 4px 8px;
+  font-size: 0.8125rem;
+}
+
+.day-pick.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}

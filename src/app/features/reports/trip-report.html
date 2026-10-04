@@ -6,14 +6,27 @@
         <button
           type="button"
           role="radio"
-          [attr.aria-checked]="period() === option"
-          [class.active]="period() === option"
+          [attr.aria-checked]="day() === null && period() === option"
+          [class.active]="day() === null && period() === option"
           (click)="setPeriod(option)"
         >
           {{ 'report.period.' + option | translate }}
         </button>
       }
     </div>
+    <!-- One particular day, up to 90 days back; picking a period above
+         goes back to that period. -->
+    <input
+      #dayPick
+      class="day-pick"
+      type="date"
+      [value]="day() ?? ''"
+      [class.active]="day() !== null"
+      [min]="days.earliest"
+      [max]="days.today"
+      (change)="setDay(dayPick.value)"
+      [attr.aria-label]="'report.day' | translate"
+    />
   </div>
 
   @if (error(); as message) {

@@ -12,11 +12,13 @@
         @if (named()) {
           <span class="mono">{{ deviceId() }}</span>
         }
-        <!-- Bracketed after the IMEI; standing alone (the IMEI is the
+        <!-- Just "53m ago": beside a vehicle's id it can only mean when it
+             was last heard from, and "last seen" was most of the line.
+             Bracketed after the IMEI; standing alone (the IMEI is the
              heading) it needs no brackets. How many positions are stored is
              an admin's concern (storage, a tracker that is over-reporting),
              not an owner's. -->
-        <span class="seen" [class.bracketed]="named()">{{ 'detail.seen' | translate: { time: (latest()?.received_at ?? deviceRow()?.last_seen | relativeTime) } }}@if (auth.isAdmin() && deviceRow(); as device) {&nbsp;· {{ 'detail.positions' | translate: { count: formatNumber(device.fix_count) } }}}</span>
+        <span class="seen" [class.bracketed]="named()">{{ latest()?.received_at ?? deviceRow()?.last_seen | relativeTime }}@if (auth.isAdmin() && deviceRow(); as device) {&nbsp;· {{ 'detail.positions' | translate: { count: formatNumber(device.fix_count) } }}}</span>
       </p>
     </div>
     <app-refresh-bar

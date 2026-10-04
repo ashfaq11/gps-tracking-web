@@ -82,6 +82,17 @@ import { DeviceNames } from '../../core/device-names.service';
       white-space: nowrap;
     }
 
+    /* A real name is what tells vehicles apart, so it wraps to a second
+       line before it is cut: in a phone's table column "Delivery Va…" and
+       "Delivery Va…" were two different vans. An id below stays on one. */
+    .label:not(.unnamed) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
     /* An unnamed device falls back to its IMEI, which is a serial number --
        show it in the mono face so it does not read as a name. */
     .label.unnamed {

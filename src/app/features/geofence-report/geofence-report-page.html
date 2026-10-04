@@ -36,12 +36,14 @@
           type="button"
           class="ghost step"
           (click)="step(-1)"
+          [disabled]="date() <= earliest"
           [attr.aria-label]="'geo.page.prev' | translate"
         >
           ‹
         </button>
         <input
           type="date"
+          [min]="earliest"
           [max]="today"
           [ngModel]="date()"
           (ngModelChange)="setDate($event)"

@@ -55,7 +55,16 @@ interface Announcement {
 }
 
 /** Keys into the icon set drawn in the template. */
-type IconName = 'grid' | 'pin' | 'list' | 'report' | 'fence' | 'users' | 'shield' | 'gear';
+type IconName =
+  | 'grid'
+  | 'pin'
+  | 'list'
+  | 'history'
+  | 'report'
+  | 'fence'
+  | 'users'
+  | 'shield'
+  | 'gear';
 
 /** A section of the Settings page, reached as a sub-item of the Settings
  * link rather than from a second menu inside the page itself. */
@@ -105,6 +114,12 @@ const NAV: NavSection[] = [
       },
       { path: '/map', labelKey: 'nav.liveMap', icon: 'pin', hintKey: 'nav.liveMap.hint' },
       { path: '/devices', labelKey: 'nav.devices', icon: 'list', hintKey: 'nav.devices.hint' },
+      {
+        path: '/history',
+        labelKey: 'nav.history',
+        icon: 'history',
+        hintKey: 'nav.history.hint',
+      },
       { path: '/reports', labelKey: 'nav.reports', icon: 'report', hintKey: 'nav.reports.hint' },
       {
         path: '/geofences',

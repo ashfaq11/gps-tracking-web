@@ -45,6 +45,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/devices/devices').then((m) => m.Devices),
       },
       {
+        path: 'history',
+        title: 'History - GPS Tracking',
+        loadComponent: () => import('./features/history/history').then((m) => m.History),
+      },
+      {
         path: 'reports',
         loadComponent: () =>
           import('./features/reports/reports-page').then((m) => m.ReportsPage),
