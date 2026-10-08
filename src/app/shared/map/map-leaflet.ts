@@ -1153,7 +1153,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
         marker.courseDeg === null || marker.courseDeg === undefined
           ? 'x'
           : Math.round(marker.courseDeg)
-      }|${isSelected}|${!!marker.halted}|${this.scale()}`;
+      }|${isSelected}|${!!marker.halted}|${!!marker.livePulse}|${this.scale()}`;
       const existing = this.pins.get(marker.id);
 
       if (existing) {
@@ -1782,7 +1782,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     // the "no ring in the resting state" rule above .device-pin's CSS --
     // that rule is about a *permanent* frame around the icon; this one only
     // exists while the vehicle is actually going somewhere.
-    const pulse = showHeading ? '<span class="pulse"></span>' : '';
+    const pulse = showHeading || marker.livePulse ? '<span class="pulse"></span>' : '';
     // On top of the disc recolouring above: the badge names the specific
     // reason (parked), the colour alone only says "something's different".
     const haltedBadge = marker.halted

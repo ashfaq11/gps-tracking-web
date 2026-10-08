@@ -1203,6 +1203,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
         isSelected ? 'sel' : '',
         scale,
         this.headingShown(marker) ? 'dir' : '',
+        marker.livePulse ? 'pulse' : '',
       ].join('|');
 
       const existing = this.pins.get(marker.id);
@@ -2057,7 +2058,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     // A soft expanding ring behind a moving vehicle, the same "this one is
     // live" cue map apps use -- gated on the same condition as the heading
     // caret, since both mean a fresh, moving fix.
-    const pulse = showHeading ? '<span class="pulse"></span>' : '';
+    const pulse = showHeading || marker.livePulse ? '<span class="pulse"></span>' : '';
     // On top of the disc recolouring above: the badge names the specific
     // reason (parked); colour alone only says "something's different".
     const haltedBadge = marker.halted

@@ -547,13 +547,14 @@ export class DeviceDetail {
         ? this.store.haltedMinutes(fix.device_id)
         : haltedMinutesAt(this.chronological(), replayIndex);
     const halted = haltedMinutes !== null && haltedMinutes >= HALTED_THRESHOLD_MIN;
+    const status = statusOf(fix.received_at);
     return [
       {
         id: fix.device_id,
         lat: point.lat,
         lng: point.lng,
         label: this.names.labelFor(fix.device_id),
-        status: statusOf(fix.received_at),
+        status,
         // One device on this screen, so its marker is "here" rather than
         // one of many: the standard blue location puck, not a status colour.
         kind: 'current',
@@ -561,6 +562,9 @@ export class DeviceDetail {
         courseDeg: point.course,
         halted,
         haltedMinutes,
+        // Current location (not mid-replay) on a fresh fix pulses like the
+        // replay dot does, even when parked or reporting no course.
+        livePulse: replayIndex === null && (status === 'live' || status === 'idle'),
         details: [
           [this.language.t('device.positionRecorded'), formatShortTimestamp(fixTime(fix))],
           [this.language.t('popup.type'), this.language.t(VEHICLE_ICON_LABEL_KEYS[icon])],

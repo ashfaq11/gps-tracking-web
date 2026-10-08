@@ -38,6 +38,15 @@ export interface MapMarker {
   /** Reporting a speed above zero, and recently enough to believe it --
    * what a map asked to `focusMoving` frames. */
   moving?: boolean;
+  /**
+   * Pulse even when the heading caret is hidden (no course, or halted).
+   * Set by the device page's own pin while it sits on the device's latest
+   * fix and that fix is fresh, so "where it is right now" gets the same
+   * live ring a moving vehicle -- or the trip-replay dot -- already gets,
+   * the way a phone's location dot keeps pulsing while you stand still.
+   * The caret stays gated on a real, current heading.
+   */
+  livePulse?: boolean;
   /** Rows rendered in the popup, in order. Values are escaped as text. */
   details?: readonly (readonly [string, string])[];
 }
