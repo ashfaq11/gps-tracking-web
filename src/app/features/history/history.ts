@@ -10,6 +10,7 @@ import { MarkerPreview } from '../../shared/ui/marker-preview';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { dayWindow, shiftDate, toDateInput } from '../geofence-report/day-window';
 import { MAX_DAYS_BACK } from '../reports/report-window';
+import { Loading } from '../../shared/ui/loading';
 
 
 /**
@@ -24,7 +25,7 @@ import { MAX_DAYS_BACK } from '../reports/report-window';
  */
 @Component({
   selector: 'app-history',
-  imports: [RouterLink, TranslatePipe, RelativeTimePipe, DeviceName, MarkerPreview],
+  imports: [Loading, RouterLink, TranslatePipe, RelativeTimePipe, DeviceName, MarkerPreview],
   templateUrl: './history.html',
   styleUrl: './history.css',
 })

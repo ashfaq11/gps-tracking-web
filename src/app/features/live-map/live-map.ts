@@ -19,11 +19,13 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
 import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { StatusBadge } from '../../shared/ui/status-badge';
+import { Loading } from '../../shared/ui/loading';
 
 /** Every device's latest position on one map. */
 @Component({
   selector: 'app-live-map',
   imports: [
+    Loading,
     RouterLink,
     MapView,
     StatusBadge,

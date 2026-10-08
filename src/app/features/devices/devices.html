@@ -57,7 +57,7 @@
     @if (!rows().length) {
       <div class="empty">
         @if (!store.hasLoaded()) {
-          <p>{{ 'devices.loading' | translate }}</p>
+          <p><app-loading>{{ 'devices.loading' | translate }}</app-loading></p>
         } @else if (store.devices().length) {
           <h3>{{ 'devices.empty.noMatch.title' | translate }}</h3>
           <p>{{ 'devices.empty.noMatch.body' | translate }}</p>

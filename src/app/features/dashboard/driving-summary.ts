@@ -10,6 +10,7 @@ import { Language } from '../../core/language.service';
 import { TripReport } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { Loading } from '../../shared/ui/loading';
 
 /** Same throttle the full report uses: a fast dashboard poll must not
  * re-run a day of fixes every few seconds. */
@@ -27,7 +28,7 @@ const WINDOW_MS = 24 * 3_600_000;
  */
 @Component({
   selector: 'app-driving-summary',
-  imports: [RouterLink, TranslatePipe],
+  imports: [Loading, RouterLink, TranslatePipe],
   templateUrl: './driving-summary.html',
   styleUrl: './driving-summary.css',
 })

@@ -10,6 +10,7 @@ import { AllowedTracker, LoginAttempt, TrackerSettings } from '../../core/models
 import { messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { Loading } from '../../shared/ui/loading';
 
 const IMEI = /^\d{8,20}$/;
 
@@ -28,7 +29,7 @@ const IMEI = /^\d{8,20}$/;
  */
 @Component({
   selector: 'app-trackers',
-  imports: [FormsModule, RelativeTimePipe, TranslatePipe],
+  imports: [Loading, FormsModule, RelativeTimePipe, TranslatePipe],
   templateUrl: './trackers.html',
   styleUrl: './trackers.css',
 })

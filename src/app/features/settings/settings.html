@@ -31,6 +31,9 @@
         </p>
       }
 
+      @if (!me()) {
+        <p class="notice muted"><app-loading>{{ 'app.loading' | translate }}</app-loading></p>
+      }
       <form (ngSubmit)="saveProfile()">
         <label class="field">
           {{ 'users.field.fullName' | translate }}
@@ -299,9 +302,11 @@
       />
       @if (!devices().length) {
         <p class="notice muted" role="status">
-          {{
-            (store.hasLoaded() ? 'devices.empty.noMatch.body' : 'devices.loading') | translate
-          }}
+          @if (store.hasLoaded()) {
+            {{ 'devices.empty.noMatch.body' | translate }}
+          } @else {
+            <app-loading>{{ 'devices.loading' | translate }}</app-loading>
+          }
         </p>
       } @else {
         <div class="list-head" aria-hidden="true">
@@ -353,7 +358,11 @@
       }
       @if (!store.devices().length) {
         <p class="notice muted" role="status">
-          {{ (store.hasLoaded() ? 'devices.empty.noMatch.body' : 'devices.loading') | translate }}
+          @if (store.hasLoaded()) {
+            {{ 'devices.empty.noMatch.body' | translate }}
+          } @else {
+            <app-loading>{{ 'devices.loading' | translate }}</app-loading>
+          }
         </p>
       } @else {
         <div class="table-wrap">
@@ -413,7 +422,7 @@
                       }
                     </td>
                   } @else {
-                    <td [attr.colspan]="auth.isAdmin() ? 4 : 3" class="faint">{{ 'sub.loading' | translate }}</td>
+                    <td [attr.colspan]="auth.isAdmin() ? 4 : 3" class="faint"><app-loading>{{ 'sub.loading' | translate }}</app-loading></td>
                   }
                   @if (auth.isAdmin()) {
                     <td class="manage-cell">

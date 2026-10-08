@@ -21,6 +21,7 @@ import {
   pickedDayWindow,
   reportWindow,
 } from './report-window';
+import { Loading } from '../../shared/ui/loading';
 
 /** Same throttle as the trip report: a fast dashboard poll must not re-run
  * a month of crossings; changing the period always does. */
@@ -40,7 +41,7 @@ const RECENT_CROSSINGS = 8;
  */
 @Component({
   selector: 'app-geofence-report',
-  imports: [RouterLink, TranslatePipe, RelativeTimePipe, MarkerPreview, GeofenceSummary],
+  imports: [Loading, RouterLink, TranslatePipe, RelativeTimePipe, MarkerPreview, GeofenceSummary],
   templateUrl: './geofence-report.html',
   styleUrl: './geofence-report.css',
 })

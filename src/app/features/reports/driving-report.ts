@@ -20,6 +20,7 @@ import { messageFor } from '../../core/tracking-store';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
 import { ReportPeriod, pickableDays, pickedDayWindow, reportWindow } from './report-window';
+import { Loading } from '../../shared/ui/loading';
 
 const LIMIT_KEY = 'gps.driving.speedLimit';
 /** The API covers at most 8 days, so there is no 30-day option here. */
@@ -54,7 +55,7 @@ interface Factor {
  */
 @Component({
   selector: 'app-driving-report',
-  imports: [RouterLink, TranslatePipe, MarkerPreview],
+  imports: [Loading, RouterLink, TranslatePipe, MarkerPreview],
   templateUrl: './driving-report.html',
   styleUrl: './driving-report.css',
   host: { '[class.absent]': 'absent()' },

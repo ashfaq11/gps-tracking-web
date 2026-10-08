@@ -88,7 +88,7 @@
           @if (store.hasLoaded()) {
             {{ 'map.empty' | translate }}
           } @else {
-            {{ 'map.loading' | translate }}
+            <app-loading>{{ 'map.loading' | translate }}</app-loading>
           }
         </li>
       }

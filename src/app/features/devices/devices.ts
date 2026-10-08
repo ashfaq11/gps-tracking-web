@@ -19,12 +19,14 @@ import { DeviceName } from '../../shared/ui/device-name';
 import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { STATUS_KEYS, StatusBadge } from '../../shared/ui/status-badge';
+import { Loading } from '../../shared/ui/loading';
 
 type SortKey = 'device' | 'lastSeen' | 'fixes' | 'speed';
 
 @Component({
   selector: 'app-devices',
   imports: [
+    Loading,
     RouterLink,
     FormsModule,
     StatusBadge,
