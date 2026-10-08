@@ -1,3 +1,8 @@
+@if (loading()) {
+  <div class="loading-bar" role="progressbar" [attr.aria-label]="'app.loading' | translate">
+    <span></span>
+  </div>
+}
 @if (signedIn()) {
   <!-- Only rendered on narrow screens, where the panel is a drawer. -->
   <header class="topbar">

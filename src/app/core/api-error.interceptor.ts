@@ -93,11 +93,10 @@ const API_ROOT = `${environment.apiBaseUrl}/api/v1`;
  * already has this case covered without a forced navigation:
  *  - `/auth/login`: a wrong-password 401 carries no session to invalidate.
  *  - `/auth/logout`: already on its way out; nothing to redirect from.
- *  - `/auth/me`: only `verify()` calls this, at app startup before the
- *    router's first navigation. It already clears the session on failure,
- *    and the route guards send an unauthenticated visitor to `/login` on
- *    their own -- navigating here too would race the router's initial
- *    navigation instead of following it.
+ *  - `/auth/me`: only `verify()` calls this, at app startup. It already
+ *    clears the session on failure, and app.config.ts sends the user to
+ *    `/login` once the first screen has opened -- navigating here too would
+ *    race the router's initial navigation instead of following it.
  */
 function handleExpiredSession(req: { url: string }, router: Router, auth: AuthService): void {
   const isAuthEndpoint = ['/auth/login', '/auth/logout', '/auth/me'].some(
