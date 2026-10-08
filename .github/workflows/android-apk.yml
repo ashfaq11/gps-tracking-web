@@ -39,19 +39,20 @@ jobs:
       API_BASE_URL: ${{ vars.API_BASE_URL || 'http://13.205.155.148:8000' }}
       API_BASE_URL_PROD: ${{ vars.API_BASE_URL || 'http://13.205.155.148:8000' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '24'
           cache: npm
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: android-actions/setup-android@v3
+      # The ubuntu runner image already ships the Android SDK ($ANDROID_HOME)
+      # with licences accepted; Gradle fetches any missing platform itself.
 
       - name: Install
         run: npm ci
