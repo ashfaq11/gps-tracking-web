@@ -88,6 +88,10 @@ export function toDeviceMarkers(
       // last fix; hours later that is not a vehicle on the move.
       moving: (latest.speed_kmh ?? 0) > 0 && (status === 'live' || status === 'idle'),
       courseDeg: latest.course_deg,
+      // Reporting now: pulse like the device page's current-location pin,
+      // parked or not. A stale/offline device's position is history, not
+      // "where it is", so it stays still.
+      livePulse: status === 'live' || status === 'idle',
       icon,
       halted,
       // The permanent caption is for a stop someone may be waiting out. A

@@ -64,6 +64,23 @@ describe('toDeviceMarkers', () => {
     expect(c.moving).toBe(false);
   });
 
+  it('pulses every reporting vehicle, parked or moving, but not a silent one', () => {
+    const now = new Date().toISOString();
+    const fresh = entry();
+    fresh.device.last_seen = now;
+    const parked = entry();
+    parked.device.last_seen = now;
+    parked.latest.speed_kmh = 0;
+    parked.latest.course_deg = null;
+    const silent = entry();
+
+    const [a, b, c] = toDeviceMarkers([fresh, parked, silent], (id) => id, () => 30);
+
+    expect(a.livePulse).toBe(true);
+    expect(b.livePulse).toBe(true);
+    expect(c.livePulse).toBe(false);
+  });
+
   it('defaults to a car when no icon has been chosen', () => {
     const [marker] = toDeviceMarkers([entry()], (id) => id);
 
