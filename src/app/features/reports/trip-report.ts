@@ -20,6 +20,7 @@ import {
   pickedDayWindow,
   reportWindow,
 } from './report-window';
+import { Loading } from '../../shared/ui/loading';
 
 /** A heavier query than the headline counts, so a fast dashboard poll does
  * not re-run it more often than this; changing the period always does. */
@@ -37,7 +38,7 @@ const MIN_RELOAD_MS = 60_000;
  */
 @Component({
   selector: 'app-trip-report',
-  imports: [RouterLink, TranslatePipe, MarkerPreview],
+  imports: [Loading, RouterLink, TranslatePipe, MarkerPreview],
   templateUrl: './trip-report.html',
   styleUrl: './trip-report.css',
 })

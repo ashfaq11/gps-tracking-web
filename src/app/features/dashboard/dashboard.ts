@@ -24,6 +24,7 @@ import { StatTile } from '../../shared/ui/stat-tile';
 import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { DrivingSummary } from './driving-summary';
+import { Loading } from '../../shared/ui/loading';
 
 interface Range {
   label: string;
@@ -41,6 +42,7 @@ const RANGES: Range[] = [
 @Component({
   selector: 'app-dashboard',
   imports: [
+    Loading,
     RouterLink,
     MapView,
     StatTile,

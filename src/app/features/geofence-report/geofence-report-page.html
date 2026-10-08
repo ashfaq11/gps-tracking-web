@@ -169,7 +169,7 @@
           <p class="note faint">{{ 'geo.page.capped' | translate }}</p>
         }
       } @else if (loading()) {
-        <p class="empty muted">{{ 'report.loading' | translate }}</p>
+        <p class="empty muted"><app-loading>{{ 'report.loading' | translate }}</app-loading></p>
       } @else {
         <p class="empty muted">{{ 'geo.page.noEvents' | translate }}</p>
       }

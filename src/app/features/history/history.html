@@ -56,7 +56,11 @@
         </li>
       } @empty {
         <li class="empty muted">
-          {{ (store.hasLoaded() ? 'map.empty' : 'map.loading') | translate }}
+          @if (store.hasLoaded()) {
+            {{ 'map.empty' | translate }}
+          } @else {
+            <app-loading>{{ 'map.loading' | translate }}</app-loading>
+          }
         </li>
       }
     </ul>

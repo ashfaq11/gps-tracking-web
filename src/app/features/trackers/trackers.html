@@ -114,6 +114,8 @@
         </div>
       } @else if (loaded()) {
         <p class="empty faint">{{ 'trackers.waitingNone' | translate }}</p>
+      } @else if (loading()) {
+        <p class="empty faint"><app-loading>{{ 'app.loading' | translate }}</app-loading></p>
       }
     </section>
 
@@ -201,6 +203,8 @@
         </div>
       } @else if (loaded()) {
         <p class="empty faint">{{ 'trackers.none' | translate }}</p>
+      } @else if (loading()) {
+        <p class="empty faint"><app-loading>{{ 'app.loading' | translate }}</app-loading></p>
       }
     </section>
 

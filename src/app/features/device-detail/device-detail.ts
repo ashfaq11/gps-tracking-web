@@ -57,6 +57,7 @@ import { DeviceSubscriptionPanel } from './device-subscription';
 import { EnginePanel } from './engine-panel';
 import { TrackerPanel } from './tracker-panel';
 import { dayWindow } from '../geofence-report/day-window';
+import { Loading } from '../../shared/ui/loading';
 
 /**
  * The default: the vehicle's current position and nothing else. Opening a
@@ -168,6 +169,7 @@ function todayRangeIso(): { since: string; until: string } {
 @Component({
   selector: 'app-device-detail',
   imports: [
+    Loading,
     FormsModule,
     MapView,
     RefreshBar,

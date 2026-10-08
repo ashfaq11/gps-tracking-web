@@ -12,6 +12,7 @@ import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { DrawVehicle, GeofenceDraw } from '../../shared/map/geofence-draw';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
+import { Loading } from '../../shared/ui/loading';
 
 interface Draft {
   /** null for a new geofence. */
@@ -37,7 +38,7 @@ const RADIUS_STEPS = [
  */
 @Component({
   selector: 'app-geofences-panel',
-  imports: [FormsModule, RouterLink, GeofenceDraw, MarkerPreview, TranslatePipe],
+  imports: [Loading, FormsModule, RouterLink, GeofenceDraw, MarkerPreview, TranslatePipe],
   templateUrl: './geofences-panel.html',
   styleUrl: './geofences-panel.css',
 })

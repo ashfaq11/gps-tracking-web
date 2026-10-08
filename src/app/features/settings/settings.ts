@@ -26,10 +26,11 @@ import { AlertCenter, AlertKind } from '../../core/alert-center.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
 import { DeviceSubscriptionPanel } from '../device-detail/device-subscription';
+import { Loading } from '../../shared/ui/loading';
 
 @Component({
   selector: 'app-settings',
-  imports: [FormsModule, RouterLink, DeviceName, TranslatePipe,
+  imports: [Loading, FormsModule, RouterLink, DeviceName, TranslatePipe,
     MarkerPreview, DeviceSubscriptionPanel,
   ],
   templateUrl: './settings.html',

@@ -189,7 +189,7 @@
       @if (!history().length) {
         <div class="empty">
           @if (loading()) {
-            <p>{{ 'detail.loadingHistory' | translate }}</p>
+            <p><app-loading>{{ 'detail.loadingHistory' | translate }}</app-loading></p>
           } @else {
             <h3>{{ 'detail.empty.title' | translate }}</h3>
             <p>{{ 'detail.empty.body' | translate }}</p>

@@ -32,6 +32,7 @@ import { geofenceFeatures } from './geofence-shapes';
 import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
 import { trailArrows } from './trail-arrows';
 import { DEFAULT_VEHICLE_ICON, vehicleSvg } from './vehicle-icons';
+import { Loading } from '../ui/loading';
 
 /**
  * Traffic-light-style status colours, one shade more saturated than the
@@ -232,10 +233,11 @@ const FOCUS_ZOOM = 16;
 
 @Component({
   selector: 'app-map-maplibre',
+  imports: [Loading],
   template: `
     <div class="canvas" #canvas></div>
     @if (!ready()) {
-      <div class="loading muted">Loading map…</div>
+      <div class="loading muted"><app-loading>Loading map…</app-loading></div>
     }
   `,
   styles: `

@@ -19,7 +19,7 @@
     }
 
     @if (loading() && !details()) {
-      <p class="faint">{{ 'sub.loading' | translate }}</p>
+      <p class="faint"><app-loading>{{ 'sub.loading' | translate }}</app-loading></p>
     } @else if (details(); as d) {
       <dl class="facts">
         <div>
