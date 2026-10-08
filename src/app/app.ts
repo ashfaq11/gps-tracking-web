@@ -1,7 +1,10 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import {
+  NavigationCancel,
   NavigationEnd,
+  NavigationError,
+  NavigationStart,
   Router,
   RouterLink,
   RouterLinkActive,
@@ -10,6 +13,7 @@ import {
 
 import { AlertCenter, AlertEntry, AlertKind, AlertTone } from './core/alert-center.service';
 import { AndroidBack } from './core/android-back.service';
+import { ApiActivity } from './core/api-activity';
 import { AuthService } from './core/auth.service';
 import { DeviceNames } from './core/device-names.service';
 import { formatAlertTime, parseTime } from './core/format';
@@ -198,6 +202,13 @@ export class App {
   protected readonly alertsOpen = signal(false);
 
   protected readonly signedIn = this.auth.isAuthenticated;
+
+  /** A screen's code still downloading -- the first visit, before the
+   * background preload has fetched it. */
+  private readonly navigating = signal(false);
+  private readonly apiActivity = inject(ApiActivity);
+  /** The loading bar: data still on its way from the API, or a screen. */
+  protected readonly loading = computed(() => this.apiActivity.visible() || this.navigating());
   protected readonly username = this.auth.username;
   protected readonly displayName = this.auth.displayName;
   protected readonly role = this.auth.role;
@@ -313,7 +324,13 @@ export class App {
     // Following a link on a phone should reveal the page it went to, not
     // leave the panel covering it.
     this.router.events.subscribe((event) => {
+      if (event instanceof NavigationStart) {
+        this.navigating.set(true);
+      } else if (event instanceof NavigationCancel || event instanceof NavigationError) {
+        this.navigating.set(false);
+      }
       if (event instanceof NavigationEnd) {
+        this.navigating.set(false);
         this.panelOpen.set(false);
         this.closeAlerts();
         this.url.set(event.urlAfterRedirects);
