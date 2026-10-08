@@ -1,0 +1,92 @@
+name: Android APK
+
+# Rebuilds android/app-debug.apk on every push to main that touches the app,
+# and commits it back so the repo's APK always matches the code.
+# Run it by hand from the Actions tab too ("Run workflow").
+#
+# API address: set repository variable API_BASE_URL (Settings -> Secrets and
+# variables -> Actions -> Variables) to change it without editing this file.
+# If you change the IP, also update the cleartext allowlist in
+# android/app/src/main/res/xml/network_security_config.xml.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'android/**'
+      - '!android/app-debug.apk'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.*'
+      - 'angular.json'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # Production API on the AWS server (docker publishes the API on 8000).
+      API_BASE_URL: ${{ vars.API_BASE_URL || 'http://13.205.155.148:8000' }}
+      API_BASE_URL_PROD: ${{ vars.API_BASE_URL || 'http://13.205.155.148:8000' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install
+        run: npm ci
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Check API URL baked into the bundle
+        run: |
+          grep -rqF "$API_BASE_URL" dist/web/browser/ \
+            || { echo "::error::API_BASE_URL not found in build output"; exit 1; }
+          echo "APK will call: $API_BASE_URL"
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-${{ github.sha }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Commit APK back to the repo
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk android/app-debug.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f android/app-debug.apk
+          git diff --cached --quiet && { echo "APK unchanged"; exit 0; }
+          git commit -m "Rebuild app-debug.apk for ${GITHUB_SHA::7} [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
