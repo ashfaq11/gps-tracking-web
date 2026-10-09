@@ -13,7 +13,7 @@
     "pretest": "npm run config",
     "test": "ng test",
     "seed": "node scripts/seed-demo-data.mjs",
-    "assets": "capacitor-assets generate --android --iconBackgroundColor '#0369a1' --iconBackgroundColorDark '#0369a1' --splashBackgroundColor '#f4f6fa' --splashBackgroundColorDark '#0b1017'"
+    "assets": "capacitor-assets generate --android --ios --iconBackgroundColor '#0369a1' --iconBackgroundColorDark '#0369a1' --splashBackgroundColor '#f4f6fa' --splashBackgroundColorDark '#0b1017'"
   },
   "private": true,
   "packageManager": "npm@11.9.0",
@@ -27,6 +27,7 @@
     "@capacitor/android": "^8.5.1",
     "@capacitor/app": "^8.1.1",
     "@capacitor/core": "^8.5.1",
+    "@capacitor/ios": "^8.5.3",
     "@capacitor/local-notifications": "^8.3.1",
     "@capacitor/splash-screen": "^8.0.2",
     "leaflet": "^1.9.4",

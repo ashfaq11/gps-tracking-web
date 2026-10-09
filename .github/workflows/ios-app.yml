@@ -1,0 +1,101 @@
+name: iOS app
+
+# Builds an UNSIGNED iOS app (ios/GPS-Tracking-unsigned.ipa) and commits it
+# back to the branch it ran on. Run it by hand from the Actions tab ("Run
+# workflow") -- not on every push: this repo is private, and macOS runner
+# minutes count 10x against the free Actions allowance.
+#
+# Unsigned means an iPhone will not install it as is. Sign it on the way to
+# the phone with a free Apple ID through Sideloadly or AltStore (the free
+# signature lasts 7 days, then re-sign), or archive and sign it in Xcode on
+# a Mac. App Store / TestFlight needs a paid Apple Developer account.
+#
+# API address: same repository variable as the Android build, API_BASE_URL.
+# The API is plain HTTP, which ios/App/App/Info.plist allows
+# (NSAppTransportSecurity); drop that exception once the API has HTTPS.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-app
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    env:
+      API_BASE_URL: ${{ vars.API_BASE_URL || 'http://13.205.155.148:8000' }}
+      API_BASE_URL_PROD: ${{ vars.API_BASE_URL || 'http://13.205.155.148:8000' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+
+      # Capacitor 8 needs a recent Xcode; take the newest one on the image
+      # rather than whatever the image happens to default to.
+      - name: Select the newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Install
+        run: npm ci
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Check API URL baked into the bundle
+        run: |
+          grep -rqF "$API_BASE_URL" dist/web/browser/ \
+            || { echo "::error::API_BASE_URL not found in build output"; exit 1; }
+          echo "App will call: $API_BASE_URL"
+
+      - name: Sync Capacitor
+        run: npx cap sync ios
+
+      - name: Build unsigned app
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry GPS-Tracking-unsigned.ipa Payload
+          ls -lh GPS-Tracking-unsigned.ipa
+
+      - name: Upload .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: GPS-Tracking-unsigned-${{ github.sha }}
+          path: GPS-Tracking-unsigned.ipa
+
+      - name: Commit .ipa back to the repo
+        run: |
+          cp GPS-Tracking-unsigned.ipa ios/GPS-Tracking-unsigned.ipa
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f ios/GPS-Tracking-unsigned.ipa
+          git diff --cached --quiet && { echo "App unchanged"; exit 0; }
+          git commit -m "Rebuild GPS-Tracking-unsigned.ipa for ${GITHUB_SHA::7} [skip ci]"
+          # The build rewrites tracked files (generated env, proxy config,
+          # Capacitor sync); drop those, or the rebase refuses to run.
+          git reset --hard HEAD
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
