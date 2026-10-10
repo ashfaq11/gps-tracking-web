@@ -26,6 +26,12 @@ import {
   LocationIn,
   LoginAttempt,
   LoginResponse,
+  Order,
+  OrderCreate,
+  OrderStatus,
+  OrderUpdate,
+  Product,
+  ProductIn,
   PushSubscribeBody,
   RelayAction,
   RelayState,
@@ -467,5 +473,39 @@ export class ApiService {
       params = params.set('after_id', options.afterId);
     }
     return this.http.get<GeofenceEvent[]>(`${this.base}/geofences/events`, { params });
+  }
+
+  // --- Device shop (cash on delivery) ---
+
+  /** On sale; an admin also gets the hidden ones. */
+  products(): Observable<Product[]> {
+    return this.http.get<Product[]>(`${this.base}/shop/products`);
+  }
+
+  createProduct(body: ProductIn): Observable<Product> {
+    return this.http.post<Product>(`${this.base}/shop/products`, body);
+  }
+
+  updateProduct(id: number, body: Partial<ProductIn>): Observable<Product> {
+    return this.http.patch<Product>(`${this.base}/shop/products/${id}`, body);
+  }
+
+  /** The caller's own orders, or every customer's for an admin. Newest first. */
+  orders(status?: OrderStatus): Observable<Order[]> {
+    const params = status ? new HttpParams().set('status', status) : undefined;
+    return this.http.get<Order[]>(`${this.base}/shop/orders`, { params });
+  }
+
+  placeOrder(body: OrderCreate): Observable<Order> {
+    return this.http.post<Order>(`${this.base}/shop/orders`, body);
+  }
+
+  cancelOrder(id: number): Observable<Order> {
+    return this.http.post<Order>(`${this.base}/shop/orders/${id}/cancel`, {});
+  }
+
+  /** Admin: move an order along; IMEIs on a shipped order go to the customer. */
+  updateOrder(id: number, body: OrderUpdate): Observable<Order> {
+    return this.http.patch<Order>(`${this.base}/shop/orders/${id}`, body);
   }
 }

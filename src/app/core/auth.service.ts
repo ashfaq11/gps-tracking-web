@@ -30,6 +30,7 @@ export class AuthService {
   readonly current = this.session.asReadonly();
   readonly isAuthenticated = computed(() => this.session() !== null);
   readonly username = computed(() => this.session()?.username ?? null);
+  readonly userId = computed(() => this.session()?.userId ?? null);
   /** What to actually greet someone by -- their name if they've set one,
    * their username otherwise. Falling further back to username inside the
    * template would mean two different lookups; this is the one to use

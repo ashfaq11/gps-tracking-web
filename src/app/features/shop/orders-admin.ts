@@ -1,0 +1,281 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+
+import { ApiService } from '../../core/api.service';
+import { formatRupees, formatShortTimestamp } from '../../core/format';
+import { Order, OrderStatus, OrderUpdate, Product } from '../../core/models';
+import { messageFor } from '../../core/tracking-store';
+import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { Loading } from '../../shared/ui/loading';
+import { OrderStatusBadge, OrderTimeline } from './order-status';
+
+export const ORDER_STATUSES: OrderStatus[] = [
+  'placed',
+  'confirmed',
+  'shipped',
+  'delivered',
+  'cancelled',
+];
+const FINAL: ReadonlySet<OrderStatus> = new Set(['delivered', 'cancelled']);
+const IMEI = /^\d{8,20}$/;
+
+/** One order's edit form, open at a time. */
+interface Draft {
+  status: OrderStatus;
+  note: string;
+  tracking: string;
+  adminNote: string;
+  imeis: string;
+}
+
+/** Split a typed list of IMEIs on commas, spaces or new lines. */
+export function parseImeis(text: string): string[] {
+  return [...new Set(text.split(/[\s,;]+/).filter(Boolean))];
+}
+
+/**
+ * Admin: the shop's products and every customer's orders.
+ *
+ * Products are added, repriced, and hidden (never deleted -- orders refer
+ * to them). An order is moved placed -> confirmed -> shipped -> delivered,
+ * or cancelled; delivered and cancelled are final. Entering the IMEIs of
+ * the trackers sent on a shipped or delivered order adds them to the
+ * customer's account -- the API refuses one already owned by someone else.
+ */
+@Component({
+  selector: 'app-orders-admin',
+  imports: [FormsModule, TranslatePipe, Loading, OrderStatusBadge, OrderTimeline],
+  templateUrl: './orders-admin.html',
+  styleUrl: './orders-admin.css',
+})
+export class OrdersAdmin {
+  private readonly api = inject(ApiService);
+
+  protected readonly rupees = formatRupees;
+  protected readonly when = formatShortTimestamp;
+  protected readonly statuses = ORDER_STATUSES;
+
+  protected readonly error = signal<string | null>(null);
+
+  // --- products ---
+  protected readonly products = signal<Product[]>([]);
+  protected readonly productsLoaded = signal(false);
+  protected readonly newName = signal('');
+  protected readonly newPrice = signal<number | null>(null);
+  protected readonly newDescription = signal('');
+  protected readonly savingProduct = signal(false);
+  /** The product being edited, and its draft values. */
+  protected readonly editingProduct = signal<number | null>(null);
+  protected readonly editName = signal('');
+  protected readonly editPrice = signal<number | null>(null);
+  protected readonly editDescription = signal('');
+
+  protected readonly canAdd = computed(
+    () => this.newName().trim().length > 0 && (this.newPrice() ?? -1) >= 0 && !this.savingProduct(),
+  );
+
+  // --- orders ---
+  protected readonly orders = signal<Order[]>([]);
+  protected readonly ordersLoaded = signal(false);
+  protected readonly filter = signal<OrderStatus | 'all'>('all');
+  protected readonly openOrder = signal<number | null>(null);
+  protected readonly draft = signal<Draft | null>(null);
+  protected readonly savingOrder = signal(false);
+  protected readonly orderError = signal<string | null>(null);
+
+  protected readonly counts = computed(() => {
+    const counts: Record<string, number> = { all: this.orders().length };
+    for (const order of this.orders()) {
+      counts[order.status] = (counts[order.status] ?? 0) + 1;
+    }
+    return counts;
+  });
+
+  protected readonly shown = computed(() => {
+    const filter = this.filter();
+    return filter === 'all' ? this.orders() : this.orders().filter((o) => o.status === filter);
+  });
+
+  protected readonly draftImeisBad = computed(() => {
+    const draft = this.draft();
+    return draft ? parseImeis(draft.imeis).filter((id) => !IMEI.test(id)) : [];
+  });
+
+  constructor() {
+    this.loadProducts();
+    this.loadOrders();
+  }
+
+  protected loadProducts(): void {
+    this.api.products().subscribe({
+      next: (products) => {
+        this.products.set(products);
+        this.productsLoaded.set(true);
+      },
+      error: (error: unknown) => {
+        this.productsLoaded.set(true);
+        this.error.set(messageFor(error));
+      },
+    });
+  }
+
+  protected loadOrders(): void {
+    this.api.orders().subscribe({
+      next: (orders) => {
+        this.orders.set(orders);
+        this.ordersLoaded.set(true);
+      },
+      error: (error: unknown) => {
+        this.ordersLoaded.set(true);
+        this.error.set(messageFor(error));
+      },
+    });
+  }
+
+  protected refresh(): void {
+    this.loadProducts();
+    this.loadOrders();
+  }
+
+  // --- products ---
+
+  protected addProduct(): void {
+    if (!this.canAdd()) {
+      return;
+    }
+    this.savingProduct.set(true);
+    this.api
+      .createProduct({
+        name: this.newName().trim(),
+        price: Number(this.newPrice()),
+        description: this.newDescription().trim() || null,
+      })
+      .subscribe({
+        next: (product) => {
+          this.savingProduct.set(false);
+          this.products.update((list) => [...list, product].sort((a, b) => a.price - b.price));
+          this.newName.set('');
+          this.newPrice.set(null);
+          this.newDescription.set('');
+        },
+        error: (error: unknown) => {
+          this.savingProduct.set(false);
+          this.error.set(messageFor(error));
+        },
+      });
+  }
+
+  protected editProduct(product: Product): void {
+    this.editingProduct.set(product.id);
+    this.editName.set(product.name);
+    this.editPrice.set(product.price);
+    this.editDescription.set(product.description ?? '');
+  }
+
+  protected saveProduct(product: Product): void {
+    const name = this.editName().trim();
+    const price = Number(this.editPrice());
+    if (!name || !(price >= 0)) {
+      return;
+    }
+    this.patchProduct(product.id, {
+      name,
+      price,
+      description: this.editDescription().trim() || null,
+    });
+  }
+
+  protected toggleActive(product: Product): void {
+    this.patchProduct(product.id, { active: !product.active });
+  }
+
+  private patchProduct(id: number, body: Partial<Product>): void {
+    this.savingProduct.set(true);
+    this.api.updateProduct(id, body).subscribe({
+      next: (updated) => {
+        this.savingProduct.set(false);
+        this.editingProduct.set(null);
+        this.products.update((list) =>
+          list.map((p) => (p.id === updated.id ? updated : p)).sort((a, b) => a.price - b.price),
+        );
+      },
+      error: (error: unknown) => {
+        this.savingProduct.set(false);
+        this.error.set(messageFor(error));
+      },
+    });
+  }
+
+  // --- orders ---
+
+  protected toggleOrder(order: Order): void {
+    if (this.openOrder() === order.id) {
+      this.openOrder.set(null);
+      this.draft.set(null);
+      return;
+    }
+    this.openOrder.set(order.id);
+    this.orderError.set(null);
+    this.draft.set({
+      status: order.status,
+      note: '',
+      tracking: order.tracking ?? '',
+      adminNote: order.admin_note ?? '',
+      imeis: order.device_ids.join(', '),
+    });
+  }
+
+  protected updateDraft(patch: Partial<Draft>): void {
+    this.draft.update((d) => (d ? { ...d, ...patch } : d));
+  }
+
+  /** "Bengaluru, Karnataka", or just the city when no state was given. */
+  protected cityLine(order: Order): string {
+    return order.state ? `${order.city}, ${order.state}` : order.city;
+  }
+
+  /** Statuses an order can move to from where it is; a final one stays. */
+  protected statusOptions(order: Order): OrderStatus[] {
+    return FINAL.has(order.status) ? [order.status] : ORDER_STATUSES;
+  }
+
+  protected saveOrder(order: Order): void {
+    const draft = this.draft();
+    if (!draft || this.savingOrder() || this.draftImeisBad().length) {
+      return;
+    }
+    const body: OrderUpdate = {};
+    if (draft.status !== order.status) {
+      body.status = draft.status;
+      body.note = draft.note.trim() || null;
+    }
+    if (draft.tracking.trim() !== (order.tracking ?? '')) {
+      body.tracking = draft.tracking.trim() || null;
+    }
+    if (draft.adminNote.trim() !== (order.admin_note ?? '')) {
+      body.admin_note = draft.adminNote.trim() || null;
+    }
+    const imeis = parseImeis(draft.imeis);
+    if (imeis.join(',') !== order.device_ids.join(',')) {
+      body.device_ids = imeis;
+    }
+    if (!Object.keys(body).length) {
+      this.toggleOrder(order);
+      return;
+    }
+    this.savingOrder.set(true);
+    this.orderError.set(null);
+    this.api.updateOrder(order.id, body).subscribe({
+      next: (updated) => {
+        this.savingOrder.set(false);
+        this.orders.update((list) => list.map((o) => (o.id === updated.id ? updated : o)));
+        this.openOrder.set(null);
+        this.draft.set(null);
+      },
+      error: (error: unknown) => {
+        this.savingOrder.set(false);
+        this.orderError.set(messageFor(error));
+      },
+    });
+  }
+}

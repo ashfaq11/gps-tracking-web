@@ -68,6 +68,8 @@ type IconName =
   | 'fence'
   | 'users'
   | 'shield'
+  | 'cart'
+  | 'box'
   | 'gear';
 
 /** A section of the Settings page, reached as a sub-item of the Settings
@@ -139,12 +141,14 @@ const NAV: NavSection[] = [
     items: [
       { path: '/users', labelKey: 'nav.users', icon: 'users', hintKey: 'nav.users.hint' },
       { path: '/trackers', labelKey: 'nav.trackers', icon: 'shield', hintKey: 'nav.trackers.hint' },
+      { path: '/orders', labelKey: 'nav.orders', icon: 'box', hintKey: 'nav.orders.hint' },
     ],
   },
   {
     titleKey: '',
     adminOnly: false,
     items: [
+      { path: '/order', labelKey: 'nav.order', icon: 'cart', hintKey: 'nav.order.hint' },
       {
         path: '/settings',
         labelKey: 'nav.settings',

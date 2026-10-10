@@ -87,23 +87,22 @@
     </label>
 
     <label class="field">
-      {{ 'signup.deviceId' | translate }}
+      {{ 'signup.deviceIdOptional' | translate }}
       <input
         name="deviceId"
         autocomplete="off"
         inputmode="numeric"
         pattern="[0-9]*"
-        required
         [ngModel]="deviceId()"
         (ngModelChange)="deviceId.set(digitsOnly($event))"
       />
-      <span class="hint faint">{{ 'signup.deviceId.hint' | translate }}</span>
+      <span class="hint faint">{{ 'signup.deviceId.hintOptional' | translate }}</span>
     </label>
 
     <button
       type="submit"
       class="primary"
-      [disabled]="submitting() || !username() || !password() || password() !== confirmPassword() || !deviceId()"
+      [disabled]="submitting() || !username() || !password() || password() !== confirmPassword()"
     >
       {{ (submitting() ? 'signup.submitting' : 'signup.submit') | translate }}
     </button>

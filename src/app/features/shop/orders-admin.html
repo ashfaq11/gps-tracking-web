@@ -1,0 +1,319 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1 class="tab-title">{{ 'shop.admin.title' | translate }}</h1>
+      <p class="sub">{{ 'shop.admin.subtitle' | translate }}</p>
+    </div>
+    <button type="button" (click)="refresh()">{{ 'trackers.refresh' | translate }}</button>
+  </div>
+
+  @if (error(); as message) {
+    <p class="alert" role="alert">{{ message }}</p>
+  }
+
+  <section class="card">
+    <div class="card-head">
+      <h2>
+        {{ 'shop.admin.orders' | translate }} <span class="count">{{ orders().length }}</span>
+      </h2>
+    </div>
+    <div class="tools">
+      <div class="segmented filters" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          [class.active]="filter() === 'all'"
+          [attr.aria-selected]="filter() === 'all'"
+          (click)="filter.set('all')"
+        >
+          {{ 'shop.admin.all' | translate }} <span class="n">{{ counts()['all'] }}</span>
+        </button>
+        @for (status of statuses; track status) {
+          <button
+            type="button"
+            role="tab"
+            [class.active]="filter() === status"
+            [attr.aria-selected]="filter() === status"
+            (click)="filter.set(status)"
+          >
+            {{ 'shop.status.' + status | translate }}
+            <span class="n">{{ counts()[status] ?? 0 }}</span>
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (shown().length) {
+      <ul class="orders">
+        @for (order of shown(); track order.id) {
+          <li class="order" [class.open]="openOrder() === order.id">
+            <button type="button" class="order-row" (click)="toggleOrder(order)">
+              <span class="order-title">
+                <strong>#{{ order.id }}</strong> · {{ order.product_name }} × {{ order.quantity }}
+              </span>
+              <span class="who">{{ order.contact_name }} · {{ order.city }}</span>
+              <span class="amount">{{ rupees(order.total) }}</span>
+              <app-order-status [status]="order.status" />
+              <span class="faint when">{{ when(order.created_at) }}</span>
+            </button>
+
+            @if (openOrder() === order.id) {
+              <div class="details">
+                <div class="address">
+                  <div>
+                    <strong>{{ order.contact_name }}</strong>
+                    @if (order.username) {
+                      <span class="faint username">({{ order.username }})</span>
+                    }
+                  </div>
+                  <div>
+                    <a [href]="'tel:' + order.phone">{{ order.phone }}</a>
+                  </div>
+                  <div>{{ order.address }}</div>
+                  <div>
+                    {{ cityLine(order) }} –
+                    {{ order.pincode }}
+                  </div>
+                  @if (order.notes) {
+                    <div class="faint">“{{ order.notes }}”</div>
+                  }
+                  <div class="faint">
+                    {{ rupees(order.unit_price) }} × {{ order.quantity }} =
+                    <strong>{{ rupees(order.total) }}</strong> ·
+                    {{ 'shop.cashOnDelivery' | translate }}
+                  </div>
+                  <app-order-timeline [events]="order.events" />
+                </div>
+
+                @if (draft(); as d) {
+                  <form class="edit" (ngSubmit)="saveOrder(order)">
+                    <label class="field">
+                      {{ 'shop.admin.status' | translate }}
+                      <select
+                        name="status"
+                        [ngModel]="d.status"
+                        (ngModelChange)="updateDraft({ status: $event })"
+                      >
+                        @for (status of statusOptions(order); track status) {
+                          <option [value]="status">
+                            {{ 'shop.status.' + status | translate }}
+                          </option>
+                        }
+                      </select>
+                    </label>
+                    @if (d.status !== order.status) {
+                      <label class="field">
+                        {{ 'shop.admin.note' | translate }}
+                        <input
+                          name="note"
+                          maxlength="300"
+                          [placeholder]="'shop.admin.noteHint' | translate"
+                          [ngModel]="d.note"
+                          (ngModelChange)="updateDraft({ note: $event })"
+                        />
+                      </label>
+                    }
+                    <label class="field">
+                      {{ 'shop.tracking' | translate }}
+                      <input
+                        name="tracking"
+                        maxlength="120"
+                        [placeholder]="'shop.admin.trackingHint' | translate"
+                        [ngModel]="d.tracking"
+                        (ngModelChange)="updateDraft({ tracking: $event })"
+                      />
+                    </label>
+                    <label class="field">
+                      {{ 'shop.admin.imeis' | translate }}
+                      <input
+                        name="imeis"
+                        class="mono"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        [placeholder]="'shop.admin.imeisHint' | translate"
+                        [ngModel]="d.imeis"
+                        (ngModelChange)="updateDraft({ imeis: $event })"
+                      />
+                      @if (draftImeisBad().length) {
+                        <span class="hint-bad">
+                          {{
+                            'shop.admin.imeisBad' | translate: { ids: draftImeisBad().join(', ') }
+                          }}
+                        </span>
+                      } @else {
+                        <span class="hint">{{ 'shop.admin.imeisWhen' | translate }}</span>
+                      }
+                    </label>
+                    <label class="field">
+                      {{ 'shop.admin.adminNote' | translate }}
+                      <input
+                        name="adminNote"
+                        maxlength="500"
+                        [ngModel]="d.adminNote"
+                        (ngModelChange)="updateDraft({ adminNote: $event })"
+                      />
+                    </label>
+                    @if (orderError(); as message) {
+                      <p class="alert" role="alert">{{ message }}</p>
+                    }
+                    <div class="edit-actions">
+                      <button type="button" class="ghost" (click)="toggleOrder(order)">
+                        {{ 'shop.admin.close' | translate }}
+                      </button>
+                      <button
+                        type="submit"
+                        class="primary"
+                        [disabled]="savingOrder() || draftImeisBad().length > 0"
+                      >
+                        {{ 'shop.admin.save' | translate }}
+                      </button>
+                    </div>
+                  </form>
+                }
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    } @else if (ordersLoaded()) {
+      <p class="empty faint">{{ 'shop.admin.noOrders' | translate }}</p>
+    } @else {
+      <p class="empty faint">
+        <app-loading>{{ 'app.loading' | translate }}</app-loading>
+      </p>
+    }
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>
+        {{ 'shop.admin.products' | translate }}
+        <span class="count">{{ products().length }}</span>
+      </h2>
+    </div>
+    <form class="tools add" (ngSubmit)="addProduct()">
+      <input
+        name="newName"
+        maxlength="80"
+        [placeholder]="'shop.admin.productName' | translate"
+        [ngModel]="newName()"
+        (ngModelChange)="newName.set($event)"
+      />
+      <input
+        name="newPrice"
+        type="number"
+        min="0"
+        step="1"
+        class="price-input"
+        [placeholder]="'shop.admin.price' | translate"
+        [ngModel]="newPrice()"
+        (ngModelChange)="newPrice.set($event)"
+      />
+      <input
+        name="newDescription"
+        class="grow"
+        maxlength="500"
+        [placeholder]="'shop.admin.description' | translate"
+        [ngModel]="newDescription()"
+        (ngModelChange)="newDescription.set($event)"
+      />
+      <button type="submit" [disabled]="!canAdd()">
+        {{ 'shop.admin.addProduct' | translate }}
+      </button>
+    </form>
+    @if (products().length) {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ 'shop.admin.productName' | translate }}</th>
+              <th class="num">{{ 'shop.admin.price' | translate }}</th>
+              <th>{{ 'shop.admin.onSale' | translate }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (product of products(); track product.id) {
+              @if (editingProduct() === product.id) {
+                <tr>
+                  <td>
+                    <input
+                      name="editName"
+                      maxlength="80"
+                      [ngModel]="editName()"
+                      (ngModelChange)="editName.set($event)"
+                    />
+                    <input
+                      name="editDescription"
+                      class="desc-edit"
+                      maxlength="500"
+                      [placeholder]="'shop.admin.description' | translate"
+                      [ngModel]="editDescription()"
+                      (ngModelChange)="editDescription.set($event)"
+                    />
+                  </td>
+                  <td class="num">
+                    <input
+                      name="editPrice"
+                      type="number"
+                      min="0"
+                      class="price-input"
+                      [ngModel]="editPrice()"
+                      (ngModelChange)="editPrice.set($event)"
+                    />
+                  </td>
+                  <td></td>
+                  <td class="actions">
+                    <button type="button" class="ghost" (click)="editingProduct.set(null)">
+                      {{ 'shop.admin.close' | translate }}
+                    </button>
+                    <button
+                      type="button"
+                      class="primary"
+                      [disabled]="savingProduct()"
+                      (click)="saveProduct(product)"
+                    >
+                      {{ 'shop.admin.save' | translate }}
+                    </button>
+                  </td>
+                </tr>
+              } @else {
+                <tr [class.hidden-product]="!product.active">
+                  <td>
+                    <strong>{{ product.name }}</strong>
+                    @if (product.description) {
+                      <div class="faint small">{{ product.description }}</div>
+                    }
+                  </td>
+                  <td class="num">{{ rupees(product.price) }}</td>
+                  <td>
+                    {{ (product.active ? 'shop.admin.yes' : 'shop.admin.hidden') | translate }}
+                  </td>
+                  <td class="actions">
+                    <button type="button" class="ghost" (click)="editProduct(product)">
+                      {{ 'shop.admin.edit' | translate }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ghost"
+                      [disabled]="savingProduct()"
+                      (click)="toggleActive(product)"
+                    >
+                      {{ (product.active ? 'shop.admin.hide' : 'shop.admin.show') | translate }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (productsLoaded()) {
+      <p class="empty faint">{{ 'shop.admin.noProducts' | translate }}</p>
+    } @else {
+      <p class="empty faint">
+        <app-loading>{{ 'app.loading' | translate }}</app-loading>
+      </p>
+    }
+  </section>
+</div>

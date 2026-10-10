@@ -168,6 +168,9 @@
             </p>
           } @else {
             <p>{{ 'dash.empty.user' | translate }}</p>
+            <p>
+              <a routerLink="/order">{{ 'dash.empty.order' | translate }}</a>
+            </p>
           }
         } @else {
           <p><app-loading>{{ 'dash.loadingDevices' | translate }}</app-loading></p>
