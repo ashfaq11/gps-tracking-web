@@ -11,7 +11,15 @@ const NotificationSettings = registerPlugin<{ open(): Promise<void> }>('Notifica
  * default channel is created at default importance, which only puts an
  * icon in the status bar; an alert about a vehicle is meant to be seen.
  */
-const CHANNEL_ID = 'vehicle-alerts';
+const CHANNEL_ID = 'vehicle-alerts-loud';
+/** The quieter channel earlier builds created, removed so the app's
+ * notification settings list one channel, not two. */
+const OLD_CHANNEL_ID = 'vehicle-alerts';
+/** Android res/raw/vehicle_alert.wav and iOS ios/App/App/vehicle_alert.wav
+ * -- the same alarm the website plays (public/sounds/alert.wav). On iOS a
+ * notification without a sound is silent. An Android channel's sound is
+ * fixed once created, hence the new channel id rather than the old one. */
+const ALERT_SOUND = 'vehicle_alert.wav';
 
 /**
  * Real Android notification-tray alerts, for the app packaged as a native
@@ -38,6 +46,10 @@ const CHANNEL_ID = 'vehicle-alerts';
 @Injectable({ providedIn: 'root' })
 export class NativeNotifications {
   readonly supported = Capacitor.isNativePlatform();
+  /** Tray notifications carry the loud alert sound themselves (Android
+   * res/raw, iOS app bundle) -- and play it in the foreground too -- so
+   * the app does not play it a second time on top. */
+  readonly loudTray = this.supported;
 
   private permissionAsked = false;
   private channelReady: Promise<void> | null = null;
@@ -114,16 +126,19 @@ export class NativeNotifications {
 
   private ensureChannel(): Promise<void> {
     this.channelReady ??= import('@capacitor/local-notifications')
-      .then(({ LocalNotifications }) =>
-        LocalNotifications.createChannel({
+      .then(async ({ LocalNotifications }) => {
+        await LocalNotifications.createChannel({
           id: CHANNEL_ID,
           name: 'Vehicle alerts',
-          description: 'Ignition, movement and geofence alerts',
-          importance: 4,
+          description: 'Ignition, movement and geofence alerts, with a loud alarm sound',
+          // Max: sounds and pops up over whatever is on screen.
+          importance: 5,
           visibility: 1,
           vibration: true,
-        }),
-      )
+          sound: ALERT_SOUND,
+        });
+        await LocalNotifications.deleteChannel({ id: OLD_CHANNEL_ID }).catch(() => undefined);
+      })
       .catch(() => {
         /* Falls back to the plugin's default channel. */
       });
@@ -153,6 +168,8 @@ export class NativeNotifications {
             title,
             body,
             channelId: CHANNEL_ID,
+            // iOS, and Android 7 and older (no channels), take it from here.
+            sound: ALERT_SOUND,
             extra: { deviceId: deviceId ?? null },
           },
         ],

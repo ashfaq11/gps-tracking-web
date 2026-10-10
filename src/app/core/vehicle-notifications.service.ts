@@ -233,13 +233,20 @@ export class VehicleNotifications {
     }
     try {
       const registration = await navigator.serviceWorker.getRegistration('/sw.js');
-      await registration?.showNotification(title, {
+      // `vibrate` is real (Chrome on Android) but missing from TS's DOM types.
+      const options: NotificationOptions & { vibrate?: number[] } = {
         body,
         icon: '/favicon.ico',
         badge: '/favicon.ico',
         tag: `ignition-${deviceId}`,
+        // Same as public/sw.js's pushes: never silent, long vibration, on
+        // screen until dismissed.
+        silent: false,
+        requireInteraction: true,
+        vibrate: [500, 150, 500, 150, 500, 150, 500],
         data: { deviceId },
-      });
+      };
+      await registration?.showNotification(title, options);
     } catch {
       /* Best-effort; the in-app pop-up has already said it. */
     }

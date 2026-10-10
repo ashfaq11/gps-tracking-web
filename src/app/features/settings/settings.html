@@ -284,6 +284,29 @@
           </div>
         }
       }
+
+      <!-- The loud alarm played on every alert, everywhere this account is
+           signed in -- the website and both apps. -->
+      <div class="row kind-row sound-row">
+        <div class="row-text">
+          <p class="row-title">{{ 'settings.sound.title' | translate }}</p>
+          <p class="row-hint">{{ 'settings.sound.hint' | translate }}</p>
+          <button type="button" class="test-sound" (click)="alertSound.test()">
+            {{ 'settings.sound.test' | translate }}
+          </button>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          class="switch"
+          [attr.aria-checked]="alertSound.enabled()"
+          [attr.aria-label]="'settings.sound.title' | translate"
+          [class.on]="alertSound.enabled()"
+          (click)="alertSound.setEnabled(!alertSound.enabled())"
+        >
+          <span class="knob"></span>
+        </button>
+      </div>
     </div>
   </section>
   }

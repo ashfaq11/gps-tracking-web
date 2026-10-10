@@ -12,6 +12,7 @@ import {
 } from '@angular/router';
 
 import { AlertCenter, AlertEntry, AlertKind, AlertTone } from './core/alert-center.service';
+import { AlertSound } from './core/alert-sound.service';
 import { AndroidBack } from './core/android-back.service';
 import { ApiActivity } from './core/api-activity';
 import { AuthService } from './core/auth.service';
@@ -194,6 +195,7 @@ export class App {
   protected readonly notifications = inject(VehicleNotifications);
   protected readonly alerts = inject(AlertCenter);
   private readonly nativeNotifications = inject(NativeNotifications);
+  private readonly alertSound = inject(AlertSound);
   protected readonly androidBack = inject(AndroidBack);
   private readonly nativeChrome = inject(NativeChrome);
   private readonly names = inject(DeviceNames);
@@ -459,6 +461,12 @@ export class App {
       { id, deviceId, moving: tone === 'on', text, time, geofence: alert.geofence },
     ]);
     setTimeout(() => this.dismissToast(id), alert.showMs);
+
+    // The loud alarm, everywhere -- except where the Android app's tray
+    // notification is about to play the same sound itself.
+    if (!(this.nativeNotifications.loudTray && this.notifications.active())) {
+      this.alertSound.play();
+    }
 
     if (this.notifications.active()) {
       const body = `${text} · ${time}`;

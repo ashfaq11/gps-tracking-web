@@ -8,6 +8,7 @@ import { Subject } from 'rxjs';
 import { App } from './app';
 import { DeviceNames } from './core/device-names.service';
 import { AlertCenter } from './core/alert-center.service';
+import { AlertSound } from './core/alert-sound.service';
 import { NativeNotifications } from './core/native-notifications.service';
 import { IgnitionEvent, MotionEvent, TrackingStore } from './core/tracking-store';
 import { VehicleNotifications } from './core/vehicle-notifications.service';
@@ -140,6 +141,8 @@ describe('App motion announcements', () => {
   let ignitionEvents: ReturnType<typeof signal<IgnitionEvent[]>>;
   let deviceLabels: ReturnType<typeof signal<Record<string, string>>>;
   let notify: ReturnType<typeof vi.fn>;
+  let playSound: ReturnType<typeof vi.fn>;
+  let native: { loudTray: boolean };
 
   const batch = (moving: boolean): MotionEvent[] => [
     { deviceId: 'dev-a', moving, speedKmh: moving ? 18 : 0, at: Date.now() },
@@ -158,6 +161,7 @@ describe('App motion announcements', () => {
     }
     deviceLabels = signal<Record<string, string>>({ 'dev-a': 'Truck 1' });
     notify = vi.fn().mockResolvedValue(undefined);
+    playSound = vi.fn();
 
     await TestBed.configureTestingModule({
       imports: [App],
@@ -190,13 +194,15 @@ describe('App motion announcements', () => {
         },
         {
           provide: NativeNotifications,
-          useValue: {
+          useValue: (native = {
             supported: true,
+            loudTray: true,
             notify,
             onTap: vi.fn(),
             requestPermission: vi.fn().mockResolvedValue('granted'),
-          },
+          } as { loudTray: boolean }),
         },
+        { provide: AlertSound, useValue: { play: playSound } },
         {
           provide: VehicleNotifications,
           useValue: {
@@ -222,6 +228,26 @@ describe('App motion announcements', () => {
 
     expect(notify).toHaveBeenCalledTimes(1);
     expect(notify.mock.calls[0][1]).toContain('Truck 1');
+  });
+
+  it('leaves the alarm to a tray notification that plays it itself', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    motionEvents.set(batch(true));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(playSound).not.toHaveBeenCalled();
+  });
+
+  it('sounds the alarm itself where the tray does not', async () => {
+    native.loudTray = false;
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    motionEvents.set(batch(true));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(playSound).toHaveBeenCalledTimes(1);
   });
 
   it('does not re-announce the same batch when the device list changes', async () => {
