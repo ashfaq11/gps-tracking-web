@@ -454,3 +454,16 @@ export function byFixTime(fixes: readonly Fix[]): Fix[] {
 const FIX_CLOCK_SKEW_MS = 10 * 60_000;
 /** Longer than any tracker holds a backlog of unsent fixes. */
 const FIX_MAX_BUFFERED_MS = 30 * 24 * 60 * 60_000;
+
+/** Rupees, as `₹2,499` (paise only when there are any). */
+export function formatRupees(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined) {
+    return '--';
+  }
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
+}

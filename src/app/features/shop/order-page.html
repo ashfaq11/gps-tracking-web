@@ -1,0 +1,248 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1 class="tab-title">{{ 'shop.title' | translate }}</h1>
+      <p class="sub">{{ 'shop.subtitle' | translate }}</p>
+    </div>
+  </div>
+
+  @if (error(); as message) {
+    <p class="alert" role="alert">{{ message }}</p>
+  }
+
+  <section class="card">
+    <div class="card-head">
+      <h2>{{ 'shop.choose' | translate }}</h2>
+    </div>
+    @if (onSale().length) {
+      <div class="products" role="radiogroup" [attr.aria-label]="'shop.choose' | translate">
+        @for (product of onSale(); track product.id) {
+          <button
+            type="button"
+            role="radio"
+            class="product"
+            [class.selected]="product.id === selectedId()"
+            [attr.aria-checked]="product.id === selectedId()"
+            (click)="choose(product)"
+          >
+            <span class="product-name">{{ product.name }}</span>
+            <span class="price">{{ rupees(product.price) }}</span>
+            @if (product.description) {
+              <span class="description">{{ product.description }}</span>
+            }
+          </button>
+        }
+      </div>
+    } @else if (productsLoaded()) {
+      <p class="empty faint">
+        {{ 'shop.noProducts' | translate }}
+        @if (auth.isAdmin()) {
+          <a routerLink="/orders">{{ 'shop.addProducts' | translate }}</a>
+        }
+      </p>
+    } @else {
+      <p class="empty faint">
+        <app-loading>{{ 'app.loading' | translate }}</app-loading>
+      </p>
+    }
+  </section>
+
+  @if (placed(); as order) {
+    <p class="notice success" role="status">
+      {{ 'shop.placed' | translate: { id: order.id, total: rupees(order.total) } }}
+    </p>
+  }
+
+  @if (selected(); as product) {
+    <section class="card">
+      <div class="card-head">
+        <h2>{{ 'shop.delivery' | translate }}</h2>
+      </div>
+      <form class="card-body form" (ngSubmit)="place()">
+        <div class="quantity-row">
+          <span class="label">{{ 'shop.quantity' | translate }}</span>
+          <div class="stepper">
+            <button
+              type="button"
+              (click)="changeQuantity(-1)"
+              [disabled]="quantity() <= 1"
+              [attr.aria-label]="'shop.less' | translate"
+            >
+              −
+            </button>
+            <output aria-live="polite">{{ quantity() }}</output>
+            <button
+              type="button"
+              (click)="changeQuantity(1)"
+              [disabled]="quantity() >= maxQuantity"
+              [attr.aria-label]="'shop.more' | translate"
+            >
+              +
+            </button>
+          </div>
+          <span class="total">
+            {{ 'shop.total' | translate }} <strong>{{ rupees(total()) }}</strong>
+          </span>
+        </div>
+
+        <div class="fields">
+          <label class="field">
+            {{ 'shop.field.name' | translate }}
+            <input
+              name="contactName"
+              autocomplete="name"
+              required
+              maxlength="80"
+              [ngModel]="contactName()"
+              (ngModelChange)="contactName.set($event)"
+            />
+          </label>
+          <label class="field">
+            {{ 'shop.field.phone' | translate }}
+            <input
+              name="phone"
+              type="tel"
+              autocomplete="tel"
+              inputmode="tel"
+              required
+              [ngModel]="phone()"
+              (ngModelChange)="phone.set($event)"
+            />
+            @if (phone() && !phoneValid()) {
+              <span class="hint-bad">{{ 'shop.field.phoneBad' | translate }}</span>
+            }
+          </label>
+          <label class="field wide">
+            {{ 'shop.field.address' | translate }}
+            <textarea
+              name="address"
+              rows="2"
+              autocomplete="street-address"
+              required
+              maxlength="300"
+              [ngModel]="address()"
+              (ngModelChange)="address.set($event)"
+            ></textarea>
+          </label>
+          <label class="field">
+            {{ 'shop.field.city' | translate }}
+            <input
+              name="city"
+              autocomplete="address-level2"
+              required
+              maxlength="80"
+              [ngModel]="city()"
+              (ngModelChange)="city.set($event)"
+            />
+          </label>
+          <label class="field">
+            {{ 'shop.field.state' | translate }}
+            <input
+              name="state"
+              autocomplete="address-level1"
+              maxlength="80"
+              [ngModel]="state()"
+              (ngModelChange)="state.set($event)"
+            />
+          </label>
+          <label class="field">
+            {{ 'shop.field.pincode' | translate }}
+            <input
+              name="pincode"
+              inputmode="numeric"
+              autocomplete="postal-code"
+              maxlength="6"
+              required
+              [ngModel]="pincode()"
+              (ngModelChange)="pincode.set($event)"
+            />
+            @if (pincode() && !pincodeValid()) {
+              <span class="hint-bad">{{ 'shop.field.pincodeBad' | translate }}</span>
+            }
+          </label>
+          <label class="field wide">
+            {{ 'shop.field.notes' | translate }}
+            <input
+              name="notes"
+              maxlength="500"
+              [placeholder]="'shop.field.notesHint' | translate"
+              [ngModel]="notes()"
+              (ngModelChange)="notes.set($event)"
+            />
+          </label>
+        </div>
+
+        @if (formError(); as message) {
+          <p class="alert" role="alert">{{ message }}</p>
+        }
+        <div class="place-row">
+          <p class="faint cod">{{ 'shop.cod' | translate }}</p>
+          <button type="submit" class="primary" [disabled]="!canPlace()">
+            {{
+              (placing() ? 'shop.placing' : 'shop.place') | translate: { total: rupees(total()) }
+            }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <section class="card">
+    <div class="card-head">
+      <h2>{{ 'shop.myOrders' | translate }}</h2>
+    </div>
+    @if (orders().length) {
+      <ul class="orders">
+        @for (order of orders(); track order.id) {
+          <li class="order">
+            <div class="order-head">
+              <span class="order-title">
+                <strong>#{{ order.id }}</strong> · {{ order.product_name }} × {{ order.quantity }}
+              </span>
+              <app-order-status [status]="order.status" />
+            </div>
+            <div class="order-meta faint">
+              {{ rupees(order.total) }} · {{ 'shop.cashOnDelivery' | translate }} ·
+              {{ when(order.created_at) }}
+            </div>
+            @if (order.tracking) {
+              <div class="order-meta">
+                {{ 'shop.tracking' | translate }}: <span class="mono">{{ order.tracking }}</span>
+              </div>
+            }
+            @if (
+              order.device_ids.length &&
+              (order.status === 'shipped' || order.status === 'delivered')
+            ) {
+              <div class="order-meta">
+                {{ 'shop.trackersAdded' | translate }}:
+                <span class="mono">{{ order.device_ids.join(', ') }}</span>
+              </div>
+            }
+            <app-order-timeline [events]="order.events" />
+            @if (order.status === 'placed') {
+              <button
+                type="button"
+                class="ghost"
+                [class.confirm]="confirmingCancel() === order.id"
+                [disabled]="cancelling() === order.id"
+                (click)="cancel(order)"
+              >
+                {{
+                  (confirmingCancel() === order.id ? 'shop.cancelConfirm' : 'shop.cancel')
+                    | translate
+                }}
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    } @else if (ordersLoaded()) {
+      <p class="empty faint">{{ 'shop.noOrders' | translate }}</p>
+    } @else {
+      <p class="empty faint">
+        <app-loading>{{ 'app.loading' | translate }}</app-loading>
+      </p>
+    }
+  </section>
+</div>

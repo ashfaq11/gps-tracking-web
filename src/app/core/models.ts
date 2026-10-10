@@ -225,7 +225,8 @@ export interface SignupRequest {
   full_name?: string | null;
   email?: string | null;
   mobile?: string | null;
-  device_id: string;
+  /** Leave out to sign up without a tracker (and order one in the app). */
+  device_id?: string | null;
 }
 
 /** POST /devices/claim -- the same claim, for an account that already exists. */
@@ -524,4 +525,81 @@ export interface RelayState {
 export interface TrackerState {
   device_id: string;
   commands: DeviceCommand[];
+}
+
+/** A tracker on sale -- GET /shop/products. Price in rupees. */
+export interface Product {
+  id: number;
+  name: string;
+  description: string | null;
+  price: number;
+  /** False: hidden from customers (admins still see it). */
+  active: boolean;
+  created_at: string;
+}
+
+export interface ProductIn {
+  name: string;
+  description?: string | null;
+  price: number;
+  active?: boolean;
+}
+
+export type OrderStatus = 'placed' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
+
+export interface OrderEvent {
+  status: OrderStatus;
+  note: string | null;
+  changed_by: string | null;
+  changed_at: string;
+}
+
+/** A customer's order -- GET /shop/orders. Paid cash on delivery. */
+export interface Order {
+  id: number;
+  user_id: number;
+  username: string | null;
+  product_id: number;
+  product_name: string;
+  unit_price: number;
+  quantity: number;
+  total: number;
+  contact_name: string;
+  phone: string;
+  address: string;
+  city: string;
+  state: string | null;
+  pincode: string;
+  notes: string | null;
+  payment_method: 'cod';
+  status: OrderStatus;
+  tracking: string | null;
+  /** Admins only; null for customers. */
+  admin_note: string | null;
+  device_ids: string[];
+  created_at: string;
+  updated_at: string;
+  /** Oldest first. */
+  events: OrderEvent[];
+}
+
+export interface OrderCreate {
+  product_id: number;
+  quantity: number;
+  contact_name: string;
+  phone: string;
+  address: string;
+  city: string;
+  state?: string | null;
+  pincode: string;
+  notes?: string | null;
+}
+
+/** Admin: only the fields sent change. */
+export interface OrderUpdate {
+  status?: OrderStatus;
+  note?: string | null;
+  tracking?: string | null;
+  admin_note?: string | null;
+  device_ids?: string[];
 }

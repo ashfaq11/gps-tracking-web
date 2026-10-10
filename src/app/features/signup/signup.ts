@@ -8,7 +8,8 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
 /**
  * Self-service onboarding: one form creates the account, claims the tracker
- * by IMEI and signs the person in.
+ * by IMEI and signs the person in. The IMEI is optional: someone with no
+ * tracker yet signs up without one and lands on the page to order one.
  *
  * There is no activation code -- see api/routers/users.py's signup for why
  * that is safe (the device must already be reporting, and first claim
@@ -60,7 +61,7 @@ export class Signup {
         full_name: this.fullName().trim() || null,
         email: this.email().trim() || null,
         mobile: this.mobile().trim() || null,
-        device_id: this.deviceId().trim(),
+        device_id: this.deviceId().trim() || null,
       })
       .subscribe((failure) => {
         this.submitting.set(false);
@@ -68,7 +69,8 @@ export class Signup {
           this.error.set(failure);
           return;
         }
-        void this.router.navigateByUrl('/dashboard');
+        // No tracker yet: straight to ordering one.
+        void this.router.navigateByUrl(this.deviceId().trim() ? '/dashboard' : '/order');
       });
   }
 }
