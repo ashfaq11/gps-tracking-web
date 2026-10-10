@@ -781,6 +781,9 @@ export const EN: Record<string, string> = {
   'shop.admin.hide': 'Hide',
   'shop.admin.show': 'Put on sale',
   'shop.admin.noProducts': 'No products yet. Add the trackers you sell above.',
+  'settings.sound.title': 'Loud alert sound',
+  'settings.sound.hint': "Plays a loud alarm with every alert, at full volume. Turn up the phone's or computer's volume so everyone nearby hears it.",
+  'settings.sound.test': 'Play test sound',
 };
 
 export const HI: Record<string, string> = {
@@ -1482,6 +1485,9 @@ export const HI: Record<string, string> = {
   'shop.admin.hide': 'छिपाएं',
   'shop.admin.show': 'बिक्री पर रखें',
   'shop.admin.noProducts': 'अभी कोई उत्पाद नहीं। ऊपर अपने ट्रैकर जोड़ें।',
+  'settings.sound.title': 'तेज़ अलर्ट ध्वनि',
+  'settings.sound.hint': 'हर अलर्ट पर पूरी आवाज़ में तेज़ अलार्म बजता है। फ़ोन या कंप्यूटर की आवाज़ बढ़ाएं ताकि आसपास सभी सुन सकें।',
+  'settings.sound.test': 'टेस्ट ध्वनि बजाएं',
 };
 
 export const KN: Record<string, string> = {
@@ -2168,6 +2174,9 @@ export const KN: Record<string, string> = {
   'shop.admin.hide': 'ಮರೆಮಾಡಿ',
   'shop.admin.show': 'ಮಾರಾಟಕ್ಕೆ ಇಡಿ',
   'shop.admin.noProducts': 'ಇನ್ನೂ ಉತ್ಪನ್ನಗಳಿಲ್ಲ. ನೀವು ಮಾರುವ ಟ್ರ್ಯಾಕರ್‌ಗಳನ್ನು ಮೇಲೆ ಸೇರಿಸಿ.',
+  'settings.sound.title': 'ಜೋರಾದ ಎಚ್ಚರಿಕೆ ಧ್ವನಿ',
+  'settings.sound.hint': 'ಪ್ರತಿ ಎಚ್ಚರಿಕೆಗೆ ಪೂರ್ಣ ಧ್ವನಿಯಲ್ಲಿ ಜೋರಾದ ಅಲಾರಂ ಮೊಳಗುತ್ತದೆ. ಸುತ್ತಲಿನ ಎಲ್ಲರಿಗೂ ಕೇಳಿಸಲು ಫೋನ್ ಅಥವಾ ಕಂಪ್ಯೂಟರ್ ಧ್ವನಿ ಹೆಚ್ಚಿಸಿ.',
+  'settings.sound.test': 'ಪರೀಕ್ಷಾ ಧ್ವನಿ ನುಡಿಸಿ',
 };
 
 export const MR: Record<string, string> = {
@@ -2913,6 +2922,9 @@ export const MR: Record<string, string> = {
   'shop.admin.hide': 'लपवा',
   'shop.admin.show': 'विक्रीवर ठेवा',
   'shop.admin.noProducts': 'अजून उत्पादने नाहीत. तुम्ही विकत असलेले ट्रॅकर वर जोडा.',
+  'settings.sound.title': 'मोठा अलर्ट आवाज',
+  'settings.sound.hint': 'प्रत्येक अलर्टला पूर्ण आवाजात मोठा अलार्म वाजतो. जवळपास सर्वांना ऐकू जावा म्हणून फोन किंवा संगणकाचा आवाज वाढवा.',
+  'settings.sound.test': 'चाचणी आवाज वाजवा',
 };
 
 export const TA: Record<string, string> = {
@@ -3663,6 +3675,9 @@ export const TA: Record<string, string> = {
   'shop.admin.hide': 'மறை',
   'shop.admin.show': 'விற்பனைக்கு வை',
   'shop.admin.noProducts': 'இன்னும் பொருட்கள் இல்லை. நீங்கள் விற்கும் டிராக்கர்களை மேலே சேர்க்கவும்.',
+  'settings.sound.title': 'உரத்த எச்சரிக்கை ஒலி',
+  'settings.sound.hint': 'ஒவ்வொரு எச்சரிக்கைக்கும் முழு ஒலியில் உரத்த அலாரம் ஒலிக்கும். அருகிலுள்ள அனைவரும் கேட்க, போன் அல்லது கணினி ஒலியை அதிகரிக்கவும்.',
+  'settings.sound.test': 'சோதனை ஒலியை இயக்கு',
 };
 
 export const ML: Record<string, string> = {
@@ -4411,6 +4426,9 @@ export const ML: Record<string, string> = {
   'shop.admin.hide': 'മറയ്ക്കുക',
   'shop.admin.show': 'വിൽപ്പനയ്ക്ക് വയ്ക്കുക',
   'shop.admin.noProducts': 'ഇതുവരെ ഉൽപ്പന്നങ്ങളില്ല. നിങ്ങൾ വിൽക്കുന്ന ട്രാക്കറുകൾ മുകളിൽ ചേർക്കുക.',
+  'settings.sound.title': 'ഉച്ചത്തിലുള്ള അലേർട്ട് ശബ്ദം',
+  'settings.sound.hint': 'ഓരോ അലേർട്ടിലും പൂർണ്ണ ശബ്ദത്തിൽ ഉച്ചത്തിലുള്ള അലാറം മുഴങ്ങും. ചുറ്റുമുള്ള എല്ലാവരും കേൾക്കാൻ ഫോണിന്റെയോ കമ്പ്യൂട്ടറിന്റെയോ ശബ്ദം കൂട്ടുക.',
+  'settings.sound.test': 'ടെസ്റ്റ് ശബ്ദം പ്ലേ ചെയ്യുക',
 };
 
 export const UR: Record<string, string> = {
@@ -5156,6 +5174,9 @@ export const UR: Record<string, string> = {
   'shop.admin.hide': 'چھپائیں',
   'shop.admin.show': 'فروخت پر رکھیں',
   'shop.admin.noProducts': 'ابھی کوئی مصنوعات نہیں۔ آپ جو ٹریکر بیچتے ہیں اوپر شامل کریں۔',
+  'settings.sound.title': 'تیز الرٹ آواز',
+  'settings.sound.hint': 'ہر الرٹ پر پوری آواز میں تیز الارم بجتا ہے۔ فون یا کمپیوٹر کی آواز بڑھائیں تاکہ آس پاس سب سن سکیں۔',
+  'settings.sound.test': 'ٹیسٹ آواز چلائیں',
 };
 
 export const DICTS: Record<Lang, Record<string, string>> = {

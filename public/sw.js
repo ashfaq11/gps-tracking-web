@@ -22,6 +22,9 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
 });
 
+/** Long-short-long, about two seconds -- matches the in-app alarm. */
+const ALERT_VIBRATION = [500, 150, 500, 150, 500, 150, 500];
+
 self.addEventListener('push', (event) => {
   let payload = { title: 'Vehicle update', body: '' };
   try {
@@ -49,6 +52,13 @@ self.addEventListener('push', (event) => {
       // A repeat alert for the same vehicle replaces the last one rather
       // than stacking, but should still draw the user's eye each time.
       renotify: Boolean(deviceId),
+      // Loud and hard to miss: never silent, a long vibration pattern on
+      // phones that vibrate, and it stays on screen until dismissed. The
+      // sound itself is the OS's notification sound -- a web push cannot
+      // bring its own; an open dashboard tab plays its loud alarm too.
+      silent: false,
+      vibrate: ALERT_VIBRATION,
+      requireInteraction: true,
       data: { deviceId },
     }),
   );

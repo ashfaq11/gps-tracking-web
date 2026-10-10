@@ -339,3 +339,7 @@ input.mismatch {
   padding-top: 14px;
   border-top: 1px solid var(--border);
 }
+
+.test-sound {
+  margin-top: 8px;
+}

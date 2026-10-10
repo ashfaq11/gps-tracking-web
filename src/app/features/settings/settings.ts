@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
 import { environment } from '../../../environments/environment';
+import { AlertSound } from '../../core/alert-sound.service';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DeviceSubscription, User } from '../../core/models';
@@ -38,6 +39,7 @@ import { Loading } from '../../shared/ui/loading';
 })
 export class Settings {
   protected readonly notifications = inject(VehicleNotifications);
+  protected readonly alertSound = inject(AlertSound);
   protected readonly alerts = inject(AlertCenter);
   protected readonly alertKinds: readonly { id: AlertKind; titleKey: string }[] = [
     { id: 'ignition', titleKey: 'settings.notifications.kind.ignition' },
