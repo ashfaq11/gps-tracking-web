@@ -82,6 +82,12 @@ export class Track {
   // one-shot lookup.
   protected readonly poller = createPoller(() => this.load(), signal(REFRESH_MS), true);
 
+  constructor() {
+    // The poller only fires after its first interval; someone who just
+    // opened the link should not stare at a spinner for 10 seconds.
+    this.load();
+  }
+
   private load(): void {
     if (!this.code) {
       this.loading.set(false);
