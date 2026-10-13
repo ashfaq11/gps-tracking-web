@@ -28,6 +28,7 @@ export class ApiCache {
     if (hit && Date.now() - hit.at < ttlMs) {
       return hit.value$ as Observable<T>;
     }
+    this.prune();
     const entry: Entry = { at: Date.now(), value$: new Observable<T>() };
     entry.value$ = request().pipe(
       catchError((error: unknown) => {
@@ -53,6 +54,18 @@ export class ApiCache {
     }
   }
 
+  /** Drop answers no screen could still reuse, so a long session (every
+   * date anyone picked on a report, kept forever) does not grow without
+   * bound. No caller asks for more than CLOSED_TTL_MS, so past MAX_TTL_MS
+   * an answer can never be reused. */
+  private prune(now = Date.now()): void {
+    for (const [key, entry] of this.entries) {
+      if (now - entry.at >= MAX_TTL_MS) {
+        this.entries.delete(key);
+      }
+    }
+  }
+
   clear(): void {
     this.entries.clear();
   }
@@ -65,3 +78,5 @@ export const RECENT_TTL_MS = 60_000;
 /** A window already over (yesterday, a past date) cannot change -- apart
  * from a late buffered upload, which this length still picks up soon. */
 export const CLOSED_TTL_MS = 10 * 60_000;
+/** The longest TTL any caller uses -- see prune(). */
+const MAX_TTL_MS = 30 * 60_000;
