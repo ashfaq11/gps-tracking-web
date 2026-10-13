@@ -77,4 +77,22 @@ describe('ApiCache', () => {
     await firstValueFrom(cache.get('trip-report:today', 60_000, other.request));
     expect(other.calls()).toBe(2);
   });
+
+  it('forgets answers too old to reuse, so a long session does not pile them up', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-09-28T10:00:00Z'));
+      const cache = new ApiCache();
+      const size = () => (cache as unknown as { entries: Map<string, unknown> }).entries.size;
+      for (let day = 1; day <= 20; day++) {
+        await firstValueFrom(cache.get(`trip-report:2026-09-${day}`, 600_000, () => of(day)));
+      }
+      expect(size()).toBe(20);
+      vi.setSystemTime(new Date('2026-09-28T11:00:00Z'));
+      await firstValueFrom(cache.get('trip-report:today', 60_000, () => of(0)));
+      expect(size()).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
