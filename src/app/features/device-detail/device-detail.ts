@@ -16,8 +16,6 @@ import { AuthService } from '../../core/auth.service';
 import {
   HALTED_THRESHOLD_MIN,
   IST_OFFSET_MINUTES,
-  isoFromIstInput,
-  istInputFromIso,
   byFixTime,
   cleanRoute,
   hasGpsLock,
@@ -56,14 +54,14 @@ import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { DeviceSubscriptionPanel } from './device-subscription';
 import { EnginePanel } from './engine-panel';
 import { TrackerPanel } from './tracker-panel';
-import { dayWindow } from '../geofence-report/day-window';
+import { dayWindow, shiftDate, toDateInput } from '../geofence-report/day-window';
 import { Loading } from '../../shared/ui/loading';
 
 /**
  * The default: the vehicle's current position and nothing else. Opening a
  * device used to pull its last hour of history straight away -- several
  * paged requests and a trail most visits never looked at. The route is now
- * fetched only once a window (1h, 12h, ...) is picked.
+ * fetched only once a day is picked.
  */
 const CURRENT_ONLY = -2;
 
@@ -71,35 +69,17 @@ const CURRENT_ONLY = -2;
 const WINDOW_STATS = new Set(['detail.stat.pointsShown', 'detail.stat.distance', 'detail.stat.topSpeed']);
 
 /**
- * `hours: 0` means "everything", and `Custom` (hours: -1) hands the bounds to
- * the two date pickers instead. The presets stay because they are what gets
- * used minute to minute; the custom range is the escape hatch for "what
- * happened on Tuesday afternoon".
- *
- * `adminOnly` marks a preset a scoped account should not see at all -- 7d is
- * the same week-long pull that Custom caps a scoped account to two days of
- * (see CUSTOM_RANGE_MAX_DAYS_USER); offering it as a one-click preset while
- * blocking the equivalent custom range would just be a loophole, not a
- * different rule.
+ * Two ways to look at a vehicle: where it is now, or one whole day (the
+ * Date option, hours: -1) -- its route, stops and replay for that day.
+ * Rolling 1h/12h/1d/7d windows are gone: a replay is always of one day.
  */
 const WINDOWS = [
   { label: 'Current', hours: CURRENT_ONLY, adminOnly: false },
-  { label: '1h', hours: 1, adminOnly: false },
-  { label: '12h', hours: 12, adminOnly: false },
-  { label: '1d', hours: 24, adminOnly: false },
-  { label: '7d', hours: 168, adminOnly: true },
-  { label: 'Custom', hours: -1, adminOnly: false },
+  { label: 'Date', hours: -1, adminOnly: false },
 ];
 
-/**
- * Custom exists for "what happened on Tuesday afternoon", not "give me the
- * whole table" -- past this, the query is expensive and the chart/trail
- * stop being readable anyway. An admin (who may be pulling a long history
- * for support or billing) gets a week; a scoped account is capped at two
- * days, the same reasoning as the 7d preset being admin-only below.
- */
-const CUSTOM_RANGE_MAX_DAYS_ADMIN = 7;
-const CUSTOM_RANGE_MAX_DAYS_USER = 2;
+/** How far back the date picker goes. */
+const DATE_PICKER_MAX_DAYS_BACK = 90;
 
 /**
  * Two consecutive fixes this close together are the same parking spot, not
@@ -146,15 +126,11 @@ const RECENT_HALT_LABEL_WINDOW_MS = 2 * 24 * 60 * 60_000;
  */
 const PARKED_DWELL_MS = 5_000;
 
-/** "Today" and the pickers both work in IST wall-clock -- see core/format.ts's
- * isoFromIstInput for why never `new Date(datetimeLocalValue)`. */
+/** "Today" and the date picker both work in IST wall-clock. */
 const IST_OFFSET_MIN = IST_OFFSET_MINUTES;
-const localInputToIso = isoFromIstInput;
-const isoToLocalInput = istInputFromIso;
 
-/** Today in IST, midnight through now -- what Custom opens on. Uses the
- * same IST-wall-clock shift isoToLocalInput/localInputToIso do: move the
- * instant forward by the offset, then read UTC fields back off it to get
+/** Today in IST, midnight through now -- the Date option's fallback. Moves
+ * the instant forward by the IST offset, then reads UTC fields back off it to get
  * today's date *as IST sees it*, not this machine's. */
 function todayRangeIso(): { since: string; until: string } {
   const now = new Date();
@@ -288,36 +264,29 @@ export class DeviceDetail {
    * 3,000, so a real window should never come close to this.
    */
   private readonly maxHistoryPages = 50;
-  protected readonly customRangeMaxDays = computed(() =>
-    this.auth.isAdmin() ? CUSTOM_RANGE_MAX_DAYS_ADMIN : CUSTOM_RANGE_MAX_DAYS_USER,
-  );
-
-  /** Raw `datetime-local` strings the pickers show, only meaningful while
-   * Custom is selected. Editing these alone fetches nothing -- see
-   * `appliedRange` below -- so half-typing a range never fires a request
-   * for a date that is not what the operator meant yet. */
-  protected readonly fromLocal = signal('');
-  protected readonly toLocal = signal('');
+  /**
+   * The one day the Date option shows, as YYYY-MM-DD in IST -- the whole
+   * day, midnight to midnight (today: midnight to now). Picking a day
+   * loads it straight away; there is no second date to get wrong.
+   */
+  protected readonly dayLocal = signal(toDateInput(new Date()));
+  protected readonly todayLocal = toDateInput(new Date());
+  protected readonly earliestDayLocal = shiftDate(this.todayLocal, -DATE_PICKER_MAX_DAYS_BACK);
   protected readonly isCustom = computed(() => this.window().hours === -1);
   /** Showing the current position only -- no history fetched or drawn. */
   protected readonly isCurrent = computed(() => this.window().hours === CURRENT_ONLY);
 
-  /**
-   * What Fetch last applied, for the custom window only -- null means
-   * "nothing fetched yet", which draws as today rather than as everything:
-   * an unbounded query returns every position the device ever sent, far
-   * past the custom range's own day limit.
-   * `fromLocal`/`toLocal` can disagree with this at any moment; that is the
-   * whole point, since a draft edit must not reload on its own.
-   */
-  private readonly appliedRange = signal<{ since?: string; until?: string } | null>(null);
-
-  /** The bounds actually sent to the API. A preset is a rolling lower bound
-   * that always applies itself; a custom range only updates when Fetch (or
-   * Clear) says so. */
+  /** The bounds actually sent to the API. A preset is a rolling lower
+   * bound; the Date option is the picked day (today when the field is
+   * empty or not a real date -- never an unbounded "everything"). */
   protected readonly range = computed<{ since?: string; until?: string }>(() => {
     if (this.isCustom()) {
-      return this.appliedRange() ?? todayRangeIso();
+      const bounds = dayWindow(this.dayLocal());
+      if (!bounds) {
+        return todayRangeIso();
+      }
+      const until = new Date(Math.min(bounds.until.getTime(), Date.now()));
+      return { since: bounds.since.toISOString(), until: until.toISOString() };
     }
     const hours = this.window().hours;
     return {
@@ -325,30 +294,12 @@ export class DeviceDetail {
     };
   });
 
-  /**
-   * Validated live against the pickers, not the applied range -- this is
-   * what disables Fetch, so an inverted draft is caught before it can be
-   * applied at all rather than after a wasted request.
-   */
+  /** A day in the future has nothing to show yet. */
   protected readonly rangeError = computed(() => {
     if (!this.isCustom()) {
       return null;
     }
-    const since = localInputToIso(this.fromLocal());
-    const until = localInputToIso(this.toLocal());
-    if (!since || !until) {
-      // A missing end would be sent as no bound at all -- every position
-      // the device ever sent.
-      return 'Pick both a start and an end.';
-    }
-    if (until < since) {
-      return 'The end of the range is before its start.';
-    }
-    const maxDays = this.customRangeMaxDays();
-    if (Date.parse(until) - Date.parse(since) > maxDays * 24 * 3_600_000) {
-      return `Custom range cannot span more than ${maxDays} days.`;
-    }
-    return null;
+    return this.dayLocal() > this.todayLocal ? 'Pick a day up to today.' : null;
   });
 
   /**
@@ -357,8 +308,8 @@ export class DeviceDetail {
    * presets and for a half-open custom range, which can still grow.
    */
   protected readonly liveRange = computed(() => {
-    const { since, until } = this.range();
-    return !this.isCustom() || (!until && !since) || !until;
+    // Today is still growing; any earlier day is closed.
+    return !this.isCustom() || this.dayLocal() >= this.todayLocal;
   });
   protected readonly refreshMs = signal(environment.refreshMs);
 
@@ -803,20 +754,16 @@ export class DeviceDetail {
   }, this.refreshMs, false); // off by default -- Refresh/Auto are right there if wanted
 
   constructor() {
-    // Arriving from History with a day: the same thing as picking Custom
-    // and typing that day's bounds, done for the viewer. A day still in
-    // progress ends now, so the route is today's so far.
+    // Arriving from History with a day: the same as picking Date and
+    // that day, done for the viewer.
     effect(() => {
-      const bounds = dayWindow(this.day() ?? '');
-      if (!bounds) {
+      const day = this.day() ?? '';
+      if (!dayWindow(day)) {
         return;
       }
       untracked(() => {
-        const until = new Date(Math.min(bounds.until.getTime(), Date.now()));
-        this.fromLocal.set(isoToLocalInput(bounds.since.toISOString()));
-        this.toLocal.set(isoToLocalInput(until.toISOString()));
+        this.dayLocal.set(day);
         this.window.set(WINDOWS.find((w) => w.hours === -1)!);
-        this.applyCustomRange();
       });
     });
 
@@ -1108,47 +1055,8 @@ export class DeviceDetail {
     return this.language.t('map.haltedFor', { duration: formatDurationMin(stop.minutes) });
   }
 
-  /**
-   * Switching to Custom seeds the pickers with today, IST midnight through
-   * now -- "what has this device done today" is the actual reason Custom
-   * gets reached for, not a continuation of whatever preset was on screen.
-   */
   protected selectWindow(option: (typeof WINDOWS)[number]): void {
-    if (option.hours === -1 && !this.fromLocal() && !this.toLocal()) {
-      this.resetToToday();
-    }
     this.window.set(option);
-  }
-
-  /** Seeded, not typed -- there is nothing here for Fetch to be
-   * confirming, so this range takes effect immediately. */
-  private resetToToday(): void {
-    const { since, until } = todayRangeIso();
-    this.fromLocal.set(isoToLocalInput(since));
-    this.toLocal.set(isoToLocalInput(until));
-    this.applyCustomRange();
-  }
-
-  /** Fetch: apply whatever the pickers currently hold. The only place
-   * `appliedRange` is written from user input, so a half-typed date never
-   * reaches the API on its own. */
-  protected applyCustomRange(): void {
-    if (this.rangeError()) {
-      return;
-    }
-    this.appliedRange.set({
-      since: localInputToIso(this.fromLocal()),
-      until: localInputToIso(this.toLocal()),
-    });
-  }
-
-  /** Clear starts both pickers over at the current time, ready for a new
-   * range, and fetches nothing until Fetch -- never empties them, since an
-   * empty range reaches the API as "every position ever". */
-  protected clearCustomRange(): void {
-    const now = isoToLocalInput(new Date().toISOString());
-    this.fromLocal.set(now);
-    this.toLocal.set(now);
   }
 
   /**
