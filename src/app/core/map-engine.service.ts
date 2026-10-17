@@ -1,15 +1,21 @@
 import { Injectable, effect, signal } from '@angular/core';
 
-const STORAGE_KEY = 'gps.mapEngine';
+/**
+ * v2: MapLibre became the default. The old key cannot tell a deliberate
+ * choice from the default this service wrote back on every start, so every
+ * existing install held "leaflet" there; a fresh key lets the new default
+ * reach them. Choosing an engine in Settings still sticks, under this key.
+ */
+const STORAGE_KEY = 'gps.mapEngine.v2';
 
 export type MapEngineKind = 'leaflet' | 'maplibre';
 
 /**
  * Which map renderer the app draws with, as a per-browser preference.
  *
- * MapLibre is the newer engine -- vector tiles, camera rotation, a basemap
- * switcher -- but it is new enough that Leaflet (raster tiles, no rotation,
- * much longer track record here) is kept as a fallback rather than deleted.
+ * MapLibre is the default -- vector tiles, camera rotation, a basemap
+ * switcher. Leaflet (raster tiles, no rotation) stays selectable in
+ * Settings as a fallback rather than deleted.
  * Both live behind the same `app-map` wrapper (see shared/map/map.ts), so
  * switching this is the only thing a viewer has to do.
  */
@@ -48,8 +54,8 @@ export class MapEngine {
 function restore(): MapEngineKind {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    return stored === 'leaflet' || stored === 'maplibre' ? stored : 'leaflet';
+    return stored === 'leaflet' || stored === 'maplibre' ? stored : 'maplibre';
   } catch {
-    return 'leaflet';
+    return 'maplibre';
   }
 }

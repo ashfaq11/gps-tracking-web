@@ -1,7 +1,7 @@
 import { Component, input, output, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 
 import { DeviceDetail } from './device-detail';
 import { MapView } from '../../shared/map/map';
@@ -1322,5 +1322,91 @@ describe('DeviceDetail — the trail is straight lines, not a routed guess', () 
     const track = await trackFor(fixes);
 
     expect(track.points).toEqual(fixes.map((f) => [f.latitude, f.longitude]));
+  });
+});
+
+describe('DeviceDetail — changing the date', () => {
+  function fix(id: number, receivedAt: string): Fix {
+    return {
+      id,
+      device_id: 'dev-a',
+      latitude: 12.9,
+      longitude: 77.6,
+      speed_kmh: 30,
+      course_deg: 0,
+      gps_fixed: true,
+      satellites: 8,
+      fixed_at: null,
+      received_at: receivedAt,
+    };
+  }
+
+  async function setup() {
+    const answers: Array<{ since?: string; reply: Subject<Fix[]> }> = [];
+    const fakeApi = {
+      history: (_id: string, _limit: number, since?: string) => {
+        const reply = new Subject<Fix[]>();
+        answers.push({ since, reply });
+        return reply;
+      },
+      latest: () => of(null),
+    };
+    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
+    await TestBed.configureTestingModule({
+      imports: [DeviceDetail],
+      providers: [
+        provideRouter([]),
+        { provide: ApiService, useValue: fakeApi },
+        { provide: TrackingStore, useValue: fakeStore },
+        { provide: DeviceNames, useValue: { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null } },
+        { provide: Language, useValue: { t: (key: string) => key } },
+        { provide: AuthService, useValue: { isAdmin: () => false } },
+      ],
+    })
+      .overrideComponent(DeviceDetail, {
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
+      })
+      .compileComponents();
+    const fixture = TestBed.createComponent(DeviceDetail);
+    fixture.componentRef.setInput('deviceId', 'dev-a');
+    pickWindow(fixture, 'Date');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const page = fixture.componentInstance as unknown as {
+      pickDay: (value: string) => void;
+      dayLocal: () => string;
+      history: () => Fix[];
+    };
+    return { fixture, page, answers };
+  }
+
+  it('shows the day picked last, even when an earlier day answers after it', async () => {
+    const { fixture, page, answers } = await setup();
+
+    page.pickDay('2026-10-10');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    page.pickDay('2026-10-11');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const tenth = answers.find((a) => a.since === '2026-10-09T18:30:00.000Z')!;
+    const eleventh = answers.find((a) => a.since === '2026-10-10T18:30:00.000Z')!;
+    eleventh.reply.next([fix(11, '2026-10-11T05:00:00Z')]);
+    eleventh.reply.complete();
+    tenth.reply.next([fix(10, '2026-10-10T05:00:00Z')]); // late, stale
+    tenth.reply.complete();
+    fixture.detectChanges();
+
+    expect(page.history().map((f) => f.id)).toEqual([11]);
+  });
+
+  it('ignores an empty or out-of-range value from the date picker', async () => {
+    const { page } = await setup();
+    page.pickDay('2026-10-10');
+    page.pickDay('');
+    page.pickDay('2999-01-01');
+    expect(page.dayLocal()).toBe('2026-10-10');
   });
 });
