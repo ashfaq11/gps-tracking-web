@@ -181,10 +181,40 @@ export function digitsOnly(value: string): string {
   return value.replace(/\D+/g, '');
 }
 
+/**
+ * One Intl.DateTimeFormat per locale and style, made once and reused.
+ *
+ * `date.toLocaleString(locale, options)` builds a fresh formatter on every
+ * call, and building one is slow -- the vehicle page's history table
+ * formats a time per row and is re-rendered on every replay frame, so a
+ * day of 700 fixes spent most of each frame constructing formatters and
+ * replay crawled on phones. Same output, made once.
+ */
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+function dateFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  let format = dateFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, options);
+    dateFormats.set(key, format);
+  }
+  return format;
+}
+
+const numberFormats = new Map<string, Intl.NumberFormat>();
+function numberFormat(locale: string): Intl.NumberFormat {
+  let format = numberFormats.get(locale);
+  if (!format) {
+    format = new Intl.NumberFormat(locale);
+    numberFormats.set(locale, format);
+  }
+  return format;
+}
+
 export function formatTimestamp(iso: string | null | undefined): string {
   const date = toDate(iso);
   return date
-    ? date.toLocaleString(_locale, { dateStyle: 'medium', timeStyle: 'medium', timeZone: TIMEZONE })
+    ? dateFormat(_locale, { dateStyle: 'medium', timeStyle: 'medium', timeZone: TIMEZONE }).format(date)
     : '--';
 }
 
@@ -193,13 +223,13 @@ export function formatTimestamp(iso: string | null | undefined): string {
 export function formatShortTimestamp(iso: string | null | undefined): string {
   const date = toDate(iso);
   return date
-    ? date.toLocaleString(_locale, { dateStyle: 'short', timeStyle: 'short', timeZone: TIMEZONE })
+    ? dateFormat(_locale, { dateStyle: 'short', timeStyle: 'short', timeZone: TIMEZONE }).format(date)
     : '--';
 }
 
 export function formatClock(iso: string | null | undefined): string {
   const date = toDate(iso);
-  return date ? date.toLocaleTimeString(_locale, { timeStyle: 'medium', timeZone: TIMEZONE }) : '--';
+  return date ? dateFormat(_locale, { timeStyle: 'medium', timeZone: TIMEZONE }).format(date) : '--';
 }
 
 /**
@@ -209,11 +239,12 @@ export function formatClock(iso: string | null | undefined): string {
  * would read as today's.
  */
 export function formatAlertTime(at: number, now = Date.now()): string {
-  const day = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: TIMEZONE });
+  const dayFormat = dateFormat('en-CA', { timeZone: TIMEZONE });
+  const day = (ms: number) => dayFormat.format(new Date(ms));
   const date = new Date(at);
   return day(at) === day(now)
-    ? date.toLocaleTimeString(_locale, { timeStyle: 'short', timeZone: TIMEZONE })
-    : date.toLocaleString(_locale, { dateStyle: 'short', timeStyle: 'short', timeZone: TIMEZONE });
+    ? dateFormat(_locale, { timeStyle: 'short', timeZone: TIMEZONE }).format(date)
+    : dateFormat(_locale, { dateStyle: 'short', timeStyle: 'short', timeZone: TIMEZONE }).format(date);
 }
 
 /** Six decimals is ~11 cm -- past what a consumer GPS module resolves. */
@@ -241,7 +272,7 @@ export function formatSpeed(kmh: number | null | undefined): string {
 }
 
 export function formatNumber(value: number | null | undefined): string {
-  return value === null || value === undefined ? '--' : value.toLocaleString(_locale);
+  return value === null || value === undefined ? '--' : numberFormat(_locale).format(value);
 }
 
 /** Metres between two fixes, on a sphere. Good to ~0.5% at any distance we plot. */

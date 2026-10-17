@@ -77,19 +77,26 @@ async function store(cache: Cache, url: string, now: number): Promise<Blob> {
   if (startedIn !== generation) {
     return blob; // shown, but not kept: the cache was cleared meanwhile
   }
-  await cache.put(
-    url,
-    new Response(blob, {
-      headers: {
-        'Content-Type': response.headers.get('Content-Type') ?? 'image/png',
-        [STORED_AT]: String(now),
-      },
-    }),
-  );
-  if (++writesSinceTrim >= TRIM_EVERY) {
-    writesSinceTrim = 0;
-    void trimTileCache(cache).catch(() => undefined);
-  }
+  // Saved in the background: the tile goes on screen the moment it has
+  // downloaded, not after the disk write, which on a phone's WebView can
+  // take longer than the download itself.
+  void cache
+    .put(
+      url,
+      new Response(blob, {
+        headers: {
+          'Content-Type': response.headers.get('Content-Type') ?? 'image/png',
+          [STORED_AT]: String(now),
+        },
+      }),
+    )
+    .then(() => {
+      if (++writesSinceTrim >= TRIM_EVERY) {
+        writesSinceTrim = 0;
+        void trimTileCache(cache).catch(() => undefined);
+      }
+    })
+    .catch(() => undefined);
   return blob;
 }
 

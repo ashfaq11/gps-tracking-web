@@ -191,7 +191,8 @@
               </tr>
             </thead>
             <tbody>
-              @for (fix of historyRows(); track fix.id) {
+              @for (row of historyTable(); track row.fix.id) {
+                @let fix = row.fix;
                 <tr
                   class="clickable"
                   [class.pinned]="selectedFixId() === fix.id"
@@ -204,9 +205,9 @@
                   [attr.aria-label]="'detail.showOnMap' | translate"
                 >
                   <td>
-                    {{ fixTime(fix) | relativeTime }}
-                    <br /><span class="faint delay-note">{{ formatTimestamp(fixTime(fix)) }}</span>
-                    @if (haltedNoteFor(fix.id); as halted) {
+                    {{ row.ago }}
+                    <br /><span class="faint delay-note">{{ row.stamp }}</span>
+                    @if (row.halted; as halted) {
                       <br /><span class="halted-note">{{ halted }}</span>
                     }
                   </td>
@@ -214,13 +215,13 @@
                     <td class="mono">{{ fix.latitude.toFixed(6) }}</td>
                     <td class="mono">{{ fix.longitude.toFixed(6) }}</td>
                   }
-                  <td class="num">{{ formatSpeed(fix.speed_kmh) }}</td>
+                  <td class="num">{{ row.speed }}</td>
                   @if (auth.isAdmin()) {
-                    <td class="num">{{ formatCourse(fix.course_deg) }}</td>
+                    <td class="num">{{ row.course }}</td>
                     <td class="num">{{ fix.satellites ?? '--' }}</td>
                   }
                   <td>
-                    @if (!hasGpsLock(fix)) {
+                    @if (row.weakSignal) {
                       <span class="badge status-stale">
                         <span class="dot"></span>{{ 'detail.weakSignal' | translate }}
                       </span>
