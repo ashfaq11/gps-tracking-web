@@ -391,6 +391,55 @@ td app-device-name {
   }
 }
 
+/* A vehicle list on a phone: each row becomes a card -- the name on its
+   own line at full width, the readings (last seen, speed, ignition, ...)
+   flowing on the line below -- rather than five columns squeezed into
+   360px, which cut every name down to "KA03 HK 7712 ·…" and pushed the
+   ignition column off the right edge. */
+@media (max-width: 600px) {
+  table.phone-cards,
+  table.phone-cards tbody {
+    display: block;
+  }
+
+  table.phone-cards thead {
+    display: none;
+  }
+
+  table.phone-cards tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  table.phone-cards tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  table.phone-cards td {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  table.phone-cards td:first-child {
+    flex: 1 0 100%;
+    font-size: 1rem;
+  }
+
+  table.phone-cards td app-device-name {
+    max-width: 100%;
+  }
+
+  table.phone-cards td.actions {
+    margin-left: auto;
+  }
+}
+
 th {
   font-size: 0.75rem;
   text-transform: uppercase;

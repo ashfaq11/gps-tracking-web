@@ -185,3 +185,9 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+
+.show-more {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
