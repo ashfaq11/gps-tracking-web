@@ -30,6 +30,25 @@ export class MapEngine {
   set(engine: MapEngineKind): void {
     this.current.set(engine);
   }
+
+  /**
+   * Fetch the current engine's code ahead of the first map, once the app
+   * has drawn and the browser is idle. Both engines are separate chunks,
+   * loaded on demand, so without this every first map of a session sat on
+   * "Loading map..." for that download before it could draw anything.
+   */
+  warmUp(): void {
+    const load = () => {
+      const engine = this.current() === 'maplibre' ? import('maplibre-gl') : import('leaflet');
+      // Only warming the cache: a failure here is retried by the map itself.
+      engine.catch(() => undefined);
+    };
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(load, { timeout: 3000 });
+    } else {
+      setTimeout(load, 1000);
+    }
+  }
 }
 
 function restore(): MapEngineKind {

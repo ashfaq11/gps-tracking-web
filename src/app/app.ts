@@ -1,5 +1,13 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  Component,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import {
   NavigationCancel,
   NavigationEnd,
@@ -21,6 +29,7 @@ import { formatAlertTime, parseTime } from './core/format';
 import { GeofenceAlerts } from './core/geofence-alerts.service';
 import { GeofenceEvent } from './core/models';
 import { Language } from './core/language.service';
+import { MapEngine } from './core/map-engine.service';
 import { NativeChrome } from './core/native-chrome.service';
 import { createPoller } from './core/polling';
 import { NativeNotifications } from './core/native-notifications.service';
@@ -327,6 +336,10 @@ export class App {
   private lastAnnounced: readonly MotionEvent[] | null = null;
 
   constructor() {
+    // Every signed-in screen but Settings has a map; have its code ready.
+    const mapEngine = inject(MapEngine);
+    afterNextRender(() => mapEngine.warmUp());
+
     // Following a link on a phone should reveal the page it went to, not
     // leave the panel covering it.
     this.router.events.subscribe((event) => {

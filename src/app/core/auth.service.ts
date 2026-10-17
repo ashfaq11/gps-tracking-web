@@ -6,6 +6,7 @@ import { ApiService } from './api.service';
 import { clearFleetSnapshots } from './fleet-snapshot';
 import { DeviceScope, Role, Session, isExpired, sessionFrom } from './session';
 import { SignupRequest, User } from './models';
+import { RouteMemory } from './route-memory';
 import { clearTileCache } from './tile-cache';
 
 const STORAGE_KEY = 'gps.session';
@@ -48,9 +49,11 @@ export class AuthService {
     // Remembered API answers belong to one signed-in account: forget them
     // whenever that changes -- sign-in, sign-out, an expired session.
     const cache = inject(ApiCache);
+    const routes = inject(RouteMemory);
     effect(() => {
       this.token();
       cache.clear();
+      routes.clear();
     });
   }
 
