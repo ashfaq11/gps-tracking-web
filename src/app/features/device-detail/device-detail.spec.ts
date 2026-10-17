@@ -76,7 +76,7 @@ describe('DeviceDetail — custom range', () => {
 
   async function setup({
     admin = false,
-    window = '1h',
+    window = 'Date',
     fixes = [] as Fix[],
   } = {}): Promise<Harness> {
     const historyCalls: Array<{ since?: string; until?: string }> = [];
@@ -168,28 +168,25 @@ describe('DeviceDetail — custom range', () => {
     expect(page.textContent).not.toContain('detail.history');
   });
 
-  it('fetches the route only once a window is picked', async () => {
+  it('fetches the route, and offers replay, only once Date is picked', async () => {
     const { component, fixture, historyCalls } = await setup({ window: '' });
 
-    component.selectWindow(component.windows().find((w) => w.label === '1h')!);
+    component.selectWindow(component.windows().find((w) => w.label === 'Date')!);
     fixture.detectChanges();
     await fixture.whenStable();
 
     expect(historyCalls.length).toBe(1);
-    const since = Date.parse(historyCalls[0].since!);
-    expect(Date.now() - since).toBeGreaterThan(3_590_000);
-    expect(Date.now() - since).toBeLessThan(3_610_000);
+    expect(historyCalls[0].since).toBeDefined();
+    expect(historyCalls[0].until).toBeDefined();
     expect((fixture.nativeElement as HTMLElement).querySelector('.replay')).not.toBeNull();
   });
 
-  it('hides the 7d preset from a non-admin account', async () => {
-    const { component } = await setup({ admin: false });
-    expect(component.windows().some((w) => w.label === '7d')).toBe(false);
-  });
-
-  it('offers the 7d preset to an admin account', async () => {
-    const { component } = await setup({ admin: true });
-    expect(component.windows().some((w) => w.label === '7d')).toBe(true);
+  it('offers only the current position and a single day, to every account', async () => {
+    for (const admin of [false, true]) {
+      TestBed.resetTestingModule();
+      const { component } = await setup({ admin });
+      expect(component.windows().map((w) => w.label)).toEqual(['Current', 'Date']);
+    }
   });
 
   it('loads the whole picked day, read as IST, as soon as it is picked', async () => {
@@ -283,7 +280,7 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
-    pickWindow(fixture, '1h');
+    pickWindow(fixture, 'Date');
     fixture.detectChanges();
     await fixture.whenStable();
     return fixture.componentInstance as unknown as { points: () => MapPoint[] };
@@ -534,7 +531,7 @@ describe('DeviceDetail — the device\'s own marker shows halted state', () => {
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
-    pickWindow(fixture, '1h');
+    pickWindow(fixture, 'Date');
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -593,7 +590,7 @@ describe('DeviceDetail — populates the shared store when opened directly', () 
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
-    pickWindow(fixture, '1h');
+    pickWindow(fixture, 'Date');
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -644,7 +641,7 @@ describe('DeviceDetail — halted stat tile', () => {
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
-    pickWindow(fixture, '1h');
+    pickWindow(fixture, 'Date');
     fixture.detectChanges();
     await fixture.whenStable();
     return fixture.componentInstance as unknown as {
@@ -707,7 +704,7 @@ describe('DeviceDetail — halted note in the history table', () => {
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
-    pickWindow(fixture, '1h');
+    pickWindow(fixture, 'Date');
     fixture.detectChanges();
     await fixture.whenStable();
     return fixture.componentInstance as unknown as { haltedNoteFor: (id: number) => string | null };
@@ -785,7 +782,7 @@ describe('DeviceDetail — a stop collapses to one row in the history table', ()
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
-    pickWindow(fixture, '1h');
+    pickWindow(fixture, 'Date');
     fixture.detectChanges();
     await fixture.whenStable();
     return fixture.componentInstance as unknown as { historyRows: () => Fix[] };
@@ -860,7 +857,7 @@ describe('DeviceDetail — pinning a row far from the current position', () => {
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
-    pickWindow(fixture, '1h');
+    pickWindow(fixture, 'Date');
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -964,7 +961,7 @@ describe('DeviceDetail — playback over a halt', () => {
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
-    pickWindow(fixture, '1h');
+    pickWindow(fixture, 'Date');
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -1125,7 +1122,7 @@ describe('DeviceDetail — trail gaps', () => {
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
-    pickWindow(fixture, '1h');
+    pickWindow(fixture, 'Date');
     fixture.detectChanges();
     await fixture.whenStable();
     return (fixture.componentInstance as unknown as {
@@ -1262,7 +1259,7 @@ describe('DeviceDetail — the trail is straight lines, not a routed guess', () 
 
     const fixture = TestBed.createComponent(DeviceDetail);
     fixture.componentRef.setInput('deviceId', 'dev-a');
-    pickWindow(fixture, '1h');
+    pickWindow(fixture, 'Date');
     fixture.detectChanges();
     await fixture.whenStable();
     return (fixture.componentInstance as unknown as {

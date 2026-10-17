@@ -549,7 +549,7 @@ export const EN: Record<string, string> = {
   'detail.window.current': 'Current',
   'detail.window.date': 'Date',
   'detail.date': 'Date',
-  'detail.window.currentHint': 'Pick a range to see the route.',
+  'detail.window.currentHint': 'Pick Date to see a day\'s route and replay it.',
   'detail.stat.speed': 'Speed',
   'detail.stat.halted': 'Halted',
   'detail.halted.moving': 'Moving',

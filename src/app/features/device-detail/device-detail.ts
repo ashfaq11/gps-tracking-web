@@ -61,7 +61,7 @@ import { Loading } from '../../shared/ui/loading';
  * The default: the vehicle's current position and nothing else. Opening a
  * device used to pull its last hour of history straight away -- several
  * paged requests and a trail most visits never looked at. The route is now
- * fetched only once a window (1h, 12h, ...) is picked.
+ * fetched only once a day is picked.
  */
 const CURRENT_ONLY = -2;
 
@@ -69,23 +69,12 @@ const CURRENT_ONLY = -2;
 const WINDOW_STATS = new Set(['detail.stat.pointsShown', 'detail.stat.distance', 'detail.stat.topSpeed']);
 
 /**
- * `hours: 0` means "everything", and `Custom` (hours: -1) hands the bounds to
- * the two date pickers instead. The presets stay because they are what gets
- * used minute to minute; the custom range is the escape hatch for "what
- * happened on Tuesday afternoon".
- *
- * `adminOnly` marks a preset a scoped account should not see at all -- 7d is
- * the same week-long pull that Custom caps a scoped account to two days of
- * (see CUSTOM_RANGE_MAX_DAYS_USER); offering it as a one-click preset while
- * blocking the equivalent custom range would just be a loophole, not a
- * different rule.
+ * Two ways to look at a vehicle: where it is now, or one whole day (the
+ * Date option, hours: -1) -- its route, stops and replay for that day.
+ * Rolling 1h/12h/1d/7d windows are gone: a replay is always of one day.
  */
 const WINDOWS = [
   { label: 'Current', hours: CURRENT_ONLY, adminOnly: false },
-  { label: '1h', hours: 1, adminOnly: false },
-  { label: '12h', hours: 12, adminOnly: false },
-  { label: '1d', hours: 24, adminOnly: false },
-  { label: '7d', hours: 168, adminOnly: true },
   { label: 'Date', hours: -1, adminOnly: false },
 ];
 
