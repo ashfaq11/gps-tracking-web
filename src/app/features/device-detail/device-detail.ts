@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { EMPTY, Observable, expand, reduce } from 'rxjs';
+import { EMPTY, Observable, Subscription, expand, reduce } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -272,6 +272,8 @@ export class DeviceDetail {
    * loads it straight away; there is no second date to get wrong.
    */
   protected readonly dayLocal = signal(toDateInput(new Date()));
+  /** The history fetch in flight, cancelled when a newer one starts. */
+  private historyRequest?: Subscription;
   protected readonly todayLocal = toDateInput(new Date());
   protected readonly earliestDayLocal = shiftDate(this.todayLocal, -DATE_PICKER_MAX_DAYS_BACK);
   protected readonly isCustom = computed(() => this.window().hours === -1);
@@ -822,6 +824,7 @@ export class DeviceDetail {
       }
     };
     inject(DestroyRef).onDestroy(stop);
+    inject(DestroyRef).onDestroy(() => this.historyRequest?.unsubscribe());
 
     effect(() => {
       const playing = this.playing();
@@ -1096,6 +1099,18 @@ export class DeviceDetail {
     return this.language.t('map.haltedFor', { duration: formatDurationMin(stop.minutes) });
   }
 
+  /**
+   * The date field changed. A phone's picker can report an empty or
+   * half-typed value on the way to a real one; that is ignored rather than
+   * treated as "no date" -- which quietly fell back to today and showed
+   * today's route instead of the day picked.
+   */
+  protected pickDay(value: string): void {
+    if (dayWindow(value) && value >= this.earliestDayLocal && value <= this.todayLocal) {
+      this.dayLocal.set(value);
+    }
+  }
+
   protected selectWindow(option: (typeof WINDOWS)[number]): void {
     this.window.set(option);
   }
@@ -1160,7 +1175,12 @@ export class DeviceDetail {
 
     const { since, until } = this.range();
 
-    this.fetchAllHistory(deviceId, since, until).subscribe({
+    // Only the newest request may land. Picking dates quickly used to let
+    // an earlier day's answer arrive last and overwrite the day on screen
+    // (or clear the loading state while the right day was still coming),
+    // which read as "changed the date and it didn't load".
+    this.historyRequest?.unsubscribe();
+    this.historyRequest = this.fetchAllHistory(deviceId, since, until).subscribe({
       next: (fixes) => {
         this.history.set(fixes);
         // A pin from the previous window may not exist in this one.

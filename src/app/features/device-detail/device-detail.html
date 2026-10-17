@@ -57,7 +57,7 @@
             [min]="earliestDayLocal"
             [max]="todayLocal"
             [ngModel]="dayLocal()"
-            (ngModelChange)="dayLocal.set($event)"
+            (ngModelChange)="pickDay($event)"
           />
         </label>
       </div>
