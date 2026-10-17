@@ -58,6 +58,7 @@ import { EnginePanel } from './engine-panel';
 import { TrackerPanel } from './tracker-panel';
 import { dayWindow } from '../geofence-report/day-window';
 import { Loading } from '../../shared/ui/loading';
+import { RouteMemory } from '../../core/route-memory';
 
 /**
  * The default: the vehicle's current position and nothing else. Opening a
@@ -193,6 +194,7 @@ export class DeviceDetail {
 
   private readonly api = inject(ApiService);
   private readonly store = inject(TrackingStore);
+  private readonly routeMemory = inject(RouteMemory);
   private readonly names = inject(DeviceNames);
   /** Whether this vehicle has a name. Without one the heading is the IMEI
    * itself, so the line under it leaves the IMEI out rather than repeat it. */
@@ -925,6 +927,9 @@ export class DeviceDetail {
         // anything.
         this.exitReplay();
         this.selectedFixId.set(null);
+        // Nor does the old route: load() draws this one's remembered copy
+        // at once if there is one, rather than the last vehicle's.
+        untracked(() => this.history.set([]));
       }
       this.load();
     });
@@ -1210,9 +1215,24 @@ export class DeviceDetail {
     this.loading.set(true);
 
     const { since, until } = this.range();
+    // A rolling window is "the last 12 hours" whenever it is asked, so it
+    // is remembered by its name; a custom range by its exact bounds.
+    const memoryKey =
+      this.window().label === 'Custom'
+        ? `${deviceId}|${since ?? ''}|${until ?? ''}`
+        : `${deviceId}|${this.window().label}`;
+    const remembered = this.routeMemory.get(memoryKey);
+    // Untracked: load() runs inside the range effect, which must not
+    // re-run because the history it is about to set changed.
+    if (remembered && !untracked(this.history).length) {
+      // Draw the last copy straight away; the fetch below replaces it.
+      this.history.set(remembered);
+      this.newestInWindow.set(byFixTime(remembered).at(-1) ?? null);
+    }
 
     this.fetchAllHistory(deviceId, since, until).subscribe({
       next: (fixes) => {
+        this.routeMemory.set(memoryKey, fixes);
         this.history.set(fixes);
         // A pin from the previous window may not exist in this one.
         if (!fixes.some((fix) => fix.id === this.selectedFixId())) {
