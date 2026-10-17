@@ -21,7 +21,7 @@ const MAX_TILES = 2000;
 const MAX_AGE_MS = 30 * 24 * 60 * 60_000;
 const REFRESH_AFTER_MS = 7 * 24 * 60 * 60_000;
 /** Trimming lists every key, so it runs every so many writes, not each. */
-const TRIM_EVERY = 200;
+const TRIM_EVERY = 50;
 const STORED_AT = 'x-tile-stored-at';
 
 let writesSinceTrim = 0;

@@ -797,7 +797,6 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       }
     });
 
-    let followingId: string | null = null;
     effect(() => {
       const id = this.followId() ?? this.selectedId();
       // Reading markers() *tracked* -- not just selectedId()/follow() -- is
@@ -814,24 +813,15 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       // waiting for the next fix to land would leave the toggle looking dead.
       const markers = this.animateMoves() ? untracked(this.markers) : this.markers();
       if (!this.ready() || !this.follow() || !id) {
-        followingId = null;
         return;
       }
       const marker = markers.find((m) => m.id === id);
-      const map = this.map;
-      if (marker && map) {
-        // Starting to follow (or switching vehicle) centres at once. After
-        // that the camera only moves when the vehicle leaves the middle of
-        // the view: a pan every replay frame made Leaflet redraw the whole
-        // route canvas and look up a fresh round of tiles sixty times a
-        // second, which is what made long replays crawl on phones.
-        const recentre = followingId !== id || outsideFollowBox(map, marker.lat, marker.lng);
-        followingId = id;
-        if (recentre) {
-          // Never animated: at replay's frame rate a pan animation would be
-          // cancelled by the next one and judder.
-          this.programmatic(() => map.panTo([marker.lat, marker.lng], { animate: false }));
-        }
+      if (marker) {
+        // Never animated: at replay's frame rate a fresh 250ms pan
+        // animation started every 16ms cancels the one before it and the
+        // map judders. The motion is already smooth because the positions
+        // themselves arrive smoothly.
+        this.programmatic(() => this.map?.panTo([marker.lat, marker.lng], { animate: false }));
       }
     });
 
@@ -1997,17 +1987,4 @@ function escapeAttr(value: string): string {
     .replace(/"/g, '&quot;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
-}
-
-/** How far from the centre (as a fraction of the half-width/half-height) a
- * followed vehicle may drift before the camera catches up with it. */
-const FOLLOW_BOX = 0.5;
-
-/** Whether `(lat, lng)` has left the middle of the map's view. */
-function outsideFollowBox(map: LeafletMap, lat: number, lng: number): boolean {
-  const size = map.getSize();
-  const point = map.latLngToContainerPoint([lat, lng]);
-  const dx = Math.abs(point.x - size.x / 2) / (size.x / 2);
-  const dy = Math.abs(point.y - size.y / 2) / (size.y / 2);
-  return !(dx <= FOLLOW_BOX && dy <= FOLLOW_BOX);
 }
