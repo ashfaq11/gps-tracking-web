@@ -39,7 +39,7 @@
     <div class="segmented">
       @for (option of windows(); track option.label) {
         <button type="button" [class.active]="window().label === option.label" (click)="selectWindow(option)">
-          {{ option.hours === -2 ? ('detail.window.current' | translate) : option.label }}
+          {{ option.hours === -2 ? ('detail.window.current' | translate) : option.hours === -1 ? ('detail.window.date' | translate) : option.label }}
         </button>
       }
     </div>
@@ -47,48 +47,19 @@
       <span class="faint window-hint">{{ 'detail.window.currentHint' | translate }}</span>
     }
     @if (isCustom()) {
-      <!-- The pickers are a draft: typing here fetches nothing until Fetch
-           is clicked (see appliedRange in the component), so a half-typed
-           date is never sent as a query. Both always mean IST, regardless
-           of the browser's own timezone -- every other time in this app is
-           shown in IST too (see format.ts's TIMEZONE), and the picker would
-           be silently wrong on any machine not itself set to India time
-           otherwise. -->
+      <!-- One day, always read as IST: picking it loads that whole day. -->
       <div class="custom-range">
         <label class="field inline">
-          <span>{{ 'detail.from' | translate }}</span>
+          <span>{{ 'detail.date' | translate }}</span>
           <input
-            type="datetime-local"
-            name="fromLocal"
-            [ngModel]="fromLocal()"
-            (ngModelChange)="fromLocal.set($event)"
+            type="date"
+            name="dayLocal"
+            [min]="earliestDayLocal"
+            [max]="todayLocal"
+            [ngModel]="dayLocal()"
+            (ngModelChange)="dayLocal.set($event)"
           />
         </label>
-        <label class="field inline">
-          <span>{{ 'detail.to' | translate }}</span>
-          <input
-            type="datetime-local"
-            name="toLocal"
-            [ngModel]="toLocal()"
-            (ngModelChange)="toLocal.set($event)"
-          />
-        </label>
-        <div class="range-actions">
-          <button
-            type="button"
-            class="primary"
-            [disabled]="!!rangeError()"
-            [title]="rangeError() ?? ''"
-            (click)="applyCustomRange()"
-          >
-            {{ 'detail.fetch' | translate }}
-          </button>
-          @if (fromLocal() || toLocal()) {
-            <button type="button" class="link" (click)="clearCustomRange()">
-              {{ 'detail.clear' | translate }}
-            </button>
-          }
-        </div>
       </div>
     }
   </div>
