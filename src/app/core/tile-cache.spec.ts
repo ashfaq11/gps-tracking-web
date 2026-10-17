@@ -48,7 +48,8 @@ describe('tile cache', () => {
   it('fetches and stores a tile the first time', async () => {
     expect(await cachedTileUrl(URL_A, NOW)).toBe('blob:tile');
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(cache.entries.has(URL_A)).toBe(true);
+    // Written in the background, after the tile is already on screen.
+    await vi.waitFor(() => expect(cache.entries.has(URL_A)).toBe(true));
   });
 
   it('serves a stored tile without the network', async () => {

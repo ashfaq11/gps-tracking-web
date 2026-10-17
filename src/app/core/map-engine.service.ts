@@ -30,6 +30,19 @@ export class MapEngine {
   set(engine: MapEngineKind): void {
     this.current.set(engine);
   }
+
+  /**
+   * Start downloading the current engine's code now, at start-up, instead
+   * of when the first map opens. Both engines are separate chunks loaded on
+   * demand, so without this every first map of a session showed "Loading
+   * map..." for that whole download before it could draw anything. The
+   * map's own import then finds it already there.
+   */
+  warmUp(): void {
+    const engine = this.current() === 'maplibre' ? import('maplibre-gl') : import('leaflet');
+    // Only warming: if this fails, the map's own import retries and reports.
+    engine.catch(() => undefined);
+  }
 }
 
 function restore(): MapEngineKind {

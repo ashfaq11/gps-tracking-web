@@ -711,6 +711,10 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
   private userMovedMap = false;
   /** Set around our own view changes, so they are not read as viewer input. */
   private movingProgrammatically = false;
+  private programmaticTimer: ReturnType<typeof setTimeout> | undefined;
+  /** followTo's throttle on `moveend` -- see there. */
+  private lastFollowSettle = 0;
+  private followSettleTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** A stable key for "has the marker set changed in a way that needs a refit". */
   private readonly fitKey = computed(() => {
@@ -821,7 +825,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
         // animation started every 16ms cancels the one before it and the
         // map judders. The motion is already smooth because the positions
         // themselves arrive smoothly.
-        this.programmatic(() => this.map?.panTo([marker.lat, marker.lng], { animate: false }));
+        this.followTo(marker.lat, marker.lng);
       }
     });
 
@@ -891,6 +895,8 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     for (const cleanup of this.cleanups) {
       cleanup();
     }
+    clearTimeout(this.programmaticTimer);
+    clearTimeout(this.followSettleTimer);
     for (const frame of this.moveFrames.values()) {
       cancelAnimationFrame(frame);
     }
@@ -1235,7 +1241,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       const nextLng = fromLng + (lng - fromLng) * eased;
       pin.setLatLng([nextLat, nextLng]);
       if (follow) {
-        this.programmatic(() => this.map?.panTo([nextLat, nextLng], { animate: false }));
+        this.followTo(nextLat, nextLng);
       }
       if (t < 1) {
         this.moveFrames.set(id, requestAnimationFrame(step));
@@ -1698,8 +1704,54 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
   private programmatic(change: () => void): void {
     this.movingProgrammatically = true;
     change();
-    // Cleared after the animation, since the events arrive during it.
-    setTimeout(() => (this.movingProgrammatically = false), 400);
+    // Cleared after the animation, since the events arrive during it. One
+    // timer, restarted -- follow calls this every animation frame.
+    clearTimeout(this.programmaticTimer);
+    this.programmaticTimer = setTimeout(() => (this.movingProgrammatically = false), 400);
+  }
+
+  /**
+   * Keep (lat, lng) centred, called every animation frame while following
+   * a replay or a gliding vehicle.
+   *
+   * panTo would do it, but each call ends in a `moveend`, and on moveend
+   * Leaflet redraws the whole route canvas and works out a fresh set of
+   * tiles -- sixty times a second, which is what made replay stutter on
+   * phones. Instead each frame only slides the map pane (the cheap part,
+   * a CSS transform) and fires `move`; the `moveend` that redraws and loads
+   * tiles goes out at most every FOLLOW_SETTLE_MS, and once more when the
+   * motion stops.
+   */
+  private followTo(lat: number, lng: number): void {
+    const map = this.map;
+    if (!map) {
+      return;
+    }
+    const internals = map as unknown as { _rawPanBy?: (offset: unknown) => void };
+    const size = map.getSize();
+    const offset = map.latLngToContainerPoint([lat, lng]).subtract(size.divideBy(2)).round();
+    if (!internals._rawPanBy || !size.contains(offset)) {
+      // A jump (or a Leaflet without the internal): the ordinary way.
+      this.programmatic(() => map.panTo([lat, lng], { animate: false }));
+      return;
+    }
+    if (!offset.x && !offset.y) {
+      return;
+    }
+    this.programmatic(() => {
+      internals._rawPanBy!(offset);
+      map.fire('move');
+    });
+    const now = performance.now();
+    if (now - this.lastFollowSettle >= FOLLOW_SETTLE_MS) {
+      this.lastFollowSettle = now;
+      map.fire('moveend');
+    }
+    clearTimeout(this.followSettleTimer);
+    this.followSettleTimer = setTimeout(() => {
+      this.lastFollowSettle = performance.now();
+      this.map?.fire('moveend');
+    }, FOLLOW_SETTLE_MS);
   }
 
   /** What an automatic fit frames: the moving vehicles under focusMoving,
@@ -1988,3 +2040,7 @@ function escapeAttr(value: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 }
+
+/** While following, how often the map is allowed to redraw its vector
+ * layers and look for new tiles (see followTo). */
+const FOLLOW_SETTLE_MS = 250;

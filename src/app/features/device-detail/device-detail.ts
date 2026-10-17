@@ -36,6 +36,7 @@ import {
   plausibleTopSpeed,
   trackDistanceKm,
 } from '../../core/format';
+import { Clock } from '../../core/clock';
 import { Fix } from '../../core/models';
 import { createPoller } from '../../core/polling';
 import { DeviceNames } from '../../core/device-names.service';
@@ -168,6 +169,7 @@ export class DeviceDetail {
   readonly day = input<string | undefined>(undefined);
 
   private readonly api = inject(ApiService);
+  private readonly clock = inject(Clock);
   private readonly store = inject(TrackingStore);
   private readonly names = inject(DeviceNames);
   /** Whether this vehicle has a name. Without one the heading is the IMEI
@@ -598,6 +600,45 @@ export class DeviceDetail {
       }
     }
     return this.history().filter((fix) => !dropExceptFirst.has(fix.id));
+  });
+
+  /**
+   * The history table's rows, every text already worked out.
+   *
+   * Computed here rather than by calling formatTimestamp/fixTime/
+   * haltedNoteFor from the template: the template re-evaluates on every
+   * replay frame, and those calls per row -- 700 rows for a day, the halt
+   * lookup scanning every stop for each -- were most of a frame's cost and
+   * the reason replay stuttered on phones. This only re-runs when the day's
+   * fixes, its stops, the language or the minute changes.
+   */
+  /** The clock to the half-minute: enough for "5 min ago", and it keeps the
+   * table below from rebuilding on the clock's every one-second tick. */
+  private readonly halfMinute = computed(() => Math.floor(this.clock.now() / 30_000));
+
+  protected readonly historyTable = computed(() => {
+    const now = this.halfMinute() * 30_000;
+    const haltedById = new Map<number, string>();
+    for (const stop of this.stops()) {
+      if (stop.minutes >= HALTED_THRESHOLD_MIN && stop.fixes.length) {
+        haltedById.set(
+          stop.fixes[0].id,
+          this.language.t('map.haltedFor', { duration: formatDurationMin(stop.minutes) }),
+        );
+      }
+    }
+    return this.historyRows().map((fix) => {
+      const time = fixTime(fix);
+      return {
+        fix,
+        ago: relativeTime(time, now),
+        stamp: formatTimestamp(time),
+        halted: haltedById.get(fix.id) ?? null,
+        speed: formatSpeed(fix.speed_kmh),
+        course: formatCourse(fix.course_deg),
+        weakSignal: !hasGpsLock(fix),
+      };
+    });
   });
 
   protected readonly points = computed<MapPoint[]>(() => {
