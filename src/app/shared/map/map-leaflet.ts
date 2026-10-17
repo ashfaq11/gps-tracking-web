@@ -1962,6 +1962,7 @@ function bearing(a: readonly [number, number], b: readonly [number, number]): nu
  */
 function popupFor(marker: {
   id?: string;
+  kind?: MapMarker['kind'];
   label: string;
   lat: number;
   lng: number;
@@ -1987,6 +1988,12 @@ function popupFor(marker: {
     root.appendChild(list);
   }
 
+  // The vehicle page's own vehicle ('current') gets no buttons: that page
+  // already is its history, and the card is there to read time and speed
+  // off during a replay -- two buttons only covered more of the route.
+  if (marker.kind === 'current') {
+    return root;
+  }
   // History before Share: seeing where it's been is the more common next
   // step than sending this one spot to someone else. Omitted for the
   // dropped pin (no `id` -- it is a coordinate, not a device with history).
