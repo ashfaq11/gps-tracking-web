@@ -205,7 +205,7 @@
         <p class="empty faint">{{ 'geofence.reportEmpty' | translate }}</p>
       } @else {
         <ul class="event-list">
-          @for (event of events(); track event.id) {
+          @for (event of shownEvents(); track event.id) {
             <li [class.exit]="event.kind === 'exit'">
               <span class="dot" aria-hidden="true"></span>
               <a [routerLink]="['/devices', event.device_id]" class="event-text">
@@ -218,6 +218,11 @@
             </li>
           }
         </ul>
+        @if (events().length > shownEvents().length) {
+          <button type="button" class="ghost show-more" (click)="eventLimit.set(eventLimit() + 20)">
+            {{ 'geofence.showMore' | translate }}
+          </button>
+        }
       }
     </div>
   </section>

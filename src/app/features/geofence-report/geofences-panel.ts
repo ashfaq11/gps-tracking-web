@@ -31,6 +31,9 @@ const RADIUS_STEPS = [
   50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 10000, 20000, 30000, 40000, 50000,
 ];
 
+/** Alerts listed at first, and added per "Show more". */
+const EVENTS_SHOWN = 10;
+
 /**
  * Settings > Geofencing: draw an area, pick the vehicles it watches, and be
  * alerted when one leaves (or enters) it -- plus the report of every
@@ -50,6 +53,10 @@ export class GeofencesPanel {
 
   protected readonly fences = signal<Geofence[]>([]);
   protected readonly events = signal<GeofenceEvent[]>([]);
+  /** The alert list shows the newest few; a busy fleet has hundreds, and
+   * listing them all buried everything below the card. */
+  protected readonly eventLimit = signal(EVENTS_SHOWN);
+  protected readonly shownEvents = computed(() => this.events().slice(0, this.eventLimit()));
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
 
