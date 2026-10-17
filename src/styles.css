@@ -748,12 +748,14 @@ td.num {
   border-color: var(--border-strong) !important;
 }
 
-/* The vehicle card, both engines alike: themed text on a see-through,
-   blurred panel, so the map under it still shows through without the
-   words getting lost in it. MapLibre's own stylesheet paints it white
-   whatever the theme -- in dark mode that left near-white text on white. */
+/* The vehicle card, both engines alike: themed text on a mostly
+   see-through panel, so the route under it stays visible during a replay.
+   Only a light blur -- a heavy one hid the map as surely as an opaque
+   card -- and a soft text halo keeps the words readable over it.
+   MapLibre's own stylesheet paints it white whatever the theme -- in dark
+   mode that left near-white text on white. */
 :root {
-  --popup-bg: color-mix(in srgb, var(--bg-raised) 78%, transparent);
+  --popup-bg: color-mix(in srgb, var(--bg-raised) 55%, transparent);
 }
 
 .leaflet-popup-content-wrapper,
@@ -762,9 +764,14 @@ td.num {
   background: var(--popup-bg) !important;
   color: var(--text) !important;
   border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow);
-  -webkit-backdrop-filter: blur(8px) saturate(1.3);
-  backdrop-filter: blur(8px) saturate(1.3);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+
+.leaflet-popup-content,
+.maplibregl-popup-content {
+  text-shadow: 0 0 3px var(--bg-raised), 0 0 1px var(--bg-raised);
 }
 
 .maplibregl-popup-content {

@@ -46,7 +46,7 @@ import { environment } from '../../../environments/environment';
 import { MapView } from '../../shared/map/map';
 import { MapMarker, MapPin, MapPoint, MapTrack } from '../../shared/map/map.types';
 import { unrecordedCorners } from '../../shared/map/unrecorded-corners';
-import { DEFAULT_VEHICLE_ICON, VEHICLE_ICON_LABEL_KEYS } from '../../shared/map/vehicle-icons';
+import { DEFAULT_VEHICLE_ICON } from '../../shared/map/vehicle-icons';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
@@ -522,8 +522,8 @@ export class DeviceDetail {
         livePulse: replayIndex === null && (status === 'live' || status === 'idle'),
         details: [
           [this.language.t('device.positionRecorded'), formatShortTimestamp(fixTime(fix))],
-          [this.language.t('popup.type'), this.language.t(VEHICLE_ICON_LABEL_KEYS[icon])],
-          ['Speed', formatSpeed(fix.speed_kmh)],
+          // No "Type" row: the icon on the map already says it.
+          [this.language.t('detail.stat.speed'), formatSpeed(fix.speed_kmh)],
           ...this.diagnosticRows(fix, false),
           ...this.positionRow(fix),
           ...(halted
