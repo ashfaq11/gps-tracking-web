@@ -27,14 +27,19 @@ import com.gpstracking.nativeapp.R
  * often-muted notification volume.
  */
 object Notifier {
-    const val CHANNEL_ALERTS = "vehicle-alerts-loud"
+    const val CHANNEL_ALERTS = "vehicle-alerts-v2"
+
+    /** Channels earlier builds created; a channel's sound cannot change. */
+    private val OLD_CHANNELS = listOf("vehicle-alerts-loud")
     const val CHANNEL_SERVICE = "alert-service"
     const val SERVICE_NOTIFICATION_ID = 1
     const val EXTRA_DEVICE_ID = "deviceId"
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        val sound = Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/${R.raw.vehicle_alert}")
+        // By name, not by R.raw id: the channel stores this URI for good,
+        // and a resource id can change from one build to the next.
+        val sound = Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/raw/vehicle_alert")
         val alerts = NotificationChannel(CHANNEL_ALERTS, "Vehicle alerts", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "A vehicle starting, stopping, or its ignition switching on or off"
             setSound(
@@ -52,6 +57,7 @@ object Notifier {
             setShowBadge(false)
         }
         manager.createNotificationChannels(listOf(alerts, service))
+        OLD_CHANNELS.forEach(manager::deleteNotificationChannel)
     }
 
     fun serviceNotification(context: Context): Notification =
