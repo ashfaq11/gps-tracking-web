@@ -7,12 +7,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,6 +29,7 @@ import com.gpstracking.nativeapp.App
 fun MoreScreen(app: App, onOpen: (String) -> Unit) {
     val user by app.session.user.collectAsStateWithLifecycle()
     val alerts by app.history.entries.collectAsStateWithLifecycle()
+    var confirmSignOut by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Heading(tr("nav.section.monitor", "Monitor"))
         // Geofences are hidden for now; GeofencesScreen stays for when they return.
@@ -40,6 +47,26 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
         Heading(tr("nav.section.preferences", "Preferences"))
         Item(tr("settings.account.title", "My account"), tr("native.nav.accountHint", "Name, password, add a vehicle")) { onOpen("account") }
         Item(tr("nav.settings", "Settings"), tr("nav.settings.hint", "Account, vehicles, alerts, language")) { onOpen("settings") }
+        Item(
+            tr("nav.signOut", "Sign out"),
+            user?.let { tr("native.signedInAs", "Signed in as {name}", "name" to it.displayName) }.orEmpty(),
+            titleColor = MaterialTheme.colorScheme.error,
+        ) { confirmSignOut = true }
+    }
+
+    if (confirmSignOut) {
+        AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            title = { Text(tr("nav.signOut", "Sign out")) },
+            text = { Text(tr("native.signOut.confirm", "Sign out of this phone? Vehicle alerts stop until you sign in again.")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSignOut = false
+                    app.signOut()
+                }) { Text(tr("nav.signOut", "Sign out"), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(tr("common.cancel", "Cancel")) } },
+        )
     }
 }
 
@@ -54,10 +81,10 @@ private fun Heading(text: String) {
 }
 
 @Composable
-private fun Item(title: String, hint: String, onClick: () -> Unit) {
+private fun Item(title: String, hint: String, titleColor: Color = Color.Unspecified, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-        Muted(hint)
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = titleColor)
+        if (hint.isNotEmpty()) Muted(hint)
     }
     HorizontalDivider()
 }

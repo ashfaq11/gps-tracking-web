@@ -14,10 +14,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,15 +23,11 @@ import androidx.compose.material3.RadioButton
 import com.gpstracking.core.LANGUAGES
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.BuildConfig
-import com.gpstracking.nativeapp.alerts.AlertService
-import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(app: App) {
-    val context = LocalContext.current
     val user by app.session.user.collectAsStateWithLifecycle()
     val language by app.i18n.language.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -60,13 +54,7 @@ fun SettingsScreen(app: App) {
 
         TextButton(
             onClick = {
-                scope.launch {
-                    app.alerts.set(false)
-                    AlertService.stop(context)
-                    app.api.logout()
-                    app.fleet.clear()
-                    app.session.clear()
-                }
+                app.signOut()
             },
         ) { Text(tr("nav.signOut", "Sign out"), color = MaterialTheme.colorScheme.error) }
 

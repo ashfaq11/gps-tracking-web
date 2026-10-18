@@ -46,8 +46,20 @@ class ApiClient(
     suspend fun login(username: String, password: String): LoginResponse =
         post("auth/login", json.encodeToString(LoginRequest.serializer(), LoginRequest(username.trim(), password)), LoginResponse.serializer())
 
-    suspend fun logout() {
-        runCatching { post<Unit>("auth/logout", "{}", null) }
+    /**
+     * Ends the session `token` names on the server. Never fails: signing out
+     * an already-dead session is what the caller wanted anyway. Takes the
+     * token explicitly so the phone can forget it first and tell the server
+     * afterwards, without waiting on the network.
+     */
+    suspend fun logout(token: String? = this.token()) {
+        if (token == null) return
+        runCatching {
+            call<Unit>(
+                Request.Builder().url(url("auth/logout")).header("Authorization", "Bearer $token").post("{}".toRequestBody(JSON)),
+                null,
+            )
+        }
     }
 
     suspend fun me(): User = get(url("auth/me"), User.serializer())
@@ -273,7 +285,8 @@ class ApiClient(
 
     @Suppress("UNCHECKED_CAST")
     private suspend fun <T> call(builder: Request.Builder, serializer: KSerializer<T>?): T = withContext(Dispatchers.IO) {
-        token()?.let { builder.header("Authorization", "Bearer $it") }
+        // A request that names its own token (logout) keeps it.
+        if (builder.build().header("Authorization") == null) token()?.let { builder.header("Authorization", "Bearer $it") }
         http.newCall(builder.build()).execute().use { response ->
             val text = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw ApiException(response.code, errorMessage(response.code, text))

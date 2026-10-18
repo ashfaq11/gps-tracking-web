@@ -47,6 +47,20 @@ class ApiClientTest {
     }
 
     @Test
+    fun logoutSendsTheTokenItWasGivenEvenAfterThePhoneForgotIt() = runBlocking {
+        token = null // already cleared on the phone
+        server.enqueue(MockResponse().setResponseCode(204))
+        api.logout("old-token")
+        val request = server.takeRequest()
+        assertEquals("/api/v1/auth/logout", request.path)
+        assertEquals("Bearer old-token", request.getHeader("Authorization"))
+
+        // No token at all: nothing to end, no request.
+        api.logout(null)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
     fun walksBackThroughHistoryPagesWithoutDuplicates() = runBlocking {
         fun page(vararg ids: Long) = ids.joinToString(",", "[", "]") {
             """{"id":$it,"device_id":"1","latitude":1,"longitude":2,"received_at":"2026-10-11T0$it:00:00Z"}"""
