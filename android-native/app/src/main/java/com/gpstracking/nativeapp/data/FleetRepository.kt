@@ -3,6 +3,8 @@ package com.gpstracking.nativeapp.data
 import com.gpstracking.core.ApiClient
 import com.gpstracking.core.ApiException
 import com.gpstracking.core.Device
+import com.gpstracking.core.EventDetector
+import com.gpstracking.core.VehicleEvent
 import com.gpstracking.core.Fix
 import com.gpstracking.core.byFixTime
 import com.gpstracking.core.dayWindow
@@ -10,7 +12,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -46,6 +51,11 @@ class FleetRepository(
     val live: StateFlow<Boolean> = liveState.asStateFlow()
 
     private var liveJob: Job? = null
+    private val detector = EventDetector()
+    private val eventsFlow = MutableSharedFlow<VehicleEvent>(extraBufferCapacity = 16)
+
+    /** Start/stop and ignition changes noticed while the app is open, for an in-app banner. */
+    val events: SharedFlow<VehicleEvent> = eventsFlow.asSharedFlow()
 
     fun labelFor(deviceId: String): String =
         devicesState.value.firstOrNull { it.deviceId == deviceId }?.label ?: deviceId
@@ -58,6 +68,8 @@ class FleetRepository(
             val latest = api.latestAll()
             devicesState.value = devices.sortedByDescending { it.lastSeen ?: "" }
             latestState.value = latest
+            latest.values.forEach { detector.onFix(it)?.let(eventsFlow::tryEmit) }
+            detector.onDevices(devices).forEach(eventsFlow::tryEmit)
             loadedAtState.value = Instant.now()
             errorState.value = null
         } catch (e: CancellationException) {
@@ -90,6 +102,7 @@ class FleetRepository(
                         liveState.value = true
                         backoff = 2_000L
                         latestState.update { it + (fix.deviceId to fix) }
+                        detector.onFix(fix)?.let(eventsFlow::tryEmit)
                         devicesState.update { list ->
                             list.map { if (it.deviceId == fix.deviceId) it.copy(lastSeen = fix.receivedAt) else it }
                         }
@@ -118,6 +131,7 @@ class FleetRepository(
     /** Forget everything -- on sign-out, so the next account starts empty. */
     fun clear() {
         stopLive()
+        detector.reset()
         devicesState.value = emptyList()
         latestState.value = emptyMap()
         loadedAtState.value = null

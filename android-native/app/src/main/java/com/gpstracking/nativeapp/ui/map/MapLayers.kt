@@ -16,6 +16,7 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
@@ -25,6 +26,7 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
+import org.maplibre.geojson.Polygon
 
 /**
  * Sources, layers and marker images, shared by the live map and the
@@ -37,6 +39,8 @@ object MapLayers {
     const val ROUTE = "route"
     const val STOPS = "stops"
     const val HEAD = "head"
+    const val FENCE = "fence"
+    const val FENCE_POINTS = "fence-points"
 
     private const val IMG_MOVING = "veh-moving"
     private const val IMG_PARKED = "veh-parked"
@@ -125,6 +129,61 @@ object MapLayers {
                 PropertyFactory.iconIgnorePlacement(true),
             ),
         )
+    }
+
+    /** A geofence being drawn: its outline and fill, and its corners. */
+    fun addFence(style: Style) {
+        style.addSource(GeoJsonSource(FENCE, FeatureCollection.fromFeatures(emptyList())))
+        style.addSource(GeoJsonSource(FENCE_POINTS, FeatureCollection.fromFeatures(emptyList())))
+        style.addLayer(
+            FillLayer("$FENCE-fill", FENCE).withProperties(
+                PropertyFactory.fillColor("#0369A1"),
+                PropertyFactory.fillOpacity(0.18f),
+            ),
+        )
+        style.addLayer(
+            LineLayer("$FENCE-line", FENCE).withProperties(
+                PropertyFactory.lineColor("#0369A1"),
+                PropertyFactory.lineWidth(2.5f),
+            ),
+        )
+        style.addLayer(
+            CircleLayer(FENCE_POINTS, FENCE_POINTS).withProperties(
+                PropertyFactory.circleRadius(6f),
+                PropertyFactory.circleColor("#FFFFFF"),
+                PropertyFactory.circleStrokeColor("#0369A1"),
+                PropertyFactory.circleStrokeWidth(2.5f),
+            ),
+        )
+    }
+
+    /** `ring`: the outline (closed or not); `corners`: points to mark. */
+    fun setFence(style: Style, ring: List<LatLng>, corners: List<LatLng>) {
+        val shape = when {
+            ring.size >= 3 -> {
+                val points = (ring + ring.first()).map { Point.fromLngLat(it.longitude, it.latitude) }
+                listOf(Feature.fromGeometry(Polygon.fromLngLats(listOf(points))))
+            }
+            ring.size == 2 -> listOf(Feature.fromGeometry(LineString.fromLngLats(ring.map { Point.fromLngLat(it.longitude, it.latitude) })))
+            else -> emptyList()
+        }
+        style.getSourceAs<GeoJsonSource>(FENCE)?.setGeoJson(FeatureCollection.fromFeatures(shape))
+        val marks = corners.map { Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude)) }
+        style.getSourceAs<GeoJsonSource>(FENCE_POINTS)?.setGeoJson(FeatureCollection.fromFeatures(marks))
+    }
+
+    /** A circle as a 72-sided ring, for drawing. */
+    fun circleRing(center: LatLng, radiusM: Double): List<LatLng> {
+        val r = 6_371_000.0
+        val lat = Math.toRadians(center.latitude)
+        val lng = Math.toRadians(center.longitude)
+        val d = radiusM / r
+        return (0 until 72).map { i ->
+            val bearing = Math.toRadians(i * 5.0)
+            val lat2 = Math.asin(Math.sin(lat) * Math.cos(d) + Math.cos(lat) * Math.sin(d) * Math.cos(bearing))
+            val lng2 = lng + Math.atan2(Math.sin(bearing) * Math.sin(d) * Math.cos(lat), Math.cos(d) - Math.sin(lat) * Math.sin(lat2))
+            LatLng(Math.toDegrees(lat2), Math.toDegrees(lng2))
+        }
     }
 
     data class VehicleMarker(

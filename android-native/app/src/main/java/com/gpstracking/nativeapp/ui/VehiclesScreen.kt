@@ -63,7 +63,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Search by name or IMEI") },
+            placeholder = { Text(tr("settings.deviceNames.placeholder", "Filter by name or device id…")) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         )
@@ -76,7 +76,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
         }
         if (devices.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text("No vehicles on your account yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("dash.empty.title", "No devices yet"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             return@Column
         }

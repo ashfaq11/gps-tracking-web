@@ -1,0 +1,103 @@
+package com.gpstracking.nativeapp.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.gpstracking.core.dayWindow
+import com.gpstracking.core.todayIst
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+
+/** A titled card, the building block of most pages. */
+@Composable
+fun SectionCard(title: String?, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Card(modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (title != null) Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            content()
+        }
+    }
+}
+
+/** One headline figure: label, value, optional hint. */
+@Composable
+fun Kpi(label: String, value: String, hint: String? = null, modifier: Modifier = Modifier) {
+    Column(modifier.padding(vertical = 4.dp)) {
+        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Figures two to a row. */
+@Composable
+fun KpiGrid(items: List<Triple<String, String, String?>>) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        items.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { (label, value, hint) -> Kpi(label, value, hint, Modifier.weight(1f)) }
+                if (row.size == 1) Box(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+fun Loading(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+}
+
+@Composable
+fun Muted(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier = modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+fun ErrorText(text: String?) {
+    if (text != null) Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+}
+
+/** The report periods the web app offers. */
+enum class Period(val key: String, val fallback: String) {
+    TODAY("report.period.today", "Today"),
+    YESTERDAY("report.period.yesterday", "Yesterday"),
+    WEEK("report.period.7d", "7 days"),
+    MONTH("report.period.30d", "30 days");
+
+    /** [since, until] for this period, IST days. */
+    fun window(now: Instant = Instant.now()): Pair<Instant, Instant> = when (this) {
+        TODAY -> dayWindow(todayIst(now), now).let { it.since to it.until }
+        YESTERDAY -> dayWindow(todayIst(now).minusDays(1), now).let { it.since to it.until }
+        WEEK -> now.minus(7, ChronoUnit.DAYS) to now
+        MONTH -> now.minus(30, ChronoUnit.DAYS) to now
+    }
+}
+
+@Composable
+fun PeriodChips(selected: Period, onSelect: (Period) -> Unit, periods: List<Period> = Period.entries) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(periods) { p -> FilterChip(selected = p == selected, onClick = { onSelect(p) }, label = { Text(tr(p.key, p.fallback)) }) }
+    }
+}
+
+/** A user-facing message for any failure. */
+fun messageFor(e: Throwable): String = when (e) {
+    is com.gpstracking.core.ApiException -> e.message ?: "Request failed."
+    else -> "Cannot reach the server. Check your internet connection."
+}

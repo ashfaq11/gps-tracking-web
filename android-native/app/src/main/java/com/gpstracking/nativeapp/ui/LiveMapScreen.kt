@@ -113,14 +113,14 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                         StatusDot(statusOf(selected.lastSeen))
                         Spacer(Modifier.width(8.dp))
                         Text(selected.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { selectedId = null }) { Text("Close") }
+                        TextButton(onClick = { selectedId = null }) { Text("✕") }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(relativeTime(parseTime(selected.lastSeen)))
                         Text(formatSpeed(fix?.speedKmh))
                         IgnitionPill(selected.ignition)
                     }
-                    Button(onClick = { onOpen(selected.deviceId) }) { Text("Day & replay") }
+                    Button(onClick = { onOpen(selected.deviceId) }) { Text(tr("nav.history", "History")) }
                 }
             }
         }

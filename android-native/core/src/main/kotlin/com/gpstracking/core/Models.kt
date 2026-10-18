@@ -27,6 +27,10 @@ data class Device(
     @SerialName("fix_count") val fixCount: Long = 0,
     @SerialName("subscription_status") val subscriptionStatus: String? = null,
     @SerialName("subscription_end_date") val subscriptionEndDate: String? = null,
+    @SerialName("installed_at") val installedAt: String? = null,
+    @SerialName("sim_expiry_date") val simExpiryDate: String? = null,
+    @SerialName("owner_username") val ownerUsername: String? = null,
+    @SerialName("halted_since") val haltedSince: String? = null,
     val name: String? = null,
     val icon: String? = null,
     val ignition: Boolean? = null,
@@ -41,8 +45,13 @@ data class User(
     val id: Long,
     val username: String,
     @SerialName("full_name") val fullName: String? = null,
+    val email: String? = null,
+    val mobile: String? = null,
     val role: String = "user",
+    @SerialName("is_active") val isActive: Boolean = true,
     val devices: List<String> = emptyList(),
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("last_login_at") val lastLoginAt: String? = null,
 ) {
     val isAdmin: Boolean get() = role == "admin"
     val displayName: String get() = fullName?.takeIf { it.isNotBlank() } ?: username

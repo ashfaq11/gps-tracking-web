@@ -1,0 +1,139 @@
+package com.gpstracking.nativeapp.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gpstracking.core.DeviceStatus
+import com.gpstracking.core.TripReport
+import com.gpstracking.core.formatDateTime
+import com.gpstracking.core.formatDistanceKm
+import com.gpstracking.core.formatDurationMin
+import com.gpstracking.core.formatSpeed
+import com.gpstracking.core.parseTime
+import com.gpstracking.core.relativeTime
+import com.gpstracking.core.statusOf
+import com.gpstracking.nativeapp.App
+import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+
+/** The first screen: the fleet at a glance and the last 24 hours. */
+@Composable
+fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit, onOrder: () -> Unit) {
+    val devices by app.fleet.devices.collectAsStateWithLifecycle()
+    val latest by app.fleet.latest.collectAsStateWithLifecycle()
+    val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
+    var report by remember { mutableStateOf<TripReport?>(null) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            app.fleet.refresh()
+            val now = Instant.now()
+            report = runCatching { app.api.tripReport(now.minus(24, ChronoUnit.HOURS), now) }.getOrNull() ?: report
+            delay(60_000)
+        }
+    }
+
+    val statuses = devices.groupingBy { statusOf(it.lastSeen) }.eachCount()
+    val newest = devices.mapNotNull { parseTime(it.lastSeen) }.maxOrNull()
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        app.session.user.value?.let {
+            Text("Welcome, ${it.displayName}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        }
+        if (loadedAt == null && devices.isEmpty()) {
+            Loading()
+            return@Column
+        }
+        if (devices.isEmpty()) {
+            SectionCard(tr("dash.empty.title", "No devices yet")) {
+                Muted(tr("dash.empty.user", "No device has reported a position for this account yet."))
+                TextButton(onClick = onOrder) { Text(tr("dash.empty.order", "Don't have a tracker yet? Order one →")) }
+            }
+            return@Column
+        }
+
+        SectionCard(null) {
+            KpiGrid(
+                listOf(
+                    Triple(
+                        tr("dash.tile.devices", "Devices"),
+                        devices.size.toString(),
+                        tr("dash.tile.devices.hint", "{count} reporting now", "count" to (statuses[DeviceStatus.LIVE] ?: 0)),
+                    ),
+                    Triple(tr("dash.tile.lastUpdate", "Last update"), relativeTime(newest), newest?.let { formatDateTime(it) }),
+                ),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                DeviceStatus.entries.forEach { status ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StatusDot(status)
+                        Spacer(Modifier.width(4.dp))
+                        Text("${statuses[status] ?: 0}", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+
+        SectionCard(tr("dash.drive.title", "Last 24 hours")) {
+            val totals = report?.totals
+            if (totals == null) {
+                Loading()
+            } else {
+                KpiGrid(
+                    listOf(
+                        Triple(tr("report.kpi.distance", "Distance"), formatDistanceKm(totals.distanceKm), null),
+                        Triple(tr("report.kpi.running", "Running time"), formatDurationMin(totals.runningMinutes), null),
+                        Triple(tr("report.kpi.halts", "Halts"), totals.haltCount.toString(), null),
+                        Triple(tr("report.kpi.topSpeed", "Top speed"), formatSpeed(totals.maxSpeedKmh), null),
+                    ),
+                )
+            }
+            TextButton(onClick = onAllReports) { Text(tr("dash.drive.all", "All reports →")) }
+        }
+
+        SectionCard(tr("dash.recentlySeen", "Recently seen")) {
+            devices.take(6).forEach { device ->
+                val fix = latest[device.deviceId]
+                Row(
+                    Modifier.fillMaxWidth().clickable { onOpen(device.deviceId) }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StatusDot(statusOf(device.lastSeen))
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(device.label, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+                        Muted("${relativeTime(parseTime(device.lastSeen))} · ${formatSpeed(fix?.speedKmh)}")
+                    }
+                    IgnitionPill(device.ignition)
+                }
+            }
+        }
+    }
+}

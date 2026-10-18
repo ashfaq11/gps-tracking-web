@@ -52,6 +52,146 @@ class ApiClient(
 
     suspend fun me(): User = get(url("auth/me"), User.serializer())
 
+    suspend fun signup(request: SignupRequest): LoginResponse =
+        send("POST", "auth/signup", body(SignupRequest.serializer(), request), LoginResponse.serializer())
+
+    suspend fun updateMe(update: SelfUpdate): User =
+        send("PATCH", "auth/me", body(SelfUpdate.serializer(), update), User.serializer())
+
+    // --- devices --------------------------------------------------------
+
+    suspend fun updateDevice(deviceId: String, update: DeviceProfileUpdate) {
+        send<Unit>("PATCH", "devices/$deviceId", body(DeviceProfileUpdate.serializer(), update), null)
+    }
+
+    suspend fun claimDevice(deviceId: String): Device =
+        send("POST", "devices/claim", body(DeviceClaimRequest.serializer(), DeviceClaimRequest(deviceId.trim())), Device.serializer())
+
+    suspend fun subscription(deviceId: String): DeviceSubscription =
+        get(url("devices/$deviceId/subscription"), DeviceSubscription.serializer())
+
+    suspend fun putSubscription(deviceId: String, update: DeviceSubscriptionUpdate): DeviceSubscription =
+        send("PUT", "devices/$deviceId/subscription", body(DeviceSubscriptionUpdate.serializer(), update), DeviceSubscription.serializer())
+
+    /** Admin: a new random share code (`code == null`) or a chosen one. */
+    suspend fun setSecretCode(deviceId: String, code: String?): SecretCode =
+        send("POST", "devices/$deviceId/secret-code", body(SecretCodeUpdate.serializer(), SecretCodeUpdate(code)), SecretCode.serializer())
+
+    suspend fun relay(deviceId: String): RelayState = get(url("devices/$deviceId/relay"), RelayState.serializer())
+
+    suspend fun sendRelay(deviceId: String, action: String): DeviceCommand =
+        send("POST", "devices/$deviceId/relay", body(RelayCommandIn.serializer(), RelayCommandIn(action)), DeviceCommand.serializer())
+
+    suspend fun setRelayEnabled(deviceId: String, enabled: Boolean): RelayState =
+        send("PUT", "devices/$deviceId/relay/enabled", body(RelayEnabledIn.serializer(), RelayEnabledIn(enabled)), RelayState.serializer())
+
+    suspend fun tracker(deviceId: String): TrackerState = get(url("devices/$deviceId/tracker"), TrackerState.serializer())
+
+    suspend fun setTrackerInterval(deviceId: String, movingS: Int, parkedS: Int): DeviceCommand =
+        send("POST", "devices/$deviceId/tracker/interval", body(TrackerIntervalIn.serializer(), TrackerIntervalIn(movingS, parkedS)), DeviceCommand.serializer())
+
+    suspend fun readTrackerParams(deviceId: String): DeviceCommand =
+        send("POST", "devices/$deviceId/tracker/params", "{}", DeviceCommand.serializer())
+
+    // --- stats and reports ----------------------------------------------
+
+    suspend fun summary(activeMinutes: Int = 15, recentHours: Int = 24): StatsSummary =
+        get(
+            url("stats/summary") {
+                addQueryParameter("active_minutes", activeMinutes.toString())
+                addQueryParameter("recent_hours", recentHours.toString())
+            },
+            StatsSummary.serializer(),
+        )
+
+    suspend fun tripReport(since: Instant, until: Instant): TripReport =
+        get(url("stats/report") { window(since, until) }, TripReport.serializer())
+
+    suspend fun drivingReport(since: Instant, until: Instant, speedLimitKmh: Int): DrivingReport =
+        get(
+            url("stats/driving") {
+                window(since, until)
+                addQueryParameter("speed_limit_kmh", speedLimitKmh.toString())
+            },
+            DrivingReport.serializer(),
+        )
+
+    // --- geofences ------------------------------------------------------
+
+    suspend fun geofences(): List<Geofence> = get(url("geofences"), ListSerializer(Geofence.serializer()))
+
+    suspend fun createGeofence(fence: GeofenceIn): Geofence =
+        send("POST", "geofences", body(GeofenceIn.serializer(), fence), Geofence.serializer())
+
+    suspend fun updateGeofence(id: Long, fence: GeofenceIn): Geofence =
+        send("PATCH", "geofences/$id", body(GeofenceIn.serializer(), fence), Geofence.serializer())
+
+    suspend fun deleteGeofence(id: Long) {
+        send<Unit>("DELETE", "geofences/$id", null, null)
+    }
+
+    suspend fun geofenceEvents(since: Instant? = null, until: Instant? = null, limit: Int = 100): List<GeofenceEvent> =
+        get(
+            url("geofences/events") {
+                addQueryParameter("limit", limit.toString())
+                since?.let { addQueryParameter("since", it.toApi()) }
+                until?.let { addQueryParameter("until", it.toApi()) }
+            },
+            ListSerializer(GeofenceEvent.serializer()),
+        )
+
+    suspend fun geofenceReport(since: Instant, until: Instant): GeofenceReport =
+        get(url("geofences/report") { window(since, until) }, GeofenceReport.serializer())
+
+    // --- shop -----------------------------------------------------------
+
+    suspend fun products(): List<Product> = get(url("shop/products"), ListSerializer(Product.serializer()))
+
+    suspend fun createProduct(product: ProductIn): Product =
+        send("POST", "shop/products", body(ProductIn.serializer(), product), Product.serializer())
+
+    suspend fun updateProduct(id: Long, product: ProductIn): Product =
+        send("PATCH", "shop/products/$id", body(ProductIn.serializer(), product), Product.serializer())
+
+    suspend fun orders(): List<Order> = get(url("shop/orders"), ListSerializer(Order.serializer()))
+
+    suspend fun placeOrder(order: OrderCreate): Order =
+        send("POST", "shop/orders", body(OrderCreate.serializer(), order), Order.serializer())
+
+    suspend fun cancelOrder(id: Long): Order = send("POST", "shop/orders/$id/cancel", "{}", Order.serializer())
+
+    suspend fun updateOrder(id: Long, update: OrderUpdate): Order =
+        send("PATCH", "shop/orders/$id", body(OrderUpdate.serializer(), update), Order.serializer())
+
+    // --- administration -------------------------------------------------
+
+    suspend fun users(): List<User> = get(url("users"), ListSerializer(User.serializer()))
+
+    suspend fun createUser(user: UserCreate): User = send("POST", "users", body(UserCreate.serializer(), user), User.serializer())
+
+    suspend fun updateUser(id: Long, update: UserUpdate): User =
+        send("PATCH", "users/$id", body(UserUpdate.serializer(), update), User.serializer())
+
+    suspend fun allowedTrackers(): List<AllowedTracker> = get(url("trackers/allowlist"), ListSerializer(AllowedTracker.serializer()))
+
+    suspend fun allowTracker(deviceId: String): AllowedTracker =
+        send("POST", "trackers/allowlist", body(AllowTrackerIn.serializer(), AllowTrackerIn(deviceId.trim())), AllowedTracker.serializer())
+
+    suspend fun removeTracker(deviceId: String) {
+        send<Unit>("DELETE", "trackers/allowlist/$deviceId", null, null)
+    }
+
+    suspend fun loginAttempts(): List<LoginAttempt> = get(url("trackers/attempts"), ListSerializer(LoginAttempt.serializer()))
+
+    suspend fun dismissAttempt(deviceId: String) {
+        send<Unit>("DELETE", "trackers/attempts/$deviceId", null, null)
+    }
+
+    suspend fun trackerSettings(): TrackerSettings = get(url("trackers/settings"), TrackerSettings.serializer())
+
+    suspend fun setTrackerSettings(autoApprove: Boolean): TrackerSettings =
+        send("PUT", "trackers/settings", body(TrackerSettingsIn.serializer(), TrackerSettingsIn(autoApprove)), TrackerSettings.serializer())
+
     suspend fun devices(): List<Device> = get(url("devices"), ListSerializer(Device.serializer()))
 
     /** Every visible vehicle's newest fix, keyed by device id. */
@@ -121,13 +261,23 @@ class ApiClient(
     private suspend fun <T> post(path: String, body: String, serializer: KSerializer<T>?): T =
         call(Request.Builder().url(url(path)).post(body.toRequestBody(JSON)), serializer)
 
+    private suspend fun <T> send(method: String, path: String, body: String?, serializer: KSerializer<T>?): T =
+        call(Request.Builder().url(url(path)).method(method, body?.toRequestBody(JSON)), serializer)
+
+    private fun <T> body(serializer: KSerializer<T>, value: T): String = json.encodeToString(serializer, value)
+
+    private fun HttpUrl.Builder.window(since: Instant, until: Instant) {
+        addQueryParameter("since", since.toApi())
+        addQueryParameter("until", until.toApi())
+    }
+
     @Suppress("UNCHECKED_CAST")
     private suspend fun <T> call(builder: Request.Builder, serializer: KSerializer<T>?): T = withContext(Dispatchers.IO) {
         token()?.let { builder.header("Authorization", "Bearer $it") }
         http.newCall(builder.build()).execute().use { response ->
             val text = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw ApiException(response.code, errorMessage(response.code, text))
-            if (serializer == null) Unit as T else json.decodeFromString(serializer, text)
+            if (serializer == null || text.isBlank()) Unit as T else json.decodeFromString(serializer, text)
         }
     }
 

@@ -6,7 +6,9 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.gpstracking.core.ApiClient
 import com.gpstracking.nativeapp.alerts.Notifier
+import com.gpstracking.nativeapp.data.AlertHistory
 import com.gpstracking.nativeapp.data.AlertsSettings
+import com.gpstracking.nativeapp.data.AppI18n
 import com.gpstracking.nativeapp.data.FleetRepository
 import com.gpstracking.nativeapp.data.Session
 import kotlinx.coroutines.CoroutineScope
@@ -28,12 +30,18 @@ class App : Application() {
         private set
     lateinit var alerts: AlertsSettings
         private set
+    lateinit var history: AlertHistory
+        private set
+    lateinit var i18n: AppI18n
+        private set
 
     override fun onCreate() {
         super.onCreate()
         MapLibre.getInstance(this)
         session = Session(this)
         alerts = AlertsSettings(this)
+        history = AlertHistory(this)
+        i18n = AppI18n(this)
         api = ApiClient(BuildConfig.API_BASE_URL, { session.token })
         fleet = FleetRepository(api, session, scope)
         Notifier.createChannels(this)

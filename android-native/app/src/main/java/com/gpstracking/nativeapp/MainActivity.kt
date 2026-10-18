@@ -13,6 +13,13 @@ import com.gpstracking.nativeapp.alerts.AlertService
 import com.gpstracking.nativeapp.alerts.Notifier
 import com.gpstracking.nativeapp.ui.AppRoot
 import com.gpstracking.nativeapp.ui.GpsTheme
+import com.gpstracking.nativeapp.ui.LocalTranslator
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
@@ -32,9 +39,15 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            GpsTheme {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    AppRoot(app, openDevice) { openDevice.value = null }
+            val language by app.i18n.language.collectAsState()
+            val translator = remember(language) { app.i18n.translator(language) }
+            // Urdu reads right to left; the layout follows.
+            val direction = if (language == "ur") LayoutDirection.Rtl else LayoutDirection.Ltr
+            CompositionLocalProvider(LocalTranslator provides translator, LocalLayoutDirection provides direction) {
+                GpsTheme {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        AppRoot(app, openDevice) { openDevice.value = null }
+                    }
                 }
             }
         }
