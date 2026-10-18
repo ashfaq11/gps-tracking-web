@@ -250,9 +250,10 @@ object MapLayers {
             emptyList()
         }
         source(style, ROUTE)?.setGeoJson(FeatureCollection.fromFeatures(line))
-        val halts = stops.filter { it.isHalt }.map { stop ->
+        val halts = stops.withIndex().filter { it.value.isHalt }.map { (index, stop) ->
             Feature.fromGeometry(Point.fromLngLat(stop.midpoint.longitude, stop.midpoint.latitude)).apply {
                 addStringProperty("label", formatDurationMin(stop.minutes))
+                addNumberProperty("stop", index)
             }
         }
         source(style, STOPS)?.setGeoJson(FeatureCollection.fromFeatures(halts))
