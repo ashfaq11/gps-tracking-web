@@ -67,7 +67,9 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          target: google_apis
+          # Plain Android: lighter than the Google APIs image, and the app
+          # needs nothing from Google Play services.
+          target: default
           # A small phone (384 x 640 dp): cheap for the software renderer,
           # and the tightest fit for the vehicle page's map and panels.
           profile: Nexus 4

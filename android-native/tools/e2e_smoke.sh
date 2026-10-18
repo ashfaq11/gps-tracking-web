@@ -21,9 +21,9 @@ dump() {
   return 1
 }
 
-# The emulator's own System UI can stall on a slow CI machine and put up
-# "System UI isn't responding": wait it out. The same dialog naming this app
-# is a real ANR and fails the run.
+# The emulator's own apps (System UI, the launcher) can stall on a slow CI
+# machine and put up "<app> isn't responding": close that app -- ours runs on
+# top regardless. The same dialog naming this app is a real ANR and fails.
 settle() {
   for _ in 1 2 3 4 5 6; do
     dump "$OUT/settle.xml" || return 0
@@ -32,9 +32,10 @@ settle() {
       *"GPS Tracking isn't responding"*|*"GPS Tracking keeps stopping"*|*"GPS Tracking has stopped"*)
         echo "::error::Android reports the app as stuck or crashed: $texts"; diagnose; exit 1 ;;
       *"isn't responding"*)
-        echo "    (system dialog, waiting: $(echo "$texts" | cut -c1-80))"
-        local xy; xy=$($FIND "$OUT/settle.xml" "Wait") && adb shell input tap $xy
-        sleep 5 ;;
+        echo "    (closing a stuck system app: $(echo "$texts" | cut -c1-80))"
+        local xy; xy=$($FIND "$OUT/settle.xml" "Close app") || xy=$($FIND "$OUT/settle.xml" "Wait")
+        [ -n "$xy" ] && adb shell input tap $xy
+        sleep 4 ;;
       *) return 0 ;;
     esac
   done
@@ -101,8 +102,13 @@ back() {
   crash_check "back from $1"
 }
 
-# Let a cold-booted emulator finish starting its own apps before ours.
-sleep 30
+# Let a cold-booted emulator finish starting its own apps, then switch off
+# its home screen: nothing here needs it, and on a slow CI machine it is the
+# usual source of "isn't responding" dialogs over our app.
+sleep 20
+for launcher in com.google.android.apps.nexuslauncher com.android.launcher3; do
+  adb shell pm disable-user --user 0 "$launcher" >/dev/null 2>&1 || true
+done
 settle
 adb install -r -g "$APK" || exit 1
 adb logcat -c; adb logcat -b crash -c; adb logcat -b events -c

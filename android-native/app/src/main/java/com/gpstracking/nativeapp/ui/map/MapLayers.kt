@@ -276,13 +276,29 @@ object MapLayers {
         style.getSourceAs<GeoJsonSource>(HEAD)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
-    /** Frame these points; one point (or none) zooms to street level instead. */
+    /**
+     * Frame these points; one point (or none) zooms to street level instead.
+     * The padding shrinks to fit a small map (a phone with big fonts leaves
+     * the map short), and a camera MapLibre cannot compute falls back to the
+     * points' centre -- framing must never be what brings the app down.
+     */
     fun fit(map: MapLibreMap, points: List<LatLng>, paddingPx: Int, animate: Boolean = false) {
         val distinct = points.distinct()
         val update = when {
             distinct.isEmpty() -> return
             distinct.size == 1 -> CameraUpdateFactory.newLatLngZoom(distinct[0], 15.0)
-            else -> CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(distinct).build(), paddingPx)
+            else -> {
+                val bounds = LatLngBounds.Builder().includes(distinct).build()
+                val (w, h) = map.width to map.height
+                val pad = if (w > 0 && h > 0) minOf(paddingPx, (minOf(w, h) / 4f).toInt()) else 0
+                val camera = runCatching { map.getCameraForLatLngBounds(bounds, intArrayOf(pad, pad, pad, pad)) }.getOrNull()
+                val zoom = camera?.zoom
+                if (camera == null || zoom == null || zoom.isNaN() || zoom.isInfinite() || w <= 0 || h <= 0) {
+                    CameraUpdateFactory.newLatLngZoom(bounds.center, 13.0)
+                } else {
+                    CameraUpdateFactory.newCameraPosition(camera)
+                }
+            }
         }
         if (animate) map.animateCamera(update, 500) else map.moveCamera(update)
     }
