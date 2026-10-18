@@ -217,12 +217,20 @@ private fun DrivingView(app: App, span: ReportSpan) {
                     else -> Color(0xFFDC2626)
                 },
             )
+            // Every figure, zero or not, in the web report's order.
             KpiGrid(
                 listOf(
+                    Triple(tr("report.kpi.running", "Running time"), formatDurationMin(d.drivingMinutes), null),
+                    Triple(
+                        tr("report.kpi.topSpeed", "Top speed"),
+                        formatSpeed(d.maxSpeedKmh),
+                        d.maxSpeedKmh?.takeIf { it > report.speedLimitKmh }
+                            ?.let { tr("native.overLimit", "over the {limit} km/h limit", "limit" to report.speedLimitKmh) },
+                    ),
                     Triple(tr("driving.overspeed", "Overspeed"), formatDurationMin(d.overspeedMinutes), null),
-                    Triple(tr("driving.night", "Night driving"), formatDurationMin(d.nightMinutes), null),
                     Triple(tr("driving.suddenStops", "Sudden stops"), d.suddenStops.toString(), null),
                     Triple(tr("driving.suddenStarts", "Sudden starts"), d.suddenStarts.toString(), null),
+                    Triple(tr("driving.night", "Night driving"), formatDurationMin(d.nightMinutes), null),
                     Triple(tr("driving.idle", "Idling"), d.idleMinutes?.let { formatDurationMin(it) } ?: "--", null),
                     Triple(tr("report.col.distance", "Distance"), formatDistanceKm(d.distanceKm), null),
                 ),
