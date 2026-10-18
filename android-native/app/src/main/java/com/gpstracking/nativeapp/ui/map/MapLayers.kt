@@ -8,6 +8,7 @@ import android.graphics.Path
 import com.gpstracking.core.DeviceStatus
 import com.gpstracking.core.Fix
 import com.gpstracking.core.Stop
+import com.gpstracking.core.VEHICLE_GLYPHS
 import com.gpstracking.core.formatDurationMin
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -48,13 +49,26 @@ object MapLayers {
     private const val IMG_OFFLINE = "veh-offline"
     private val FONT = arrayOf("Noto Sans Regular")
 
-    /** Marker images: a heading arrow when moving, a disc when parked. */
+    /**
+     * Marker images: a status-coloured disc (with a heading pointer when
+     * moving) that turns with the vehicle, and on top of it, upright, the
+     * vehicle type each owner picked (car, bike, auto, van, truck, bus).
+     */
     fun addImages(context: Context, style: Style) {
         val density = context.resources.displayMetrics.density
-        style.addImage(IMG_MOVING, arrow(density, 0xFF0369A1.toInt()))
-        style.addImage(IMG_PARKED, disc(density, 0xFF4F46E5.toInt()))
-        style.addImage(IMG_OFFLINE, disc(density, 0xFF94A3B8.toInt()))
+        style.addImage(IMG_MOVING, marker(density, 0xFF0369A1.toInt(), pointer = true))
+        style.addImage(IMG_PARKED, marker(density, 0xFF4F46E5.toInt(), pointer = false))
+        style.addImage(IMG_OFFLINE, marker(density, 0xFF94A3B8.toInt(), pointer = false))
+        VEHICLE_GLYPHS.forEach { (type, emoji) -> style.addImage("glyph-$type", glyph(density, emoji)) }
     }
+
+    /** The upright vehicle-type layer drawn over a rotating marker layer. */
+    private fun glyphLayer(id: String, source: String) =
+        SymbolLayer(id, source).withProperties(
+            PropertyFactory.iconImage(Expression.concat(Expression.literal("glyph-"), Expression.get("vtype"))),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+        )
 
     /** All vehicles, labelled -- the live map. */
     fun addVehicles(style: Style) {
@@ -69,7 +83,7 @@ object MapLayers {
                 PropertyFactory.textField(Expression.get("label")),
                 PropertyFactory.textFont(FONT),
                 PropertyFactory.textSize(11f),
-                PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
+                PropertyFactory.textOffset(arrayOf(0f, 1.4f)),
                 PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
                 PropertyFactory.textColor("#0F172A"),
                 PropertyFactory.textHaloColor("#FFFFFF"),
@@ -77,6 +91,7 @@ object MapLayers {
                 PropertyFactory.textOptional(true),
             ),
         )
+        style.addLayer(glyphLayer("$VEHICLES-glyph", VEHICLES))
     }
 
     /** A day's route, its halts, its top speed, and the replay marker -- the vehicle page. */
@@ -154,6 +169,7 @@ object MapLayers {
                 PropertyFactory.iconIgnorePlacement(true),
             ),
         )
+        style.addLayer(glyphLayer("$HEAD-glyph", HEAD))
     }
 
     /** A geofence being drawn: its outline and fill, and its corners. */
@@ -229,6 +245,7 @@ object MapLayers {
         val bearing: Double?,
         val moving: Boolean,
         val status: DeviceStatus,
+        val vehicleType: String = "car",
     )
 
     fun setVehicles(style: Style, markers: List<VehicleMarker>) {
@@ -238,6 +255,7 @@ object MapLayers {
                 addStringProperty("label", m.label)
                 addStringProperty("icon", iconFor(m.moving && m.bearing != null, m.status))
                 addNumberProperty("bearing", if (m.moving) m.bearing ?: 0.0 else 0.0)
+                addStringProperty("vtype", m.vehicleType)
             }
         }
         source(style, VEHICLES)?.setGeoJson(FeatureCollection.fromFeatures(features))
@@ -273,7 +291,7 @@ object MapLayers {
         source(style, TOP)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
-    fun setHead(style: Style, lat: Double?, lng: Double?, bearing: Double?, moving: Boolean) {
+    fun setHead(style: Style, lat: Double?, lng: Double?, bearing: Double?, moving: Boolean, vehicleType: String = "car") {
         val features = if (lat == null || lng == null) {
             emptyList()
         } else {
@@ -281,6 +299,7 @@ object MapLayers {
                 Feature.fromGeometry(Point.fromLngLat(lng, lat)).apply {
                     addStringProperty("icon", if (moving && bearing != null) IMG_MOVING else IMG_PARKED)
                     addNumberProperty("bearing", if (moving) bearing ?: 0.0 else 0.0)
+                    addStringProperty("vtype", vehicleType)
                 },
             )
         }
@@ -320,42 +339,44 @@ object MapLayers {
         else -> IMG_PARKED
     }
 
-    /** A navigation arrow in a white-ringed disc, pointing up (north) at 0°. */
-    private fun arrow(density: Float, color: Int): Bitmap {
-        val size = (24 * density).toInt()
+    /** A status-coloured ring around a white centre (room for the type glyph); a pointer shows heading. */
+    private fun marker(density: Float, color: Int, pointer: Boolean): Bitmap {
+        val size = (34 * density).toInt()
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val c = size / 2f
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.color = 0xFFFFFFFF.toInt()
-        canvas.drawCircle(c, c, c, paint)
-        paint.color = color
-        canvas.drawCircle(c, c, c - 2f * density, paint)
-        paint.color = 0xFFFFFFFF.toInt()
-        val path = Path().apply {
-            moveTo(c, c - 6.5f * density)
-            lineTo(c + 5 * density, c + 5.5f * density)
-            lineTo(c, c + 3 * density)
-            lineTo(c - 5 * density, c + 5.5f * density)
-            close()
+        if (pointer) {
+            paint.color = color
+            canvas.drawPath(
+                Path().apply {
+                    moveTo(c, 0f)
+                    lineTo(c + 5 * density, 6 * density)
+                    lineTo(c - 5 * density, 6 * density)
+                    close()
+                },
+                paint,
+            )
         }
-        canvas.drawPath(path, paint)
+        paint.color = 0xFFFFFFFF.toInt()
+        canvas.drawCircle(c, c, 12.5f * density, paint)
+        paint.color = color
+        canvas.drawCircle(c, c, 11f * density, paint)
+        paint.color = 0xFFFFFFFF.toInt()
+        canvas.drawCircle(c, c, 8.5f * density, paint)
         return bitmap
     }
 
-    /** A parked vehicle: a disc with a white centre. */
-    private fun disc(density: Float, color: Int): Bitmap {
-        val size = (18 * density).toInt()
+    /** One vehicle-type emoji, drawn small enough to sit inside the marker's white centre. */
+    private fun glyph(density: Float, emoji: String): Bitmap {
+        val size = (16 * density).toInt()
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val c = size / 2f
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.color = 0xFFFFFFFF.toInt()
-        canvas.drawCircle(c, c, c, paint)
-        paint.color = color
-        canvas.drawCircle(c, c, c - 2f * density, paint)
-        paint.color = 0xFFFFFFFF.toInt()
-        canvas.drawCircle(c, c, 2.5f * density, paint)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 12.5f * density
+            textAlign = Paint.Align.CENTER
+        }
+        val y = size / 2f - (paint.descent() + paint.ascent()) / 2
+        Canvas(bitmap).drawText(emoji, size / 2f, y, paint)
         return bitmap
     }
 }

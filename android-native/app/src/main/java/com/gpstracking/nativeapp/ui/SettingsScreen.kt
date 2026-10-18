@@ -25,6 +25,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.rememberCoroutineScope
+import com.gpstracking.core.DeviceProfileUpdate
+import com.gpstracking.core.VEHICLE_ICONS
+import com.gpstracking.core.vehicleGlyph
+import kotlinx.coroutines.launch
 import com.gpstracking.core.LANGUAGES
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.BuildConfig
@@ -67,6 +75,8 @@ fun SettingsScreen(app: App) {
             }
         }
 
+        VehicleIconsCard(app)
+
         SectionCard(tr("settings.language.title", "Language")) {
             LANGUAGES.forEach { (code, name) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -87,5 +97,45 @@ fun SettingsScreen(app: App) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * Each vehicle's map icon -- car, bike, auto, van, truck or bus -- in one
+ * place; the same choice as the vehicle's own details sheet, saved to the
+ * server so the web dashboard shows it too.
+ */
+@Composable
+fun VehicleIconsCard(app: App) {
+    val devices by app.fleet.devices.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var error by remember { mutableStateOf<String?>(null) }
+    if (devices.isEmpty()) return
+    SectionCard(tr("native.icons.title", "Vehicle icons")) {
+        Muted(tr("native.icons.hint", "How each vehicle looks on the map."))
+        ErrorText(error)
+        devices.forEach { device ->
+            val current = device.icon ?: "car"
+            Text("${vehicleGlyph(current)}  ${device.label}", fontWeight = FontWeight.Medium)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(VEHICLE_ICONS) { icon ->
+                    FilterChip(
+                        selected = icon == current,
+                        onClick = {
+                            scope.launch {
+                                error = try {
+                                    app.api.updateDevice(device.deviceId, DeviceProfileUpdate(icon = icon))
+                                    app.fleet.refresh()
+                                    null
+                                } catch (e: Exception) {
+                                    messageFor(e)
+                                }
+                            }
+                        },
+                        label = { Text("${vehicleGlyph(icon)} ${tr("marker.icon.$icon", icon.replaceFirstChar(Char::uppercase))}") },
+                    )
+                }
+            }
+        }
     }
 }

@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.ApiException
 import com.gpstracking.core.Fix
 import com.gpstracking.core.REPLAY_SPEEDS
@@ -189,11 +190,12 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
         }
     }
 
+    val vehicleType = app.fleet.devices.collectAsStateWithLifecycle().value.firstOrNull { it.deviceId == deviceId }?.icon ?: "car"
     val point = replay.point(at)
     val shownFix = point?.let { route.getOrNull(it.fixIndex) }
     LaunchedEffect(style, point) {
         val s = style ?: return@LaunchedEffect
-        MapLayers.setHead(s, point?.lat, point?.lng, point?.bearing, moving = (shownFix?.speedKmh ?: 0) > 0)
+        MapLayers.setHead(s, point?.lat, point?.lng, point?.bearing, moving = (shownFix?.speedKmh ?: 0) > 0, vehicleType = vehicleType)
         if (playing && point != null) map?.moveCamera(CameraUpdateFactory.newLatLng(LatLng(point.lat, point.lng)))
     }
 
