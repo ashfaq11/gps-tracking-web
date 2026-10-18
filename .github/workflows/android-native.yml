@@ -58,7 +58,7 @@ jobs:
       - name: Core tests
         run: |
           chmod +x gradlew
-          ./gradlew :core:test --no-daemon
+          ./gradlew :core:test --no-daemon --stacktrace
 
       # Release: R8-shrunk, phone ABIs only, signed with the debug key so
       # it installs by sideloading.
@@ -80,7 +80,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          ./gradlew :app:assembleRelease --no-daemon
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace
           ls -l app/build/outputs/apk/release/
 
       - name: Upload APK
