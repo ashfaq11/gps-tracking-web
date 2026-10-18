@@ -1,0 +1,138 @@
+package com.gpstracking.nativeapp.data
+
+import com.gpstracking.core.ApiClient
+import com.gpstracking.core.ApiException
+import com.gpstracking.core.Device
+import com.gpstracking.core.Fix
+import com.gpstracking.core.byFixTime
+import com.gpstracking.core.dayWindow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+
+/**
+ * The fleet every screen shows: the vehicles this account can see and each
+ * one's newest position, from `/devices` + `/devices/latest`, kept current
+ * by the live socket while the app is open.
+ */
+class FleetRepository(
+    private val api: ApiClient,
+    private val session: Session,
+    private val scope: CoroutineScope,
+) {
+    private val devicesState = MutableStateFlow<List<Device>>(emptyList())
+    private val latestState = MutableStateFlow<Map<String, Fix>>(emptyMap())
+    private val loadingState = MutableStateFlow(false)
+    private val errorState = MutableStateFlow<String?>(null)
+    private val loadedAtState = MutableStateFlow<Instant?>(null)
+    private val liveState = MutableStateFlow(false)
+
+    val devices: StateFlow<List<Device>> = devicesState.asStateFlow()
+    val latest: StateFlow<Map<String, Fix>> = latestState.asStateFlow()
+    val loading: StateFlow<Boolean> = loadingState.asStateFlow()
+    val error: StateFlow<String?> = errorState.asStateFlow()
+    val loadedAt: StateFlow<Instant?> = loadedAtState.asStateFlow()
+
+    /** True while the live socket is connected. */
+    val live: StateFlow<Boolean> = liveState.asStateFlow()
+
+    private var liveJob: Job? = null
+
+    fun labelFor(deviceId: String): String =
+        devicesState.value.firstOrNull { it.deviceId == deviceId }?.label ?: deviceId
+
+    suspend fun refresh() {
+        if (session.token == null) return
+        loadingState.value = true
+        try {
+            val devices = api.devices()
+            val latest = api.latestAll()
+            devicesState.value = devices.sortedByDescending { it.lastSeen ?: "" }
+            latestState.value = latest
+            loadedAtState.value = Instant.now()
+            errorState.value = null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handle(e)
+        } finally {
+            loadingState.value = false
+        }
+    }
+
+    /** One IST day of a vehicle's positions, oldest first. */
+    suspend fun day(deviceId: String, day: LocalDate): List<Fix> {
+        val window = dayWindow(day)
+        return try {
+            api.history(deviceId, window.since, window.until).byFixTime()
+        } catch (e: ApiException) {
+            if (e.isUnauthorized) session.clear()
+            throw e
+        }
+    }
+
+    fun startLive() {
+        if (liveJob?.isActive == true || session.token == null) return
+        liveJob = scope.launch {
+            var backoff = 2_000L
+            while (isActive && session.token != null) {
+                try {
+                    api.live().collect { fix ->
+                        liveState.value = true
+                        backoff = 2_000L
+                        latestState.update { it + (fix.deviceId to fix) }
+                        devicesState.update { list ->
+                            list.map { if (it.deviceId == fix.deviceId) it.copy(lastSeen = fix.receivedAt) else it }
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (e is ApiException && e.isUnauthorized) {
+                        session.clear()
+                        break
+                    }
+                } finally {
+                    liveState.value = false
+                }
+                delay(backoff)
+                backoff = (backoff * 2).coerceAtMost(60_000L)
+            }
+        }
+    }
+
+    fun stopLive() {
+        liveJob?.cancel()
+        liveJob = null
+    }
+
+    /** Forget everything -- on sign-out, so the next account starts empty. */
+    fun clear() {
+        stopLive()
+        devicesState.value = emptyList()
+        latestState.value = emptyMap()
+        loadedAtState.value = null
+        errorState.value = null
+    }
+
+    private fun handle(e: Exception) {
+        if (e is ApiException && e.isUnauthorized) {
+            session.clear()
+            clear()
+            return
+        }
+        errorState.value = when (e) {
+            is ApiException -> e.message
+            else -> "Cannot reach the server. Check your internet connection."
+        }
+    }
+}
