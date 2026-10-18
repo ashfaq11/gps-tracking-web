@@ -114,6 +114,20 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                             Text(formatSpeed(fix?.speedKmh), style = MaterialTheme.typography.bodyMedium)
                             IgnitionPill(device.ignition)
                         }
+                        // Subscription and SIM: when the service (or the SIM) runs out.
+                        Text(
+                            expiryText(device.subscriptionEndDate),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = expiryColor(daysUntil(device.subscriptionEndDate)),
+                            fontWeight = FontWeight.Medium,
+                        )
+                        if (device.simExpiryDate != null) {
+                            Text(
+                                tr("native.subscription.simLine", "SIM expires {date}", "date" to apiDay(device.simExpiryDate)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = expiryColor(daysUntil(device.simExpiryDate)),
+                            )
+                        }
                         // The last 24 hours at a glance -- the server's trip
                         // report, so the figures match the Reports page.
                         day[device.deviceId]?.let { d ->

@@ -146,3 +146,33 @@ fun DayPickerDialog(initial: LocalDate, earliest: LocalDate, latest: LocalDate, 
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("common.cancel", "Cancel")) } },
     ) { DatePicker(state = state) }
 }
+
+/** Whole days from today (IST) to an API date; negative once past, null if unset. */
+fun daysUntil(iso: String?): Long? =
+    com.gpstracking.core.parseTime(iso)?.let {
+        java.time.temporal.ChronoUnit.DAYS.between(com.gpstracking.core.todayIst(), it.atZone(com.gpstracking.core.IST).toLocalDate())
+    }
+
+/** "12 Jun 2027", or "--". */
+fun apiDay(iso: String?): String =
+    com.gpstracking.core.parseTime(iso)?.let { com.gpstracking.core.formatDate(it.atZone(com.gpstracking.core.IST).toLocalDate()) } ?: "--"
+
+/** Red once expired, amber within 30 days, else normal. */
+@Composable
+fun expiryColor(days: Long?): androidx.compose.ui.graphics.Color = when {
+    days == null -> MaterialTheme.colorScheme.onSurfaceVariant
+    days < 0 -> MaterialTheme.colorScheme.error
+    days <= 30 -> androidx.compose.ui.graphics.Color(0xFFD97706)
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+/** "Expires 12 Jun 2027 (240 days left)" / "Expired 3 days ago" / "No expiry". */
+@Composable
+fun expiryText(iso: String?): String {
+    val days = daysUntil(iso) ?: return tr("native.subscription.never", "No expiry")
+    return when {
+        days < 0 -> tr("native.subscription.expiredAgo", "Expired {date} ({days} days ago)", "date" to apiDay(iso), "days" to -days)
+        days == 0L -> tr("native.subscription.today", "Expires today")
+        else -> tr("native.subscription.left", "Expires {date} ({days} days left)", "date" to apiDay(iso), "days" to days)
+    }
+}
