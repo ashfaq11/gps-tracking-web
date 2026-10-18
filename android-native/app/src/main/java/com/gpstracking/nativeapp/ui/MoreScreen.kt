@@ -25,8 +25,11 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
     val alerts by app.history.entries.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Heading(tr("nav.section.monitor", "Monitor"))
-        Item(tr("nav.geofences", "Geofences"), tr("nav.geofences.hint", "Draw zones, see who came and went")) { onOpen("geofences") }
-        Item(tr("native.nav.alerts", "Alerts"), if (alerts.isEmpty()) tr("native.nav.alertsHint", "Recent start, stop and ignition alerts") else "${alerts.size}") { onOpen("alerts") }
+        // Geofences are hidden for now; GeofencesScreen stays for when they return.
+        Item(
+            tr("native.nav.notifications", "Notifications"),
+            if (alerts.isEmpty()) tr("native.nav.notificationsHint", "Start/stop, ignition, overspeed and harsh-driving alerts") else "${alerts.size}",
+        ) { onOpen("alerts") }
         Item(tr("nav.order", "Order a tracker"), tr("nav.order.hint", "Buy a GPS tracker, cash on delivery")) { onOpen("shop") }
         if (user?.isAdmin == true) {
             Heading(tr("nav.section.administration", "Administration"))

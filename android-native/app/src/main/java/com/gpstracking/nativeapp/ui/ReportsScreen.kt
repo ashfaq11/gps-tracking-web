@@ -6,6 +6,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
@@ -30,45 +39,84 @@ import androidx.compose.ui.unit.dp
 import com.gpstracking.core.DrivingReport
 import com.gpstracking.core.GeofenceReport
 import com.gpstracking.core.TripReport
+import com.gpstracking.core.dayWindow
+import com.gpstracking.core.fleetReportText
+import com.gpstracking.core.formatDate
 import com.gpstracking.core.formatDateTime
+import com.gpstracking.core.todayIst
 import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.formatDurationMin
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.CancellationException
+import java.time.Instant
+import java.time.LocalDate
 
-/** Trips, driving behaviour and geofence activity, for a chosen period. */
+/**
+ * A report's time span: one of the fixed periods, or one picked IST day.
+ * [key] changes whenever the span does, so reports reload.
+ */
+data class ReportSpan(val period: Period, val day: LocalDate?) {
+    val key: String get() = day?.toString() ?: period.name
+
+    fun window(): Pair<Instant, Instant> = day?.let { dayWindow(it).let { w -> w.since to w.until } } ?: period.window()
+}
+
+@Composable
+fun ReportSpan.label(): String = day?.let { formatDate(it) } ?: tr(period.key, period.fallback)
+
+/**
+ * Trips and driving behaviour, for a chosen period or day, each shareable
+ * as text. (The geofence report is hidden for now, with geofences.)
+ */
 @Composable
 fun ReportsScreen(app: App) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var period by rememberSaveable { mutableStateOf(Period.TODAY) }
+    var day by rememberSaveable { mutableStateOf<String?>(null) }
+    var picking by remember { mutableStateOf(false) }
+    val span = ReportSpan(period, day?.let(LocalDate::parse))
+    val today = remember { todayIst() }
     Column(Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(tr("report.title.mine", "Trip report")) })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(tr("driving.title", "Driving")) })
-            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(tr("nav.geofences", "Geofences")) })
         }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            PeriodChips(period, { period = it })
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(Period.entries) { p ->
+                    FilterChip(selected = day == null && p == period, onClick = { period = p; day = null }, label = { Text(tr(p.key, p.fallback)) })
+                }
+                item {
+                    FilterChip(
+                        selected = day != null,
+                        onClick = { picking = true },
+                        leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text(span.day?.let { formatDate(it) } ?: tr("native.report.pickDate", "Date")) },
+                    )
+                }
+            }
             when (tab) {
-                0 -> TripReportView(app, period)
-                1 -> DrivingView(app, period)
-                else -> GeofenceReportView(app, period)
+                0 -> TripReportView(app, span)
+                else -> DrivingView(app, span)
             }
         }
     }
+    if (picking) {
+        DayPickerDialog(span.day ?: today, today.minusDays(90), today, onPick = { day = it.toString() }) { picking = false }
+    }
 }
 
-/** Loads `load` for each period; null while loading, error text on failure. */
+/** Loads `load` for each span; null while loading, error text on failure. */
 @Composable
-private fun <T> rememberReport(period: Period, vararg keys: Any, load: suspend () -> T): Pair<T?, String?> {
+private fun <T> rememberReport(span: ReportSpan, vararg keys: Any, load: suspend () -> T): Pair<T?, String?> {
     var data by remember { mutableStateOf<T?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(period, *keys) {
+    LaunchedEffect(span.key, *keys) {
         data = null
         error = null
         try {
@@ -83,9 +131,11 @@ private fun <T> rememberReport(period: Period, vararg keys: Any, load: suspend (
 }
 
 @Composable
-private fun TripReportView(app: App, period: Period) {
-    val (report, error) = rememberReport<TripReport>(period) {
-        val (since, until) = period.window()
+private fun TripReportView(app: App, span: ReportSpan) {
+    val context = LocalContext.current
+    val spanLabel = span.label()
+    val (report, error) = rememberReport<TripReport>(span) {
+        val (since, until) = span.window()
         app.api.tripReport(since, until)
     }
     ErrorText(error)
@@ -111,6 +161,12 @@ private fun TripReportView(app: App, period: Period) {
         Muted(tr("report.empty", "No trips in this period."))
         return
     }
+    OutlinedButton(onClick = {
+        shareText(context, "Trip report — $spanLabel", fleetReportText(spanLabel, report, app.fleet::labelFor))
+    }) {
+        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text("  " + tr("native.report.share", "Share report"))
+    }
     report.devices.forEach { d ->
         SectionCard(app.fleet.labelFor(d.deviceId)) {
             KpiGrid(
@@ -126,15 +182,15 @@ private fun TripReportView(app: App, period: Period) {
 }
 
 @Composable
-private fun DrivingView(app: App, period: Period) {
-    var limit by rememberSaveable { mutableIntStateOf(80) }
-    val (report, error) = rememberReport<DrivingReport>(period, limit) {
-        val (since, until) = period.window()
+private fun DrivingView(app: App, span: ReportSpan) {
+    var limit by rememberSaveable { mutableIntStateOf(app.alerts.speedLimitKmh.value) }
+    val (report, error) = rememberReport<DrivingReport>(span, limit) {
+        val (since, until) = span.window()
         app.api.drivingReport(since, until, limit)
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(tr("driving.limit", "Speed limit"))
-        listOf(60, 80, 100, 120).forEach { l ->
+        SPEED_LIMITS.forEach { l ->
             FilterChip(selected = limit == l, onClick = { limit = l }, label = { Text("$l") })
         }
     }
@@ -185,10 +241,11 @@ private fun DrivingView(app: App, period: Period) {
     }
 }
 
+@Suppress("unused") // Hidden with geofences for now.
 @Composable
-private fun GeofenceReportView(app: App, period: Period) {
-    val (report, error) = rememberReport<GeofenceReport>(period) {
-        val (since, until) = period.window()
+private fun GeofenceReportView(app: App, span: ReportSpan) {
+    val (report, error) = rememberReport<GeofenceReport>(span) {
+        val (since, until) = span.window()
         app.api.geofenceReport(since, until)
     }
     ErrorText(error)

@@ -9,7 +9,14 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 @Serializable
-data class AlertEntry(val deviceId: String, val title: String, val text: String, val at: Long)
+data class AlertEntry(
+    val deviceId: String,
+    val title: String,
+    val text: String,
+    val at: Long,
+    /** An AlertKind name; entries saved before kinds existed were all start/stop. */
+    val kind: String = "MOTION",
+)
 
 /**
  * Recent alerts, newest first, kept on the phone -- the native version of

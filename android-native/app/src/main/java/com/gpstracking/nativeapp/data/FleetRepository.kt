@@ -32,6 +32,7 @@ import java.time.LocalDate
 class FleetRepository(
     private val api: ApiClient,
     private val session: Session,
+    private val alerts: AlertsSettings,
     private val scope: CoroutineScope,
 ) {
     private val devicesState = MutableStateFlow<List<Device>>(emptyList())
@@ -52,9 +53,13 @@ class FleetRepository(
 
     private var liveJob: Job? = null
     private val detector = EventDetector()
+
+    init {
+        scope.launch { alerts.speedLimitKmh.collect { detector.speedLimitKmh = it } }
+    }
     private val eventsFlow = MutableSharedFlow<VehicleEvent>(extraBufferCapacity = 16)
 
-    /** Start/stop and ignition changes noticed while the app is open, for an in-app banner. */
+    /** Start/stop, ignition, overspeed and harsh-driving alerts noticed while the app is open, for an in-app banner. */
     val events: SharedFlow<VehicleEvent> = eventsFlow.asSharedFlow()
 
     fun labelFor(deviceId: String): String =
@@ -68,7 +73,7 @@ class FleetRepository(
             val latest = api.latestAll()
             devicesState.value = devices.sortedByDescending { it.lastSeen ?: "" }
             latestState.value = latest
-            latest.values.forEach { detector.onFix(it)?.let(eventsFlow::tryEmit) }
+            latest.values.forEach { detector.onFixAll(it).forEach(eventsFlow::tryEmit) }
             detector.onDevices(devices).forEach(eventsFlow::tryEmit)
             loadedAtState.value = Instant.now()
             errorState.value = null
@@ -102,7 +107,7 @@ class FleetRepository(
                         liveState.value = true
                         backoff = 2_000L
                         latestState.update { it + (fix.deviceId to fix) }
-                        detector.onFix(fix)?.let(eventsFlow::tryEmit)
+                        detector.onFixAll(fix).forEach(eventsFlow::tryEmit)
                         devicesState.update { list ->
                             list.map { if (it.deviceId == fix.deviceId) it.copy(lastSeen = fix.receivedAt) else it }
                         }

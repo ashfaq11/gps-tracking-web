@@ -5,15 +5,31 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-/** The FastAPI service: -PapiBaseUrl=..., or $API_BASE_URL, or production. */
-val apiBaseUrl: String = (findProperty("apiBaseUrl") as String?)
-    ?: System.getenv("API_BASE_URL")?.takeIf { it.isNotBlank() }
-    ?: "http://13.205.155.148:8000"
-
 /** The web dashboard, for share-location links (…/track/CODE). */
 val webBaseUrl: String = (findProperty("webBaseUrl") as String?)
     ?: System.getenv("WEB_BASE_URL")?.takeIf { it.isNotBlank() }
     ?: "https://gps-tracking-web.ashfaqonly1.workers.dev"
+
+/**
+ * The FastAPI service: -PapiBaseUrl=..., or $NATIVE_API_BASE_URL, or the web
+ * dashboard's own origin -- its Cloudflare worker forwards everything under /api (the live
+ * WebSocket included) to the server, so the app gets HTTPS without the
+ * server needing a certificate. The API itself answers plain HTTP on :8000.
+ */
+val apiBaseUrl: String = (findProperty("apiBaseUrl") as String?)
+    ?: System.getenv("NATIVE_API_BASE_URL")?.takeIf { it.isNotBlank() }
+    ?: webBaseUrl
+
+/** CI's run number, so every build installs over the last one. */
+val buildNumber: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
+/**
+ * The release signing key, from CI secrets (ANDROID_KEYSTORE_BASE64 decoded
+ * to this path by the workflow). One key for every build is what lets an
+ * update install over the previous version; without it, the release build
+ * falls back to the debug key.
+ */
+val releaseKeystore: File? = System.getenv("ANDROID_KEYSTORE_PATH")?.let(::File)?.takeIf { it.isFile }
 
 android {
     namespace = "com.gpstracking.nativeapp"
@@ -24,10 +40,13 @@ android {
         applicationId = "com.gpstracking.nativeapp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = buildNumber
+        versionName = "1.0.$buildNumber"
         buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl.trimEnd('/')}\"")
         buildConfigField("String", "WEB_BASE_URL", "\"${webBaseUrl.trimEnd('/')}\"")
+        // Phones only: MapLibre's native library is most of the APK, and
+        // x86/x86_64 copies serve emulators alone.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     buildFeatures {
@@ -35,9 +54,26 @@ android {
         buildConfig = true
     }
 
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "gps-tracking"
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 drops unused Compose/material-icons/OkHttp code and
+            // resources; that and the ABI filter take the APK from ~55 MB
+            // to well under 20 MB.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -52,6 +88,9 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // Compressed .so files in the APK (extracted on install): a much
+        // smaller download for a sideloaded app.
+        jniLibs.useLegacyPackaging = true
     }
 }
 

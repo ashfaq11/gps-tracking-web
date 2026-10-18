@@ -3,34 +3,78 @@ package com.gpstracking.core
 import java.time.Duration
 import java.time.Instant
 
-/** Something worth an alert, as the web app announces it. */
+/** What kind of alert, for settings and filtering. */
+enum class AlertKind { MOTION, IGNITION, OVERSPEED, HARSH }
+
+/** Something worth an alert. */
 sealed class VehicleEvent {
     abstract val deviceId: String
     abstract val at: Instant
+    abstract val kind: AlertKind
 
-    data class Motion(override val deviceId: String, val moving: Boolean, val speedKmh: Int?, override val at: Instant) : VehicleEvent()
-    data class Ignition(override val deviceId: String, val on: Boolean, override val at: Instant) : VehicleEvent()
+    data class Motion(override val deviceId: String, val moving: Boolean, val speedKmh: Int?, override val at: Instant) : VehicleEvent() {
+        override val kind get() = AlertKind.MOTION
+    }
+
+    data class Ignition(override val deviceId: String, val on: Boolean, override val at: Instant) : VehicleEvent() {
+        override val kind get() = AlertKind.IGNITION
+    }
+
+    /** Went over the speed limit (announced once per crossing, not per fix). */
+    data class Overspeed(override val deviceId: String, val speedKmh: Int, val limitKmh: Int, override val at: Instant) : VehicleEvent() {
+        override val kind get() = AlertKind.OVERSPEED
+    }
+
+    /** Speed changed by HARSH_DELTA_KMH or more within HARSH_WINDOW -- a sudden stop or start. */
+    data class Harsh(override val deviceId: String, val braking: Boolean, val fromKmh: Int, val toKmh: Int, override val at: Instant) : VehicleEvent() {
+        override val kind get() = AlertKind.HARSH
+    }
 }
 
+/** The driving report's own thresholds (api/reports.py), so alerts and the score agree. */
+const val HARSH_DELTA_KMH = 40
+val HARSH_WINDOW: Duration = Duration.ofSeconds(15)
+
 /**
- * Turns successive looks at the fleet into alerts -- the web app's
- * TrackingStore rules:
+ * Turns successive looks at the fleet into alerts:
  *
- * - Motion: a vehicle's latest fix crossing 0 km/h <-> moving. A vehicle
- *   seen for the first time is only remembered, never announced, and one
- *   vehicle is announced at most once per [quiet] (a speed reading dithers
- *   around zero in traffic).
+ * - Motion: the latest fix crossing 0 km/h <-> moving. A vehicle seen for
+ *   the first time is only remembered, never announced, and one vehicle is
+ *   announced at most once per [quiet] (speed dithers around zero in traffic).
  * - Ignition: a known on/off value switching. Unknown -> known is not a switch.
+ * - Overspeed: crossing above [speedLimitKmh] (with a GPS lock), at most once
+ *   per [overspeedQuiet] per vehicle.
+ * - Harsh braking / acceleration: speed changing by HARSH_DELTA_KMH or more
+ *   between two fixes at most HARSH_WINDOW apart (by fix time).
  *
  * Not thread-safe; call from one coroutine.
  */
-class EventDetector(private val quiet: Duration = Duration.ofSeconds(60)) {
+class EventDetector(
+    private val quiet: Duration = Duration.ofSeconds(60),
+    private val overspeedQuiet: Duration = Duration.ofMinutes(5),
+) {
+    /** Changed from Settings at any time; the next fix uses the new value. */
+    @Volatile var speedLimitKmh: Int = 80
+
     private val moving = mutableMapOf<String, Boolean>()
     private val lastAnnounced = mutableMapOf<String, Instant>()
     private val ignition = mutableMapOf<String, Boolean>()
+    private val lastFix = mutableMapOf<String, Fix>()
+    private val lastOverspeed = mutableMapOf<String, Instant>()
 
-    /** A new latest fix for a vehicle (live socket or a refresh). */
-    fun onFix(fix: Fix, now: Instant = Instant.now()): VehicleEvent? {
+    /** A new latest fix for a vehicle: every alert it causes (usually none). */
+    fun onFixAll(fix: Fix, now: Instant = Instant.now()): List<VehicleEvent> {
+        val previous = lastFix[fix.deviceId]
+        if (previous != null && fix.time().isBefore(previous.time())) return emptyList() // a late, buffered fix
+        lastFix[fix.deviceId] = fix
+        return listOfNotNull(motion(fix, now), overspeed(fix, previous, now), harsh(fix, previous))
+    }
+
+    /** The start/stop alert for this fix only -- kept for callers that want just that. */
+    fun onFix(fix: Fix, now: Instant = Instant.now()): VehicleEvent? =
+        onFixAll(fix, now).firstOrNull { it is VehicleEvent.Motion }
+
+    private fun motion(fix: Fix, now: Instant): VehicleEvent? {
         val isMoving = (fix.speedKmh ?: 0) > 0
         val was = moving.put(fix.deviceId, isMoving) ?: return null
         if (was == isMoving) return null
@@ -38,6 +82,28 @@ class EventDetector(private val quiet: Duration = Duration.ofSeconds(60)) {
         if (last != null && Duration.between(last, now) < quiet) return null
         lastAnnounced[fix.deviceId] = now
         return VehicleEvent.Motion(fix.deviceId, isMoving, fix.speedKmh, fix.time())
+    }
+
+    private fun overspeed(fix: Fix, previous: Fix?, now: Instant): VehicleEvent? {
+        val speed = fix.speedKmh ?: return null
+        val limit = speedLimitKmh
+        if (previous == null || !fix.hasGpsLock() || speed <= limit || speed > MAX_PLAUSIBLE_SPEED_KMH) return null
+        if ((previous.speedKmh ?: 0) > limit) return null // still over: one alert per crossing
+        val last = lastOverspeed[fix.deviceId]
+        if (last != null && Duration.between(last, now) < overspeedQuiet) return null
+        lastOverspeed[fix.deviceId] = now
+        return VehicleEvent.Overspeed(fix.deviceId, speed, limit, fix.time())
+    }
+
+    private fun harsh(fix: Fix, previous: Fix?): VehicleEvent? {
+        if (previous == null || !fix.hasGpsLock() || !previous.hasGpsLock()) return null
+        val from = previous.speedKmh ?: return null
+        val to = fix.speedKmh ?: return null
+        if (from > MAX_PLAUSIBLE_SPEED_KMH || to > MAX_PLAUSIBLE_SPEED_KMH) return null
+        val gap = Duration.between(previous.time(), fix.time())
+        if (gap.isNegative || gap.isZero || gap > HARSH_WINDOW) return null
+        if (kotlin.math.abs(to - from) < HARSH_DELTA_KMH) return null
+        return VehicleEvent.Harsh(fix.deviceId, braking = to < from, fromKmh = from, toKmh = to, at = fix.time())
     }
 
     /** A fresh device list: ignition switches since the last one. */
@@ -57,5 +123,7 @@ class EventDetector(private val quiet: Duration = Duration.ofSeconds(60)) {
         moving.clear()
         lastAnnounced.clear()
         ignition.clear()
+        lastFix.clear()
+        lastOverspeed.clear()
     }
 }

@@ -10,6 +10,7 @@ import com.gpstracking.nativeapp.data.AlertHistory
 import com.gpstracking.nativeapp.data.AlertsSettings
 import com.gpstracking.nativeapp.data.AppI18n
 import com.gpstracking.nativeapp.data.FleetRepository
+import com.gpstracking.nativeapp.data.MapPrefs
 import com.gpstracking.nativeapp.data.Session
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,8 @@ class App : Application() {
         private set
     lateinit var i18n: AppI18n
         private set
+    lateinit var map: MapPrefs
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -42,8 +45,9 @@ class App : Application() {
         alerts = AlertsSettings(this)
         history = AlertHistory(this)
         i18n = AppI18n(this)
+        map = MapPrefs(this)
         api = ApiClient(BuildConfig.API_BASE_URL, { session.token })
-        fleet = FleetRepository(api, session, scope)
+        fleet = FleetRepository(api, session, alerts, scope)
         Notifier.createChannels(this)
 
         // Live positions only while the app is on screen; with it closed,

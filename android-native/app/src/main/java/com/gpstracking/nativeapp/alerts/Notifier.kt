@@ -43,7 +43,7 @@ object Notifier {
         // and a resource id can change from one build to the next.
         val sound = Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/raw/vehicle_alert")
         val alerts = NotificationChannel(CHANNEL_ALERTS, "Vehicle alerts", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "A vehicle starting, stopping, or its ignition switching on or off"
+            description = "A vehicle starting, stopping, speeding, braking hard, or its ignition switching"
             setSound(
                 sound,
                 AudioAttributes.Builder()
@@ -90,12 +90,31 @@ object Notifier {
                         i18n.t("native.alert.ignitionOff", "{vehicle}: ignition off", "vehicle" to label)
                     }
                     ) to formatClock(event.at)
+            is VehicleEvent.Overspeed ->
+                i18n.t("native.alert.overspeed", "{vehicle} over {limit} km/h", "vehicle" to label, "limit" to event.limitKmh) to
+                    "${event.speedKmh} km/h · ${formatClock(event.at)}"
+            is VehicleEvent.Harsh ->
+                (
+                    if (event.braking) {
+                        i18n.t("native.alert.harshBraking", "{vehicle}: harsh braking", "vehicle" to label)
+                    } else {
+                        i18n.t("native.alert.harshAcceleration", "{vehicle}: harsh acceleration", "vehicle" to label)
+                    }
+                    ) to "${event.fromKmh} → ${event.toKmh} km/h · ${formatClock(event.at)}"
         }
     }
 
+    /** Records the alert in the history, if its kind is switched on; false if it is not. */
+    fun record(context: Context, event: VehicleEvent, label: String): Pair<String, String>? {
+        val app = context.applicationContext as App
+        if (!app.alerts.wants(event.kind)) return null
+        val described = describe(context, event, label)
+        app.history.add(AlertEntry(event.deviceId, described.first, described.second, event.at.toEpochMilli(), event.kind.name))
+        return described
+    }
+
     fun show(context: Context, event: VehicleEvent, label: String) {
-        val (title, text) = describe(context, event, label)
-        (context.applicationContext as App).history.add(AlertEntry(event.deviceId, title, text, event.at.toEpochMilli()))
+        val (title, text) = record(context, event, label) ?: return
         if (!canNotify(context)) return
         val id = (event.deviceId.hashCode() * 31 + event.javaClass.simpleName.hashCode()) and 0x7fffffff
         val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)

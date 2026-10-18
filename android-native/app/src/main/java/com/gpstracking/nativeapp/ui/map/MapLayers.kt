@@ -67,8 +67,8 @@ object MapLayers {
                 PropertyFactory.iconIgnorePlacement(true),
                 PropertyFactory.textField(Expression.get("label")),
                 PropertyFactory.textFont(FONT),
-                PropertyFactory.textSize(12f),
-                PropertyFactory.textOffset(arrayOf(0f, 1.5f)),
+                PropertyFactory.textSize(11f),
+                PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
                 PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
                 PropertyFactory.textColor("#0F172A"),
                 PropertyFactory.textHaloColor("#FFFFFF"),
@@ -256,7 +256,7 @@ object MapLayers {
 
     /** A navigation arrow in a white-ringed disc, pointing up (north) at 0°. */
     private fun arrow(density: Float, color: Int): Bitmap {
-        val size = (34 * density).toInt()
+        val size = (24 * density).toInt()
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val c = size / 2f
@@ -264,13 +264,13 @@ object MapLayers {
         paint.color = 0xFFFFFFFF.toInt()
         canvas.drawCircle(c, c, c, paint)
         paint.color = color
-        canvas.drawCircle(c, c, c - 2.5f * density, paint)
+        canvas.drawCircle(c, c, c - 2f * density, paint)
         paint.color = 0xFFFFFFFF.toInt()
         val path = Path().apply {
-            moveTo(c, c - 9 * density)
-            lineTo(c + 7 * density, c + 8 * density)
-            lineTo(c, c + 4 * density)
-            lineTo(c - 7 * density, c + 8 * density)
+            moveTo(c, c - 6.5f * density)
+            lineTo(c + 5 * density, c + 5.5f * density)
+            lineTo(c, c + 3 * density)
+            lineTo(c - 5 * density, c + 5.5f * density)
             close()
         }
         canvas.drawPath(path, paint)
@@ -279,7 +279,7 @@ object MapLayers {
 
     /** A parked vehicle: a disc with a white centre. */
     private fun disc(density: Float, color: Int): Bitmap {
-        val size = (26 * density).toInt()
+        val size = (18 * density).toInt()
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val c = size / 2f
@@ -287,9 +287,9 @@ object MapLayers {
         paint.color = 0xFFFFFFFF.toInt()
         canvas.drawCircle(c, c, c, paint)
         paint.color = color
-        canvas.drawCircle(c, c, c - 2.5f * density, paint)
+        canvas.drawCircle(c, c, c - 2f * density, paint)
         paint.color = 0xFFFFFFFF.toInt()
-        canvas.drawCircle(c, c, 3.5f * density, paint)
+        canvas.drawCircle(c, c, 2.5f * density, paint)
         return bitmap
     }
 }

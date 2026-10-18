@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The production API is plain HTTP (see app/build.gradle.kts apiBaseUrl).
-     Android blocks cleartext by default; this allows it for that one host
-     only. Change it together with the API address. -->
+<!-- HTTPS only: the app talks to the API through the dashboard's Cloudflare
+     worker (see apiBaseUrl in app/build.gradle.kts), never plain HTTP. -->
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">13.205.155.148</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="false" />
 </network-security-config>

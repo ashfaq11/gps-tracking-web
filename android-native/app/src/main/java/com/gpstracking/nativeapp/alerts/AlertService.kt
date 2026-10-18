@@ -30,6 +30,8 @@ import kotlinx.coroutines.sync.withLock
  *
  * - holds the live socket and turns each vehicle's 0 <-> moving crossing
  *   into a "started moving" / "stopped" alert, the moment the fix lands;
+ * - flags going over the chosen speed limit, and harsh braking or
+ *   acceleration (the driving report's thresholds), from the same fixes;
  * - re-reads the vehicle list every minute for ignition switches, which a
  *   tracker reports in heartbeats the socket does not carry.
  *
@@ -93,14 +95,17 @@ class AlertService : Service() {
         // The starting point: each vehicle's current state is remembered,
         // not announced -- only changes from here on are news.
         runCatching { app.api.latestAll() }.getOrNull()?.values?.forEach { fix ->
-            lock.withLock { detector.onFix(fix) }
+            lock.withLock { detector.onFixAll(fix) }
         }
         var backoff = 2_000L
         while (scope.isActive) {
             try {
                 app.api.live().collect { fix ->
                     backoff = 2_000L
-                    lock.withLock { detector.onFix(fix) }?.let(::announce)
+                    lock.withLock {
+                        detector.speedLimitKmh = app.alerts.speedLimitKmh.value
+                        detector.onFixAll(fix)
+                    }.forEach(::announce)
                 }
             } catch (e: CancellationException) {
                 throw e
