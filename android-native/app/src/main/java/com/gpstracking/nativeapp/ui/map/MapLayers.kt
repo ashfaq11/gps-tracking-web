@@ -211,6 +211,16 @@ object MapLayers {
         }
     }
 
+    /**
+     * A source of `style`, or null once that style is stale. MapLibre throws
+     * if anything touches a style after a newer one started loading (a basemap
+     * or dark-mode switch, a style reload); a screen's pending update to the
+     * old one must be dropped, not crash the app -- the next style gets its
+     * own update from onReady.
+     */
+    private fun source(style: Style, id: String): GeoJsonSource? =
+        if (!style.isFullyLoaded) null else runCatching { style.getSourceAs<GeoJsonSource>(id) }.getOrNull()
+
     data class VehicleMarker(
         val id: String,
         val label: String,
