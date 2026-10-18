@@ -27,6 +27,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.RadioButton
+import com.gpstracking.core.LANGUAGES
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.BuildConfig
 import com.gpstracking.nativeapp.alerts.AlertService
@@ -38,6 +40,7 @@ fun SettingsScreen(app: App) {
     val context = LocalContext.current
     val user by app.session.user.collectAsStateWithLifecycle()
     val alertsOn by app.alerts.enabled.collectAsStateWithLifecycle()
+    val language by app.i18n.language.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     fun enableAlerts() {
@@ -65,9 +68,9 @@ fun SettingsScreen(app: App) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Vehicle alerts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(tr("native.alerts.title", "Vehicle alerts"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "A loud alarm when a vehicle starts, stops or its ignition switches -- even with the app closed.",
+                            tr("native.alerts.hint", "A loud alarm when a vehicle starts, stops or its ignition switches — even with the app closed."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -86,12 +89,21 @@ fun SettingsScreen(app: App) {
                         },
                     )
                 }
-                OutlinedButton(onClick = { Notifier.showTest(context) }) { Text("Play test alert") }
+                OutlinedButton(onClick = { Notifier.showTest(context) }) { Text(tr("settings.sound.test", "Play test sound")) }
                 Text(
                     "Keep the phone's alarm volume up. While alerts are on, Android shows a small \"Watching your vehicles\" notification.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        SectionCard(tr("settings.language.title", "Language")) {
+            LANGUAGES.forEach { (code, name) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = language == code, onClick = { app.i18n.set(code) })
+                    Text(name)
+                }
             }
         }
 
@@ -105,7 +117,7 @@ fun SettingsScreen(app: App) {
                     app.session.clear()
                 }
             },
-        ) { Text("Sign out", color = MaterialTheme.colorScheme.error) }
+        ) { Text(tr("nav.signOut", "Sign out"), color = MaterialTheme.colorScheme.error) }
 
         Text(
             "Version ${BuildConfig.VERSION_NAME} · ${BuildConfig.API_BASE_URL}",

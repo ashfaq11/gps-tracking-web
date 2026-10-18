@@ -1,0 +1,350 @@
+package com.gpstracking.core
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+// Request and response bodies for the rest of the API, field for field as
+// api/schemas.py declares them. Unknown fields are ignored (see ApiClient),
+// so the server can grow without breaking an installed app.
+
+/** The six marker icons the server knows. */
+val VEHICLE_ICONS = listOf("car", "bike", "auto", "van", "truck", "bus")
+
+@Serializable
+data class SignupRequest(
+    val username: String,
+    val password: String,
+    @SerialName("full_name") val fullName: String? = null,
+    val email: String? = null,
+    val mobile: String? = null,
+    @SerialName("device_id") val deviceId: String? = null,
+)
+
+@Serializable
+data class SelfUpdate(
+    @SerialName("full_name") val fullName: String? = null,
+    val email: String? = null,
+    val mobile: String? = null,
+    @SerialName("current_password") val currentPassword: String? = null,
+    val password: String? = null,
+)
+
+@Serializable
+data class DeviceProfileUpdate(val name: String? = null, val icon: String? = null)
+
+@Serializable
+data class DeviceClaimRequest(@SerialName("device_id") val deviceId: String)
+
+@Serializable
+data class DeviceSubscription(
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("subscription_end_date") val subscriptionEndDate: String? = null,
+    @SerialName("subscription_status") val subscriptionStatus: String = "active",
+    @SerialName("installed_at") val installedAt: String? = null,
+    @SerialName("sim_expiry_date") val simExpiryDate: String? = null,
+    @SerialName("secret_code") val secretCode: String? = null,
+)
+
+@Serializable
+data class DeviceSubscriptionUpdate(
+    @SerialName("subscription_end_date") val subscriptionEndDate: String? = null,
+    @SerialName("installed_at") val installedAt: String? = null,
+    @SerialName("sim_expiry_date") val simExpiryDate: String? = null,
+)
+
+@Serializable
+data class SecretCodeUpdate(@SerialName("secret_code") val secretCode: String? = null)
+
+@Serializable
+data class SecretCode(@SerialName("device_id") val deviceId: String, @SerialName("secret_code") val secretCode: String)
+
+@Serializable
+data class StatsSummary(
+    @SerialName("devices_total") val devicesTotal: Int,
+    @SerialName("devices_active") val devicesActive: Int,
+    @SerialName("fixes_total") val fixesTotal: Long = 0,
+    @SerialName("fixes_recent") val fixesRecent: Long = 0,
+    @SerialName("last_fix_at") val lastFixAt: String? = null,
+)
+
+@Serializable
+data class DeviceReport(
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("distance_km") val distanceKm: Double,
+    @SerialName("max_speed_kmh") val maxSpeedKmh: Int? = null,
+    @SerialName("running_minutes") val runningMinutes: Double,
+    @SerialName("halt_count") val haltCount: Int,
+    @SerialName("halt_minutes") val haltMinutes: Double,
+    @SerialName("longest_halt_minutes") val longestHaltMinutes: Double = 0.0,
+    @SerialName("short_stop_minutes") val shortStopMinutes: Double = 0.0,
+    @SerialName("no_data_minutes") val noDataMinutes: Double = 0.0,
+    @SerialName("fix_count") val fixCount: Long = 0,
+)
+
+@Serializable
+data class ReportTotals(
+    val devices: Int,
+    @SerialName("distance_km") val distanceKm: Double,
+    @SerialName("max_speed_kmh") val maxSpeedKmh: Int? = null,
+    @SerialName("running_minutes") val runningMinutes: Double,
+    @SerialName("halt_count") val haltCount: Int,
+    @SerialName("halt_minutes") val haltMinutes: Double,
+    @SerialName("short_stop_minutes") val shortStopMinutes: Double = 0.0,
+    @SerialName("no_data_minutes") val noDataMinutes: Double = 0.0,
+)
+
+@Serializable
+data class TripReport(val since: String, val until: String, val totals: ReportTotals, val devices: List<DeviceReport>)
+
+@Serializable
+data class DrivingEvent(
+    val kind: String,
+    val at: String,
+    val minutes: Double,
+    @SerialName("max_speed_kmh") val maxSpeedKmh: Int? = null,
+)
+
+@Serializable
+data class DeviceDriving(
+    @SerialName("device_id") val deviceId: String,
+    val score: Int? = null,
+    @SerialName("distance_km") val distanceKm: Double,
+    @SerialName("driving_minutes") val drivingMinutes: Double,
+    @SerialName("max_speed_kmh") val maxSpeedKmh: Int? = null,
+    @SerialName("overspeed_minutes") val overspeedMinutes: Double,
+    @SerialName("night_minutes") val nightMinutes: Double,
+    @SerialName("sudden_stops") val suddenStops: Int,
+    @SerialName("sudden_starts") val suddenStarts: Int,
+    @SerialName("idle_minutes") val idleMinutes: Double? = null,
+    val events: List<DrivingEvent> = emptyList(),
+)
+
+@Serializable
+data class DrivingReport(
+    val since: String,
+    val until: String,
+    @SerialName("speed_limit_kmh") val speedLimitKmh: Int,
+    val devices: List<DeviceDriving>,
+)
+
+@Serializable
+data class GeoPoint(val lat: Double, val lng: Double)
+
+@Serializable
+data class Geofence(
+    val id: Long = 0,
+    val name: String,
+    val kind: String,
+    val vertices: List<GeoPoint>? = null,
+    val center: GeoPoint? = null,
+    @SerialName("radius_m") val radiusM: Double? = null,
+    @SerialName("device_ids") val deviceIds: List<String> = emptyList(),
+    @SerialName("alert_on_exit") val alertOnExit: Boolean = true,
+    @SerialName("alert_on_enter") val alertOnEnter: Boolean = false,
+    @SerialName("owner_username") val ownerUsername: String? = null,
+)
+
+/** Body for creating or editing a geofence (no server-assigned fields). */
+@Serializable
+data class GeofenceIn(
+    val name: String,
+    val kind: String,
+    val vertices: List<GeoPoint>? = null,
+    val center: GeoPoint? = null,
+    @SerialName("radius_m") val radiusM: Double? = null,
+    @SerialName("device_ids") val deviceIds: List<String>,
+    @SerialName("alert_on_exit") val alertOnExit: Boolean,
+    @SerialName("alert_on_enter") val alertOnEnter: Boolean,
+)
+
+@Serializable
+data class GeofenceEvent(
+    val id: Long,
+    @SerialName("geofence_id") val geofenceId: Long,
+    @SerialName("geofence_name") val geofenceName: String,
+    @SerialName("device_id") val deviceId: String,
+    val kind: String,
+    val latitude: Double,
+    val longitude: Double,
+    @SerialName("occurred_at") val occurredAt: String,
+    val alerted: Boolean = false,
+)
+
+@Serializable
+data class GeofenceReportRow(
+    @SerialName("geofence_id") val geofenceId: Long,
+    val name: String,
+    val entries: Int,
+    val exits: Int,
+    val alerts: Int,
+    @SerialName("time_inside_minutes") val timeInsideMinutes: Double,
+    @SerialName("time_outside_minutes") val timeOutsideMinutes: Double,
+)
+
+@Serializable
+data class GeofenceReportTotals(
+    val geofences: Int,
+    val entries: Int,
+    val exits: Int,
+    val alerts: Int,
+    val vehicles: Int,
+    @SerialName("time_inside_minutes") val timeInsideMinutes: Double,
+    @SerialName("time_outside_minutes") val timeOutsideMinutes: Double,
+)
+
+@Serializable
+data class GeofenceReport(
+    val since: String,
+    val until: String,
+    val totals: GeofenceReportTotals,
+    val geofences: List<GeofenceReportRow>,
+)
+
+@Serializable
+data class Product(
+    val id: Long,
+    val name: String,
+    val description: String? = null,
+    val price: Double,
+    val active: Boolean = true,
+)
+
+@Serializable
+data class ProductIn(val name: String, val description: String? = null, val price: Double, val active: Boolean = true)
+
+@Serializable
+data class OrderEvent(
+    val status: String,
+    val note: String? = null,
+    @SerialName("changed_by") val changedBy: String? = null,
+    @SerialName("changed_at") val changedAt: String,
+)
+
+@Serializable
+data class Order(
+    val id: Long,
+    val username: String? = null,
+    @SerialName("product_name") val productName: String,
+    @SerialName("unit_price") val unitPrice: Double,
+    val quantity: Int,
+    val total: Double,
+    @SerialName("contact_name") val contactName: String,
+    val phone: String,
+    val address: String,
+    val city: String,
+    val state: String? = null,
+    val pincode: String,
+    val notes: String? = null,
+    val status: String,
+    val tracking: String? = null,
+    @SerialName("admin_note") val adminNote: String? = null,
+    @SerialName("device_ids") val deviceIds: List<String> = emptyList(),
+    @SerialName("created_at") val createdAt: String,
+    val events: List<OrderEvent> = emptyList(),
+)
+
+@Serializable
+data class OrderCreate(
+    @SerialName("product_id") val productId: Long,
+    val quantity: Int,
+    @SerialName("contact_name") val contactName: String,
+    val phone: String,
+    val address: String,
+    val city: String,
+    val state: String? = null,
+    val pincode: String,
+    val notes: String? = null,
+)
+
+@Serializable
+data class OrderUpdate(
+    val status: String? = null,
+    val note: String? = null,
+    val tracking: String? = null,
+    @SerialName("admin_note") val adminNote: String? = null,
+    @SerialName("device_ids") val deviceIds: List<String>? = null,
+)
+
+@Serializable
+data class UserCreate(
+    val username: String,
+    val password: String,
+    @SerialName("full_name") val fullName: String? = null,
+    val email: String? = null,
+    val mobile: String? = null,
+    val role: String = "user",
+    val devices: List<String> = emptyList(),
+)
+
+@Serializable
+data class UserUpdate(
+    @SerialName("full_name") val fullName: String? = null,
+    val email: String? = null,
+    val mobile: String? = null,
+    val role: String? = null,
+    @SerialName("is_active") val isActive: Boolean? = null,
+    val devices: List<String>? = null,
+    val password: String? = null,
+)
+
+@Serializable
+data class DeviceCommand(
+    val id: Long,
+    val action: String,
+    val command: String,
+    val status: String,
+    @SerialName("requested_by") val requestedBy: String? = null,
+    @SerialName("requested_at") val requestedAt: String,
+    @SerialName("completed_at") val completedAt: String? = null,
+    val reply: String? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class RelayState(
+    @SerialName("device_id") val deviceId: String,
+    val enabled: Boolean,
+    val commands: List<DeviceCommand> = emptyList(),
+)
+
+@Serializable
+data class TrackerState(@SerialName("device_id") val deviceId: String, val commands: List<DeviceCommand> = emptyList())
+
+@Serializable
+data class RelayCommandIn(val action: String)
+
+@Serializable
+data class RelayEnabledIn(val enabled: Boolean)
+
+@Serializable
+data class TrackerIntervalIn(@SerialName("moving_s") val movingS: Int, @SerialName("parked_s") val parkedS: Int)
+
+@Serializable
+data class AllowedTracker(
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("added_at") val addedAt: String,
+    @SerialName("added_by") val addedBy: String? = null,
+    val source: String? = null,
+)
+
+@Serializable
+data class LoginAttempt(
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("first_seen") val firstSeen: String,
+    @SerialName("last_seen") val lastSeen: String,
+    val attempts: Int,
+    @SerialName("last_peer") val lastPeer: String? = null,
+)
+
+@Serializable
+data class TrackerSettings(
+    @SerialName("auto_approve") val autoApprove: Boolean,
+    @SerialName("changed_at") val changedAt: String? = null,
+    @SerialName("changed_by") val changedBy: String? = null,
+)
+
+@Serializable
+data class TrackerSettingsIn(@SerialName("auto_approve") val autoApprove: Boolean)
+
+@Serializable
+data class AllowTrackerIn(@SerialName("device_id") val deviceId: String)

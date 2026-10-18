@@ -4,26 +4,37 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -31,29 +42,47 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.gpstracking.nativeapp.App
+import com.gpstracking.nativeapp.alerts.Notifier
+import com.gpstracking.nativeapp.data.AlertEntry
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-private data class Tab(val route: String, val title: String, val icon: ImageVector)
+private data class Tab(val route: String, val key: String, val fallback: String, val icon: ImageVector)
 
 private val TABS = listOf(
-    Tab("vehicles", "Vehicles", Icons.AutoMirrored.Filled.List),
-    Tab("map", "Live map", Icons.Default.LocationOn),
-    Tab("settings", "Settings", Icons.Default.Settings),
+    Tab("dashboard", "nav.dashboard", "Dashboard", Icons.Default.Home),
+    Tab("vehicles", "nav.devices", "Vehicles", Icons.AutoMirrored.Filled.List),
+    Tab("map", "nav.liveMap", "Live map", Icons.Default.LocationOn),
+    Tab("reports", "nav.reports", "Reports", Icons.Default.DateRange),
+    Tab("more", "native.nav.more", "More", Icons.Default.Menu),
+)
+
+/** Page titles for routes that are not tabs. */
+private val TITLES = mapOf(
+    "geofences" to ("nav.geofences" to "Geofences"),
+    "geofence/{id}" to ("geofence.editTitle" to "Edit geofence"),
+    "alerts" to ("native.nav.alerts" to "Alerts"),
+    "shop" to ("nav.order" to "Order a tracker"),
+    "users" to ("nav.users" to "Users"),
+    "trackers" to ("nav.trackers" to "Trackers"),
+    "orders" to ("nav.orders" to "Orders"),
+    "account" to ("settings.account.title" to "My account"),
+    "settings" to ("nav.settings" to "Settings"),
 )
 
 /**
- * Signed out: the sign-in screen. Signed in: Vehicles / Live map / Settings
- * tabs, and a vehicle's day page on top. `openDevice` is a vehicle an alert
- * notification was tapped for.
+ * Signed out: sign in or sign up. Signed in: Dashboard / Vehicles / Live
+ * map / Reports / More, with everything else opened from More. `openDevice`
+ * is a vehicle an alert notification was tapped for.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppRoot(app: App, openDevice: StateFlow<String?>, onDeviceOpened: () -> Unit) {
     val user by app.session.user.collectAsStateWithLifecycle()
     if (user == null) {
-        LoginScreen(app)
+        var signingUp by rememberSaveable { mutableStateOf(false) }
+        if (signingUp) SignupScreen(app) { signingUp = false } else LoginScreen(app) { signingUp = true }
         return
     }
 
@@ -62,6 +91,9 @@ fun AppRoot(app: App, openDevice: StateFlow<String?>, onDeviceOpened: () -> Unit
     val route = backStack?.destination?.route
     val scope = rememberCoroutineScope()
     val pending by openDevice.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    var showDetails by remember { mutableStateOf(false) }
 
     LaunchedEffect(pending) {
         pending?.let {
@@ -70,57 +102,85 @@ fun AppRoot(app: App, openDevice: StateFlow<String?>, onDeviceOpened: () -> Unit
         }
     }
 
+    // Alerts noticed while the app is open: a banner, and the history.
+    LaunchedEffect(Unit) {
+        app.fleet.events.collect { event ->
+            val (title, text) = Notifier.describe(context, event, app.fleet.labelFor(event.deviceId))
+            app.history.add(AlertEntry(event.deviceId, title, text, event.at.toEpochMilli()))
+            launch { snackbar.showSnackbar("$title · $text") }
+        }
+    }
+
+    val isTab = TABS.any { it.route == route }
     val onVehiclePage = route?.startsWith("vehicle/") == true
     val vehicleId = backStack?.arguments?.getString("id")
     val title = when {
         onVehiclePage && vehicleId != null -> app.fleet.labelFor(vehicleId)
-        else -> TABS.firstOrNull { it.route == route }?.title ?: "GPS Tracking"
+        route == "geofence/new" -> tr("geofence.new", "New geofence")
+        else -> TABS.firstOrNull { it.route == route }?.let { tr(it.key, it.fallback) }
+            ?: TITLES[route]?.let { (key, fallback) -> tr(key, fallback) }
+            ?: "GPS Tracking"
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
-                    if (onVehiclePage) {
+                    if (!isTab) {
                         IconButton(onClick = { nav.popBackStack() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                         }
                     }
                 },
                 actions = {
-                    if (route == "vehicles" || route == "map") {
+                    if (route in setOf("dashboard", "vehicles", "map")) {
                         IconButton(onClick = { scope.launch { app.fleet.refresh() } }) {
                             Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                        }
+                    }
+                    if (onVehiclePage) {
+                        IconButton(onClick = { showDetails = true }) {
+                            Icon(Icons.Default.Info, contentDescription = "Vehicle details")
                         }
                     }
                 },
             )
         },
         bottomBar = {
-            if (!onVehiclePage) {
+            if (isTab) {
                 NavigationBar {
                     TABS.forEach { tab ->
                         NavigationBarItem(
                             selected = route == tab.route,
-                            onClick = {
-                                nav.navigate(tab.route) {
-                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            onClick = { nav.openTab(tab.route) },
                             icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.title) },
+                            label = { Text(tr(tab.key, tab.fallback), maxLines = 1) },
                         )
                     }
                 }
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = "vehicles", modifier = Modifier.padding(padding)) {
-            composable("vehicles") { VehiclesScreen(app) { nav.navigate("vehicle/$it") } }
-            composable("map") { LiveMapScreen(app) { nav.navigate("vehicle/$it") } }
+        val open: (String) -> Unit = { nav.navigate("vehicle/$it") }
+        NavHost(nav, startDestination = "dashboard", modifier = Modifier.padding(padding)) {
+            composable("dashboard") { DashboardScreen(app, open, onAllReports = { nav.openTab("reports") }, onOrder = { nav.navigate("shop") }) }
+            composable("vehicles") { VehiclesScreen(app, open) }
+            composable("map") { LiveMapScreen(app, open) }
+            composable("reports") { ReportsScreen(app) }
+            composable("more") { MoreScreen(app) { nav.navigate(it) } }
+            composable("geofences") { GeofencesScreen(app) { id -> nav.navigate(if (id == null) "geofence/new" else "geofence/$id") } }
+            composable("geofence/new") { GeofenceEditScreen(app, null) { nav.popBackStack() } }
+            composable("geofence/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                GeofenceEditScreen(app, entry.arguments?.getLong("id")) { nav.popBackStack() }
+            }
+            composable("alerts") { AlertsScreen(app, open) }
+            composable("shop") { ShopScreen(app) }
+            composable("users") { UsersScreen(app) }
+            composable("trackers") { TrackersScreen(app) }
+            composable("orders") { OrdersAdminScreen(app) }
+            composable("account") { AccountScreen(app) }
             composable("settings") { SettingsScreen(app) }
             composable(
                 "vehicle/{id}?day={day}",
@@ -131,8 +191,16 @@ fun AppRoot(app: App, openDevice: StateFlow<String?>, onDeviceOpened: () -> Unit
             ) { entry ->
                 val id = entry.arguments?.getString("id").orEmpty()
                 val day = entry.arguments?.getString("day")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                VehicleScreen(app, id, day)
+                VehicleScreen(app, id, day, showDetails = showDetails, onDetailsClosed = { showDetails = false })
             }
         }
+    }
+}
+
+private fun NavHostController.openTab(route: String) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
     }
 }

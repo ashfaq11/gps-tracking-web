@@ -1,0 +1,301 @@
+package com.gpstracking.nativeapp.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gpstracking.core.GeoPoint
+import com.gpstracking.core.Geofence
+import com.gpstracking.core.GeofenceEvent
+import com.gpstracking.core.GeofenceIn
+import com.gpstracking.core.formatDateTime
+import com.gpstracking.core.parseTime
+import com.gpstracking.nativeapp.App
+import com.gpstracking.nativeapp.ui.map.MapLayers
+import com.gpstracking.nativeapp.ui.map.MapLibreView
+import kotlinx.coroutines.launch
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.Style
+
+/** Radius steps, as on the web: 50 m up to 50 km. */
+private val RADIUS_STEPS = listOf(50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 10000, 20000, 30000, 40000, 50000)
+
+@Composable
+fun GeofencesScreen(app: App, onEdit: (Long?) -> Unit) {
+    var fences by remember { mutableStateOf<List<Geofence>?>(null) }
+    var events by remember { mutableStateOf<List<GeofenceEvent>>(emptyList()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var armedDelete by remember { mutableStateOf<Long?>(null) }
+    var shown by remember { mutableIntStateOf(10) }
+    val scope = rememberCoroutineScope()
+
+    suspend fun load() {
+        try {
+            fences = app.api.geofences()
+            events = app.api.geofenceEvents(limit = 100)
+            error = null
+        } catch (e: Exception) {
+            error = messageFor(e)
+        }
+    }
+    LaunchedEffect(Unit) { load() }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionCard(tr("nav.geofences", "Geofences")) {
+            Muted(tr("geofence.hint", "Draw an area on the map and get an alert when a vehicle leaves it."))
+            Button(onClick = { onEdit(null) }) { Text("+ " + tr("geofence.new", "New geofence")) }
+            ErrorText(error)
+            val list = fences
+            when {
+                list == null && error == null -> Loading()
+                list.isNullOrEmpty() -> Muted(tr("geofence.empty", "No geofences yet."))
+                else -> list.forEach { fence ->
+                    HorizontalDivider()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(fence.name, fontWeight = FontWeight.SemiBold)
+                            Muted(describe(fence))
+                            Muted(fence.deviceIds.joinToString(", ") { app.fleet.labelFor(it) })
+                        }
+                        TextButton(onClick = { onEdit(fence.id) }) { Text(tr("geofence.edit", "Edit")) }
+                        TextButton(onClick = {
+                            if (armedDelete == fence.id) {
+                                scope.launch {
+                                    runCatching { app.api.deleteGeofence(fence.id) }.onFailure { error = messageFor(it) }
+                                    armedDelete = null
+                                    load()
+                                }
+                            } else {
+                                armedDelete = fence.id
+                            }
+                        }) {
+                            Text(
+                                if (armedDelete == fence.id) tr("geofence.confirmDelete", "Tap again to delete") else tr("geofence.delete", "Delete"),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        SectionCard(tr("geofence.report", "Geofence alerts")) {
+            if (events.isEmpty()) Muted(tr("geofence.reportEmpty", "No vehicle has crossed a geofence yet."))
+            events.take(shown).forEach { e ->
+                val vehicle = app.fleet.labelFor(e.deviceId)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.padding(end = 8.dp)) {
+                        Text("●", color = if (e.kind == "enter") StatusColors.live else Color(0xFFDC2626))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (e.kind == "enter") {
+                                tr("geofence.alert.enter", "{vehicle} entered {fence}", "vehicle" to vehicle, "fence" to e.geofenceName)
+                            } else {
+                                tr("geofence.alert.exit", "{vehicle} left {fence}", "vehicle" to vehicle, "fence" to e.geofenceName)
+                            },
+                        )
+                        Muted(parseTime(e.occurredAt)?.let { formatDateTime(it) } ?: "")
+                    }
+                }
+            }
+            if (events.size > shown) TextButton(onClick = { shown += 20 }) { Text(tr("geofence.showMore", "Show more")) }
+        }
+    }
+}
+
+@Composable
+private fun describe(fence: Geofence): String {
+    val shape = if (fence.kind == "circle") {
+        val r = fence.radiusM ?: 0.0
+        "${tr("geofence.shape.circle", "Circle")} · ${if (r >= 1000) "${r / 1000} km" else "${r.toInt()} m"}"
+    } else {
+        tr("geofence.corners", "{count} corners", "count" to (fence.vertices?.size ?: 0))
+    }
+    val alerts = when {
+        fence.alertOnExit && fence.alertOnEnter -> tr("geofence.when.both", "Alerts on leaving and entering")
+        fence.alertOnEnter -> tr("geofence.when.enter", "Alerts on entering")
+        fence.alertOnExit -> tr("geofence.when.exit", "Alerts on leaving")
+        else -> tr("geofence.when.none", "No alerts")
+    }
+    return "$shape · $alerts"
+}
+
+/** Draw or edit one geofence on the map. */
+@Composable
+fun GeofenceEditScreen(app: App, fenceId: Long?, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val padding = with(LocalDensity.current) { 48.dp.roundToPx() }
+    val devices by app.fleet.devices.collectAsStateWithLifecycle()
+    val latest by app.fleet.latest.collectAsStateWithLifecycle()
+    var name by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf("circle") }
+    var center by remember { mutableStateOf<LatLng?>(null) }
+    var radiusIndex by remember { mutableIntStateOf(4) }
+    val corners = remember { mutableStateListOf<LatLng>() }
+    val chosen = remember { mutableStateListOf<String>() }
+    var onExit by remember { mutableStateOf(true) }
+    var onEnter by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var style by remember { mutableStateOf<Style?>(null) }
+    var loaded by remember { mutableStateOf(fenceId == null) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(fenceId) {
+        if (fenceId == null) return@LaunchedEffect
+        runCatching { app.api.geofences().firstOrNull { it.id == fenceId } }.getOrNull()?.let { f ->
+            name = f.name
+            kind = f.kind
+            center = f.center?.let { LatLng(it.lat, it.lng) }
+            f.radiusM?.let { r -> radiusIndex = RADIUS_STEPS.indexOfFirst { it >= r }.takeIf { it >= 0 } ?: RADIUS_STEPS.lastIndex }
+            corners.clear()
+            f.vertices?.forEach { corners += LatLng(it.lat, it.lng) }
+            chosen.clear()
+            chosen += f.deviceIds
+            onExit = f.alertOnExit
+            onEnter = f.alertOnEnter
+        }
+        loaded = true
+    }
+
+    val radius = RADIUS_STEPS[radiusIndex].toDouble()
+    val ring = if (kind == "circle") center?.let { MapLayers.circleRing(it, radius) }.orEmpty() else corners.toList()
+    val marks = if (kind == "circle") listOfNotNull(center) else corners.toList()
+
+    LaunchedEffect(style, ring, marks) {
+        style?.let { MapLayers.setFence(it, ring, marks) }
+    }
+    LaunchedEffect(map, loaded) {
+        val m = map ?: return@LaunchedEffect
+        if (!loaded) return@LaunchedEffect
+        val focus = ring.ifEmpty { latest.values.map { LatLng(it.latitude, it.longitude) } }
+        MapLayers.fit(m, focus, padding)
+    }
+
+    val problems = listOfNotNull(
+        tr("geofence.problem.name", "Give it a name.").takeIf { name.isBlank() },
+        tr("geofence.problem.center", "Tap the map to place the centre.").takeIf { kind == "circle" && center == null },
+        tr("geofence.problem.corners", "Add at least 3 corners.").takeIf { kind == "polygon" && corners.size < 3 },
+        tr("geofence.problem.vehicles", "Pick at least one vehicle.").takeIf { chosen.isEmpty() },
+    )
+
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().height(320.dp)) {
+            MapLibreView(Modifier.fillMaxSize()) { readyMap, readyStyle ->
+                MapLayers.addFence(readyStyle)
+                readyMap.addOnMapClickListener { point ->
+                    if (kind == "circle") center = point else corners += point
+                    true
+                }
+                map = readyMap
+                style = readyStyle
+            }
+        }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Field(tr("geofence.name", "Name"), name) { name = it }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = kind == "circle", onClick = { kind = "circle" }, label = { Text(tr("geofence.shape.circle", "Circle")) })
+                FilterChip(selected = kind == "polygon", onClick = { kind = "polygon" }, label = { Text(tr("geofence.shape.polygon", "Area")) })
+            }
+            if (kind == "circle") {
+                Muted(tr("geofence.drawCircle", "Tap the map to place the centre."))
+                Text("${tr("geofence.radius", "Radius")}: ${if (radius >= 1000) "${radius / 1000} km" else "${radius.toInt()} m"}")
+                Slider(
+                    value = radiusIndex.toFloat(),
+                    onValueChange = { radiusIndex = it.toInt() },
+                    valueRange = 0f..RADIUS_STEPS.lastIndex.toFloat(),
+                    steps = RADIUS_STEPS.size - 2,
+                )
+            } else {
+                Muted(tr("native.geofence.tapCorners", "Tap the map to add corners."))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { if (corners.isNotEmpty()) corners.removeAt(corners.lastIndex) }) { Text(tr("geofence.undo", "Undo")) }
+                    OutlinedButton(onClick = { corners.clear() }) { Text(tr("geofence.clear", "Clear")) }
+                }
+            }
+            Text(tr("geofence.vehicles", "Vehicles"), fontWeight = FontWeight.SemiBold)
+            devices.forEach { d ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = d.deviceId in chosen, onCheckedChange = { on -> if (on) chosen += d.deviceId else chosen -= d.deviceId })
+                    Text(d.label)
+                }
+            }
+            Text(tr("geofence.alerts", "Alerts"), fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("geofence.alertExit", "When a vehicle leaves"), Modifier.weight(1f))
+                Switch(checked = onExit, onCheckedChange = { onExit = it })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("geofence.alertEnter", "When a vehicle enters"), Modifier.weight(1f))
+                Switch(checked = onEnter, onCheckedChange = { onEnter = it })
+            }
+            problems.firstOrNull()?.let { Muted(it) }
+            ErrorText(error)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    enabled = problems.isEmpty() && !saving,
+                    onClick = {
+                        saving = true
+                        val body = GeofenceIn(
+                            name = name.trim(),
+                            kind = kind,
+                            vertices = if (kind == "polygon") corners.map { GeoPoint(it.latitude, it.longitude) } else null,
+                            center = if (kind == "circle") center?.let { GeoPoint(it.latitude, it.longitude) } else null,
+                            radiusM = if (kind == "circle") radius else null,
+                            deviceIds = chosen.toList(),
+                            alertOnExit = onExit,
+                            alertOnEnter = onEnter,
+                        )
+                        scope.launch {
+                            try {
+                                if (fenceId == null) app.api.createGeofence(body) else app.api.updateGeofence(fenceId, body)
+                                onDone()
+                            } catch (e: Exception) {
+                                error = messageFor(e)
+                            } finally {
+                                saving = false
+                            }
+                        }
+                    },
+                ) { Text(tr("geofence.save", "Save")) }
+                TextButton(onClick = onDone) { Text(tr("geofence.cancel", "Cancel")) }
+            }
+        }
+    }
+}

@@ -17,7 +17,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.gpstracking.core.VehicleEvent
 import com.gpstracking.core.formatClock
+import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.MainActivity
+import com.gpstracking.nativeapp.data.AlertEntry
 import com.gpstracking.nativeapp.R
 
 /**
@@ -69,17 +71,32 @@ object Notifier {
             .setContentIntent(openApp(context, null, 0))
             .build()
 
-    fun show(context: Context, event: VehicleEvent, label: String) {
-        if (!canNotify(context)) return
-        val (title, text) = when (event) {
+    /** Title and text for an alert, in the chosen language. */
+    fun describe(context: Context, event: VehicleEvent, label: String): Pair<String, String> {
+        val i18n = (context.applicationContext as App).i18n
+        return when (event) {
             is VehicleEvent.Motion ->
                 if (event.moving) {
-                    "$label started moving" to listOfNotNull(event.speedKmh?.let { "$it km/h" }, formatClock(event.at)).joinToString(" · ")
+                    i18n.t("native.alert.started", "{vehicle} started moving", "vehicle" to label) to
+                        listOfNotNull(event.speedKmh?.let { "$it km/h" }, formatClock(event.at)).joinToString(" · ")
                 } else {
-                    "$label stopped" to formatClock(event.at)
+                    i18n.t("native.alert.stopped", "{vehicle} stopped", "vehicle" to label) to formatClock(event.at)
                 }
-            is VehicleEvent.Ignition -> "$label ignition ${if (event.on) "on" else "off"}" to formatClock(event.at)
+            is VehicleEvent.Ignition ->
+                (
+                    if (event.on) {
+                        i18n.t("native.alert.ignitionOn", "{vehicle}: ignition on", "vehicle" to label)
+                    } else {
+                        i18n.t("native.alert.ignitionOff", "{vehicle}: ignition off", "vehicle" to label)
+                    }
+                    ) to formatClock(event.at)
         }
+    }
+
+    fun show(context: Context, event: VehicleEvent, label: String) {
+        val (title, text) = describe(context, event, label)
+        (context.applicationContext as App).history.add(AlertEntry(event.deviceId, title, text, event.at.toEpochMilli()))
+        if (!canNotify(context)) return
         val id = (event.deviceId.hashCode() * 31 + event.javaClass.simpleName.hashCode()) and 0x7fffffff
         val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_stat_vehicle)

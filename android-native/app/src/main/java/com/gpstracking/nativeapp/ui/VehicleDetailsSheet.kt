@@ -1,0 +1,274 @@
+package com.gpstracking.nativeapp.ui
+
+import android.content.Intent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gpstracking.core.DeviceProfileUpdate
+import com.gpstracking.core.DeviceSubscription
+import com.gpstracking.core.DeviceSubscriptionUpdate
+import com.gpstracking.core.RelayState
+import com.gpstracking.core.TrackerState
+import com.gpstracking.core.VEHICLE_ICONS
+import com.gpstracking.core.formatDateTime
+import com.gpstracking.core.parseTime
+import com.gpstracking.nativeapp.App
+import com.gpstracking.nativeapp.BuildConfig
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+/**
+ * Everything about one vehicle that is not its route: name and icon,
+ * subscription, the share-location link -- and for administrators, engine
+ * cut-off and tracker reporting.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
+    val devices by app.fleet.devices.collectAsStateWithLifecycle()
+    val user by app.session.user.collectAsStateWithLifecycle()
+    val device = devices.firstOrNull { it.deviceId == deviceId }
+    val isAdmin = user?.isAdmin == true
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    var name by remember(device?.name) { mutableStateOf(device?.name.orEmpty()) }
+    var icon by remember(device?.icon) { mutableStateOf(device?.icon ?: "car") }
+    var subscription by remember { mutableStateOf<DeviceSubscription?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(deviceId) {
+        subscription = runCatching { app.api.subscription(deviceId) }.getOrNull()
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(device?.label ?: deviceId, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(deviceId, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            message?.let { Muted(it) }
+
+            // Name and icon.
+            Text(tr("settings.deviceNames.title", "Vehicle names & icons"), fontWeight = FontWeight.SemiBold)
+            Field(tr("settings.vehicle.nameHint", "Vehicle number or name"), name) { name = it }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(VEHICLE_ICONS) { i ->
+                    FilterChip(selected = icon == i, onClick = { icon = i }, label = { Text(tr("marker.icon.$i", i.replaceFirstChar(Char::uppercase))) })
+                }
+            }
+            val saved = tr("settings.markers.saved", "Saved")
+            Button(onClick = {
+                scope.launch {
+                    message = try {
+                        app.api.updateDevice(deviceId, DeviceProfileUpdate(name = name.trim(), icon = icon))
+                        app.fleet.refresh()
+                        saved
+                    } catch (e: Exception) {
+                        messageFor(e)
+                    }
+                }
+            }) { Text(tr("geofence.save", "Save")) }
+
+            HorizontalDivider()
+            SubscriptionSection(app, deviceId, subscription, isAdmin) { subscription = it }
+
+            HorizontalDivider()
+            // Share live location.
+            Text(tr("native.share.title", "Share live location"), fontWeight = FontWeight.SemiBold)
+            val code = subscription?.secretCode
+            if (code != null) {
+                val web = "${BuildConfig.WEB_BASE_URL}/track/$code"
+                Muted(tr("native.share.hint", "Anyone with this link can watch the vehicle live — no account needed."))
+                Text(web, fontFamily = FontFamily.Monospace)
+                Button(onClick = {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, "${device?.label ?: deviceId}: $web")
+                    }
+                    context.startActivity(Intent.createChooser(send, null))
+                }) { Text(tr("native.share.button", "Share link")) }
+            } else {
+                Muted(tr("native.share.none", "No share code yet. Ask your provider to set one up."))
+            }
+            if (isAdmin) {
+                var custom by remember { mutableStateOf("") }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(custom, { custom = it.trim() }, label = { Text(tr("native.share.custom", "Custom code")) }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            runCatching { app.api.setSecretCode(deviceId, custom.ifBlank { null }) }
+                                .onSuccess { r -> subscription = subscription?.copy(secretCode = r.secretCode) ?: runCatching { app.api.subscription(deviceId) }.getOrNull() }
+                                .onFailure { message = messageFor(it) }
+                        }
+                    }) { Text(if (custom.isBlank()) tr("native.share.generate", "Generate") else tr("native.share.set", "Set")) }
+                }
+            }
+
+            if (isAdmin) {
+                HorizontalDivider()
+                EngineSection(app, deviceId)
+                HorizontalDivider()
+                TrackerSection(app, deviceId)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubscriptionSection(app: App, deviceId: String, sub: DeviceSubscription?, isAdmin: Boolean, onChange: (DeviceSubscription) -> Unit) {
+    val scope = rememberCoroutineScope()
+    Text(tr("native.subscription.title", "Subscription"), fontWeight = FontWeight.SemiBold)
+    if (sub == null) {
+        Loading()
+        return
+    }
+    fun day(iso: String?): String = parseTime(iso)?.let { formatDateTime(it).substringBefore(",") } ?: "--"
+    KpiGrid(
+        listOf(
+            Triple(tr("native.subscription.status", "Status"), if (sub.subscriptionStatus == "expired") tr("native.subscription.expired", "Expired") else tr("native.subscription.active", "Active"), null),
+            Triple(tr("native.subscription.expires", "Expires"), if (sub.subscriptionEndDate == null) tr("native.subscription.never", "Never") else day(sub.subscriptionEndDate), null),
+            Triple(tr("native.subscription.installed", "Installed"), day(sub.installedAt), null),
+            Triple(tr("native.subscription.sim", "SIM expiry"), day(sub.simExpiryDate), null),
+        ),
+    )
+    if (isAdmin) {
+        var end by remember(sub) { mutableStateOf(sub.subscriptionEndDate?.take(10).orEmpty()) }
+        var error by remember { mutableStateOf<String?>(null) }
+        OutlinedTextField(end, { end = it.trim() }, label = { Text(tr("native.subscription.endLabel", "Expires on (YYYY-MM-DD, empty = 1 year)")) }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), modifier = Modifier.fillMaxWidth())
+        ErrorText(error)
+        OutlinedButton(onClick = {
+            scope.launch {
+                try {
+                    val iso = end.takeIf { it.isNotBlank() }?.let { LocalDate.parse(it).atStartOfDay().toInstant(ZoneOffset.UTC).toString() }
+                    onChange(app.api.putSubscription(deviceId, DeviceSubscriptionUpdate(subscriptionEndDate = iso)))
+                    error = null
+                } catch (e: Exception) {
+                    error = messageFor(e)
+                }
+            }
+        }) { Text(tr("native.subscription.renew", "Save subscription")) }
+    }
+}
+
+@Composable
+private fun EngineSection(app: App, deviceId: String) {
+    val scope = rememberCoroutineScope()
+    var state by remember { mutableStateOf<RelayState?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var confirm by remember { mutableStateOf<String?>(null) }
+    suspend fun load() {
+        state = runCatching { app.api.relay(deviceId) }.onFailure { error = messageFor(it) }.getOrNull()
+    }
+    LaunchedEffect(deviceId) { load() }
+
+    Text(tr("native.engine.title", "Engine cut-off"), fontWeight = FontWeight.SemiBold)
+    val s = state ?: run {
+        ErrorText(error)
+        return
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("native.engine.enabled", "Allow engine cut-off for this vehicle"), Modifier.weight(1f))
+        Switch(checked = s.enabled, onCheckedChange = { on ->
+            scope.launch { runCatching { app.api.setRelayEnabled(deviceId, on) }.onSuccess { state = it }.onFailure { error = messageFor(it) } }
+        })
+    }
+    Muted(tr("native.engine.safety", "A cut only goes out while the ignition is off, and a command expires after 5 minutes."))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(enabled = s.enabled, onClick = { confirm = "cut" }) { Text(tr("native.engine.cut", "Immobilize")) }
+        OutlinedButton(onClick = { confirm = "restore" }) { Text(tr("native.engine.restore", "Restore")) }
+    }
+    confirm?.let { action ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (action == "cut") tr("native.engine.confirmCut", "Stop this engine from starting?") else tr("native.engine.confirmRestore", "Let this engine start again?"), Modifier.weight(1f))
+            TextButton(onClick = {
+                confirm = null
+                scope.launch {
+                    runCatching { app.api.sendRelay(deviceId, action) }.onFailure { error = messageFor(it) }
+                    load()
+                }
+            }) { Text(tr("native.confirm", "Confirm")) }
+            TextButton(onClick = { confirm = null }) { Text(tr("geofence.cancel", "Cancel")) }
+        }
+    }
+    ErrorText(error)
+    s.commands.take(5).forEach { c ->
+        Muted("${parseTime(c.requestedAt)?.let { formatDateTime(it) } ?: ""} · ${c.action} · ${c.status}${c.reply?.let { " · $it" } ?: ""}")
+    }
+}
+
+@Composable
+private fun TrackerSection(app: App, deviceId: String) {
+    val scope = rememberCoroutineScope()
+    var state by remember { mutableStateOf<TrackerState?>(null) }
+    var moving by remember { mutableStateOf("10") }
+    var parked by remember { mutableStateOf("3600") }
+    var error by remember { mutableStateOf<String?>(null) }
+    suspend fun load() {
+        state = runCatching { app.api.tracker(deviceId) }.onFailure { error = messageFor(it) }.getOrNull()
+    }
+    LaunchedEffect(deviceId) { load() }
+
+    Text(tr("native.tracker.title", "Tracker reporting"), fontWeight = FontWeight.SemiBold)
+    Muted(tr("native.tracker.hint", "How often the tracker sends its position, in seconds."))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(moving, { moving = it.filter(Char::isDigit) }, label = { Text(tr("native.tracker.moving", "While moving")) }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+        OutlinedTextField(parked, { parked = it.filter(Char::isDigit) }, label = { Text(tr("native.tracker.parked", "While parked")) }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = {
+            scope.launch {
+                runCatching { app.api.setTrackerInterval(deviceId, moving.toIntOrNull() ?: 10, parked.toIntOrNull() ?: 3600) }.onFailure { error = messageFor(it) }
+                load()
+            }
+        }) { Text(tr("native.tracker.send", "Send to tracker")) }
+        OutlinedButton(onClick = {
+            scope.launch {
+                runCatching { app.api.readTrackerParams(deviceId) }.onFailure { error = messageFor(it) }
+                load()
+            }
+        }) { Text(tr("native.tracker.read", "Read settings")) }
+    }
+    ErrorText(error)
+    state?.commands?.take(5)?.forEach { c ->
+        Muted("${parseTime(c.requestedAt)?.let { formatDateTime(it) } ?: ""} · ${c.command} · ${c.status}${c.reply?.let { " · $it" } ?: ""}")
+    }
+}

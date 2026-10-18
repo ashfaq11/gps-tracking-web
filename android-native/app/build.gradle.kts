@@ -9,6 +9,11 @@ val apiBaseUrl: String = (findProperty("apiBaseUrl") as String?)
     ?: System.getenv("API_BASE_URL")?.takeIf { it.isNotBlank() }
     ?: "http://13.205.155.148:8000"
 
+/** The web dashboard, for share-location links (…/track/CODE). */
+val webBaseUrl: String = (findProperty("webBaseUrl") as String?)
+    ?: System.getenv("WEB_BASE_URL")?.takeIf { it.isNotBlank() }
+    ?: "https://gps-tracking-web.ashfaqonly1.workers.dev"
+
 android {
     namespace = "com.gpstracking.nativeapp"
     compileSdk = 35
@@ -21,6 +26,7 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl.trimEnd('/')}\"")
+        buildConfigField("String", "WEB_BASE_URL", "\"${webBaseUrl.trimEnd('/')}\"")
     }
 
     buildFeatures {

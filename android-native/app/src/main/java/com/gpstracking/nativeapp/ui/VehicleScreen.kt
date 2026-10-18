@@ -83,7 +83,8 @@ private const val MAX_DAYS_BACK = 90L
  * rules as the web app's vehicle page -- see core/Replay.kt and Route.kt.
  */
 @Composable
-fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?) {
+fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetails: Boolean = false, onDetailsClosed: () -> Unit = {}) {
+    if (showDetails) VehicleDetailsSheet(app, deviceId, onDetailsClosed)
     val context = LocalContext.current
     val padding = with(LocalDensity.current) { 56.dp.roundToPx() }
     val today = remember { todayIst() }
@@ -167,7 +168,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?) {
                 error != null -> Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(16.dp))
                 fixes == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 all.isEmpty() -> Card(Modifier.align(Alignment.Center)) {
-                    Text("No positions on ${formatDate(date)}.", modifier = Modifier.padding(16.dp))
+                    Text(tr("native.day.empty", "No positions on {date}.", "date" to formatDate(date)), modifier = Modifier.padding(16.dp))
                 }
             }
         }
@@ -210,9 +211,9 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?) {
 
         if (all.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Stat("Distance", formatDistanceKm(trackDistanceKm(route)), Modifier.weight(1f))
-                Stat("Top speed", formatSpeed(plausibleTopSpeed(all)), Modifier.weight(1f))
-                Stat("Halts", stops.count { it.isHalt }.toString(), Modifier.weight(1f))
+                Stat(tr("report.kpi.distance", "Distance"), formatDistanceKm(trackDistanceKm(route)), Modifier.weight(1f))
+                Stat(tr("report.kpi.topSpeed", "Top speed"), formatSpeed(plausibleTopSpeed(all)), Modifier.weight(1f))
+                Stat(tr("report.kpi.halts", "Halts"), stops.count { it.isHalt }.toString(), Modifier.weight(1f))
             }
         }
     }
@@ -229,7 +230,7 @@ private fun DayPicker(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> 
         }
         OutlinedButton(onClick = { open = true }, modifier = Modifier.weight(1f)) {
             Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(if (date == today) "  Today · ${formatDate(date)}" else "  ${formatDate(date)}")
+            Text(if (date == today) "  ${tr("report.period.today", "Today")} · ${formatDate(date)}" else "  ${formatDate(date)}")
         }
         IconButton(onClick = { onPick(date.plusDays(1)) }, enabled = date < today) {
             Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Next day")

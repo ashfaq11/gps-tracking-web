@@ -36,7 +36,7 @@ import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.launch
 
 @Composable
-fun LoginScreen(app: App) {
+fun LoginScreen(app: App, onSignUp: () -> Unit) {
     var username by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -65,14 +65,14 @@ fun LoginScreen(app: App) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("GPS Tracking", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(
-                    "Sign in to see where your vehicles are.",
+                    tr("login.tagline", "Sign in to see where your vehicles are."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text("Username") },
+                    label = { Text(tr("login.username", "Username")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth(),
@@ -80,7 +80,7 @@ fun LoginScreen(app: App) {
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Password") },
+                    label = { Text(tr("login.password", "Password")) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
@@ -93,7 +93,10 @@ fun LoginScreen(app: App) {
                     enabled = !busy && username.isNotBlank() && password.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Sign in")
+                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(tr("login.signIn", "Sign in"))
+                }
+                androidx.compose.material3.TextButton(onClick = onSignUp, modifier = Modifier.fillMaxWidth()) {
+                    Text("${tr("login.noAccount", "Don't have an account?")} ${tr("login.signUpLink", "Sign up")}")
                 }
             }
         }
