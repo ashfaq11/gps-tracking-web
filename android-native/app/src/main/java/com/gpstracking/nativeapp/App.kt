@@ -10,6 +10,7 @@ import com.gpstracking.nativeapp.alerts.Notifier
 import com.gpstracking.nativeapp.data.AlertHistory
 import com.gpstracking.nativeapp.data.AlertsSettings
 import com.gpstracking.nativeapp.data.AppI18n
+import com.gpstracking.nativeapp.data.CrashLog
 import com.gpstracking.nativeapp.data.FleetRepository
 import com.gpstracking.nativeapp.data.MapPrefs
 import com.gpstracking.nativeapp.data.Session
@@ -39,9 +40,12 @@ class App : Application() {
         private set
     lateinit var map: MapPrefs
         private set
+    lateinit var crashes: CrashLog
+        private set
 
     override fun onCreate() {
         super.onCreate()
+        crashes = CrashLog(this).also { it.install() }
         MapLibre.getInstance(this)
         session = Session(this)
         alerts = AlertsSettings(this)

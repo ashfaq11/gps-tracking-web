@@ -8,14 +8,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,6 +33,7 @@ import com.gpstracking.nativeapp.BuildConfig
 fun SettingsScreen(app: App) {
     val user by app.session.user.collectAsStateWithLifecycle()
     val language by app.i18n.language.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -42,6 +48,24 @@ fun SettingsScreen(app: App) {
         }
 
         AlertSettingsCard(app)
+
+        // After a crash: what happened, ready to send to support.
+        var crash by remember { mutableStateOf(app.crashes.read()) }
+        crash?.let { report ->
+            SectionCard(tr("native.crash.title", "The app closed unexpectedly")) {
+                Muted(tr("native.crash.hint", "Send this report so the problem can be fixed."))
+                Text(report.lineSequence().take(8).joinToString("\n"), style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { shareText(context, "GPS Tracking crash report", report) }) {
+                        Text(tr("native.crash.send", "Send report"))
+                    }
+                    TextButton(onClick = {
+                        app.crashes.clear()
+                        crash = null
+                    }) { Text(tr("dash.clear", "Clear")) }
+                }
+            }
+        }
 
         SectionCard(tr("settings.language.title", "Language")) {
             LANGUAGES.forEach { (code, name) ->
