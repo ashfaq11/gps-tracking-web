@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# Emulator smoke test for the native app (android-native-e2e.yml): installs the
+# minified release build made with -Pe2e=true, signs in to tools/mock_api.py,
+# and walks every main screen -- the vehicle page (history) included -- failing
+# on the first crash, Java or native, with its stack trace. Screenshots, UI
+# dumps and logcat land in $OUT for the workflow to upload.
+set -uo pipefail
+
+OUT="${OUT:-e2e-out}"
+APK="${APK:-android-native/app/build/outputs/apk/release/app-release.apk}"
+PKG=com.gpstracking.nativeapp
+FIND="python3 android-native/tools/ui_find.py"
+mkdir -p "$OUT"
+step=0
+
+dump() {
+  for _ in 1 2 3; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1 && return 0
+    sleep 2
+  done
+  return 1
+}
+
+# The emulator's own apps (System UI, the launcher) can stall on a slow CI
+# machine and put up "<app> isn't responding": close that app -- ours runs on
+# top regardless. The same dialog naming this app is a real ANR and fails.
+settle() {
+  for _ in 1 2 3 4 5 6; do
+    dump "$OUT/settle.xml" || return 0
+    local texts; texts=$($FIND "$OUT/settle.xml" --texts 2>/dev/null)
+    case "$texts" in
+      *"GPS Tracking isn't responding"*|*"GPS Tracking keeps stopping"*|*"GPS Tracking has stopped"*)
+        echo "::error::Android reports the app as stuck or crashed: $texts"; diagnose; exit 1 ;;
+      *"isn't responding"*)
+        echo "    (closing a stuck system app: $(echo "$texts" | cut -c1-80))"
+        local xy; xy=$($FIND "$OUT/settle.xml" "Close app") || xy=$($FIND "$OUT/settle.xml" "Wait")
+        [ -n "$xy" ] && adb shell input tap $xy
+        sleep 4 ;;
+      *) return 0 ;;
+    esac
+  done
+}
+
+snap() {
+  settle
+  adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
+  dump "$OUT/$1.xml"
+}
+
+# What is on screen, from a dump, for the job log.
+show() { echo "    screen: $($FIND "$OUT/$1.xml" --texts 2>/dev/null | cut -c1-600)"; }
+
+diagnose() {
+  echo "---- mock API requests (last 40) ----"; tail -40 mock_api.log 2>/dev/null
+  echo "---- app log (last 80) ----"
+  adb logcat -d | grep -iE "gpstracking|AndroidRuntime|FATAL|maplibre|System.err" | tail -80
+  adb logcat -d > "$OUT/logcat.txt"
+}
+
+crash_check() {
+  if adb logcat -d -b crash | grep -q .; then
+    echo "::error::The app crashed during: $1"
+    adb logcat -d -b crash | tee "$OUT/crash.txt"
+    snap "crash" || true
+    diagnose
+    exit 1
+  fi
+  # Main thread blocked too long: Android's "isn't responding", which ends
+  # with the app closed -- on a phone it looks just like a crash.
+  if adb logcat -d -b events | grep -q "am_anr.*$PKG"; then
+    echo "::error::The app stopped responding (ANR) during: $1"
+    adb logcat -d -b events | grep "am_anr" | tail -5
+    snap "anr" || true
+    diagnose
+    exit 1
+  fi
+  if ! adb shell pidof "$PKG" >/dev/null; then
+    echo "::error::The app is no longer running after: $1"
+    snap "gone" || true
+    diagnose
+    exit 1
+  fi
+}
+
+# tap <label> <what this step is> [seconds to wait after]
+tap() {
+  step=$((step + 1))
+  local name; name=$(printf '%02d-%s' "$step" "${2// /-}")
+  snap "$name" || { echo "::error::could not read the screen before: $2"; diagnose; exit 1; }
+  show "$name"
+  local xy; xy=$($FIND "$OUT/$name.xml" "$1") || { echo "::error::'$1' is not on screen for: $2"; diagnose; exit 1; }
+  echo "==> $2 (tap '$1' at $xy)"
+  adb shell input tap $xy
+  sleep "${3:-4}"
+  crash_check "$2"
+}
+
+back() {
+  echo "==> back"
+  adb shell input keyevent KEYCODE_BACK
+  sleep 3
+  crash_check "back from $1"
+}
+
+# Let a cold-booted emulator finish starting its own apps, then switch off
+# its home screen: nothing here needs it, and on a slow CI machine it is the
+# usual source of "isn't responding" dialogs over our app.
+sleep 20
+for launcher in com.google.android.apps.nexuslauncher com.android.launcher3; do
+  adb shell pm disable-user --user 0 "$launcher" >/dev/null 2>&1 || true
+done
+settle
+adb install -r -g "$APK" || exit 1
+adb logcat -c; adb logcat -b crash -c; adb logcat -b events -c
+adb shell am start -W -n "$PKG/.MainActivity"
+sleep 8
+crash_check "launch"
+
+# Sign in: the two text fields in order, then the button.
+snap 00-login || { diagnose; exit 1; }
+show 00-login
+# One field at a time, re-reading the screen in between: the keyboard
+# opening resizes the layout and moves everything below it.
+for field in "0 admin" "1 secret"; do
+  set -- $field
+  snap "00-login-$1" || { diagnose; exit 1; }
+  xy=$($FIND "$OUT/00-login-$1.xml" --class android.widget.EditText --index "$1") || { echo "::error::no text field $1"; diagnose; exit 1; }
+  adb shell input tap $xy; sleep 2; adb shell input text "$2"; sleep 1
+  adb shell input keyevent KEYCODE_BACK   # hide the keyboard
+  sleep 2
+done
+tap "Sign in" "sign in" 8
+
+tap "Vehicles" "vehicles tab" 5
+tap "Truck 1" "open the vehicle page (history)" 15
+tap "Top speed" "jump to the top speed" 5
+snap "vehicle-after-top-speed" || true
+back "vehicle page"
+
+tap "Live map" "live map tab" 10
+tap "Reports" "reports tab" 6
+tap "Driving behaviour" "driving report" 6
+tap "More" "more tab" 4
+tap "Notifications" "notifications screen" 4
+back "notifications"
+tap "Settings" "settings screen" 4
+back "settings"
+
+snap 99-end || true
+show 99-end
+adb logcat -d > "$OUT/logcat.txt"
+echo "Smoke test passed: no crash on any screen."

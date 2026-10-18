@@ -7,6 +7,18 @@ import kotlin.test.assertEquals
 
 class TimeTest {
     @Test
+    fun parsesEveryTimestampShapeTheApiSends() {
+        val t = Instant.parse("2026-10-11T05:00:00Z")
+        assertEquals(t, parseTime("2026-10-11T05:00:00Z"))
+        assertEquals(t.plusMillis(123), parseTime("2026-10-11T05:00:00.123Z"))
+        assertEquals(t.plusNanos(123_456_000), parseTime("2026-10-11T05:00:00.123456+00:00"))
+        assertEquals(t, parseTime("2026-10-11T10:30:00+05:30"))
+        assertEquals(t, parseTime("2026-10-11T05:00:00"))
+        assertEquals(null, parseTime("not a time"))
+        assertEquals(null, parseTime(null))
+    }
+
+    @Test
     fun fixTimePrefersTheDeviceClockUnlessItIsPlainlyWrong() {
         val received = "2026-10-11T05:00:00Z"
         val good = Fix(1, "d", 1.0, 1.0, fixedAt = "2026-10-11T04:59:30Z", receivedAt = received)

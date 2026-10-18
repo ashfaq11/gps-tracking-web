@@ -192,9 +192,9 @@ object MapLayers {
             ring.size == 2 -> listOf(Feature.fromGeometry(LineString.fromLngLats(ring.map { Point.fromLngLat(it.longitude, it.latitude) })))
             else -> emptyList()
         }
-        style.getSourceAs<GeoJsonSource>(FENCE)?.setGeoJson(FeatureCollection.fromFeatures(shape))
+        source(style, FENCE)?.setGeoJson(FeatureCollection.fromFeatures(shape))
         val marks = corners.map { Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude)) }
-        style.getSourceAs<GeoJsonSource>(FENCE_POINTS)?.setGeoJson(FeatureCollection.fromFeatures(marks))
+        source(style, FENCE_POINTS)?.setGeoJson(FeatureCollection.fromFeatures(marks))
     }
 
     /** A circle as a 72-sided ring, for drawing. */
@@ -210,6 +210,16 @@ object MapLayers {
             LatLng(Math.toDegrees(lat2), Math.toDegrees(lng2))
         }
     }
+
+    /**
+     * A source of `style`, or null once that style is stale. MapLibre throws
+     * if anything touches a style after a newer one started loading (a basemap
+     * or dark-mode switch, a style reload); a screen's pending update to the
+     * old one must be dropped, not crash the app -- the next style gets its
+     * own update from onReady.
+     */
+    private fun source(style: Style, id: String): GeoJsonSource? =
+        if (!style.isFullyLoaded) null else runCatching { style.getSourceAs<GeoJsonSource>(id) }.getOrNull()
 
     data class VehicleMarker(
         val id: String,
@@ -230,7 +240,7 @@ object MapLayers {
                 addNumberProperty("bearing", if (m.moving) m.bearing ?: 0.0 else 0.0)
             }
         }
-        style.getSourceAs<GeoJsonSource>(VEHICLES)?.setGeoJson(FeatureCollection.fromFeatures(features))
+        source(style, VEHICLES)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
     fun setRoute(style: Style, route: List<Fix>, stops: List<Stop>) {
@@ -239,13 +249,13 @@ object MapLayers {
         } else {
             emptyList()
         }
-        style.getSourceAs<GeoJsonSource>(ROUTE)?.setGeoJson(FeatureCollection.fromFeatures(line))
+        source(style, ROUTE)?.setGeoJson(FeatureCollection.fromFeatures(line))
         val halts = stops.filter { it.isHalt }.map { stop ->
             Feature.fromGeometry(Point.fromLngLat(stop.midpoint.longitude, stop.midpoint.latitude)).apply {
                 addStringProperty("label", formatDurationMin(stop.minutes))
             }
         }
-        style.getSourceAs<GeoJsonSource>(STOPS)?.setGeoJson(FeatureCollection.fromFeatures(halts))
+        source(style, STOPS)?.setGeoJson(FeatureCollection.fromFeatures(halts))
     }
 
     /** The top-speed mark, or none when `fix` is null. */
@@ -259,7 +269,7 @@ object MapLayers {
                 },
             )
         }
-        style.getSourceAs<GeoJsonSource>(TOP)?.setGeoJson(FeatureCollection.fromFeatures(features))
+        source(style, TOP)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
     fun setHead(style: Style, lat: Double?, lng: Double?, bearing: Double?, moving: Boolean) {
@@ -273,16 +283,32 @@ object MapLayers {
                 },
             )
         }
-        style.getSourceAs<GeoJsonSource>(HEAD)?.setGeoJson(FeatureCollection.fromFeatures(features))
+        source(style, HEAD)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
-    /** Frame these points; one point (or none) zooms to street level instead. */
+    /**
+     * Frame these points; one point (or none) zooms to street level instead.
+     * The padding shrinks to fit a small map (a phone with big fonts leaves
+     * the map short), and a camera MapLibre cannot compute falls back to the
+     * points' centre -- framing must never be what brings the app down.
+     */
     fun fit(map: MapLibreMap, points: List<LatLng>, paddingPx: Int, animate: Boolean = false) {
         val distinct = points.distinct()
         val update = when {
             distinct.isEmpty() -> return
             distinct.size == 1 -> CameraUpdateFactory.newLatLngZoom(distinct[0], 15.0)
-            else -> CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(distinct).build(), paddingPx)
+            else -> {
+                val bounds = LatLngBounds.Builder().includes(distinct).build()
+                val (w, h) = map.width to map.height
+                val pad = if (w > 0 && h > 0) minOf(paddingPx, (minOf(w, h) / 4f).toInt()) else 0
+                val camera = runCatching { map.getCameraForLatLngBounds(bounds, intArrayOf(pad, pad, pad, pad)) }.getOrNull()
+                val zoom = camera?.zoom
+                if (camera == null || zoom == null || zoom.isNaN() || zoom.isInfinite() || w <= 0 || h <= 0) {
+                    CameraUpdateFactory.newLatLngZoom(bounds.center, 13.0)
+                } else {
+                    CameraUpdateFactory.newCameraPosition(camera)
+                }
+            }
         }
         if (animate) map.animateCamera(update, 500) else map.moveCamera(update)
     }
