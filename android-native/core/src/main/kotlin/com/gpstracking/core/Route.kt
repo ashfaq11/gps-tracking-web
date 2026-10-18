@@ -82,14 +82,22 @@ const val MAX_PLAUSIBLE_SPEED_KMH = 200
 const val SPIKE_KMH = 50
 
 /** Fastest believable reading (the web app's and API's rule), or null. */
-fun plausibleTopSpeed(fixes: List<Fix>): Int? {
+fun plausibleTopSpeed(fixes: List<Fix>): Int? = topSpeedIndex(fixes)?.let { fixes[it].speedKmh }
+
+/**
+ * Where the fastest believable reading is in `fixes` (the first, on a tie),
+ * or null: so a screen can show the moment and place, not only the number.
+ * Ignores readings without a GPS lock, over MAX_PLAUSIBLE_SPEED_KMH, or
+ * spiking more than SPIKE_KMH above both neighbours.
+ */
+fun topSpeedIndex(fixes: List<Fix>): Int? {
     var best: Int? = null
     fixes.forEachIndexed { i, fix ->
         val speed = fix.speedKmh ?: return@forEachIndexed
         if (!fix.hasGpsLock() || speed > MAX_PLAUSIBLE_SPEED_KMH) return@forEachIndexed
         val neighbours = listOfNotNull(fixes.getOrNull(i - 1), fixes.getOrNull(i + 1)).map { it.speedKmh ?: 0 }
         if (neighbours.isNotEmpty() && neighbours.all { speed > it + SPIKE_KMH }) return@forEachIndexed
-        if (best == null || speed > best!!) best = speed
+        if (best == null || speed > fixes[best!!].speedKmh!!) best = i
     }
     return best
 }

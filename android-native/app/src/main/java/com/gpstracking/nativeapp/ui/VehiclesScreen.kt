@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.relativeTime
@@ -44,6 +45,8 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
     val latest by app.fleet.latest.collectAsStateWithLifecycle()
     val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
     val error by app.fleet.error.collectAsStateWithLifecycle()
+    val last24h by app.fleet.last24h.collectAsStateWithLifecycle()
+    val day = last24h?.devices.orEmpty().associateBy { it.deviceId }
     var query by rememberSaveable { mutableStateOf("") }
 
     // Fresh on opening, then every minute while on screen; positions
@@ -110,6 +113,14 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                             Text(relativeTime(parseTime(device.lastSeen)), style = MaterialTheme.typography.bodyMedium)
                             Text(formatSpeed(fix?.speedKmh), style = MaterialTheme.typography.bodyMedium)
                             IgnitionPill(device.ignition)
+                        }
+                        // The last 24 hours at a glance -- the server's trip
+                        // report, so the figures match the Reports page.
+                        day[device.deviceId]?.let { d ->
+                            Muted(
+                                "${tr("popup.topSpeed", "Top speed (24h)")}: ${formatSpeed(d.maxSpeedKmh)} · " +
+                                    "${tr("popup.distance", "Distance (24h)")}: ${formatDistanceKm(d.distanceKm)}",
+                            )
                         }
                     }
                 }

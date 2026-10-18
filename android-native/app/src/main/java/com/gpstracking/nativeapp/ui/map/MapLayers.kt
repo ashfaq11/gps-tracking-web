@@ -39,6 +39,7 @@ object MapLayers {
     const val ROUTE = "route"
     const val STOPS = "stops"
     const val HEAD = "head"
+    const val TOP = "top-speed"
     const val FENCE = "fence"
     const val FENCE_POINTS = "fence-points"
 
@@ -78,10 +79,11 @@ object MapLayers {
         )
     }
 
-    /** A day's route, its halts, and the replay marker -- the vehicle page. */
+    /** A day's route, its halts, its top speed, and the replay marker -- the vehicle page. */
     fun addDay(style: Style) {
         style.addSource(GeoJsonSource(ROUTE, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(STOPS, FeatureCollection.fromFeatures(emptyList())))
+        style.addSource(GeoJsonSource(TOP, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(HEAD, FeatureCollection.fromFeatures(emptyList())))
         style.addLayer(
             LineLayer("$ROUTE-casing", ROUTE).withProperties(
@@ -118,6 +120,29 @@ object MapLayers {
                 PropertyFactory.textHaloColor("#FFFFFF"),
                 PropertyFactory.textHaloWidth(1.5f),
                 PropertyFactory.textOptional(true),
+            ),
+        )
+        // Where the day's top speed was reached: a red dot, captioned above
+        // (halt captions sit below their dots, so the two never collide).
+        style.addLayer(
+            CircleLayer(TOP, TOP).withProperties(
+                PropertyFactory.circleRadius(6f),
+                PropertyFactory.circleColor("#DC2626"),
+                PropertyFactory.circleStrokeColor("#FFFFFF"),
+                PropertyFactory.circleStrokeWidth(2f),
+            ),
+        )
+        style.addLayer(
+            SymbolLayer("$TOP-label", TOP).withProperties(
+                PropertyFactory.textField(Expression.get("label")),
+                PropertyFactory.textFont(FONT),
+                PropertyFactory.textSize(12f),
+                PropertyFactory.textOffset(arrayOf(0f, -1.1f)),
+                PropertyFactory.textAnchor(Property.TEXT_ANCHOR_BOTTOM),
+                PropertyFactory.textColor("#B91C1C"),
+                PropertyFactory.textHaloColor("#FFFFFF"),
+                PropertyFactory.textHaloWidth(1.5f),
+                PropertyFactory.textAllowOverlap(true),
             ),
         )
         style.addLayer(
@@ -221,6 +246,20 @@ object MapLayers {
             }
         }
         style.getSourceAs<GeoJsonSource>(STOPS)?.setGeoJson(FeatureCollection.fromFeatures(halts))
+    }
+
+    /** The top-speed mark, or none when `fix` is null. */
+    fun setTopSpeed(style: Style, fix: Fix?, label: String) {
+        val features = if (fix == null) {
+            emptyList()
+        } else {
+            listOf(
+                Feature.fromGeometry(Point.fromLngLat(fix.longitude, fix.latitude)).apply {
+                    addStringProperty("label", label)
+                },
+            )
+        }
+        style.getSourceAs<GeoJsonSource>(TOP)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
     fun setHead(style: Style, lat: Double?, lng: Double?, bearing: Double?, moving: Boolean) {

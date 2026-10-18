@@ -6,6 +6,7 @@ import com.gpstracking.core.Device
 import com.gpstracking.core.EventDetector
 import com.gpstracking.core.VehicleEvent
 import com.gpstracking.core.Fix
+import com.gpstracking.core.TripReport
 import com.gpstracking.core.byFixTime
 import com.gpstracking.core.dayWindow
 import kotlinx.coroutines.CancellationException
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 
@@ -41,6 +43,8 @@ class FleetRepository(
     private val errorState = MutableStateFlow<String?>(null)
     private val loadedAtState = MutableStateFlow<Instant?>(null)
     private val liveState = MutableStateFlow(false)
+    private val last24hState = MutableStateFlow<TripReport?>(null)
+    private var last24hAt: Instant? = null
 
     val devices: StateFlow<List<Device>> = devicesState.asStateFlow()
     val latest: StateFlow<Map<String, Fix>> = latestState.asStateFlow()
@@ -50,6 +54,14 @@ class FleetRepository(
 
     /** True while the live socket is connected. */
     val live: StateFlow<Boolean> = liveState.asStateFlow()
+
+    /**
+     * The server's trip report for the last 24 hours -- distance and top
+     * speed per vehicle, by the same rules as the Reports page. One request
+     * covers the whole fleet, so the dashboard, the vehicle list and the
+     * live map's card all read it from here instead of each asking.
+     */
+    val last24h: StateFlow<TripReport?> = last24hState.asStateFlow()
 
     private var liveJob: Job? = null
     private val detector = EventDetector()
@@ -77,12 +89,30 @@ class FleetRepository(
             detector.onDevices(devices).forEach(eventsFlow::tryEmit)
             loadedAtState.value = Instant.now()
             errorState.value = null
+            refreshLast24h()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handle(e)
         } finally {
             loadingState.value = false
+        }
+    }
+
+    /**
+     * Re-reads [last24h], at most once a minute however many screens ask:
+     * a failure keeps the previous figures rather than blanking them.
+     */
+    suspend fun refreshLast24h() {
+        val now = Instant.now()
+        if (last24hAt?.let { Duration.between(it, now) < Duration.ofSeconds(50) } == true) return
+        last24hAt = now
+        try {
+            last24hState.value = api.tripReport(now.minus(Duration.ofHours(24)), now)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            last24hAt = null
         }
     }
 
@@ -141,6 +171,8 @@ class FleetRepository(
         latestState.value = emptyMap()
         loadedAtState.value = null
         errorState.value = null
+        last24hState.value = null
+        last24hAt = null
     }
 
     private fun handle(e: Exception) {

@@ -3,14 +3,18 @@ package com.gpstracking.nativeapp.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -18,6 +22,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,8 +43,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gpstracking.core.ApiException
 import com.gpstracking.core.Fix
@@ -47,13 +54,14 @@ import com.gpstracking.core.REPLAY_SPEEDS
 import com.gpstracking.core.Replay
 import com.gpstracking.core.cleanRoute
 import com.gpstracking.core.findStops
+import com.gpstracking.core.formatClock
 import com.gpstracking.core.formatDate
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.formatDurationMin
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.haltedMinutesAt
-import com.gpstracking.core.plausibleTopSpeed
+import com.gpstracking.core.topSpeedIndex
 import com.gpstracking.core.time
 import com.gpstracking.core.todayIst
 import com.gpstracking.core.trackDistanceKm
@@ -140,6 +148,26 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
         map?.let { m -> MapLayers.fit(m, route.map { LatLng(it.latitude, it.longitude) }, padding) }
     }
 
+    // The day's top speed: marked on the route, and its stat jumps the
+    // replay there. Over the cleaned route, as the server's report is.
+    val topIndex = remember(route) { topSpeedIndex(route) }
+    val topFix = topIndex?.let { route[it] }
+    val topLabel = topFix?.let { tr("native.topSpeed.mark", "Top {speed}", "speed" to formatSpeed(it.speedKmh)) }.orEmpty()
+    LaunchedEffect(style, topFix, topLabel) {
+        val s = style ?: return@LaunchedEffect
+        MapLayers.setTopSpeed(s, topFix, topLabel)
+    }
+
+    fun showTopSpeed() {
+        val i = topIndex ?: return
+        playing = false
+        at = i.toDouble()
+        val f = route[i]
+        map?.let { m ->
+            m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(f.latitude, f.longitude), maxOf(m.cameraPosition.zoom, 15.0)), 600)
+        }
+    }
+
     val point = replay.point(at)
     val shownFix = point?.let { route.getOrNull(it.fixIndex) }
     LaunchedEffect(style, point) {
@@ -205,12 +233,25 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
         }
 
         if (all.isNotEmpty()) {
-            // Tapping a figure opens the day's full report, shareable.
-            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Stat(tr("report.kpi.distance", "Distance"), formatDistanceKm(trackDistanceKm(route)), Modifier.weight(1f)) { showReport = true }
-                Stat(tr("report.kpi.topSpeed", "Top speed"), formatSpeed(plausibleTopSpeed(all)), Modifier.weight(1f)) { showReport = true }
-                Stat(tr("report.kpi.halts", "Halts"), stops.count { it.isHalt }.toString(), Modifier.weight(1f)) { showReport = true }
-                Stat(tr("native.report.short", "Report"), "›", Modifier.weight(0.8f)) { showReport = true }
+            // Top speed jumps to where it happened; the other figures and the
+            // list button open the day's full report, shareable.
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Stat(tr("report.kpi.distance", "Distance"), formatDistanceKm(trackDistanceKm(route)), Modifier.weight(1f).fillMaxHeight()) { showReport = true }
+                Stat(
+                    tr("report.kpi.topSpeed", "Top speed"),
+                    formatSpeed(topFix?.speedKmh),
+                    Modifier.weight(1f).fillMaxHeight(),
+                    hint = topFix?.let { tr("native.topSpeed.at", "at {time}", "time" to formatClock(it.time())) },
+                    valueColor = TOP_SPEED_RED,
+                ) { showTopSpeed() }
+                Stat(tr("report.kpi.halts", "Halts"), stops.count { it.isHalt }.toString(), Modifier.weight(1f).fillMaxHeight()) { showReport = true }
+                FilledTonalIconButton(onClick = { showReport = true }) {
+                    Icon(Icons.AutoMirrored.Filled.List, contentDescription = tr("native.report.short", "Report"))
+                }
             }
         }
     }
@@ -235,12 +276,31 @@ private fun DayPicker(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> 
     if (open) DayPickerDialog(date, earliest, today, onPick) { open = false }
 }
 
+/** The top-speed mark's red (MapLayers), so the figure and the dot read as one. */
+private val TOP_SPEED_RED = Color(0xFFDC2626)
+
 @Composable
-private fun Stat(label: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun Stat(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    hint: String? = null,
+    valueColor: Color = Color.Unspecified,
+    onClick: () -> Unit,
+) {
     Card(onClick = onClick, modifier = modifier) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+            Text(
+                label.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = valueColor, maxLines = 1)
+            if (hint != null) {
+                Text(hint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
         }
     }
 }
