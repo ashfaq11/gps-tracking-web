@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.formatDistanceKm
+import com.gpstracking.core.vehicleGlyph
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.relativeTime
@@ -95,6 +96,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             StatusDot(status)
                             Spacer(Modifier.width(8.dp))
+                            Text(vehicleGlyph(device.icon) + "  ", style = MaterialTheme.typography.titleMedium)
                             Text(
                                 device.label,
                                 style = MaterialTheme.typography.titleMedium,

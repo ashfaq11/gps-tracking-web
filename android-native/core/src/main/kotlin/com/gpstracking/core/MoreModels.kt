@@ -10,6 +10,11 @@ import kotlinx.serialization.Serializable
 /** The six marker icons the server knows. */
 val VEHICLE_ICONS = listOf("car", "bike", "auto", "van", "truck", "bus")
 
+/** How each vehicle type is drawn on the map and in lists. */
+val VEHICLE_GLYPHS = mapOf("car" to "🚗", "bike" to "🏍️", "auto" to "🛺", "van" to "🚐", "truck" to "🚚", "bus" to "🚌")
+
+fun vehicleGlyph(icon: String?): String = VEHICLE_GLYPHS[icon] ?: VEHICLE_GLYPHS.getValue("car")
+
 @Serializable
 data class SignupRequest(
     val username: String,

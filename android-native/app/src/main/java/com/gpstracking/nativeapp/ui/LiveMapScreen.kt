@@ -73,6 +73,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             bearing = fix.courseDeg?.toDouble(),
             moving = (fix.speedKmh ?: 0) > 0,
             status = statusOf(device.lastSeen),
+            vehicleType = device.icon ?: "car",
         )
     }
 
