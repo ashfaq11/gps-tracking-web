@@ -9,7 +9,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import android.content.Context
+import android.content.Intent
 import androidx.compose.material3.Card
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import com.gpstracking.core.dayWindow
 import com.gpstracking.core.todayIst
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
 /** A titled card, the building block of most pages. */
@@ -100,4 +110,39 @@ fun PeriodChips(selected: Period, onSelect: (Period) -> Unit, periods: List<Peri
 fun messageFor(e: Throwable): String = when (e) {
     is com.gpstracking.core.ApiException -> e.message ?: "Request failed."
     else -> "Cannot reach the server. Check your internet connection."
+}
+
+/** Opens the share sheet (WhatsApp, SMS, email...) with plain text. */
+fun shareText(context: Context, subject: String, text: String) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(Intent.createChooser(send, subject))
+}
+
+/** A date picker limited to [earliest]..[latest]; the picker works in UTC midnights. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DayPickerDialog(initial: LocalDate, earliest: LocalDate, latest: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                val d = Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate()
+                return d in earliest..latest
+            }
+        },
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
+                onDismiss()
+            }) { Text(tr("native.show", "Show")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("common.cancel", "Cancel")) } },
+    ) { DatePicker(state = state) }
 }

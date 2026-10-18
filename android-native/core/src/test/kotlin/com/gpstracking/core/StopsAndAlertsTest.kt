@@ -47,3 +47,29 @@ class StopsAndAlertsTest {
         assertEquals(true, (events[0] as VehicleEvent.Ignition).on)
     }
 }
+
+class DrivingAlertsTest {
+    private val t0 = Instant.parse("2026-10-11T00:00:00Z")
+
+    @Test
+    fun overspeedIsAnnouncedOncePerCrossing() {
+        val detector = EventDetector().apply { speedLimitKmh = 80 }
+        assertEquals(0, detector.onFixAll(fix(1, 0, speed = 70), t0).size)
+        val over = detector.onFixAll(fix(2, 30, 30.0 * 25, speed = 95), t0.plusSeconds(30))
+        assertEquals(1, over.filterIsInstance<VehicleEvent.Overspeed>().size)
+        // Still over the limit: no second alert.
+        assertEquals(0, detector.onFixAll(fix(3, 60, 1500.0, speed = 100), t0.plusSeconds(60)).filterIsInstance<VehicleEvent.Overspeed>().size)
+    }
+
+    @Test
+    fun aSpeedDropOf40WithinFifteenSecondsIsHarshBraking() {
+        val detector = EventDetector()
+        detector.onFixAll(fix(1, 0, speed = 60), t0)
+        val events = detector.onFixAll(fix(2, 10, 100.0, speed = 10), t0.plusSeconds(10))
+        val harsh = events.filterIsInstance<VehicleEvent.Harsh>().single()
+        assertEquals(true, harsh.braking)
+        // The same drop over a minute is ordinary slowing down.
+        detector.onFixAll(fix(3, 20, 200.0, speed = 60), t0.plusSeconds(20))
+        assertEquals(0, detector.onFixAll(fix(4, 80, 300.0, speed = 10), t0.plusSeconds(80)).filterIsInstance<VehicleEvent.Harsh>().size)
+    }
+}

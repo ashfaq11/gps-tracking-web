@@ -17,20 +17,14 @@ import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,7 +67,6 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 
 /** How far back the date picker goes, as on the web. */
 private const val MAX_DAYS_BACK = 90L
@@ -85,11 +78,13 @@ private const val MAX_DAYS_BACK = 90L
 @Composable
 fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetails: Boolean = false, onDetailsClosed: () -> Unit = {}) {
     if (showDetails) VehicleDetailsSheet(app, deviceId, onDetailsClosed)
+    var showReport by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val padding = with(LocalDensity.current) { 56.dp.roundToPx() }
     val today = remember { todayIst() }
     var day by rememberSaveable { mutableStateOf((initialDay ?: today).toString()) }
     val date = LocalDate.parse(day)
+    if (showReport) VehicleReportSheet(app, deviceId, date) { showReport = false }
 
     var fixes by remember { mutableStateOf<List<Fix>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -210,16 +205,17 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
         }
 
         if (all.isNotEmpty()) {
+            // Tapping a figure opens the day's full report, shareable.
             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Stat(tr("report.kpi.distance", "Distance"), formatDistanceKm(trackDistanceKm(route)), Modifier.weight(1f))
-                Stat(tr("report.kpi.topSpeed", "Top speed"), formatSpeed(plausibleTopSpeed(all)), Modifier.weight(1f))
-                Stat(tr("report.kpi.halts", "Halts"), stops.count { it.isHalt }.toString(), Modifier.weight(1f))
+                Stat(tr("report.kpi.distance", "Distance"), formatDistanceKm(trackDistanceKm(route)), Modifier.weight(1f)) { showReport = true }
+                Stat(tr("report.kpi.topSpeed", "Top speed"), formatSpeed(plausibleTopSpeed(all)), Modifier.weight(1f)) { showReport = true }
+                Stat(tr("report.kpi.halts", "Halts"), stops.count { it.isHalt }.toString(), Modifier.weight(1f)) { showReport = true }
+                Stat(tr("native.report.short", "Report"), "›", Modifier.weight(0.8f)) { showReport = true }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DayPicker(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -236,33 +232,12 @@ private fun DayPicker(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> 
             Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Next day")
         }
     }
-    if (open) {
-        // The picker works in UTC midnights; a LocalDate maps to exactly one.
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-            selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                    val d = Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate()
-                    return d in earliest..today
-                }
-            },
-        )
-        DatePickerDialog(
-            onDismissRequest = { open = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
-                    open = false
-                }) { Text("Show") }
-            },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
-        ) { DatePicker(state = state) }
-    }
+    if (open) DayPickerDialog(date, earliest, today, onPick) { open = false }
 }
 
 @Composable
-private fun Stat(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier) {
+private fun Stat(label: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = modifier) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

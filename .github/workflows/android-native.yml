@@ -55,19 +55,23 @@ jobs:
           chmod +x gradlew
           ./gradlew :core:test --no-daemon
 
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon
+      # Release: R8-shrunk, phone ABIs only, signed with the debug key so
+      # it installs by sideloading.
+      - name: Build release APK
+        run: |
+          ./gradlew :app:assembleRelease --no-daemon
+          ls -l app/build/outputs/apk/release/
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: gps-tracking-native-${{ github.sha }}
-          path: android-native/app/build/outputs/apk/debug/app-debug.apk
+          path: android-native/app/build/outputs/apk/release/app-release.apk
 
       - name: Commit APK back to the repo
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk gps-tracking-native.apk
+          cp app/build/outputs/apk/release/app-release.apk gps-tracking-native.apk
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f gps-tracking-native.apk

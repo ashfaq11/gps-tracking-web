@@ -1,0 +1,121 @@
+package com.gpstracking.nativeapp.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.gpstracking.core.DeviceDriving
+import com.gpstracking.core.DeviceReport
+import com.gpstracking.core.dayWindow
+import com.gpstracking.core.formatDate
+import com.gpstracking.core.formatDistanceKm
+import com.gpstracking.core.formatDurationMin
+import com.gpstracking.core.formatSpeed
+import com.gpstracking.core.vehicleReportText
+import com.gpstracking.nativeapp.App
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import java.time.LocalDate
+
+/**
+ * One vehicle's report for the day on screen: the server's trip figures
+ * (the same rules as the Reports page) and its driving score, shareable as
+ * text.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun VehicleReportSheet(app: App, deviceId: String, day: LocalDate, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var trip by remember { mutableStateOf<DeviceReport?>(null) }
+    var driving by remember { mutableStateOf<DeviceDriving?>(null) }
+    var loaded by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val label = app.fleet.labelFor(deviceId)
+    val dayLabel = formatDate(day)
+
+    LaunchedEffect(deviceId, day) {
+        loaded = false
+        error = null
+        try {
+            val window = dayWindow(day)
+            coroutineScope {
+                val t = async { app.api.tripReport(window.since, window.until) }
+                val d = async { app.api.drivingReport(window.since, window.until, app.alerts.speedLimitKmh.value) }
+                trip = t.await().devices.firstOrNull { it.deviceId == deviceId }
+                driving = d.await().devices.firstOrNull { it.deviceId == deviceId }
+            }
+            loaded = true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = messageFor(e)
+        }
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("$label · $dayLabel", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            ErrorText(error)
+            if (!loaded) {
+                if (error == null) Loading()
+                return@Column
+            }
+            val t = trip
+            val d = driving
+            if (t == null && d == null) {
+                Muted(tr("report.empty", "No trips in this period."))
+                return@Column
+            }
+            if (t != null) {
+                KpiGrid(
+                    listOf(
+                        Triple(tr("report.kpi.distance", "Distance"), formatDistanceKm(t.distanceKm), null),
+                        Triple(tr("report.kpi.topSpeed", "Top speed"), formatSpeed(t.maxSpeedKmh), null),
+                        Triple(tr("report.kpi.running", "Running time"), formatDurationMin(t.runningMinutes), null),
+                        Triple(tr("report.kpi.halts", "Halts"), "${t.haltCount} · ${formatDurationMin(t.haltMinutes)}", null),
+                        Triple(tr("report.kpi.noData", "No data"), formatDurationMin(t.noDataMinutes), null),
+                        Triple(tr("report.kpi.shortStops", "Short stops"), formatDurationMin(t.shortStopMinutes), null),
+                    ),
+                )
+            }
+            if (d != null) {
+                KpiGrid(
+                    listOf(
+                        Triple(tr("native.report.score", "Driving score"), d.score?.toString() ?: "--", null),
+                        Triple(tr("driving.overspeed", "Overspeed"), formatDurationMin(d.overspeedMinutes), null),
+                        Triple(tr("driving.suddenStops", "Sudden stops"), d.suddenStops.toString(), null),
+                        Triple(tr("driving.suddenStarts", "Sudden starts"), d.suddenStarts.toString(), null),
+                    ),
+                )
+            }
+            Button(onClick = { shareText(context, "$label — $dayLabel", vehicleReportText(label, dayLabel, t, d)) }) {
+                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text("  " + tr("native.report.share", "Share report"))
+            }
+        }
+    }
+}

@@ -8,8 +8,11 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,7 +46,6 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.alerts.Notifier
-import com.gpstracking.nativeapp.data.AlertEntry
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -62,7 +64,7 @@ private val TABS = listOf(
 private val TITLES = mapOf(
     "geofences" to ("nav.geofences" to "Geofences"),
     "geofence/{id}" to ("geofence.editTitle" to "Edit geofence"),
-    "alerts" to ("native.nav.alerts" to "Alerts"),
+    "alerts" to ("native.nav.notifications" to "Notifications"),
     "shop" to ("nav.order" to "Order a tracker"),
     "users" to ("nav.users" to "Users"),
     "trackers" to ("nav.trackers" to "Trackers"),
@@ -94,6 +96,9 @@ fun AppRoot(app: App, openDevice: StateFlow<String?>, onDeviceOpened: () -> Unit
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     var showDetails by remember { mutableStateOf(false) }
+    val alertEntries by app.history.entries.collectAsStateWithLifecycle()
+    val seenAt by app.alerts.lastSeenAt.collectAsStateWithLifecycle()
+    val unread = alertEntries.count { it.at > seenAt }
 
     LaunchedEffect(pending) {
         pending?.let {
@@ -105,8 +110,7 @@ fun AppRoot(app: App, openDevice: StateFlow<String?>, onDeviceOpened: () -> Unit
     // Alerts noticed while the app is open: a banner, and the history.
     LaunchedEffect(Unit) {
         app.fleet.events.collect { event ->
-            val (title, text) = Notifier.describe(context, event, app.fleet.labelFor(event.deviceId))
-            app.history.add(AlertEntry(event.deviceId, title, text, event.at.toEpochMilli()))
+            val (title, text) = Notifier.record(context, event, app.fleet.labelFor(event.deviceId)) ?: return@collect
             launch { snackbar.showSnackbar("$title · $text") }
         }
     }
@@ -135,6 +139,13 @@ fun AppRoot(app: App, openDevice: StateFlow<String?>, onDeviceOpened: () -> Unit
                     }
                 },
                 actions = {
+                    if (isTab) {
+                        IconButton(onClick = { nav.navigate("alerts") { launchSingleTop = true } }) {
+                            BadgedBox(badge = { if (unread > 0) Badge { Text(if (unread > 99) "99+" else "$unread") } }) {
+                                Icon(Icons.Default.Notifications, contentDescription = tr("native.nav.notifications", "Notifications"))
+                            }
+                        }
+                    }
                     if (route in setOf("dashboard", "vehicles", "map")) {
                         IconButton(onClick = { scope.launch { app.fleet.refresh() } }) {
                             Icon(Icons.Default.Refresh, contentDescription = "Refresh")

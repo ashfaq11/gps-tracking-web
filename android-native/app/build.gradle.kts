@@ -28,6 +28,9 @@ android {
         versionName = "0.1.0"
         buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl.trimEnd('/')}\"")
         buildConfigField("String", "WEB_BASE_URL", "\"${webBaseUrl.trimEnd('/')}\"")
+        // Phones only: MapLibre's native library is most of the APK, and
+        // x86/x86_64 copies serve emulators alone.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     buildFeatures {
@@ -37,7 +40,15 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 drops unused Compose/material-icons/OkHttp code and
+            // resources; that and the ABI filter take the APK from ~55 MB
+            // to well under 20 MB.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Sideloaded, not published to a store: the debug key lets the
+            // release build install without a keystore secret.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -52,6 +63,9 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // Compressed .so files in the APK (extracted on install): a much
+        // smaller download for a sideloaded app.
+        jniLibs.useLegacyPackaging = true
     }
 }
 
