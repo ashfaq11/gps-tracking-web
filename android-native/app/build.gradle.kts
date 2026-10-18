@@ -5,6 +5,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+/**
+ * -Pe2e=true: the emulator smoke test's build (android-native-e2e.yml) -- the
+ * same minified release, pointed at tools/mock_api.py on the host
+ * (10.0.2.2), with cleartext allowed to that one address and an x86_64
+ * library so it runs at full speed on the emulator. Never shipped.
+ */
+val e2e: Boolean = (findProperty("e2e") as String?) == "true"
+
 /** The web dashboard, for share-location links (…/track/CODE). */
 val webBaseUrl: String = (findProperty("webBaseUrl") as String?)
     ?: System.getenv("WEB_BASE_URL")?.takeIf { it.isNotBlank() }
@@ -18,7 +26,7 @@ val webBaseUrl: String = (findProperty("webBaseUrl") as String?)
  */
 val apiBaseUrl: String = (findProperty("apiBaseUrl") as String?)
     ?: System.getenv("NATIVE_API_BASE_URL")?.takeIf { it.isNotBlank() }
-    ?: webBaseUrl
+    ?: if (e2e) "http://10.0.2.2:8765" else webBaseUrl
 
 /** CI's run number, so every build installs over the last one. */
 val buildNumber: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
@@ -46,7 +54,9 @@ android {
         buildConfigField("String", "WEB_BASE_URL", "\"${webBaseUrl.trimEnd('/')}\"")
         // Phones only: MapLibre's native library is most of the APK, and
         // x86/x86_64 copies serve emulators alone.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") + (if (e2e) listOf("x86_64") else emptyList()) }
+        manifestPlaceholders["networkSecurityConfig"] =
+            if (e2e) "@xml/network_security_config_e2e" else "@xml/network_security_config"
     }
 
     buildFeatures {
