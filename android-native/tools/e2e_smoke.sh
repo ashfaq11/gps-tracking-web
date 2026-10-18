@@ -139,7 +139,7 @@ back "vehicle page"
 
 tap "Live map" "live map tab" 10
 tap "Reports" "reports tab" 6
-tap "Driving" "driving report" 6
+tap "Driving behaviour" "driving report" 6
 tap "More" "more tab" 4
 tap "Notifications" "notifications screen" 4
 back "notifications"
