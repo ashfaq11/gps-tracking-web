@@ -19,7 +19,11 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -90,6 +94,7 @@ private const val MAX_DAYS_BACK = 90L
 fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetails: Boolean = false, onDetailsClosed: () -> Unit = {}) {
     if (showDetails) VehicleDetailsSheet(app, deviceId, onDetailsClosed)
     var showReport by remember { mutableStateOf(false) }
+    var selectedStop by remember { mutableStateOf<Int?>(null) }
     val context = LocalContext.current
     val padding = with(LocalDensity.current) { 56.dp.roundToPx() }
     val today = remember { todayIst() }
@@ -108,6 +113,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     // an earlier day's answer can never land on top of the one picked.
     LaunchedEffect(deviceId, day) {
         fixes = null
+        selectedStop = null
         route = emptyList()
         stops = emptyList()
         error = null
@@ -199,8 +205,20 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             MapLibreView(Modifier.fillMaxSize()) { readyMap, readyStyle ->
                 MapLayers.addImages(context, readyStyle)
                 MapLayers.addDay(readyStyle)
+                // Tap a halt dot for its details (registered once per map).
+                if (map !== readyMap) {
+                    readyMap.addOnMapClickListener { point ->
+                        val screen = readyMap.projection.toScreenLocation(point)
+                        val hit = runCatching { readyMap.queryRenderedFeatures(screen, MapLayers.STOPS) }.getOrNull()?.firstOrNull()
+                        selectedStop = hit?.getNumberProperty("stop")?.toInt()
+                        hit != null
+                    }
+                }
                 map = readyMap
                 style = readyStyle
+            }
+            stops.getOrNull(selectedStop ?: -1)?.let { stop ->
+                HaltCard(app.fleet.labelFor(deviceId), stop, Modifier.align(Alignment.BottomCenter)) { selectedStop = null }
             }
             when {
                 error != null -> Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(16.dp))
@@ -289,6 +307,38 @@ private fun DayPicker(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> 
         }
     }
     if (open) DayPickerDialog(date, earliest, today, onPick) { open = false }
+}
+
+/** One halt's details -- when, how long, where -- with a way to share them. */
+@Composable
+private fun HaltCard(vehicle: String, stop: Stop, modifier: Modifier = Modifier, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val from = stop.fixes.first().time()
+    val to = from.plusSeconds((stop.minutes * 60).toLong())
+    val place = stop.midpoint
+    val coords = String.format(java.util.Locale.ENGLISH, "%.5f, %.5f", place.latitude, place.longitude)
+    val link = "https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}#map=17/${place.latitude}/${place.longitude}"
+    val halted = tr("native.halt.title", "Halted {duration}", "duration" to formatDurationMin(stop.minutes))
+    val period = "${formatDateTime(from)} – ${formatClock(to)}"
+    Card(
+        modifier.fillMaxWidth().padding(8.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(halted, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                TextButton(onClick = onClose) { Text("✕") }
+            }
+            Text(period, style = MaterialTheme.typography.bodyMedium)
+            Text(coords, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = {
+                shareText(context, "$vehicle · $halted", "$vehicle\n$halted\n$period\n$coords\n$link")
+            }) {
+                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text("  " + tr("native.halt.share", "Share"))
+            }
+        }
+    }
 }
 
 /** The top-speed mark's red (MapLayers), so the figure and the dot read as one. */

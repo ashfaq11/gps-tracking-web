@@ -76,7 +76,11 @@ fun ReportsScreen(app: App) {
     var period by rememberSaveable { mutableStateOf(Period.TODAY) }
     var day by rememberSaveable { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
-    val span = ReportSpan(period, day?.let(LocalDate::parse))
+    // The driving report covers at most 8 days (the API refuses more), so
+    // its tab offers no 30-day period and falls back to 7 days.
+    val periods = if (tab == 1) Period.entries - Period.MONTH else Period.entries
+    val shownPeriod = if (period in periods) period else Period.WEEK
+    val span = ReportSpan(shownPeriod, day?.let(LocalDate::parse))
     val today = remember { todayIst() }
     Column(Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = tab) {
@@ -88,8 +92,8 @@ fun ReportsScreen(app: App) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(Period.entries) { p ->
-                    FilterChip(selected = day == null && p == period, onClick = { period = p; day = null }, label = { Text(tr(p.key, p.fallback)) })
+                items(periods) { p ->
+                    FilterChip(selected = day == null && p == shownPeriod, onClick = { period = p; day = null }, label = { Text(tr(p.key, p.fallback)) })
                 }
                 item {
                     FilterChip(
