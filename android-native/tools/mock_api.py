@@ -33,23 +33,41 @@ def parse(s, default):
         return default
 
 
+IST = timezone(timedelta(hours=5, minutes=30))
+STEP_S = 10  # a busy tracker: one fix every 10 s
+
+
+def speed_at(t):
+    """A day of 90-minute cycles: 30 min parked, 40 min driving, a 12-minute halt, 8 min driving."""
+    s, cycle = t % 5400, t // 5400
+    if s < 1800 or 4200 <= s < 4920:
+        return 0
+    length, d = (2400, s - 1800) if s < 4200 else (480, s - 4920)
+    # Ramps up and down at 3 km/h a minute, cruising at 75 -- nothing a car could not do.
+    speed = min(75, d // 20, (length - d) // 20)
+    if cycle == 3 and length == 2400 and 1150 <= d < 1250:
+        speed = 78  # the day's top speed
+    return speed
+
+
 def build_day(now):
-    """180 fixes, one every 30 s, ending now: parked, drive, halt, drive, parked."""
-    speeds = [0] * 10 + list(range(5, 61, 5)) + [60] * 30 + [70, 75, 78, 72, 65] + [55] * 20
-    speeds += [30, 10] + [0] * 25 + [20, 40] + [50] * 40
-    speeds += [40, 20] + [0] * (180 - len(speeds) - 2) + [0, 0]
-    speeds = speeds[:180]
+    """Every 10 s since IST midnight (at least an hour's worth): the load a real day puts on the app."""
+    midnight = now.astimezone(IST).replace(hour=0, minute=0, second=0, microsecond=0)
+    start = min(midnight, now - timedelta(hours=1))
+    count = int((now - start).total_seconds() // STEP_S) + 1
+    speeds = [speed_at(i * STEP_S) for i in range(count)]
     lat, lng = 12.9716, 77.5946
     fixes = []
-    start = now - timedelta(seconds=30 * (len(speeds) - 1))
+    start = now - timedelta(seconds=STEP_S * (len(speeds) - 1))
     for i, speed in enumerate(speeds):
-        metres = speed / 3.6 * 30
-        lat += metres * math.cos(math.radians(45)) / 111_320
-        lng += metres * math.sin(math.radians(45)) / (111_320 * math.cos(math.radians(lat)))
-        at = iso(start + timedelta(seconds=30 * i))
+        metres = speed / 3.6 * STEP_S
+        heading = 45 + 90 * ((i // 360) % 4)  # turn every hour, so the route is not one straight line
+        lat += metres * math.cos(math.radians(heading)) / 111_320
+        lng += metres * math.sin(math.radians(heading)) / (111_320 * math.cos(math.radians(lat)))
+        at = iso(start + timedelta(seconds=STEP_S * i))
         fixes.append({
             "id": 1000 + i, "device_id": DEVICE, "latitude": round(lat, 6), "longitude": round(lng, 6),
-            "speed_kmh": speed, "course_deg": 45, "gps_fixed": True, "satellites": 9,
+            "speed_kmh": speed, "course_deg": heading, "gps_fixed": True, "satellites": 9,
             "fixed_at": at, "received_at": at,
         })
     return fixes
@@ -81,7 +99,7 @@ def driving_report(since, until, limit):
             "device_id": DEVICE, "score": 86, "distance_km": 41.6, "driving_minutes": 64.0,
             "max_speed_kmh": 78, "overspeed_minutes": 2.5 if limit < 78 else 0.0, "night_minutes": 0.0,
             "sudden_stops": 1, "sudden_starts": 0, "idle_minutes": 3.0,
-            "events": [{"kind": "overspeed", "at": FIXES[60]["received_at"], "minutes": 2.5, "max_speed_kmh": 78}],
+            "events": [{"kind": "overspeed", "at": FIXES[len(FIXES) // 2]["received_at"], "minutes": 2.5, "max_speed_kmh": 78}],
         }],
     }
 

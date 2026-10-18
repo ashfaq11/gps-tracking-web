@@ -22,18 +22,37 @@ snap() {
   return 1
 }
 
+# What is on screen, from a dump, for the job log.
+show() { echo "    screen: $($FIND "$OUT/$1.xml" --texts 2>/dev/null | cut -c1-600)"; }
+
+diagnose() {
+  echo "---- mock API requests (last 40) ----"; tail -40 mock_api.log 2>/dev/null
+  echo "---- app log (last 80) ----"
+  adb logcat -d | grep -iE "gpstracking|AndroidRuntime|FATAL|maplibre|System.err" | tail -80
+  adb logcat -d > "$OUT/logcat.txt"
+}
+
 crash_check() {
   if adb logcat -d -b crash | grep -q .; then
     echo "::error::The app crashed during: $1"
     adb logcat -d -b crash | tee "$OUT/crash.txt"
-    adb logcat -d > "$OUT/logcat.txt"
     snap "crash" || true
+    diagnose
+    exit 1
+  fi
+  # Main thread blocked too long: Android's "isn't responding", which ends
+  # with the app closed -- on a phone it looks just like a crash.
+  if adb logcat -d -b events | grep -q "am_anr.*$PKG"; then
+    echo "::error::The app stopped responding (ANR) during: $1"
+    adb logcat -d -b events | grep "am_anr" | tail -5
+    snap "anr" || true
+    diagnose
     exit 1
   fi
   if ! adb shell pidof "$PKG" >/dev/null; then
     echo "::error::The app is no longer running after: $1"
-    adb logcat -d > "$OUT/logcat.txt"
     snap "gone" || true
+    diagnose
     exit 1
   fi
 }
@@ -42,8 +61,9 @@ crash_check() {
 tap() {
   step=$((step + 1))
   local name; name=$(printf '%02d-%s' "$step" "${2// /-}")
-  snap "$name" || { echo "::error::could not read the screen before: $2"; exit 1; }
-  local xy; xy=$($FIND "$OUT/$name.xml" "$1") || { echo "::error::'$1' is not on screen for: $2"; adb logcat -d > "$OUT/logcat.txt"; exit 1; }
+  snap "$name" || { echo "::error::could not read the screen before: $2"; diagnose; exit 1; }
+  show "$name"
+  local xy; xy=$($FIND "$OUT/$name.xml" "$1") || { echo "::error::'$1' is not on screen for: $2"; diagnose; exit 1; }
   echo "==> $2 (tap '$1' at $xy)"
   adb shell input tap $xy
   sleep "${3:-4}"
@@ -58,13 +78,14 @@ back() {
 }
 
 adb install -r -g "$APK" || exit 1
-adb logcat -c; adb logcat -b crash -c
+adb logcat -c; adb logcat -b crash -c; adb logcat -b events -c
 adb shell am start -W -n "$PKG/.MainActivity"
 sleep 8
 crash_check "launch"
 
 # Sign in: the two text fields in order, then the button.
-snap 00-login || exit 1
+snap 00-login || { diagnose; exit 1; }
+show 00-login
 xy=$($FIND "$OUT/00-login.xml" --class android.widget.EditText --index 0) || { echo "::error::no username field"; exit 1; }
 adb shell input tap $xy; sleep 1; adb shell input text admin
 xy=$($FIND "$OUT/00-login.xml" --class android.widget.EditText --index 1) || { echo "::error::no password field"; exit 1; }
@@ -89,5 +110,6 @@ tap "Settings" "settings screen" 4
 back "settings"
 
 snap 99-end || true
+show 99-end
 adb logcat -d > "$OUT/logcat.txt"
 echo "Smoke test passed: no crash on any screen."

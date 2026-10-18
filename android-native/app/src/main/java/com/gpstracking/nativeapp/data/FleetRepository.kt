@@ -11,6 +11,7 @@ import com.gpstracking.core.byFixTime
 import com.gpstracking.core.dayWindow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -120,7 +122,9 @@ class FleetRepository(
     suspend fun day(deviceId: String, day: LocalDate): List<Fix> {
         val window = dayWindow(day)
         return try {
-            api.history(deviceId, window.since, window.until).byFixTime()
+            val fixes = api.history(deviceId, window.since, window.until)
+            // Thousands of fixes on a busy day: sort off the main thread.
+            withContext(Dispatchers.Default) { fixes.byFixTime() }
         } catch (e: ApiException) {
             if (e.isUnauthorized) session.clear()
             throw e

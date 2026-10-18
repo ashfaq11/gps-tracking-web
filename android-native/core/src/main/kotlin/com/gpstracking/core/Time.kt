@@ -17,13 +17,22 @@ private val FIX_CLOCK_SKEW: Duration = Duration.ofMinutes(10)
 /** Longer than any tracker holds a backlog of unsent fixes. */
 private val FIX_MAX_BUFFERED: Duration = Duration.ofDays(30)
 
-/** An API timestamp ("2026-10-11T05:00:00Z", or without a zone = UTC), or null. */
+private val ZONE_SUFFIX = Regex("(?:Z|[+-]\\d{2}:?\\d{2})$", RegexOption.IGNORE_CASE)
+
+/**
+ * An API timestamp ("2026-10-11T05:00:00Z", or without a zone = UTC), or null.
+ * Hot: a day's sort and route checks parse every fix's times many times
+ * over, so the common UTC form takes the fast path and nothing is compiled
+ * per call.
+ */
 fun parseTime(iso: String?): Instant? {
     if (iso.isNullOrBlank()) return null
     return try {
-        val hasZone = Regex("(?:Z|[+-]\\d{2}:?\\d{2})$", RegexOption.IGNORE_CASE).containsMatchIn(iso)
-        val text = if (hasZone) iso else "${iso}Z"
-        java.time.OffsetDateTime.parse(text).toInstant()
+        when {
+            iso.endsWith('Z') -> Instant.parse(iso)
+            ZONE_SUFFIX.containsMatchIn(iso) -> java.time.OffsetDateTime.parse(iso).toInstant()
+            else -> java.time.OffsetDateTime.parse("${iso}Z").toInstant()
+        }
     } catch (_: Exception) {
         null
     }
@@ -45,11 +54,10 @@ fun Fix.time(): Instant {
 
 /** Fixes oldest first by the time the device took them; ties by arrival, then id. */
 fun List<Fix>.byFixTime(): List<Fix> =
-    sortedWith(
-        compareBy<Fix> { it.time() }
-            .thenBy { parseTime(it.receivedAt) ?: Instant.EPOCH }
-            .thenBy { it.id },
-    )
+    // Each fix's times parsed once, not once per comparison.
+    map { Triple(it, it.time(), parseTime(it.receivedAt) ?: Instant.EPOCH) }
+        .sortedWith(compareBy<Triple<Fix, Instant, Instant>> { it.second }.thenBy { it.third }.thenBy { it.first.id })
+        .map { it.first }
 
 /** The UTC bounds of one IST calendar day; a day still running ends now. */
 data class DayWindow(val since: Instant, val until: Instant)

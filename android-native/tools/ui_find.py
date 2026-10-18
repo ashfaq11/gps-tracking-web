@@ -3,9 +3,11 @@
 Centre of an on-screen element, from a `uiautomator dump`, for the emulator
 smoke test to tap: `ui_find.py dump.xml "Vehicles"` prints "x y".
 
-Matches text or content-desc: exactly first, then ignoring case, then as a
-substring. `--class android.widget.EditText --index 1` picks the second text
-field instead. Exits 1 when nothing matches.
+Matches text or content-desc exactly, then ignoring case -- never as a
+substring, so "Vehicles" cannot hit a sentence that mentions vehicles.
+`--class android.widget.EditText --index 1` picks the second text field
+instead; `--texts` prints every visible label, for the job log. Exits 1
+when nothing matches.
 """
 
 import re
@@ -20,6 +22,10 @@ def centre(node):
 
 def main(argv):
     nodes = [n for n in ET.parse(argv[1]).iter("node") if n.get("bounds")]
+    if argv[2] == "--texts":
+        labels = [n.get("text") or n.get("content-desc") for n in nodes]
+        print(" | ".join(s.replace("\n", " ") for s in labels if s))
+        return 0
     if argv[2] == "--class":
         cls, index = argv[3], int(argv[5]) if len(argv) > 5 else 0
         matches = [n for n in nodes if n.get("class") == cls]
@@ -32,7 +38,6 @@ def main(argv):
     for test in (
         lambda s: s == want,
         lambda s: s.lower() == want.lower(),
-        lambda s: want.lower() in s.lower(),
     ):
         hits = [n for n in nodes if any(test(s) for s in labels(n) if s)]
         if hits:

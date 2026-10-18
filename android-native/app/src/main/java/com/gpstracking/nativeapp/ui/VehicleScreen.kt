@@ -52,6 +52,7 @@ import com.gpstracking.core.ApiException
 import com.gpstracking.core.Fix
 import com.gpstracking.core.REPLAY_SPEEDS
 import com.gpstracking.core.Replay
+import com.gpstracking.core.Stop
 import com.gpstracking.core.cleanRoute
 import com.gpstracking.core.findStops
 import com.gpstracking.core.formatClock
@@ -69,6 +70,8 @@ import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -95,6 +98,8 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     if (showReport) VehicleReportSheet(app, deviceId, date) { showReport = false }
 
     var fixes by remember { mutableStateOf<List<Fix>?>(null) }
+    var route by remember { mutableStateOf<List<Fix>>(emptyList()) }
+    var stops by remember { mutableStateOf<List<Stop>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
@@ -103,9 +108,18 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     // an earlier day's answer can never land on top of the one picked.
     LaunchedEffect(deviceId, day) {
         fixes = null
+        route = emptyList()
+        stops = emptyList()
         error = null
         try {
-            fixes = app.fleet.day(deviceId, date)
+            val loaded = app.fleet.day(deviceId, date)
+            // A busy tracker sends thousands of fixes a day: clean the route
+            // and find the stops off the main thread, so the screen never
+            // freezes (or trips Android's "isn't responding") while loading.
+            val (cleaned, found) = withContext(Dispatchers.Default) { cleanRoute(loaded) to findStops(loaded) }
+            route = cleaned
+            stops = found
+            fixes = loaded
         } catch (e: CancellationException) {
             throw e
         } catch (e: ApiException) {
@@ -116,8 +130,6 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     }
 
     val all = fixes.orEmpty()
-    val route = remember(fixes) { cleanRoute(all) }
-    val stops = remember(fixes) { findStops(all) }
     var speed by rememberSaveable { mutableIntStateOf(60) }
     val replay = remember(route, speed) { Replay(route, speed) }
     var at by remember(route) { mutableDoubleStateOf(replay.end) }
@@ -151,6 +163,9 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     // The day's top speed: marked on the route, and its stat jumps the
     // replay there. Over the cleaned route, as the server's report is.
     val topIndex = remember(route) { topSpeedIndex(route) }
+    // Once per day loaded, not on every replay frame.
+    val distanceKm = remember(route) { trackDistanceKm(route) }
+    val haltCount = remember(stops) { stops.count { it.isHalt } }
     val topFix = topIndex?.let { route[it] }
     val topLabel = topFix?.let { tr("native.topSpeed.mark", "Top {speed}", "speed" to formatSpeed(it.speedKmh)) }.orEmpty()
     LaunchedEffect(style, topFix, topLabel) {
@@ -240,7 +255,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Stat(tr("report.kpi.distance", "Distance"), formatDistanceKm(trackDistanceKm(route)), Modifier.weight(1f).fillMaxHeight()) { showReport = true }
+                Stat(tr("report.kpi.distance", "Distance"), formatDistanceKm(distanceKm), Modifier.weight(1f).fillMaxHeight()) { showReport = true }
                 Stat(
                     tr("report.kpi.topSpeed", "Top speed"),
                     formatSpeed(topFix?.speedKmh),
@@ -248,7 +263,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                     hint = topFix?.let { tr("native.topSpeed.at", "at {time}", "time" to formatClock(it.time())) },
                     valueColor = TOP_SPEED_RED,
                 ) { showTopSpeed() }
-                Stat(tr("report.kpi.halts", "Halts"), stops.count { it.isHalt }.toString(), Modifier.weight(1f).fillMaxHeight()) { showReport = true }
+                Stat(tr("report.kpi.halts", "Halts"), haltCount.toString(), Modifier.weight(1f).fillMaxHeight()) { showReport = true }
                 FilledTonalIconButton(onClick = { showReport = true }) {
                     Icon(Icons.AutoMirrored.Filled.List, contentDescription = tr("native.report.short", "Report"))
                 }
