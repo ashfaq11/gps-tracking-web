@@ -13,13 +13,37 @@ FIND="python3 android-native/tools/ui_find.py"
 mkdir -p "$OUT"
 step=0
 
-snap() {
-  adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
+dump() {
   for _ in 1 2 3; do
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/$1.xml" >/dev/null 2>&1 && return 0
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1 && return 0
     sleep 2
   done
   return 1
+}
+
+# The emulator's own System UI can stall on a slow CI machine and put up
+# "System UI isn't responding": wait it out. The same dialog naming this app
+# is a real ANR and fails the run.
+settle() {
+  for _ in 1 2 3 4 5 6; do
+    dump "$OUT/settle.xml" || return 0
+    local texts; texts=$($FIND "$OUT/settle.xml" --texts 2>/dev/null)
+    case "$texts" in
+      *"GPS Tracking isn't responding"*|*"GPS Tracking keeps stopping"*|*"GPS Tracking has stopped"*)
+        echo "::error::Android reports the app as stuck or crashed: $texts"; diagnose; exit 1 ;;
+      *"isn't responding"*)
+        echo "    (system dialog, waiting: $(echo "$texts" | cut -c1-80))"
+        local xy; xy=$($FIND "$OUT/settle.xml" "Wait") && adb shell input tap $xy
+        sleep 5 ;;
+      *) return 0 ;;
+    esac
+  done
+}
+
+snap() {
+  settle
+  adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
+  dump "$OUT/$1.xml"
 }
 
 # What is on screen, from a dump, for the job log.
@@ -77,6 +101,9 @@ back() {
   crash_check "back from $1"
 }
 
+# Let a cold-booted emulator finish starting its own apps before ours.
+sleep 30
+settle
 adb install -r -g "$APK" || exit 1
 adb logcat -c; adb logcat -b crash -c; adb logcat -b events -c
 adb shell am start -W -n "$PKG/.MainActivity"
