@@ -119,12 +119,16 @@ crash_check "launch"
 # Sign in: the two text fields in order, then the button.
 snap 00-login || { diagnose; exit 1; }
 show 00-login
-xy=$($FIND "$OUT/00-login.xml" --class android.widget.EditText --index 0) || { echo "::error::no username field"; exit 1; }
-adb shell input tap $xy; sleep 1; adb shell input text admin
-xy=$($FIND "$OUT/00-login.xml" --class android.widget.EditText --index 1) || { echo "::error::no password field"; exit 1; }
-adb shell input tap $xy; sleep 1; adb shell input text secret
-adb shell input keyevent KEYCODE_BACK   # hide the keyboard
-sleep 1
+# One field at a time, re-reading the screen in between: the keyboard
+# opening resizes the layout and moves everything below it.
+for field in "0 admin" "1 secret"; do
+  set -- $field
+  snap "00-login-$1" || { diagnose; exit 1; }
+  xy=$($FIND "$OUT/00-login-$1.xml" --class android.widget.EditText --index "$1") || { echo "::error::no text field $1"; diagnose; exit 1; }
+  adb shell input tap $xy; sleep 2; adb shell input text "$2"; sleep 1
+  adb shell input keyevent KEYCODE_BACK   # hide the keyboard
+  sleep 2
+done
 tap "Sign in" "sign in" 8
 
 tap "Vehicles" "vehicles tab" 5
