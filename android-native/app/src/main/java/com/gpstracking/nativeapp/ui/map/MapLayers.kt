@@ -192,9 +192,9 @@ object MapLayers {
             ring.size == 2 -> listOf(Feature.fromGeometry(LineString.fromLngLats(ring.map { Point.fromLngLat(it.longitude, it.latitude) })))
             else -> emptyList()
         }
-        style.getSourceAs<GeoJsonSource>(FENCE)?.setGeoJson(FeatureCollection.fromFeatures(shape))
+        source(style, FENCE)?.setGeoJson(FeatureCollection.fromFeatures(shape))
         val marks = corners.map { Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude)) }
-        style.getSourceAs<GeoJsonSource>(FENCE_POINTS)?.setGeoJson(FeatureCollection.fromFeatures(marks))
+        source(style, FENCE_POINTS)?.setGeoJson(FeatureCollection.fromFeatures(marks))
     }
 
     /** A circle as a 72-sided ring, for drawing. */
@@ -230,7 +230,7 @@ object MapLayers {
                 addNumberProperty("bearing", if (m.moving) m.bearing ?: 0.0 else 0.0)
             }
         }
-        style.getSourceAs<GeoJsonSource>(VEHICLES)?.setGeoJson(FeatureCollection.fromFeatures(features))
+        source(style, VEHICLES)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
     fun setRoute(style: Style, route: List<Fix>, stops: List<Stop>) {
@@ -239,13 +239,13 @@ object MapLayers {
         } else {
             emptyList()
         }
-        style.getSourceAs<GeoJsonSource>(ROUTE)?.setGeoJson(FeatureCollection.fromFeatures(line))
+        source(style, ROUTE)?.setGeoJson(FeatureCollection.fromFeatures(line))
         val halts = stops.filter { it.isHalt }.map { stop ->
             Feature.fromGeometry(Point.fromLngLat(stop.midpoint.longitude, stop.midpoint.latitude)).apply {
                 addStringProperty("label", formatDurationMin(stop.minutes))
             }
         }
-        style.getSourceAs<GeoJsonSource>(STOPS)?.setGeoJson(FeatureCollection.fromFeatures(halts))
+        source(style, STOPS)?.setGeoJson(FeatureCollection.fromFeatures(halts))
     }
 
     /** The top-speed mark, or none when `fix` is null. */
@@ -259,7 +259,7 @@ object MapLayers {
                 },
             )
         }
-        style.getSourceAs<GeoJsonSource>(TOP)?.setGeoJson(FeatureCollection.fromFeatures(features))
+        source(style, TOP)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
     fun setHead(style: Style, lat: Double?, lng: Double?, bearing: Double?, moving: Boolean) {
@@ -273,7 +273,7 @@ object MapLayers {
                 },
             )
         }
-        style.getSourceAs<GeoJsonSource>(HEAD)?.setGeoJson(FeatureCollection.fromFeatures(features))
+        source(style, HEAD)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
     /**
