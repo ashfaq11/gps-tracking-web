@@ -12,7 +12,7 @@ val webBaseUrl: String = (findProperty("webBaseUrl") as String?)
 
 /**
  * The FastAPI service: -PapiBaseUrl=..., or $NATIVE_API_BASE_URL, or the web
- * dashboard's own origin -- its Cloudflare worker forwards /api/* (the live
+ * dashboard's own origin -- its Cloudflare worker forwards everything under /api (the live
  * WebSocket included) to the server, so the app gets HTTPS without the
  * server needing a certificate. The API itself answers plain HTTP on :8000.
  */
