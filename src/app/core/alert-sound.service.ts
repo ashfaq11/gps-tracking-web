@@ -10,9 +10,10 @@ const MIN_GAP_MS = 2500;
  * ignition, start/stop or geofence -- on the website and in the Android
  * and iOS apps alike. On by default; switched off in Settings.
  *
- * The sound (public/sounds/alert.wav) is a two-tone beep normalised to
- * full scale, played at full volume, so it is as loud as the device's
- * media volume allows. The Android app's tray notifications use the same
+ * The sound (public/sounds/alert.wav) is this app's own alarm -- two
+ * rising sweeps, a C-E-G chime and a bright pulsing chord, made by
+ * scripts/make-alert-tone.py -- limited to near full scale and played at
+ * full volume, so it is as loud as the device's media volume allows. The Android app's tray notifications use the same
  * file (res/raw/vehicle_alert.wav) through their own channel.
  *
  * Browsers only let a page play sound after someone has interacted with
