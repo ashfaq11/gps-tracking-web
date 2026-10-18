@@ -71,7 +71,7 @@ fun SettingsScreen(app: App) {
         ) { Text(tr("nav.signOut", "Sign out"), color = MaterialTheme.colorScheme.error) }
 
         Text(
-            "Version ${BuildConfig.VERSION_NAME} · ${BuildConfig.API_BASE_URL}",
+            "Version ${BuildConfig.VERSION_NAME}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
