@@ -1,0 +1,49 @@
+package com.gpstracking.core
+
+import java.time.Instant
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+
+class StopsAndAlertsTest {
+    @Test
+    fun findsEachStopWithItsLength() {
+        val fixes = listOf(
+            fix(1, 0, speed = 30),
+            fix(2, 60, speed = 0), fix(3, 960, speed = 0), // 15 min halt
+            fix(4, 1000, speed = 20),
+            fix(5, 1100, speed = 0), // single stationary fix mid-day: not a stop
+            fix(6, 1200, speed = 10),
+        )
+        val stops = findStops(fixes, now = Instant.parse("2026-10-12T00:00:00Z"))
+        assertEquals(1, stops.size)
+        assertEquals(15.0, stops[0].minutes, 0.01)
+        assertEquals(true, stops[0].isHalt)
+        assertEquals(15.0, haltedMinutesAt(fixes, 2)!!, 0.01)
+        assertNull(haltedMinutesAt(fixes, 0))
+    }
+
+    @Test
+    fun announcesMotionOnlyOnACrossingAndNotTwiceWithinAMinute() {
+        val detector = EventDetector()
+        val t = Instant.parse("2026-10-11T00:00:00Z")
+        assertNull(detector.onFix(fix(1, 0, speed = 0), t)) // first look: remembered only
+        assertIs<VehicleEvent.Motion>(detector.onFix(fix(2, 10, speed = 25), t.plusSeconds(10)))
+        assertNull(detector.onFix(fix(3, 20, speed = 30), t.plusSeconds(20))) // still moving
+        assertNull(detector.onFix(fix(4, 30, speed = 0), t.plusSeconds(30))) // a stop, but within the quiet minute
+        // Moving again minutes later is a fresh crossing, and announced.
+        assertIs<VehicleEvent.Motion>(detector.onFix(fix(5, 200, speed = 25), t.plusSeconds(200)))
+    }
+
+    @Test
+    fun announcesIgnitionSwitchesButNotUnknownToKnown() {
+        val detector = EventDetector()
+        val off = Device("dev-a", ignition = false)
+        assertEquals(0, detector.onDevices(listOf(Device("dev-a", ignition = null))).size)
+        assertEquals(0, detector.onDevices(listOf(off)).size)
+        val events = detector.onDevices(listOf(off.copy(ignition = true)))
+        assertEquals(1, events.size)
+        assertEquals(true, (events[0] as VehicleEvent.Ignition).on)
+    }
+}

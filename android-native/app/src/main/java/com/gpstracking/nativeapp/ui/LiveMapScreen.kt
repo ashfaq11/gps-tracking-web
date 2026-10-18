@@ -1,0 +1,128 @@
+package com.gpstracking.nativeapp.ui
+
+import android.graphics.PointF
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gpstracking.core.formatSpeed
+import com.gpstracking.core.parseTime
+import com.gpstracking.core.relativeTime
+import com.gpstracking.core.statusOf
+import com.gpstracking.nativeapp.App
+import com.gpstracking.nativeapp.ui.map.MapLayers
+import com.gpstracking.nativeapp.ui.map.MapLibreView
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.Style
+
+/** Every vehicle on one map, updating live; tap one for its card. */
+@Composable
+fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
+    val context = LocalContext.current
+    val padding = with(LocalDensity.current) { 64.dp.roundToPx() }
+    val devices by app.fleet.devices.collectAsStateWithLifecycle()
+    val latest by app.fleet.latest.collectAsStateWithLifecycle()
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var style by remember { mutableStateOf<Style?>(null) }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var framed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { if (app.fleet.loadedAt.value == null) app.fleet.refresh() }
+
+    val markers = devices.mapNotNull { device ->
+        val fix = latest[device.deviceId] ?: return@mapNotNull null
+        MapLayers.VehicleMarker(
+            id = device.deviceId,
+            label = device.label,
+            lat = fix.latitude,
+            lng = fix.longitude,
+            bearing = fix.courseDeg?.toDouble(),
+            moving = (fix.speedKmh ?: 0) > 0,
+            status = statusOf(device.lastSeen),
+        )
+    }
+
+    LaunchedEffect(style, markers) {
+        val s = style ?: return@LaunchedEffect
+        MapLayers.setVehicles(s, markers)
+        val m = map
+        if (!framed && m != null && markers.isNotEmpty()) {
+            MapLayers.fit(m, markers.map { LatLng(it.lat, it.lng) }, padding)
+            framed = true
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        MapLibreView(Modifier.fillMaxSize()) { readyMap, readyStyle ->
+            MapLayers.addImages(context, readyStyle)
+            MapLayers.addVehicles(readyStyle)
+            readyMap.addOnMapClickListener { point ->
+                val screen: PointF = readyMap.projection.toScreenLocation(point)
+                val hit = readyMap.queryRenderedFeatures(screen, MapLayers.VEHICLES).firstOrNull()
+                selectedId = hit?.getStringProperty("id")
+                hit != null
+            }
+            map = readyMap
+            style = readyStyle
+        }
+
+        SmallFloatingActionButton(
+            onClick = { map?.let { MapLayers.fit(it, markers.map { m -> LatLng(m.lat, m.lng) }, padding, animate = true) } },
+            modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+        ) { Icon(Icons.Default.LocationOn, contentDescription = "Show all vehicles") }
+
+        val selected = devices.firstOrNull { it.deviceId == selectedId }
+        if (selected != null) {
+            val fix = latest[selected.deviceId]
+            Card(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StatusDot(statusOf(selected.lastSeen))
+                        Spacer(Modifier.width(8.dp))
+                        Text(selected.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { selectedId = null }) { Text("Close") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(relativeTime(parseTime(selected.lastSeen)))
+                        Text(formatSpeed(fix?.speedKmh))
+                        IgnitionPill(selected.ignition)
+                    }
+                    Button(onClick = { onOpen(selected.deviceId) }) { Text("Day & replay") }
+                }
+            }
+        }
+    }
+}

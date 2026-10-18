@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The production API is plain HTTP (see app/build.gradle.kts apiBaseUrl).
+     Android blocks cleartext by default; this allows it for that one host
+     only. Change it together with the API address. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">13.205.155.148</domain>
+    </domain-config>
+</network-security-config>

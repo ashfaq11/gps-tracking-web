@@ -1,0 +1,72 @@
+package com.gpstracking.core
+
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import java.time.Instant
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+class ApiClientTest {
+    private val server = MockWebServer()
+    private var token: String? = "tok"
+    private lateinit var api: ApiClient
+
+    @BeforeTest
+    fun start() {
+        server.start()
+        api = ApiClient(server.url("/").toString(), { token })
+    }
+
+    @AfterTest
+    fun stop() = server.shutdown()
+
+    @Test
+    fun logsInAndSendsTheBearerTokenAfterwards() = runBlocking {
+        token = null
+        server.enqueue(
+            MockResponse().setBody(
+                """{"token":"abc","expires_at":"2026-11-01T00:00:00Z","user":{"id":2,"username":"ravi","full_name":"Ravi Kumar","role":"user","devices":["1"],"extra":1}}""",
+            ),
+        )
+        val login = api.login(" ravi ", "pw")
+        assertEquals("abc", login.token)
+        assertEquals("Ravi Kumar", login.user.displayName)
+        val request = server.takeRequest()
+        assertEquals("/api/v1/auth/login", request.path)
+        assertTrue(request.body.readUtf8().contains("\"username\":\"ravi\""))
+
+        token = "abc"
+        server.enqueue(MockResponse().setBody("""[{"device_id":"1","name":"Truck","fix_count":3}]"""))
+        assertEquals("Truck", api.devices().single().label)
+        assertEquals("Bearer abc", server.takeRequest().getHeader("Authorization"))
+    }
+
+    @Test
+    fun walksBackThroughHistoryPagesWithoutDuplicates() = runBlocking {
+        fun page(vararg ids: Long) = ids.joinToString(",", "[", "]") {
+            """{"id":$it,"device_id":"1","latitude":1,"longitude":2,"received_at":"2026-10-11T0$it:00:00Z"}"""
+        }
+        server.enqueue(MockResponse().setBody(page(5, 4)))
+        server.enqueue(MockResponse().setBody(page(4, 3)))
+        server.enqueue(MockResponse().setBody(page(2)))
+        val fixes = api.history("1", Instant.parse("2026-10-11T00:00:00Z"), Instant.parse("2026-10-11T18:00:00Z"), pageSize = 2)
+        assertEquals(listOf(5L, 4L, 3L, 2L), fixes.map { it.id })
+        server.takeRequest()
+        val second = server.takeRequest().requestUrl!!
+        assertEquals("2026-10-11T04:00:00Z", second.queryParameter("until"))
+        assertEquals("2026-10-11T00:00:00Z", second.queryParameter("since"))
+    }
+
+    @Test
+    fun surfacesTheApisOwnErrorMessage() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"detail":"Invalid username or password","request_id":"x"}"""))
+        val error = assertFailsWith<ApiException> { api.login("a", "b") }
+        assertTrue(error.isUnauthorized)
+        assertEquals("Invalid username or password", error.message)
+    }
+}

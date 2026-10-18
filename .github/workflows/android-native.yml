@@ -1,0 +1,78 @@
+name: Native Android app
+
+# Builds the native Kotlin app in android-native/ (separate from the
+# Capacitor app in android/, installable alongside it). On a pull request it
+# runs the core tests and compiles the APK, so a broken build shows up
+# before merging. On main it also commits the APK back as
+# android-native/gps-tracking-native.apk, so the repo's APK matches the code.
+#
+# API address: repository variable API_BASE_URL, as for the Capacitor app.
+# If you change the host, also update the cleartext allowlist in
+# android-native/app/src/main/res/xml/network_security_config.xml.
+
+on:
+  pull_request:
+    paths:
+      - 'android-native/**'
+      - '.github/workflows/android-native.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'android-native/**'
+      - '!android-native/gps-tracking-native.apk'
+      - '.github/workflows/android-native.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      API_BASE_URL: ${{ vars.API_BASE_URL || 'http://13.205.155.148:8000' }}
+    defaults:
+      run:
+        working-directory: android-native
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # The ubuntu runner already has the Android SDK ($ANDROID_HOME) with
+      # licences accepted; Gradle fetches any missing platform itself.
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Core tests
+        run: |
+          chmod +x gradlew
+          ./gradlew :core:test --no-daemon
+
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: gps-tracking-native-${{ github.sha }}
+          path: android-native/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Commit APK back to the repo
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk gps-tracking-native.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f gps-tracking-native.apk
+          git diff --cached --quiet && { echo "APK unchanged"; exit 0; }
+          git commit -m "Rebuild gps-tracking-native.apk for ${GITHUB_SHA::7} [skip ci]"
+          git reset --hard HEAD
+          git pull --rebase origin main
+          git push origin HEAD:main

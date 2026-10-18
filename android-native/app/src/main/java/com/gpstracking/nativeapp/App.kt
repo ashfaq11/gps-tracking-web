@@ -1,0 +1,51 @@
+package com.gpstracking.nativeapp
+
+import android.app.Application
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.gpstracking.core.ApiClient
+import com.gpstracking.nativeapp.alerts.Notifier
+import com.gpstracking.nativeapp.data.AlertsSettings
+import com.gpstracking.nativeapp.data.FleetRepository
+import com.gpstracking.nativeapp.data.Session
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import org.maplibre.android.MapLibre
+
+/**
+ * The app's few long-lived objects, built once. No DI framework: there are
+ * five of them, and they are easier to follow written out here.
+ */
+class App : Application() {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    lateinit var session: Session
+        private set
+    lateinit var api: ApiClient
+        private set
+    lateinit var fleet: FleetRepository
+        private set
+    lateinit var alerts: AlertsSettings
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        MapLibre.getInstance(this)
+        session = Session(this)
+        alerts = AlertsSettings(this)
+        api = ApiClient(BuildConfig.API_BASE_URL, { session.token })
+        fleet = FleetRepository(api, session, scope)
+        Notifier.createChannels(this)
+
+        // Live positions only while the app is on screen; with it closed,
+        // the alert service (if switched on) holds its own connection.
+        ProcessLifecycleOwner.get().lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onStart(owner: LifecycleOwner) = fleet.startLive()
+
+                override fun onStop(owner: LifecycleOwner) = fleet.stopLive()
+            },
+        )
+    }
+}
