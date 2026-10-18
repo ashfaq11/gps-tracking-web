@@ -39,6 +39,20 @@ class RouteTest {
     }
 
     @Test
+    fun topSpeedIndexPointsAtTheFirstFastestBelievableFix() {
+        val fixes = listOf(
+            fix(1, 0, speed = 40),
+            fix(2, 10, speed = 72),
+            fix(3, 20, speed = 65, gpsFixed = false, satellites = 0), // no lock: never counts
+            fix(4, 30, speed = 72), // a tie keeps the first
+            fix(5, 40, speed = 30),
+        )
+        assertEquals(1, topSpeedIndex(fixes))
+        assertEquals(null, topSpeedIndex(listOf(fix(1, 0, speed = null))))
+        assertEquals(null, topSpeedIndex(emptyList()))
+    }
+
+    @Test
     fun distanceAddsUpSegments() {
         val km = trackDistanceKm(listOf(fix(1, 0, 0.0), fix(2, 10, 500.0), fix(3, 20, 1000.0)))
         assertTrue(km in 0.99..1.01, "was $km")

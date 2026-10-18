@@ -17,9 +17,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -27,7 +24,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.DeviceStatus
-import com.gpstracking.core.TripReport
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.formatDurationMin
@@ -37,8 +33,6 @@ import com.gpstracking.core.relativeTime
 import com.gpstracking.core.statusOf
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.delay
-import java.time.Instant
-import java.time.temporal.ChronoUnit
 
 /** The first screen: the fleet at a glance and the last 24 hours. */
 @Composable
@@ -46,13 +40,13 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
     val latest by app.fleet.latest.collectAsStateWithLifecycle()
     val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
-    var report by remember { mutableStateOf<TripReport?>(null) }
+    val report by app.fleet.last24h.collectAsStateWithLifecycle()
 
+    // The fleet and its last-24-hours figures, fresh on opening and then
+    // every minute while on screen.
     LaunchedEffect(Unit) {
         while (true) {
             app.fleet.refresh()
-            val now = Instant.now()
-            report = runCatching { app.api.tripReport(now.minus(24, ChronoUnit.HOURS), now) }.getOrNull() ?: report
             delay(60_000)
         }
     }
@@ -111,7 +105,13 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
                         Triple(tr("report.kpi.distance", "Distance"), formatDistanceKm(totals.distanceKm), null),
                         Triple(tr("report.kpi.running", "Running time"), formatDurationMin(totals.runningMinutes), null),
                         Triple(tr("report.kpi.halts", "Halts"), totals.haltCount.toString(), null),
-                        Triple(tr("report.kpi.topSpeed", "Top speed"), formatSpeed(totals.maxSpeedKmh), null),
+                        Triple(
+                            tr("report.kpi.topSpeed", "Top speed"),
+                            formatSpeed(totals.maxSpeedKmh),
+                            // Which vehicle it was: the question a fleet owner asks next.
+                            report?.devices?.filter { it.maxSpeedKmh != null }?.maxByOrNull { it.maxSpeedKmh!! }
+                                ?.let { app.fleet.labelFor(it.deviceId) },
+                        ),
                     ),
                 )
             }
@@ -129,7 +129,14 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text(device.label, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                        Muted("${relativeTime(parseTime(device.lastSeen))} · ${formatSpeed(fix?.speedKmh)}")
+                        val top = report?.devices?.firstOrNull { it.deviceId == device.deviceId }?.maxSpeedKmh
+                        Muted(
+                            listOfNotNull(
+                                relativeTime(parseTime(device.lastSeen)),
+                                formatSpeed(fix?.speedKmh),
+                                top?.let { tr("native.top", "top {speed}", "speed" to formatSpeed(it)) },
+                            ).joinToString(" · "),
+                        )
                     }
                     IgnitionPill(device.ignition)
                 }

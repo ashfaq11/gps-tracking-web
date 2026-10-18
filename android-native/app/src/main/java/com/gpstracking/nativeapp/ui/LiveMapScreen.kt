@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.relativeTime
@@ -52,12 +53,15 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     val padding = with(LocalDensity.current) { 64.dp.roundToPx() }
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
     val latest by app.fleet.latest.collectAsStateWithLifecycle()
+    val last24h by app.fleet.last24h.collectAsStateWithLifecycle()
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var framed by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { if (app.fleet.loadedAt.value == null) app.fleet.refresh() }
+    // A tapped vehicle's card shows its last 24 hours; make sure they are recent.
+    LaunchedEffect(selectedId) { if (selectedId != null) app.fleet.refreshLast24h() }
 
     val markers = devices.mapNotNull { device ->
         val fix = latest[device.deviceId] ?: return@mapNotNull null
@@ -119,6 +123,13 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                         Text(relativeTime(parseTime(selected.lastSeen)))
                         Text(formatSpeed(fix?.speedKmh))
                         IgnitionPill(selected.ignition)
+                    }
+                    last24h?.devices?.firstOrNull { it.deviceId == selected.deviceId }?.let { d ->
+                        Text(
+                            "${tr("popup.topSpeed", "Top speed (24h)")}: ${formatSpeed(d.maxSpeedKmh)} · " +
+                                "${tr("popup.distance", "Distance (24h)")}: ${formatDistanceKm(d.distanceKm)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
                     }
                     Button(onClick = { onOpen(selected.deviceId) }) { Text(tr("nav.history", "History")) }
                 }
