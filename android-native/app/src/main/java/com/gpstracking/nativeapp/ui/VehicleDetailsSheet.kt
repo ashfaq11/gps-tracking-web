@@ -45,6 +45,7 @@ import com.gpstracking.core.TrackerState
 import com.gpstracking.core.VEHICLE_ICONS
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.parseTime
+import com.gpstracking.core.relativeTime
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.BuildConfig
 import kotlinx.coroutines.launch
@@ -84,6 +85,20 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
             Text(deviceId, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
             message?.let { Muted(it) }
 
+            // Subscription first: the question an owner opens this for.
+            SubscriptionSection(app, deviceId, subscription ?: device?.let {
+                DeviceSubscription(it.deviceId, it.subscriptionEndDate, it.subscriptionStatus ?: "active", it.installedAt, it.simExpiryDate)
+            }, isAdmin) { subscription = it }
+            device?.let { d ->
+                KpiGrid(
+                    listOf(
+                        Triple(tr("native.details.lastSeen", "Last seen"), relativeTime(parseTime(d.lastSeen)), parseTime(d.lastSeen)?.let { formatDateTime(it) }),
+                        Triple(tr("native.details.owner", "Owner"), d.ownerUsername ?: "--", null),
+                    ),
+                )
+            }
+            HorizontalDivider()
+
             // Name and icon.
             Text(tr("settings.deviceNames.title", "Vehicle names & icons"), fontWeight = FontWeight.SemiBold)
             Field(tr("settings.vehicle.nameHint", "Vehicle number or name"), name) { name = it }
@@ -105,8 +120,6 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                 }
             }) { Text(tr("geofence.save", "Save")) }
 
-            HorizontalDivider()
-            SubscriptionSection(app, deviceId, subscription, isAdmin) { subscription = it }
 
             HorizontalDivider()
             // Share live location.
@@ -158,13 +171,26 @@ private fun SubscriptionSection(app: App, deviceId: String, sub: DeviceSubscript
         Loading()
         return
     }
-    fun day(iso: String?): String = parseTime(iso)?.let { formatDateTime(it).substringBefore(",") } ?: "--"
+    val expired = sub.subscriptionStatus == "expired"
+    Text(
+        if (expired) tr("native.subscription.expired", "Expired") else tr("native.subscription.active", "Active"),
+        style = MaterialTheme.typography.headlineSmall,
+        fontWeight = FontWeight.Bold,
+        color = if (expired) MaterialTheme.colorScheme.error else expiryColor(daysUntil(sub.subscriptionEndDate)).takeIf { daysUntil(sub.subscriptionEndDate)?.let { it <= 30 } == true } ?: StatusColors.live,
+    )
+    Text(expiryText(sub.subscriptionEndDate), color = expiryColor(daysUntil(sub.subscriptionEndDate)), fontWeight = FontWeight.Medium)
+    if (expired) Muted(tr("native.subscription.expiredHint", "Positions are hidden until the subscription is renewed. Contact your provider."))
+    val simDays = daysUntil(sub.simExpiryDate)
     KpiGrid(
         listOf(
-            Triple(tr("native.subscription.status", "Status"), if (sub.subscriptionStatus == "expired") tr("native.subscription.expired", "Expired") else tr("native.subscription.active", "Active"), null),
-            Triple(tr("native.subscription.expires", "Expires"), if (sub.subscriptionEndDate == null) tr("native.subscription.never", "Never") else day(sub.subscriptionEndDate), null),
-            Triple(tr("native.subscription.installed", "Installed"), day(sub.installedAt), null),
-            Triple(tr("native.subscription.sim", "SIM expiry"), day(sub.simExpiryDate), null),
+            Triple(tr("native.subscription.expires", "Expires"), if (sub.subscriptionEndDate == null) tr("native.subscription.neverShort", "Never") else apiDay(sub.subscriptionEndDate), null),
+            Triple(tr("native.subscription.installed", "Installed"), apiDay(sub.installedAt), null),
+            Triple(
+                tr("native.subscription.sim", "SIM expiry"),
+                apiDay(sub.simExpiryDate),
+                simDays?.let { if (it < 0) tr("native.subscription.simExpired", "expired") else tr("native.subscription.daysLeft", "{days} days left", "days" to it) },
+            ),
+            Triple(tr("native.subscription.device", "Device ID"), sub.deviceId, null),
         ),
     )
     if (isAdmin) {
