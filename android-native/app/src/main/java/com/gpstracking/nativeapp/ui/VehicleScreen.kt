@@ -284,12 +284,12 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                             listOfNotNull(
                                 formatDateTime(fix.time()),
                                 formatSpeed(fix.speedKmh),
-                                halted?.takeIf { it >= 1 }?.let { "halted ${formatDurationMin(it)}" },
+                                halted?.takeIf { it >= 1 }?.let { tr("native.replay.halted", "halted {duration}", "duration" to formatDurationMin(it)) },
                             ).joinToString(" · "),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    Text("Replay takes about ${formatSeconds(replay.durationSeconds)} at ${speed}×", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("native.replay.duration", "Replay takes about {time} at {speed}×", "time" to formatSeconds(replay.durationSeconds), "speed" to speed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

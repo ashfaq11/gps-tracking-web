@@ -41,12 +41,47 @@ const val STYLE_DARK = "$OFM/dark"
 const val STYLE_STREETS = "$OFM/bright"
 const val STYLE_POSITRON = "$OFM/positron"
 
+private const val ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services"
+
+/** A vector style's URL, or for a Leaflet basemap a raster style document (begins with "{"). */
 fun MapStyle.url(darkTheme: Boolean): String = when (this) {
     MapStyle.AUTO -> if (darkTheme) STYLE_DARK else STYLE_LIGHT
     MapStyle.STREETS -> STYLE_STREETS
     MapStyle.LIGHT -> STYLE_POSITRON
     MapStyle.DARK -> STYLE_DARK
+    MapStyle.OSM -> rasterStyle("https://tile.openstreetmap.org/{z}/{x}/{y}.png", 19, "© OpenStreetMap contributors")
+    MapStyle.ESRI_LIGHT -> rasterStyle(
+        "$ESRI/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", 16, "Tiles © Esri, HERE, Garmin, © OpenStreetMap contributors",
+        labels = "$ESRI/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+    )
+    MapStyle.ESRI_DARK -> rasterStyle(
+        "$ESRI/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", 16, "Tiles © Esri, HERE, Garmin, © OpenStreetMap contributors",
+        labels = "$ESRI/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+    )
+    MapStyle.SATELLITE -> rasterStyle("$ESRI/World_Imagery/MapServer/tile/{z}/{y}/{x}", 19, "Imagery © Esri, Maxar, Earthstar Geographics")
+    MapStyle.TERRAIN -> rasterStyle("https://a.tile.opentopomap.org/{z}/{x}/{y}.png", 17, "© OpenStreetMap contributors, SRTM © OpenTopoMap")
 }
+
+/**
+ * A MapLibre style made of raster tiles -- the Leaflet look. Glyphs come
+ * from OpenFreeMap so the app's own labels (vehicle names, halt times) still
+ * draw; maxzoom is where the tiles stop, MapLibre upscales past it.
+ */
+private fun rasterStyle(tiles: String, maxZoom: Int, attribution: String, labels: String? = null): String {
+    fun source(url: String) = """{"type":"raster","tiles":["$url"],"tileSize":256,"maxzoom":$maxZoom,"attribution":"$attribution"}"""
+    val sources = buildString {
+        append(""""base":${source(tiles)}""")
+        if (labels != null) append(""","labels":${source(labels)}""")
+    }
+    val layers = buildString {
+        append("""{"id":"base","type":"raster","source":"base"}""")
+        if (labels != null) append(""",{"id":"labels","type":"raster","source":"labels"}""")
+    }
+    return """{"version":8,"glyphs":"$OFM_FONTS","sources":{$sources},"layers":[$layers]}"""
+}
+
+private const val OFM_FONTS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf"
+
 
 /**
  * A MapLibre map in Compose. MapLibre is a classic Android View with its
@@ -92,7 +127,8 @@ fun MapLibreView(
         mapView.getMapAsync { map ->
             map.uiSettings.isRotateGesturesEnabled = false
             map.uiSettings.isTiltGesturesEnabled = false
-            map.setStyle(Style.Builder().fromUri(styleUrl)) { style -> ready(map, style) }
+            val builder = if (styleUrl.startsWith("{")) Style.Builder().fromJson(styleUrl) else Style.Builder().fromUri(styleUrl)
+            map.setStyle(builder) { style -> ready(map, style) }
         }
     }
 
@@ -119,7 +155,7 @@ private fun StylePicker(current: MapStyle, onPick: (MapStyle) -> Unit, modifier:
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            MapStyle.entries.forEach { s ->
+            MapStyle.entries.filter { it.engine == current.engine }.forEach { s ->
                 DropdownMenuItem(
                     text = { Text((if (s == current) "✓ " else "    ") + tr(s.key, s.fallback)) },
                     onClick = { onPick(s); open = false },

@@ -32,6 +32,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.gpstracking.core.DeviceProfileUpdate
 import com.gpstracking.core.VEHICLE_ICONS
 import com.gpstracking.core.vehicleGlyph
+import com.gpstracking.nativeapp.data.MapEngine
+import com.gpstracking.nativeapp.data.MapStyle
 import kotlinx.coroutines.launch
 import com.gpstracking.core.LANGUAGES
 import com.gpstracking.nativeapp.App
@@ -49,7 +51,7 @@ fun SettingsScreen(app: App) {
     ) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Signed in as", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("native.signedInLabel", "Signed in as"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(user?.displayName ?: "", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(user?.username ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -74,6 +76,8 @@ fun SettingsScreen(app: App) {
                 }
             }
         }
+
+        MapSettingsCard(app)
 
         VehicleIconsCard(app)
 
@@ -137,5 +141,30 @@ fun VehicleIconsCard(app: App) {
                 }
             }
         }
+    }
+}
+
+/**
+ * Which map engine draws every map, and its basemap: MapLibre vector maps
+ * (the default), or the web dashboard's Leaflet basemaps as classic tiles --
+ * including satellite imagery. The corner button on each map switches the
+ * basemap within the chosen engine.
+ */
+@Composable
+fun MapSettingsCard(app: App) {
+    val style by app.map.style.collectAsStateWithLifecycle()
+    SectionCard(tr("native.map.title", "Map")) {
+        MapEngine.entries.forEach { engine ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = style.engine == engine, onClick = { app.map.setEngine(engine) })
+                Text(tr(engine.key, engine.fallback))
+            }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(MapStyle.entries.filter { it.engine == style.engine }) { s ->
+                FilterChip(selected = style == s, onClick = { app.map.set(s) }, label = { Text(tr(s.key, s.fallback)) })
+            }
+        }
+        Muted(tr("native.map.hint", "MapLibre is smoother and sharper. Leaflet tiles offer satellite and terrain views."))
     }
 }
