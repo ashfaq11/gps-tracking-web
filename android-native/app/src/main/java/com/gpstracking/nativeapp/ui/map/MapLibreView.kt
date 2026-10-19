@@ -28,6 +28,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.nativeapp.App
+import com.gpstracking.nativeapp.data.MapEngine
 import com.gpstracking.nativeapp.data.MapStyle
 import com.gpstracking.nativeapp.ui.tr
 import org.maplibre.android.maps.MapLibreMap
@@ -155,11 +156,19 @@ private fun StylePicker(current: MapStyle, onPick: (MapStyle) -> Unit, modifier:
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            MapStyle.entries.filter { it.engine == current.engine }.forEach { s ->
+            // Both engines, grouped: MapLibre vector maps, then the Leaflet tiles.
+            MapEngine.entries.forEach { engine ->
                 DropdownMenuItem(
-                    text = { Text((if (s == current) "✓ " else "    ") + tr(s.key, s.fallback)) },
-                    onClick = { onPick(s); open = false },
+                    text = { Text(tr(engine.key, engine.fallback), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) },
+                    onClick = {},
+                    enabled = false,
                 )
+                MapStyle.entries.filter { it.engine == engine }.forEach { s ->
+                    DropdownMenuItem(
+                        text = { Text((if (s == current) "✓ " else "    ") + tr(s.key, s.fallback)) },
+                        onClick = { onPick(s); open = false },
+                    )
+                }
             }
         }
     }
