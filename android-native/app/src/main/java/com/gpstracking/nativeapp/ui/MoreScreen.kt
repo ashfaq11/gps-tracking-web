@@ -32,6 +32,7 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
     var confirmSignOut by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Heading(tr("nav.section.monitor", "Monitor"))
+        Item(tr("native.nav.devices", "Devices"), tr("native.nav.devicesHint", "Names, icons and subscriptions of your vehicles")) { onOpen("devices") }
         // Geofences are hidden for now; GeofencesScreen stays for when they return.
         Item(
             tr("native.nav.notifications", "Notifications"),

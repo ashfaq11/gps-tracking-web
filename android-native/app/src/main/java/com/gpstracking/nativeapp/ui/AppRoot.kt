@@ -71,6 +71,7 @@ private val TITLES = mapOf(
     "orders" to ("nav.orders" to "Orders"),
     "account" to ("settings.account.title" to "My account"),
     "settings" to ("nav.settings" to "Settings"),
+    "devices" to ("native.nav.devices" to "Devices"),
 )
 
 /**
@@ -193,6 +194,7 @@ fun AppRoot(app: App, openDevice: StateFlow<String?>, onDeviceOpened: () -> Unit
             composable("orders") { OrdersAdminScreen(app) }
             composable("account") { AccountScreen(app) }
             composable("settings") { SettingsScreen(app) }
+            composable("devices") { DevicesScreen(app, open, onAddVehicle = { nav.navigate("account") }) }
             composable(
                 "vehicle/{id}?day={day}",
                 arguments = listOf(
