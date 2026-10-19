@@ -13,6 +13,7 @@ import com.gpstracking.nativeapp.data.AppI18n
 import com.gpstracking.nativeapp.data.CrashLog
 import com.gpstracking.nativeapp.data.FleetRepository
 import com.gpstracking.nativeapp.data.MapPrefs
+import com.gpstracking.nativeapp.data.SavedNotice
 import com.gpstracking.nativeapp.data.Session
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +53,11 @@ class App : Application() {
         history = AlertHistory(this)
         i18n = AppI18n(this)
         map = MapPrefs(this)
-        api = ApiClient(BuildConfig.API_BASE_URL, { session.token })
+        api = ApiClient(
+            BuildConfig.API_BASE_URL,
+            { session.token },
+            ApiClient.defaultHttp().newBuilder().addInterceptor(SavedNotice(this)).build(),
+        )
         fleet = FleetRepository(api, session, alerts, scope)
         Notifier.createChannels(this)
 
