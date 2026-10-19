@@ -134,8 +134,10 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                         // report, so the figures match the Reports page.
                         day[device.deviceId]?.let { d ->
                             Muted(
-                                "${tr("popup.topSpeed", "Top speed (24h)")}: ${formatSpeed(d.maxSpeedKmh)} · " +
+                                listOfNotNull(
+                                    d.maxSpeedKmh.shownSpeed()?.let { "${tr("popup.topSpeed", "Top speed (24h)")}: ${formatSpeed(it)}" },
                                     "${tr("popup.distance", "Distance (24h)")}: ${formatDistanceKm(d.distanceKm)}",
+                                ).joinToString(" · "),
                             )
                         }
                     }

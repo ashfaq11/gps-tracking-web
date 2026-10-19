@@ -20,7 +20,8 @@ fun vehicleReportText(label: String, period: String, trip: DeviceReport?, drivin
 fun fleetReportText(period: String, report: TripReport, labelFor: (String) -> String): String = buildString {
     val t = report.totals
     appendLine("Trip report — $period")
-    appendLine("${t.devices} vehicle(s) · ${formatDistanceKm(t.distanceKm)} · running ${formatDurationMin(t.runningMinutes)} · top ${formatSpeed(t.maxSpeedKmh)}")
+    val top = t.maxSpeedKmh?.takeIf { it > 0 }?.let { " · top ${formatSpeed(it)}" }.orEmpty()
+    appendLine("${t.devices} vehicle(s) · ${formatDistanceKm(t.distanceKm)} · running ${formatDurationMin(t.runningMinutes)}$top")
     report.devices.forEach { d ->
         appendLine()
         appendLine(labelFor(d.deviceId))
@@ -29,6 +30,8 @@ fun fleetReportText(period: String, report: TripReport, labelFor: (String) -> St
 }.trimEnd()
 
 private fun StringBuilder.appendTrip(d: DeviceReport) {
-    appendLine("Distance: ${formatDistanceKm(d.distanceKm)} · Top speed: ${formatSpeed(d.maxSpeedKmh)}")
+    // No top speed for a vehicle that never moved -- "0 km/h" says nothing.
+    val top = d.maxSpeedKmh?.takeIf { it > 0 }?.let { " · Top speed: ${formatSpeed(it)}" }.orEmpty()
+    appendLine("Distance: ${formatDistanceKm(d.distanceKm)}$top")
     appendLine("Running: ${formatDurationMin(d.runningMinutes)} · Halts: ${d.haltCount} (${formatDurationMin(d.haltMinutes)})")
 }

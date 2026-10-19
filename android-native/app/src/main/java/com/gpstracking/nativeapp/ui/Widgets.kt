@@ -176,3 +176,6 @@ fun expiryText(iso: String?): String {
         else -> tr("native.subscription.left", "Expires {date} ({days} days left)", "date" to apiDay(iso), "days" to days)
     }
 }
+
+/** A top speed worth showing: never "0 km/h" or "--" for a vehicle that did not move. */
+fun Int?.shownSpeed(): Int? = this?.takeIf { it > 0 }
