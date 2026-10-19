@@ -143,8 +143,8 @@ tap "Driving behaviour" "driving report" 6
 tap "More" "more tab" 4
 tap "Notifications" "notifications screen" 4
 back "notifications"
-tap "Settings" "settings screen" 4
-back "settings"
+tap "Devices" "devices screen" 4
+back "devices"
 
 snap 99-end || true
 show 99-end
