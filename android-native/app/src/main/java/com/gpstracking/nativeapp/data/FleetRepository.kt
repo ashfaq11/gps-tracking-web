@@ -8,6 +8,8 @@ import com.gpstracking.core.VehicleEvent
 import com.gpstracking.core.Fix
 import com.gpstracking.core.TripReport
 import com.gpstracking.core.byFixTime
+import com.gpstracking.core.hasGpsLock
+import com.gpstracking.core.time
 import com.gpstracking.core.dayWindow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -76,6 +78,26 @@ class FleetRepository(
     /** Start/stop, ignition, overspeed and harsh-driving alerts noticed while the app is open, for an in-app banner. */
     val events: SharedFlow<VehicleEvent> = eventsFlow.asSharedFlow()
 
+    private val liveFixesFlow = MutableSharedFlow<Fix>(extraBufferCapacity = 64)
+
+    /** Every fix as the live socket delivers it -- the vehicle page keeps today's route current with it. */
+    val liveFixes: SharedFlow<Fix> = liveFixesFlow.asSharedFlow()
+
+    /**
+     * Where to draw a vehicle: its newest fix, unless that fix has no GPS
+     * lock (or reads 0,0) and a locked one is already known -- a tracker
+     * without lock reports a stale or tower-based position that can be far
+     * from the vehicle, and would drag the icon away from where it really is.
+     * The newer fix's speed and time still count; only its position is
+     * ignored. An older fix (a buffered one arriving late) never moves it back.
+     */
+    private fun placed(known: Fix?, fix: Fix): Fix {
+        if (known == null) return fix
+        if (fix.time().isBefore(known.time())) return known
+        val usable = fix.hasGpsLock() && !(fix.latitude == 0.0 && fix.longitude == 0.0)
+        return if (usable) fix else fix.copy(latitude = known.latitude, longitude = known.longitude, courseDeg = known.courseDeg)
+    }
+
     fun labelFor(deviceId: String): String =
         devicesState.value.firstOrNull { it.deviceId == deviceId }?.label ?: deviceId
 
@@ -86,7 +108,7 @@ class FleetRepository(
             val devices = api.devices()
             val latest = api.latestAll()
             devicesState.value = devices.sortedByDescending { it.lastSeen ?: "" }
-            latestState.value = latest
+            latestState.update { known -> latest.mapValues { (id, fix) -> placed(known[id], fix) } }
             latest.values.forEach { detector.onFixAll(it).forEach(eventsFlow::tryEmit) }
             detector.onDevices(devices).forEach(eventsFlow::tryEmit)
             loadedAtState.value = Instant.now()
@@ -140,7 +162,8 @@ class FleetRepository(
                     api.live().collect { fix ->
                         liveState.value = true
                         backoff = 2_000L
-                        latestState.update { it + (fix.deviceId to fix) }
+                        latestState.update { it + (fix.deviceId to placed(it[fix.deviceId], fix)) }
+                        liveFixesFlow.tryEmit(fix)
                         detector.onFixAll(fix).forEach(eventsFlow::tryEmit)
                         devicesState.update { list ->
                             list.map { if (it.deviceId == fix.deviceId) it.copy(lastSeen = fix.receivedAt) else it }

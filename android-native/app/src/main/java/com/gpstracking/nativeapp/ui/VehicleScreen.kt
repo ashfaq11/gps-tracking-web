@@ -58,6 +58,7 @@ import com.gpstracking.core.Fix
 import com.gpstracking.core.REPLAY_SPEEDS
 import com.gpstracking.core.Replay
 import com.gpstracking.core.Stop
+import com.gpstracking.core.byFixTime
 import com.gpstracking.core.cleanRoute
 import com.gpstracking.core.findStops
 import com.gpstracking.core.formatClock
@@ -104,6 +105,8 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     if (showReport) VehicleReportSheet(app, deviceId, date) { showReport = false }
 
     var fixes by remember { mutableStateOf<List<Fix>?>(null) }
+    // Mirrors `playing` (declared with the replay below) for the loader.
+    var replayPlaying by remember { mutableStateOf(false) }
     var route by remember { mutableStateOf<List<Fix>>(emptyList()) }
     var stops by remember { mutableStateOf<List<Stop>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -127,6 +130,28 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             route = cleaned
             stops = found
             fixes = loaded
+            // Today: keep following the vehicle. Each new fix from the live
+            // socket joins the day, so the marker stays where the vehicle is
+            // now instead of where it was when the page opened. Held back
+            // while a replay plays, so the replay is not restarted under you.
+            if (date == today) {
+                var pending = emptyList<Fix>()
+                app.fleet.liveFixes.collect { fix ->
+                    if (fix.deviceId != deviceId) return@collect
+                    pending = pending + fix
+                    if (replayPlaying) return@collect
+                    val current = fixes.orEmpty()
+                    val merged = (current + pending).distinctBy { it.id }
+                    pending = emptyList()
+                    val (c2, s2) = withContext(Dispatchers.Default) {
+                        val ordered = merged.byFixTime()
+                        cleanRoute(ordered) to findStops(ordered)
+                    }
+                    route = c2
+                    stops = s2
+                    fixes = merged.byFixTime()
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: ApiException) {
@@ -141,6 +166,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     val replay = remember(route, speed) { Replay(route, speed) }
     var at by remember(route) { mutableDoubleStateOf(replay.end) }
     var playing by remember(route) { mutableStateOf(false) }
+    LaunchedEffect(playing) { replayPlaying = playing }
 
     // Playback runs on display frames and advances by elapsed time, so the
     // marker slides along the line between fixes at any speed.
