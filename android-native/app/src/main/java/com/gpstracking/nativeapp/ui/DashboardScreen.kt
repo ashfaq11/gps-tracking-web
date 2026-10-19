@@ -59,7 +59,7 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         app.session.user.value?.let {
-            Text("Welcome, ${it.displayName}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(tr("native.welcome", "Welcome, {name}", "name" to it.displayName), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         }
         if (loadedAt == null && devices.isEmpty()) {
             Loading()
