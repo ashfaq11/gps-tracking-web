@@ -173,7 +173,8 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     // Once per day loaded, not on every replay frame.
     val distanceKm = remember(route) { trackDistanceKm(route) }
     val haltCount = remember(stops) { stops.count { it.isHalt } }
-    val topFix = topIndex?.let { route[it] }
+    // A day spent parked has no top speed to mark.
+    val topFix = topIndex?.let { route[it] }?.takeIf { (it.speedKmh ?: 0) > 0 }
     val topLabel = topFix?.let { tr("native.topSpeed.mark", "Top {speed}", "speed" to formatSpeed(it.speedKmh)) }.orEmpty()
     LaunchedEffect(style, topFix, topLabel) {
         val s = style ?: return@LaunchedEffect
@@ -276,13 +277,15 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Stat(tr("report.kpi.distance", "Distance"), formatDistanceKm(distanceKm), Modifier.weight(1f).fillMaxHeight()) { showReport = true }
-                Stat(
-                    tr("report.kpi.topSpeed", "Top speed"),
-                    formatSpeed(topFix?.speedKmh),
-                    Modifier.weight(1f).fillMaxHeight(),
-                    hint = topFix?.let { tr("native.topSpeed.at", "at {time}", "time" to formatClock(it.time())) },
-                    valueColor = TOP_SPEED_RED,
-                ) { showTopSpeed() }
+                if (topFix != null) {
+                    Stat(
+                        tr("report.kpi.topSpeed", "Top speed"),
+                        formatSpeed(topFix.speedKmh),
+                        Modifier.weight(1f).fillMaxHeight(),
+                        hint = tr("native.topSpeed.at", "at {time}", "time" to formatClock(topFix.time())),
+                        valueColor = TOP_SPEED_RED,
+                    ) { showTopSpeed() }
+                }
                 Stat(tr("report.kpi.halts", "Halts"), haltCount.toString(), Modifier.weight(1f).fillMaxHeight()) { showReport = true }
                 FilledTonalIconButton(onClick = { showReport = true }) {
                     Icon(Icons.AutoMirrored.Filled.List, contentDescription = tr("native.report.short", "Report"))

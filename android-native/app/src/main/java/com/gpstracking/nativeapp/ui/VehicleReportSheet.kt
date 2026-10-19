@@ -92,9 +92,9 @@ fun VehicleReportSheet(app: App, deviceId: String, day: LocalDate, onDismiss: ()
             }
             if (t != null) {
                 KpiGrid(
-                    listOf(
+                    listOfNotNull(
                         Triple(tr("report.kpi.distance", "Distance"), formatDistanceKm(t.distanceKm), null),
-                        Triple(tr("report.kpi.topSpeed", "Top speed"), formatSpeed(t.maxSpeedKmh), null),
+                        t.maxSpeedKmh.shownSpeed()?.let { Triple(tr("report.kpi.topSpeed", "Top speed"), formatSpeed(it), null) },
                         Triple(tr("report.kpi.running", "Running time"), formatDurationMin(t.runningMinutes), null),
                         Triple(tr("report.kpi.halts", "Halts"), "${t.haltCount} · ${formatDurationMin(t.haltMinutes)}", null),
                         Triple(tr("report.kpi.noData", "No data"), formatDurationMin(t.noDataMinutes), null),

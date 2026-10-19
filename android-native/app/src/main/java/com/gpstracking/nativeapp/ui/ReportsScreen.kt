@@ -150,14 +150,14 @@ private fun TripReportView(app: App, span: ReportSpan) {
     val t = report.totals
     SectionCard(null) {
         KpiGrid(
-            listOf(
+            listOfNotNull(
                 Triple(tr("report.kpi.distance", "Distance"), formatDistanceKm(t.distanceKm), tr("report.vehicles", "{count} vehicle(s)", "count" to t.devices)),
                 Triple(tr("report.kpi.running", "Running time"), formatDurationMin(t.runningMinutes), tr("report.kpi.runningHint", "time spent moving")),
                 Triple(tr("report.kpi.halts", "Halts"), t.haltCount.toString(), tr("report.kpi.haltsHint", "stops of {minutes} min or more", "minutes" to 10)),
                 Triple(tr("report.kpi.halted", "Halted time"), formatDurationMin(t.haltMinutes), tr("report.kpi.haltedHint", "incl. silent parked time")),
                 Triple(tr("report.kpi.shortStops", "Short stops"), formatDurationMin(t.shortStopMinutes), tr("report.kpi.shortStopsHint", "stops under {minutes} min", "minutes" to 10)),
                 Triple(tr("report.kpi.noData", "No data"), formatDurationMin(t.noDataMinutes), tr("report.kpi.noDataHint", "tracker silent or offline")),
-                Triple(tr("report.kpi.topSpeed", "Top speed"), formatSpeed(t.maxSpeedKmh), tr("report.kpi.topSpeedHint", "fastest reading")),
+                t.maxSpeedKmh.shownSpeed()?.let { Triple(tr("report.kpi.topSpeed", "Top speed"), formatSpeed(it), tr("report.kpi.topSpeedHint", "fastest reading")) },
             ),
         )
     }
@@ -174,11 +174,11 @@ private fun TripReportView(app: App, span: ReportSpan) {
     report.devices.forEach { d ->
         SectionCard(app.fleet.labelFor(d.deviceId)) {
             KpiGrid(
-                listOf(
+                listOfNotNull(
                     Triple(tr("report.col.distance", "Distance"), formatDistanceKm(d.distanceKm), null),
                     Triple(tr("report.col.running", "Running"), formatDurationMin(d.runningMinutes), null),
                     Triple(tr("report.col.halts", "Halts"), "${d.haltCount} · ${formatDurationMin(d.haltMinutes)}", null),
-                    Triple(tr("report.col.topSpeed", "Top speed"), formatSpeed(d.maxSpeedKmh), null),
+                    d.maxSpeedKmh.shownSpeed()?.let { Triple(tr("report.col.topSpeed", "Top speed"), formatSpeed(it), null) },
                 ),
             )
         }
@@ -223,14 +223,16 @@ private fun DrivingView(app: App, span: ReportSpan) {
             )
             // Every figure, zero or not, in the web report's order.
             KpiGrid(
-                listOf(
+                listOfNotNull(
                     Triple(tr("report.kpi.running", "Running time"), formatDurationMin(d.drivingMinutes), null),
-                    Triple(
-                        tr("report.kpi.topSpeed", "Top speed"),
-                        formatSpeed(d.maxSpeedKmh),
-                        d.maxSpeedKmh?.takeIf { it > report.speedLimitKmh }
-                            ?.let { tr("native.overLimit", "over the {limit} km/h limit", "limit" to report.speedLimitKmh) },
-                    ),
+                    d.maxSpeedKmh.shownSpeed()?.let { top ->
+                        Triple(
+                            tr("report.kpi.topSpeed", "Top speed"),
+                            formatSpeed(top),
+                            top.takeIf { it > report.speedLimitKmh }
+                                ?.let { tr("native.overLimit", "over the {limit} km/h limit", "limit" to report.speedLimitKmh) },
+                        )
+                    },
                     Triple(tr("driving.overspeed", "Overspeed"), formatDurationMin(d.overspeedMinutes), null),
                     Triple(tr("driving.suddenStops", "Sudden stops"), d.suddenStops.toString(), null),
                     Triple(tr("driving.suddenStarts", "Sudden starts"), d.suddenStarts.toString(), null),
