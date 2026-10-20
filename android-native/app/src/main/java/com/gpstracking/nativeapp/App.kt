@@ -43,6 +43,8 @@ class App : Application() {
         private set
     lateinit var crashes: CrashLog
         private set
+    lateinit var notices: SavedNotice
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -53,10 +55,11 @@ class App : Application() {
         history = AlertHistory(this)
         i18n = AppI18n(this)
         map = MapPrefs(this)
+        notices = SavedNotice(this)
         api = ApiClient(
             BuildConfig.API_BASE_URL,
             { session.token },
-            ApiClient.defaultHttp().newBuilder().addInterceptor(SavedNotice(this)).build(),
+            ApiClient.defaultHttp().newBuilder().addInterceptor(notices).build(),
         )
         fleet = FleetRepository(api, session, alerts, scope)
         Notifier.createChannels(this)

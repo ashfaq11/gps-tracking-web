@@ -38,8 +38,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gpstracking.core.Device
 import com.gpstracking.core.DrivingReport
 import com.gpstracking.core.GeofenceReport
+import com.gpstracking.core.ReportTotals
 import com.gpstracking.core.TripReport
 import com.gpstracking.core.dayWindow
 import com.gpstracking.core.fleetReportText
@@ -85,18 +87,33 @@ fun ReportsScreen(app: App) {
     val isAdmin = app.session.user.collectAsStateWithLifecycle().value?.isAdmin == true
     val periods = when {
         // Halts are found from one day's positions: a day at a time for everyone.
-        !isAdmin || tab == 2 -> listOf(Period.TODAY, Period.YESTERDAY)
-        tab == 1 -> Period.entries - Period.MONTH
+        !isAdmin || tab == 1 -> listOf(Period.TODAY, Period.YESTERDAY)
+        tab == 2 -> Period.entries - Period.MONTH
         else -> Period.entries
     }
     val shownPeriod = if (period in periods) period else periods.last()
     val span = ReportSpan(shownPeriod, day?.let(LocalDate::parse))
     val today = remember { todayIst() }
+    // One vehicle picker for every report. Trips and driving can also show
+    // the whole fleet (null); halts are one vehicle's, the first by default.
+    val devices by app.fleet.devices.collectAsStateWithLifecycle()
+    var vehicle by rememberSaveable { mutableStateOf<String?>(null) }
+    val picked = vehicle?.takeIf { id -> devices.any { it.deviceId == id } }
+    val haltsVehicle = picked ?: devices.firstOrNull()?.deviceId
+    val allVehicles = tr("native.vehicle.all", "All vehicles")
+    val vehiclePicker: @Composable () -> Unit = {
+        val choices = devices.map<Device, Pair<String?, String>> { it.deviceId to app.fleet.labelFor(it.deviceId) }
+        if (tab == 1) {
+            haltsVehicle?.let { VehicleDropdown(app.fleet.labelFor(it), choices, onPick = { id -> vehicle = id }) }
+        } else if (devices.size > 1) {
+            VehicleDropdown(picked?.let(app.fleet::labelFor) ?: allVehicles, listOf<Pair<String?, String>>(null to allVehicles) + choices, onPick = { vehicle = it })
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(tr("report.title.mine", "Trip report")) })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(tr("driving.title", "Driving")) })
-            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(tr("native.halts.title", "Halts")) })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(tr("native.halts.title", "Halts")) })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(tr("driving.title", "Driving")) })
         }
         val periodChips: @Composable () -> Unit = {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -114,11 +131,14 @@ fun ReportsScreen(app: App) {
             }
         }
         // Not scrollable: its map takes drag gestures, and its list scrolls itself.
-        if (tab == 2) {
+        if (tab == 1) {
             Column(Modifier.fillMaxSize()) {
-                Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) { periodChips() }
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    periodChips()
+                    vehiclePicker()
+                }
                 val haltDay = span.day ?: if (shownPeriod == Period.YESTERDAY) today.minusDays(1) else today
-                HaltsReportView(app, haltDay, Modifier.weight(1f))
+                HaltsReportView(app, haltsVehicle, haltDay, Modifier.weight(1f))
             }
         } else {
             Column(
@@ -126,9 +146,10 @@ fun ReportsScreen(app: App) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 periodChips()
+                vehiclePicker()
                 when (tab) {
-                    0 -> TripReportView(app, span)
-                    else -> DrivingView(app, span)
+                    0 -> TripReportView(app, span, picked)
+                    else -> DrivingView(app, span, picked)
                 }
             }
         }
@@ -158,18 +179,19 @@ private fun <T> rememberReport(span: ReportSpan, vararg keys: Any, load: suspend
 }
 
 @Composable
-private fun TripReportView(app: App, span: ReportSpan) {
+private fun TripReportView(app: App, span: ReportSpan, deviceId: String?) {
     val context = LocalContext.current
     val spanLabel = span.label()
-    val (report, error) = rememberReport<TripReport>(span) {
+    val (fleet, error) = rememberReport<TripReport>(span) {
         val (since, until) = span.window()
         app.api.tripReport(since, until)
     }
     ErrorText(error)
-    if (report == null) {
+    if (fleet == null) {
         if (error == null) Loading()
         return
     }
+    val report = fleet.only(deviceId)
     val t = report.totals
     SectionCard(null) {
         KpiGrid(
@@ -209,7 +231,7 @@ private fun TripReportView(app: App, span: ReportSpan) {
 }
 
 @Composable
-private fun DrivingView(app: App, span: ReportSpan) {
+private fun DrivingView(app: App, span: ReportSpan, deviceId: String?) {
     var limit by rememberSaveable { mutableIntStateOf(app.alerts.speedLimitKmh.value.coerceIn(5, 200)) }
     val (report, error) = rememberReport<DrivingReport>(span, limit) {
         val (since, until) = span.window()
@@ -221,11 +243,12 @@ private fun DrivingView(app: App, span: ReportSpan) {
         if (error == null) Loading()
         return
     }
-    if (report.devices.isEmpty()) {
+    val shown = report.devices.filter { deviceId == null || it.deviceId == deviceId }
+    if (shown.isEmpty()) {
         Muted(tr("driving.empty", "No vehicles drove in this period."))
         return
     }
-    report.devices.sortedBy { it.score ?: 101 }.forEach { d ->
+    shown.sortedBy { it.score ?: 101 }.forEach { d ->
         SectionCard(app.fleet.labelFor(d.deviceId)) {
             val score = d.score
             Text(
@@ -271,6 +294,25 @@ private fun DrivingView(app: App, span: ReportSpan) {
             }
         }
     }
+}
+
+/** The report for one vehicle -- its row, and totals of just that row -- or the whole fleet's for null. */
+private fun TripReport.only(deviceId: String?): TripReport {
+    if (deviceId == null) return this
+    val rows = devices.filter { it.deviceId == deviceId }
+    return copy(
+        devices = rows,
+        totals = ReportTotals(
+            devices = rows.size,
+            distanceKm = rows.sumOf { it.distanceKm },
+            maxSpeedKmh = rows.mapNotNull { it.maxSpeedKmh }.maxOrNull(),
+            runningMinutes = rows.sumOf { it.runningMinutes },
+            haltCount = rows.sumOf { it.haltCount },
+            haltMinutes = rows.sumOf { it.haltMinutes },
+            shortStopMinutes = rows.sumOf { it.shortStopMinutes },
+            noDataMinutes = rows.sumOf { it.noDataMinutes },
+        ),
+    )
 }
 
 @Suppress("unused") // Hidden with geofences for now.

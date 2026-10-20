@@ -85,6 +85,26 @@ class ApiClient(
     suspend fun putSubscription(deviceId: String, update: DeviceSubscriptionUpdate): DeviceSubscription =
         send("PUT", "devices/$deviceId/subscription", body(DeviceSubscriptionUpdate.serializer(), update), DeviceSubscription.serializer())
 
+    /** Admin: lift metering -- the device never expires. Its installed and SIM dates stay. */
+    suspend fun clearSubscription(deviceId: String): DeviceSubscription =
+        send("DELETE", "devices/$deviceId/subscription", null, DeviceSubscription.serializer())
+
+    /**
+     * Admin: set a device's installed and/or SIM expiry date (YYYY-MM-DD,
+     * null leaves one as it is) without touching its subscription. The API
+     * only takes them with an end date, and a missing end date means "renew
+     * for a year" -- so the current one is sent back, and an unmetered device
+     * is put back to unmetered straight after.
+     */
+    suspend fun setDeviceDates(deviceId: String, current: DeviceSubscription, installedOn: String?, simExpiresOn: String?): DeviceSubscription {
+        fun day(d: String?) = d?.let { java.time.LocalDate.parse(it).atStartOfDay().toInstant(java.time.ZoneOffset.UTC).toString() }
+        val updated = putSubscription(
+            deviceId,
+            DeviceSubscriptionUpdate(subscriptionEndDate = current.subscriptionEndDate, installedAt = day(installedOn), simExpiryDate = day(simExpiresOn)),
+        )
+        return if (current.subscriptionEndDate == null) clearSubscription(deviceId) else updated
+    }
+
     /** Admin: a new random share code (`code == null`) or a chosen one. */
     suspend fun setSecretCode(deviceId: String, code: String?): SecretCode =
         send("POST", "devices/$deviceId/secret-code", body(SecretCodeUpdate.serializer(), SecretCodeUpdate(code)), SecretCode.serializer())
