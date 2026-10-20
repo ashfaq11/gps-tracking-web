@@ -116,6 +116,17 @@ notification_tap() {
   crash_check "notification tap: $1"
 }
 
+# scroll_to <label>: swipe the page up until <label> is on screen (at most 5 times).
+scroll_to() {
+  for _ in 1 2 3 4 5; do
+    snap scroll || return 1
+    $FIND "$OUT/scroll.xml" "$1" >/dev/null && return 0
+    adb shell input swipe 384 1000 384 450 400
+    sleep 2
+  done
+  echo "::error::'$1' never came on screen while scrolling"; diagnose; exit 1
+}
+
 back() {
   echo "==> back"
   adb shell input keyevent KEYCODE_BACK
@@ -163,6 +174,7 @@ tap "Live map" "live map tab" 10
 tap "Reports" "reports tab" 6
 tap "Driving behaviour" "driving report" 6
 tap "60" "speed limit 60 (the mock reports an overspeed under 78)" 6
+scroll_to "Show on map"
 tap "Show on map" "an overspeed on the map" 10
 expect "Close" "the overspeed map opens"
 tap "Close" "close the overspeed map" 4
