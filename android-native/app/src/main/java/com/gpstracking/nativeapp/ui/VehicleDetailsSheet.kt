@@ -210,6 +210,31 @@ private fun SubscriptionSection(app: App, deviceId: String, sub: DeviceSubscript
                 }
             }
         }) { Text(tr("native.subscription.renew", "Save subscription")) }
+
+        // Installed and SIM expiry: plain dates, saved without renewing anything.
+        var installed by remember(sub) { mutableStateOf(sub.installedAt?.take(10).orEmpty()) }
+        var sim by remember(sub) { mutableStateOf(sub.simExpiryDate?.take(10).orEmpty()) }
+        var datesError by remember { mutableStateOf<String?>(null) }
+        OutlinedTextField(installed, { installed = it.trim() }, label = { Text(tr("native.subscription.installedLabel", "Installed on (YYYY-MM-DD)")) }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(sim, { sim = it.trim() }, label = { Text(tr("native.subscription.simLabel", "SIM expires on (YYYY-MM-DD)")) }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), modifier = Modifier.fillMaxWidth())
+        ErrorText(datesError)
+        OutlinedButton(onClick = {
+            scope.launch {
+                datesError = try {
+                    // Checked up front, so a typo never half-saves.
+                    listOf(installed, sim).filter { it.isNotBlank() }.forEach { LocalDate.parse(it) }
+                    onChange(app.api.setDeviceDates(deviceId, sub, installed.ifBlank { null }, sim.ifBlank { null }))
+                    app.fleet.refresh()
+                    null
+                } catch (e: java.time.format.DateTimeParseException) {
+                    tr("native.subscription.badDate", "Dates are YYYY-MM-DD, e.g. 2027-03-31.")
+                } catch (e: Exception) {
+                    messageFor(e)
+                }
+            }
+        }) { Text(tr("native.subscription.saveDates", "Save dates")) }
     }
 }
 

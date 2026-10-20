@@ -47,6 +47,29 @@ class ApiClientTest {
     }
 
     @Test
+    fun savingDatesKeepsTheSubscriptionAsItWas() = runBlocking {
+        val sub = """{"device_id":"1","subscription_end_date":%s,"subscription_status":"active","installed_at":null,"sim_expiry_date":"2027-03-31T00:00:00Z"}"""
+        // Metered: the end date goes back unchanged, nothing else is called.
+        server.enqueue(MockResponse().setBody(sub.format("\"2027-01-01T00:00:00Z\"")))
+        api.setDeviceDates("1", DeviceSubscription("1", subscriptionEndDate = "2027-01-01T00:00:00Z"), null, "2027-03-31")
+        val put = server.takeRequest()
+        assertEquals("PUT", put.method)
+        val body = put.body.readUtf8()
+        assertTrue(body.contains("\"subscription_end_date\":\"2027-01-01T00:00:00Z\""), body)
+        assertTrue(body.contains("\"sim_expiry_date\":\"2027-03-31T00:00:00Z\""), body)
+        assertEquals(1, server.requestCount)
+
+        // Unmetered: the PUT would start a one-year term, so it is lifted again.
+        server.enqueue(MockResponse().setBody(sub.format("\"2027-10-20T00:00:00Z\"")))
+        server.enqueue(MockResponse().setBody(sub.format("null")))
+        val after = api.setDeviceDates("1", DeviceSubscription("1"), null, "2027-03-31")
+        assertEquals("PUT", server.takeRequest().method)
+        assertEquals("DELETE", server.takeRequest().method)
+        assertEquals(null, after.subscriptionEndDate)
+        assertEquals("2027-03-31T00:00:00Z", after.simExpiryDate)
+    }
+
+    @Test
     fun logoutSendsTheTokenItWasGivenEvenAfterThePhoneForgotIt() = runBlocking {
         token = null // already cleared on the phone
         server.enqueue(MockResponse().setResponseCode(204))
