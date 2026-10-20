@@ -244,7 +244,6 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     }
     LaunchedEffect(map, replay) {
         val m = map ?: return@LaunchedEffect
-        var lastPan = 0L
         var facing: Float? = null
         snapshotFlow { Triple(at, playing, cameraMoves) }.collect { (a, p, _) ->
             val point = replay.point(a)
@@ -253,6 +252,10 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 return@collect
             }
             val here = LatLng(point.lat, point.lng)
+            // Playing: the map follows the vehicle every frame, as it always
+            // did, and the vehicle stays centred. Same frame, so they never
+            // drift apart.
+            if (p) m.moveCamera(CameraUpdateFactory.newLatLng(here))
             val xy = m.projection.toScreenLocation(here)
             headPos = Offset(xy.x, xy.y)
             // Turn towards each new segment's heading over a few frames
@@ -261,17 +264,6 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             val f = facing
             facing = if (f == null || !p) target else f + shortestTurn(f, target) * 0.2f
             headTurn = facing ?: 0f
-            // The map holds still while the vehicle drives across it, and
-            // glides to re-centre only as it nears the edge.
-            if (p) {
-                val (w, h) = m.width to m.height
-                val inside = xy.x in w * 0.2f..w * 0.8f && xy.y in h * 0.2f..h * 0.8f
-                val now = System.currentTimeMillis()
-                if (!inside && now - lastPan > 700) {
-                    lastPan = now
-                    m.animateCamera(CameraUpdateFactory.newLatLng(here), 600)
-                }
-            }
         }
     }
 
@@ -286,8 +278,9 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 // Tap a halt dot for its details (registered once per map).
                 if (map !== readyMap) {
                     // The replay marker follows the map as it pans and zooms.
-                    readyMap.addOnCameraMoveListener { cameraMoves++ }
-                    readyMap.addOnCameraIdleListener { cameraMoves++ }
+                    // (While playing it is the replay that moves the camera.)
+                    readyMap.addOnCameraMoveListener { if (!playing) cameraMoves++ }
+                    readyMap.addOnCameraIdleListener { if (!playing) cameraMoves++ }
                     readyMap.addOnMapClickListener { point ->
                         val screen = readyMap.projection.toScreenLocation(point)
                         val hit = runCatching { readyMap.queryRenderedFeatures(screen, MapLayers.STOPS) }.getOrNull()?.firstOrNull()
