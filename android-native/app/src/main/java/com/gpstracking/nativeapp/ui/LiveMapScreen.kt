@@ -54,6 +54,8 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
     val latest by app.fleet.latest.collectAsStateWithLifecycle()
     val last24h by app.fleet.last24h.collectAsStateWithLifecycle()
+    // Recomposes the markers when a colour is picked.
+    app.vehicleColors.colors.collectAsStateWithLifecycle().value
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -73,7 +75,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             bearing = fix.courseDeg?.toDouble(),
             moving = (fix.speedKmh ?: 0) > 0,
             status = statusOf(device.lastSeen),
-            vehicleType = device.icon ?: "car",
+            vehicleType = app.vehicleColors.imageFor(device.deviceId, device.icon),
         )
     }
 

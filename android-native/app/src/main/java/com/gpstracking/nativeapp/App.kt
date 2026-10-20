@@ -15,6 +15,7 @@ import com.gpstracking.nativeapp.data.FleetRepository
 import com.gpstracking.nativeapp.data.MapPrefs
 import com.gpstracking.nativeapp.data.SavedNotice
 import com.gpstracking.nativeapp.data.Session
+import com.gpstracking.nativeapp.data.VehicleColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -43,6 +44,8 @@ class App : Application() {
         private set
     lateinit var crashes: CrashLog
         private set
+    lateinit var vehicleColors: VehicleColors
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -53,6 +56,7 @@ class App : Application() {
         history = AlertHistory(this)
         i18n = AppI18n(this)
         map = MapPrefs(this)
+        vehicleColors = VehicleColors(this)
         api = ApiClient(
             BuildConfig.API_BASE_URL,
             { session.token },

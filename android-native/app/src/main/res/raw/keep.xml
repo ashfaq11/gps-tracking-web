@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The coloured vehicle images are looked up by name (veh_<type>_<colour>),
+     which resource shrinking cannot see: keep them all. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/veh_*" />
