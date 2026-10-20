@@ -206,6 +206,21 @@ object MapLayers {
             ),
         )
         style.addLayer(glyphLayer("$HEAD-glyph", HEAD))
+        // During a replay: the speed at that moment, just above the vehicle.
+        style.addLayer(
+            SymbolLayer("$HEAD-speed", HEAD).withProperties(
+                PropertyFactory.textField(Expression.get("speed")),
+                PropertyFactory.textFont(FONT),
+                PropertyFactory.textSize(13f),
+                PropertyFactory.textOffset(arrayOf(0f, -2.3f)),
+                PropertyFactory.textAnchor(Property.TEXT_ANCHOR_BOTTOM),
+                PropertyFactory.textColor("#14532D"),
+                PropertyFactory.textHaloColor("#FFFFFF"),
+                PropertyFactory.textHaloWidth(2f),
+                PropertyFactory.textAllowOverlap(true),
+                PropertyFactory.textIgnorePlacement(true),
+            ),
+        )
     }
 
     /** A geofence being drawn: its outline and fill, and its corners. */
@@ -327,7 +342,7 @@ object MapLayers {
         source(style, TOP)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
-    fun setHead(style: Style, lat: Double?, lng: Double?, bearing: Double?, moving: Boolean, vehicleType: String = "car") {
+    fun setHead(style: Style, lat: Double?, lng: Double?, bearing: Double?, moving: Boolean, vehicleType: String = "car", speedLabel: String? = null) {
         val features = if (lat == null || lng == null) {
             emptyList()
         } else {
@@ -336,6 +351,7 @@ object MapLayers {
                     addStringProperty("icon", if (moving && bearing != null) IMG_MOVING else IMG_PARKED)
                     addNumberProperty("bearing", bearing ?: 0.0)
                     addStringProperty("vtype", vehicleType)
+                    addStringProperty("speed", speedLabel.orEmpty())
                 },
             )
         }
