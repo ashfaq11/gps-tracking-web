@@ -65,6 +65,7 @@ import com.gpstracking.core.Replay
 import com.gpstracking.core.Stop
 import com.gpstracking.core.byFixTime
 import com.gpstracking.core.cleanRoute
+import com.gpstracking.core.dayWindow
 import com.gpstracking.core.findStops
 import com.gpstracking.core.formatClock
 import com.gpstracking.core.formatDate
@@ -131,7 +132,10 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             // A busy tracker sends thousands of fixes a day: clean the route
             // and find the stops off the main thread, so the screen never
             // freezes (or trips Android's "isn't responding") while loading.
-            val (cleaned, found) = withContext(Dispatchers.Default) { cleanRoute(loaded) to findStops(loaded) }
+            val (cleaned, found) = withContext(Dispatchers.Default) {
+                val w = dayWindow(date)
+                cleanRoute(loaded) to findStops(loaded, since = w.since, until = w.until)
+            }
             route = cleaned
             stops = found
             fixes = loaded
@@ -150,7 +154,8 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                     pending = emptyList()
                     val (c2, s2) = withContext(Dispatchers.Default) {
                         val ordered = merged.byFixTime()
-                        cleanRoute(ordered) to findStops(ordered)
+                        val w = dayWindow(date)
+                        cleanRoute(ordered) to findStops(ordered, since = w.since, until = w.until)
                     }
                     route = c2
                     stops = s2
@@ -344,7 +349,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                     val index = shownIndex
                     if (index != null && shownFix != null) {
                         val fix = shownFix
-                        val halted = remember(route, index) { haltedMinutesAt(route, index) }
+                        val halted = remember(route, index) { haltedMinutesAt(route, index, dayWindow(date).since) }
                         Text(
                             listOfNotNull(
                                 formatDateTime(fix.time()),

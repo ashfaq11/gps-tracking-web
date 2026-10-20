@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.gpstracking.core.Fix
 import com.gpstracking.core.Stop
 import com.gpstracking.core.cleanRoute
+import com.gpstracking.core.dayWindow
 import com.gpstracking.core.findStops
 import com.gpstracking.core.formatClock
 import com.gpstracking.core.formatDateTime
@@ -85,7 +86,10 @@ fun HaltsReportView(app: App, deviceId: String?, day: LocalDate, modifier: Modif
         val id = deviceId ?: return@LaunchedEffect
         try {
             val loaded = app.fleet.day(id, day)
-            val (cleaned, found) = withContext(Dispatchers.Default) { cleanRoute(loaded) to findStops(loaded) }
+            val (cleaned, found) = withContext(Dispatchers.Default) {
+                val w = dayWindow(day)
+                cleanRoute(loaded) to findStops(loaded, since = w.since, until = w.until)
+            }
             route = cleaned
             stops = found
         } catch (e: CancellationException) {

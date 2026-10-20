@@ -25,6 +25,23 @@ class StopsAndAlertsTest {
     }
 
     @Test
+    fun noStopIsMeasuredOutsideTheDayShown() {
+        val since = Instant.parse("2026-10-11T00:00:00Z")
+        val until = Instant.parse("2026-10-12T00:00:00Z")
+        val now = Instant.parse("2026-10-29T12:00:00Z") // 18 days on
+        // A past day's last stop: it counts to the end of that day, not to now.
+        val parked = listOf(fix(1, 0, speed = 30), fix(2, 82_800, speed = 0), fix(3, 84_000, speed = 0))
+        assertEquals(60.0, findStops(parked, now = now, since = since, until = until).single().minutes, 0.01)
+        // Parked without a GPS lock: the tracker stamps the last lock's time,
+        // 18 days back -- the halt still starts no earlier than the day.
+        val stale = fix(4, 3_600, speed = 0).copy(fixedAt = "2026-09-23T00:00:00Z", receivedAt = "2026-10-11T01:00:00Z")
+        val run = listOf(stale, fix(5, 7_200, speed = 0), fix(6, 7_300, speed = 20))
+        val stop = findStops(run, now = now, since = since, until = until).single()
+        assertEquals(true, stop.minutes <= 24 * 60, "halted ${stop.minutes} min")
+        assertEquals(true, haltedMinutesAt(run, 1, since)!! <= 24 * 60)
+    }
+
+    @Test
     fun announcesMotionOnlyOnACrossingAndNotTwiceWithinAMinute() {
         val detector = EventDetector()
         val t = Instant.parse("2026-10-11T00:00:00Z")
