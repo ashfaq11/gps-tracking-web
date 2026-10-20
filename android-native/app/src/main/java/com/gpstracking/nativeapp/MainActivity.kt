@@ -23,13 +23,15 @@ import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
-    /** A vehicle to open, from a tapped alert notification. */
-    private val openDevice = MutableStateFlow<String?>(null)
+    /** A screen to open, from a tapped notification: a vehicle's page or Notifications. */
+    private val openRoute = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        openDevice.value = intent?.getStringExtra(Notifier.EXTRA_DEVICE_ID)
+        // Only on a fresh start: a rotation re-creates the activity with the
+        // same intent, which must not open the vehicle a second time.
+        if (savedInstanceState == null) openRoute.value = routeFor(intent)
         val app = application as App
 
         // Alerts were on when the app was last used (or the service was
@@ -46,7 +48,7 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalTranslator provides translator, LocalLayoutDirection provides direction) {
                 GpsTheme {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        AppRoot(app, openDevice) { openDevice.value = null }
+                        AppRoot(app, openRoute) { openRoute.value = null }
                     }
                 }
             }
@@ -55,6 +57,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.getStringExtra(Notifier.EXTRA_DEVICE_ID)?.let { openDevice.value = it }
+        setIntent(intent)
+        routeFor(intent)?.let { openRoute.value = it }
+    }
+
+    private fun routeFor(intent: Intent?): String? = when {
+        intent == null -> null
+        intent.hasExtra(Notifier.EXTRA_DEVICE_ID) -> intent.getStringExtra(Notifier.EXTRA_DEVICE_ID)?.let { "vehicle/$it" }
+        intent.getBooleanExtra(Notifier.EXTRA_OPEN_ALERTS, false) -> "alerts"
+        else -> null
     }
 }

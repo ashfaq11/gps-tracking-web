@@ -95,6 +95,23 @@ tap() {
   crash_check "$2"
 }
 
+# expect <label> <what this step shows>: fails unless <label> is on screen.
+expect() {
+  local name; name="check-${2// /-}"
+  snap "$name" || { echo "::error::could not read the screen for: $2"; diagnose; exit 1; }
+  $FIND "$OUT/$name.xml" "$1" >/dev/null || { show "$name"; echo "::error::'$1' is not on screen: $2"; diagnose; exit 1; }
+  echo "    ok: $2"
+}
+
+# What tapping one of the app's notifications does: the same intent its
+# PendingIntent carries, delivered to the running app.
+notification_tap() {
+  echo "==> tap a notification: $1"
+  adb shell am start -n "$PKG/.MainActivity" -f 0x30000000 "${@:2}" >/dev/null
+  sleep 6
+  crash_check "notification tap: $1"
+}
+
 back() {
   echo "==> back"
   adb shell input keyevent KEYCODE_BACK
@@ -142,9 +159,17 @@ tap "Reports" "reports tab" 6
 tap "Driving behaviour" "driving report" 6
 tap "More" "more tab" 4
 tap "Notifications" "notifications screen" 4
+expect "Alert settings" "the bell opens Notifications"
 back "notifications"
 tap "Devices" "devices screen" 4
 back "devices"
+
+notification_tap "vehicle alert" --es deviceId 862000000000001   # mock_api.DEVICE, "Truck 1"
+expect "Top speed" "an alert notification opens its vehicle"
+back "vehicle from notification"
+notification_tap "test alert" --ez openAlerts true
+expect "Alert settings" "the test alert opens Notifications"
+back "notifications from notification"
 
 snap 99-end || true
 show 99-end
