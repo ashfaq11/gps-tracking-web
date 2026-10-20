@@ -220,6 +220,7 @@ private fun SubscriptionSection(app: App, deviceId: String, sub: DeviceSubscript
         var installed by remember(sub) { mutableStateOf(sub.installedAt?.take(10).orEmpty()) }
         var sim by remember(sub) { mutableStateOf(sub.simExpiryDate?.take(10).orEmpty()) }
         var datesError by remember { mutableStateOf<String?>(null) }
+        val badDate = tr("native.subscription.badDate", "Dates are YYYY-MM-DD, e.g. 2027-03-31.")
         OutlinedTextField(installed, { installed = it.trim() }, label = { Text(tr("native.subscription.installedLabel", "Installed on (YYYY-MM-DD)")) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), modifier = Modifier.fillMaxWidth())
         OutlinedTextField(sim, { sim = it.trim() }, label = { Text(tr("native.subscription.simLabel", "SIM expires on (YYYY-MM-DD)")) }, singleLine = true,
@@ -234,7 +235,7 @@ private fun SubscriptionSection(app: App, deviceId: String, sub: DeviceSubscript
                     app.fleet.refresh()
                     null
                 } catch (e: java.time.format.DateTimeParseException) {
-                    tr("native.subscription.badDate", "Dates are YYYY-MM-DD, e.g. 2027-03-31.")
+                    badDate
                 } catch (e: Exception) {
                     messageFor(e)
                 }
