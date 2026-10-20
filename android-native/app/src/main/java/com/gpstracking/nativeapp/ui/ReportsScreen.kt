@@ -195,17 +195,12 @@ private fun TripReportView(app: App, span: ReportSpan) {
 
 @Composable
 private fun DrivingView(app: App, span: ReportSpan) {
-    var limit by rememberSaveable { mutableIntStateOf(app.alerts.speedLimitKmh.value) }
+    var limit by rememberSaveable { mutableIntStateOf(app.alerts.speedLimitKmh.value.coerceIn(5, 200)) }
     val (report, error) = rememberReport<DrivingReport>(span, limit) {
         val (since, until) = span.window()
         app.api.drivingReport(since, until, limit)
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(tr("driving.limit", "Speed limit"))
-        SPEED_LIMITS.forEach { l ->
-            FilterChip(selected = limit == l, onClick = { limit = l }, label = { Text("$l") })
-        }
-    }
+    SpeedLimitPicker(limit, app.session.user.collectAsStateWithLifecycle().value?.isAdmin == true, 5..200) { limit = it }
     ErrorText(error)
     if (report == null) {
         if (error == null) Loading()

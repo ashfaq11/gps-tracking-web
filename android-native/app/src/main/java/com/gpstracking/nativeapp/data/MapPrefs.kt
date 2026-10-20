@@ -32,7 +32,7 @@ enum class MapStyle(val key: String, val fallback: String, val engine: MapEngine
 class MapPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("map", Context.MODE_PRIVATE)
     private val state = MutableStateFlow(
-        prefs.getString(KEY, null)?.let { name -> MapStyle.entries.firstOrNull { it.name == name } } ?: MapStyle.AUTO,
+        prefs.getString(KEY, null)?.let { name -> MapStyle.entries.firstOrNull { it.name == name } } ?: MapStyle.OSM,
     )
     val style: StateFlow<MapStyle> = state.asStateFlow()
 

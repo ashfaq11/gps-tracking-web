@@ -36,6 +36,8 @@ object Notifier {
     const val CHANNEL_SERVICE = "alert-service"
     const val SERVICE_NOTIFICATION_ID = 1
     const val EXTRA_DEVICE_ID = "deviceId"
+    /** Set on a tapped notification that opens the Notifications screen. */
+    const val EXTRA_OPEN_ALERTS = "openAlerts"
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -138,6 +140,7 @@ object Notifier {
             .setContentText("This is how a vehicle alert sounds.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
+            .setContentIntent(openApp(context, null, TEST_ID, alerts = true))
             .build()
         NotificationManagerCompat.from(context).notify(TEST_ID, notification)
     }
@@ -146,10 +149,11 @@ object Notifier {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    private fun openApp(context: Context, deviceId: String?, requestCode: Int): PendingIntent {
+    private fun openApp(context: Context, deviceId: String?, requestCode: Int, alerts: Boolean = false): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             deviceId?.let { putExtra(EXTRA_DEVICE_ID, it) }
+            if (alerts) putExtra(EXTRA_OPEN_ALERTS, true)
         }
         return PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }

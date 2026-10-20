@@ -1,15 +1,6 @@
 package com.gpstracking.nativeapp.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import com.gpstracking.nativeapp.data.VEHICLE_COLORS
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -117,23 +108,6 @@ private fun DeviceEditor(app: App, device: Device, onOpen: () -> Unit, onDetails
                         selected = icon == i,
                         onClick = { icon = i },
                         label = { Text("${vehicleGlyph(i)} ${tr("marker.icon.$i", i.replaceFirstChar(Char::uppercase))}") },
-                    )
-                }
-            }
-            // Body colour on the map, kept on this phone.
-            val colors by app.vehicleColors.colors.collectAsStateWithLifecycle()
-            val color = colors[device.deviceId]
-            Text(tr("native.devices.color", "Colour on the map"), style = MaterialTheme.typography.labelMedium)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                item {
-                    FilterChip(selected = color == null, onClick = { app.vehicleColors.set(device.deviceId, null) }, label = { Text(tr("native.devices.colorDefault", "Default")) })
-                }
-                items(VEHICLE_COLORS.entries.toList()) { (name, argb) ->
-                    val selected = color == name
-                    Box(
-                        Modifier.size(32.dp).clip(CircleShape).background(Color(argb))
-                            .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color(0x33000000), CircleShape)
-                            .clickable { app.vehicleColors.set(device.deviceId, name) },
                     )
                 }
             }

@@ -76,12 +76,12 @@ private val TITLES = mapOf(
 
 /**
  * Signed out: sign in or sign up. Signed in: Dashboard / Vehicles / Live
- * map / Reports / More, with everything else opened from More. `openDevice`
- * is a vehicle an alert notification was tapped for.
+ * map / Reports / More, with everything else opened from More. `openRoute`
+ * is the screen a tapped notification asks for (a vehicle, or Notifications).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppRoot(app: App, openDevice: StateFlow<String?>, onDeviceOpened: () -> Unit) {
+fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) {
     val user by app.session.user.collectAsStateWithLifecycle()
     if (user == null) {
         var signingUp by rememberSaveable { mutableStateOf(false) }
@@ -93,7 +93,7 @@ fun AppRoot(app: App, openDevice: StateFlow<String?>, onDeviceOpened: () -> Unit
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     val scope = rememberCoroutineScope()
-    val pending by openDevice.collectAsStateWithLifecycle()
+    val pending by openRoute.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     var showDetails by remember { mutableStateOf(false) }
@@ -101,11 +101,14 @@ fun AppRoot(app: App, openDevice: StateFlow<String?>, onDeviceOpened: () -> Unit
     val seenAt by app.alerts.lastSeenAt.collectAsStateWithLifecycle()
     val unread = alertEntries.count { it.at > seenAt }
 
-    LaunchedEffect(pending) {
-        pending?.let {
-            nav.navigate("vehicle/$it")
-            onDeviceOpened()
-        }
+    // Wait for the NavHost to have its graph (a notification tapped with the
+    // app closed lands here before it does), then open the screen once.
+    val graphReady = backStack != null
+    LaunchedEffect(pending, graphReady) {
+        val target = pending ?: return@LaunchedEffect
+        if (!graphReady) return@LaunchedEffect
+        nav.navigate(target) { launchSingleTop = target == "alerts" }
+        onRouteOpened()
     }
 
     // Alerts noticed while the app is open: a banner, and the history.
