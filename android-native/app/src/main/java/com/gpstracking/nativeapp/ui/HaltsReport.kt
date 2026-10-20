@@ -30,7 +30,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +38,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.Fix
 import com.gpstracking.core.Stop
 import com.gpstracking.core.cleanRoute
@@ -67,10 +65,7 @@ import java.time.LocalDate
  * Found from the day's positions by the vehicle page's own rule.
  */
 @Composable
-fun HaltsReportView(app: App, day: LocalDate, modifier: Modifier = Modifier) {
-    val devices by app.fleet.devices.collectAsStateWithLifecycle()
-    var picked by rememberSaveable { mutableStateOf<String?>(null) }
-    val deviceId = picked?.takeIf { id -> devices.any { it.deviceId == id } } ?: devices.firstOrNull()?.deviceId
+fun HaltsReportView(app: App, deviceId: String?, day: LocalDate, modifier: Modifier = Modifier) {
 
     var route by remember { mutableStateOf<List<Fix>>(emptyList()) }
     var stops by remember { mutableStateOf<List<Stop>?>(null) }
@@ -124,14 +119,6 @@ fun HaltsReportView(app: App, day: LocalDate, modifier: Modifier = Modifier) {
 
     val vehicle = deviceId?.let(app.fleet::labelFor).orEmpty()
     Column(modifier.fillMaxSize()) {
-        if (deviceId != null) {
-            VehicleDropdown(
-                selected = vehicle,
-                choices = devices.map { it.deviceId to app.fleet.labelFor(it.deviceId) },
-                onPick = { picked = it },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
         // Map and list share the height, so a small phone still shows halts.
         Box(Modifier.fillMaxWidth().weight(0.55f).padding(horizontal = 12.dp, vertical = 8.dp)) {
             MapLibreView(Modifier.fillMaxSize()) { readyMap, readyStyle ->
@@ -211,9 +198,12 @@ fun haltText(vehicle: String, stop: Stop): String {
     return "$vehicle\nHalted ${formatDurationMin(stop.minutes)}\n${formatDateTime(from)} – ${formatClock(to)}\n$coords\n$link"
 }
 
-/** Which vehicle a report is for: its name, opening a list of the others. */
+/**
+ * Which vehicle a report is for: the chosen one's name, opening a list of
+ * the choices (a null id is "All vehicles").
+ */
 @Composable
-private fun VehicleDropdown(selected: String, choices: List<Pair<String, String>>, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+fun VehicleDropdown(selected: String, choices: List<Pair<String?, String>>, onPick: (String?) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         OutlinedButton(onClick = { open = true }, enabled = choices.size > 1) {
