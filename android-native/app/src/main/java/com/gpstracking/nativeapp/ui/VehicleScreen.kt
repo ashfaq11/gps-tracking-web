@@ -36,8 +36,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +49,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -219,28 +223,47 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     }
 
     val vehicleType = app.fleet.devices.collectAsStateWithLifecycle().value.firstOrNull { it.deviceId == deviceId }?.icon ?: "car"
-    // The vehicle follows the replay without recomposing the screen: `at`
-    // is read here, in a snapshot flow, and inside the replay card only, so a
-    // playing frame redraws the marker and the card, not the whole page.
-    LaunchedEffect(style, replay, vehicleType) {
-        val s = style ?: return@LaunchedEffect
-        var lastPan = 0L
-        snapshotFlow { at to playing }.collect { (a, p) ->
-            val point = replay.point(a)
-            val shownFix = point?.let { route.getOrNull(it.fixIndex) }
+    // The replay marker is drawn over the map (ReplayMarker): where it sits
+    // on screen and which way it faces, updated here as the replay advances
+    // or the camera moves. Read only in layout and drawing, so a playing
+    // frame never recomposes the page.
+    var headPos by remember { mutableStateOf<Offset?>(null) }
+    var headTurn by remember { mutableFloatStateOf(0f) }
+    var cameraMoves by remember { mutableIntStateOf(0) }
+    val speedLabel by remember(replay) {
+        derivedStateOf {
             // The speed rides on the vehicle while a replay plays (or is
             // scrubbed back from the end); at rest on the latest position it
             // stays clean.
-            val speedLabel = if (p || a < replay.end - 1e-6) shownFix?.let { formatSpeed(it.speedKmh ?: 0) } else null
-            MapLayers.setHead(s, point?.lat, point?.lng, point?.bearing, vehicleType = vehicleType, speedLabel = speedLabel)
+            if (playing || at < replay.end - 1e-6) {
+                replay.point(at)?.let { route.getOrNull(it.fixIndex) }?.let { formatSpeed(it.speedKmh ?: 0) }.orEmpty()
+            } else {
+                ""
+            }
+        }
+    }
+    LaunchedEffect(map, replay) {
+        val m = map ?: return@LaunchedEffect
+        var lastPan = 0L
+        var facing: Float? = null
+        snapshotFlow { Triple(at, playing, cameraMoves) }.collect { (a, p, _) ->
+            val point = replay.point(a)
+            if (point == null) {
+                headPos = null
+                return@collect
+            }
+            val here = LatLng(point.lat, point.lng)
+            val xy = m.projection.toScreenLocation(here)
+            headPos = Offset(xy.x, xy.y)
+            // Turn towards each new segment's heading over a few frames
+            // instead of snapping, so GPS wobble does not shake the vehicle.
+            val target = ((point.bearing ?: facing?.toDouble() ?: 0.0) - m.cameraPosition.bearing).toFloat()
+            val f = facing
+            facing = if (f == null || !p) target else f + shortestTurn(f, target) * 0.2f
+            headTurn = facing ?: 0f
             // The map holds still while the vehicle drives across it, and
-            // glides to re-centre only as it nears the edge. Re-centring on
-            // every frame made it jitter: the camera moves at once, the
-            // marker's source update lands a frame later.
-            val m = map
-            if (p && point != null && m != null) {
-                val here = LatLng(point.lat, point.lng)
-                val xy = m.projection.toScreenLocation(here)
+            // glides to re-centre only as it nears the edge.
+            if (p) {
                 val (w, h) = m.width to m.height
                 val inside = xy.x in w * 0.2f..w * 0.8f && xy.y in h * 0.2f..h * 0.8f
                 val now = System.currentTimeMillis()
@@ -256,12 +279,15 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     Column(Modifier.fillMaxSize()) {
         DayPicker(date, today, onPick = { day = it.toString() })
 
-        Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)) {
+        Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp).clipToBounds()) {
             MapLibreView(Modifier.fillMaxSize()) { readyMap, readyStyle ->
                 MapLayers.addImages(context, readyStyle)
                 MapLayers.addDay(readyStyle)
                 // Tap a halt dot for its details (registered once per map).
                 if (map !== readyMap) {
+                    // The replay marker follows the map as it pans and zooms.
+                    readyMap.addOnCameraMoveListener { cameraMoves++ }
+                    readyMap.addOnCameraIdleListener { cameraMoves++ }
                     readyMap.addOnMapClickListener { point ->
                         val screen = readyMap.projection.toScreenLocation(point)
                         val hit = runCatching { readyMap.queryRenderedFeatures(screen, MapLayers.STOPS) }.getOrNull()?.firstOrNull()
@@ -272,6 +298,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 map = readyMap
                 style = readyStyle
             }
+            if (route.isNotEmpty()) ReplayMarker(vehicleType, { headPos }, { headTurn }, { speedLabel })
             stops.getOrNull(selectedStop ?: -1)?.let { stop ->
                 HaltCard(app.fleet.labelFor(deviceId), stop, Modifier.align(Alignment.BottomCenter)) { selectedStop = null }
             }
@@ -286,15 +313,20 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
 
         if (route.size >= 2) {
             Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-                val point = replay.point(at)
-                val shownFix = point?.let { route.getOrNull(it.fixIndex) }
+                // Read through derived states that change a few times a second
+                // (a new fix, a visible slider step), not on every frame.
+                val shownIndex by remember(replay) { derivedStateOf { replay.point(at)?.fixIndex } }
+                val sliderValue by remember(replay) {
+                    derivedStateOf { if (replay.end <= 0) 0f else (Math.round(at / replay.end * 500) / 500.0 * replay.end).toFloat() }
+                }
+                val shownFix = shownIndex?.let { route.getOrNull(it) }
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         FilledIconButton(onClick = { playing = !playing }) {
                             if (playing) Text("❚❚", fontWeight = FontWeight.Bold) else Icon(Icons.Default.PlayArrow, contentDescription = "Play")
                         }
                         Slider(
-                            value = at.toFloat(),
+                            value = sliderValue,
                             onValueChange = { at = it.toDouble(); playing = false },
                             valueRange = 0f..replay.end.toFloat().coerceAtLeast(0.001f),
                             modifier = Modifier.weight(1f).padding(start = 8.dp),
@@ -316,9 +348,10 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                             FilterChip(selected = speed == s, onClick = { speed = s }, label = { Text("${s}×") })
                         }
                     }
-                    if (point != null && shownFix != null) {
+                    val index = shownIndex
+                    if (index != null && shownFix != null) {
                         val fix = shownFix
-                        val halted = haltedMinutesAt(route, point.fixIndex)
+                        val halted = remember(route, index) { haltedMinutesAt(route, index) }
                         Text(
                             listOfNotNull(
                                 formatDateTime(fix.time()),
@@ -441,3 +474,9 @@ private fun Stat(
 }
 
 private fun formatSeconds(seconds: Long): String = if (seconds < 60) "${seconds}s" else "${Math.round(seconds / 60.0)} min"
+
+/** The signed turn from `from` to `to` in degrees, the short way round (-180..180]. */
+private fun shortestTurn(from: Float, to: Float): Float {
+    val d = ((to - from) % 360f + 540f) % 360f - 180f
+    return if (d == -180f) 180f else d
+}

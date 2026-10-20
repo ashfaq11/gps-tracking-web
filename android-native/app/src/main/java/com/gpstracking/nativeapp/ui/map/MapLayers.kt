@@ -40,7 +40,6 @@ object MapLayers {
     const val VEHICLES = "vehicles"
     const val ROUTE = "route"
     const val STOPS = "stops"
-    const val HEAD = "head"
     const val TOP = "top-speed"
     const val FENCE = "fence"
     const val FENCE_POINTS = "fence-points"
@@ -119,12 +118,14 @@ object MapLayers {
         style.addLayer(glyphLayer("$VEHICLES-glyph", VEHICLES))
     }
 
-    /** A day's route, its halts, its top speed, and the replay marker -- the vehicle page. */
+    /**
+     * A day's route, its halts and its top speed -- the vehicle page. The
+     * replay marker is not a map layer: it is drawn over the map (ReplayMarker).
+     */
     fun addDay(style: Style) {
         style.addSource(GeoJsonSource(ROUTE, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(STOPS, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(TOP, FeatureCollection.fromFeatures(emptyList())))
-        style.addSource(GeoJsonSource(HEAD, FeatureCollection.fromFeatures(emptyList())))
         style.addLayer(
             LineLayer("$ROUTE-casing", ROUTE).withProperties(
                 PropertyFactory.lineColor("#FFFFFF"),
@@ -183,31 +184,6 @@ object MapLayers {
                 PropertyFactory.textHaloColor("#FFFFFF"),
                 PropertyFactory.textHaloWidth(1.5f),
                 PropertyFactory.textAllowOverlap(true),
-            ),
-        )
-        style.addLayer(
-            SymbolLayer(HEAD, HEAD).withProperties(
-                PropertyFactory.iconImage(IMG_MOVING),
-                PropertyFactory.iconRotate(Expression.get("bearing")),
-                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
-                PropertyFactory.iconAllowOverlap(true),
-                PropertyFactory.iconIgnorePlacement(true),
-            ),
-        )
-        style.addLayer(glyphLayer("$HEAD-glyph", HEAD))
-        // During a replay: the speed at that moment, just above the vehicle.
-        style.addLayer(
-            SymbolLayer("$HEAD-speed", HEAD).withProperties(
-                PropertyFactory.textField(Expression.get("speed")),
-                PropertyFactory.textFont(FONT),
-                PropertyFactory.textSize(13f),
-                PropertyFactory.textOffset(arrayOf(0f, -2.3f)),
-                PropertyFactory.textAnchor(Property.TEXT_ANCHOR_BOTTOM),
-                PropertyFactory.textColor("#14532D"),
-                PropertyFactory.textHaloColor("#FFFFFF"),
-                PropertyFactory.textHaloWidth(2f),
-                PropertyFactory.textAllowOverlap(true),
-                PropertyFactory.textIgnorePlacement(true),
             ),
         )
     }
@@ -331,25 +307,11 @@ object MapLayers {
         source(style, TOP)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
-    /**
-     * The replay marker. One colour throughout -- the green disc with its
-     * heading pointer -- so a replay never swaps images as the speed crosses
-     * zero; the speed label says whether it is moving.
-     */
-    fun setHead(style: Style, lat: Double?, lng: Double?, bearing: Double?, vehicleType: String = "car", speedLabel: String? = null) {
-        val features = if (lat == null || lng == null) {
-            emptyList()
-        } else {
-            listOf(
-                Feature.fromGeometry(Point.fromLngLat(lng, lat)).apply {
-                    addNumberProperty("bearing", bearing ?: 0.0)
-                    addStringProperty("vtype", vehicleType)
-                    addStringProperty("speed", speedLabel.orEmpty())
-                },
-            )
-        }
-        source(style, HEAD)?.setGeoJson(FeatureCollection.fromFeatures(features))
-    }
+    /** The replay marker's disc: green with its heading pointer, one colour throughout. */
+    fun replayHalo(density: Float): Bitmap = halo(density, MOVING_GREEN, pointer = true)
+
+    /** The artwork for a vehicle type (res/drawable-nodpi), a car if unknown. */
+    fun vehicleArt(type: String): Int = VEHICLE_ART[type] ?: R.drawable.veh_car
 
     /**
      * Frame these points; one point (or none) zooms to street level instead.
