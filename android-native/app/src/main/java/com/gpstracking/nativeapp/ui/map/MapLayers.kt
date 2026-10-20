@@ -65,15 +65,6 @@ object MapLayers {
         VEHICLE_ART.forEach { (type, res) ->
             val art = BitmapFactory.decodeResource(context.resources, res) ?: return@forEach
             style.addImage("veh-$type", Bitmap.createScaledBitmap(art, size, size, true))
-            // The same vehicle in each body colour an owner can pick (veh_<type>_<colour>).
-            VehicleColorNames.forEach { color ->
-                val id = context.resources.getIdentifier("veh_${type}_$color", "drawable", context.packageName)
-                if (id != 0) {
-                    BitmapFactory.decodeResource(context.resources, id)?.let {
-                        style.addImage("veh-${type}_$color", Bitmap.createScaledBitmap(it, size, size, true))
-                    }
-                }
-            }
         }
     }
 
@@ -81,8 +72,6 @@ object MapLayers {
     private val MOVING_GREEN = 0xFF16A34A.toInt()
     private val PARKED_AMBER = 0xFFF59E0B.toInt()
     private val OFFLINE_GREY = 0xFF94A3B8.toInt()
-
-    private val VehicleColorNames = com.gpstracking.nativeapp.data.VEHICLE_COLORS.keys
 
     private val VEHICLE_ART = mapOf(
         "car" to R.drawable.veh_car,

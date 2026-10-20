@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -217,18 +218,22 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
         }
     }
 
-    app.vehicleColors.colors.collectAsStateWithLifecycle().value
-    val vehicleType = app.vehicleColors.imageFor(deviceId, app.fleet.devices.collectAsStateWithLifecycle().value.firstOrNull { it.deviceId == deviceId }?.icon)
-    val point = replay.point(at)
-    val shownFix = point?.let { route.getOrNull(it.fixIndex) }
-    // The speed rides on the vehicle while a replay plays (or is scrubbed
-    // back from the end); at rest on the latest position it stays clean.
-    val replaying = playing || at < replay.end - 1e-6
-    val speedLabel = if (replaying) shownFix?.let { formatSpeed(it.speedKmh ?: 0) } else null
-    LaunchedEffect(style, point, vehicleType, speedLabel) {
+    val vehicleType = app.fleet.devices.collectAsStateWithLifecycle().value.firstOrNull { it.deviceId == deviceId }?.icon ?: "car"
+    // The vehicle follows the replay without recomposing the screen: `at`
+    // is read here, in a snapshot flow, and inside the replay card only, so a
+    // playing frame redraws the marker and the card, not the whole page.
+    LaunchedEffect(style, replay, vehicleType) {
         val s = style ?: return@LaunchedEffect
-        MapLayers.setHead(s, point?.lat, point?.lng, point?.bearing, moving = (shownFix?.speedKmh ?: 0) > 0, vehicleType = vehicleType, speedLabel = speedLabel)
-        if (playing && point != null) map?.moveCamera(CameraUpdateFactory.newLatLng(LatLng(point.lat, point.lng)))
+        snapshotFlow { at to playing }.collect { (a, p) ->
+            val point = replay.point(a)
+            val shownFix = point?.let { route.getOrNull(it.fixIndex) }
+            // The speed rides on the vehicle while a replay plays (or is
+            // scrubbed back from the end); at rest on the latest position it
+            // stays clean.
+            val speedLabel = if (p || a < replay.end - 1e-6) shownFix?.let { formatSpeed(it.speedKmh ?: 0) } else null
+            MapLayers.setHead(s, point?.lat, point?.lng, point?.bearing, moving = (shownFix?.speedKmh ?: 0) > 0, vehicleType = vehicleType, speedLabel = speedLabel)
+            if (p && point != null) map?.moveCamera(CameraUpdateFactory.newLatLng(LatLng(point.lat, point.lng)))
+        }
     }
 
     // Not scrollable: a scrolling page would take the map's drag gestures.
@@ -265,6 +270,8 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
 
         if (route.size >= 2) {
             Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                val point = replay.point(at)
+                val shownFix = point?.let { route.getOrNull(it.fixIndex) }
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         FilledIconButton(onClick = { playing = !playing }) {
