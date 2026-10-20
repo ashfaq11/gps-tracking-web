@@ -95,12 +95,16 @@ tap() {
   crash_check "$2"
 }
 
-# expect <label> <what this step shows>: fails unless <label> is on screen.
+# expect <label> <what this step shows>: fails unless <label> comes on
+# screen within ~30s (a day's positions can take a while to load).
 expect() {
   local name; name="check-${2// /-}"
-  snap "$name" || { echo "::error::could not read the screen for: $2"; diagnose; exit 1; }
-  $FIND "$OUT/$name.xml" "$1" >/dev/null || { show "$name"; echo "::error::'$1' is not on screen: $2"; diagnose; exit 1; }
-  echo "    ok: $2"
+  for _ in 1 2 3 4 5 6; do
+    snap "$name" || { echo "::error::could not read the screen for: $2"; diagnose; exit 1; }
+    $FIND "$OUT/$name.xml" "$1" >/dev/null && { echo "    ok: $2"; return 0; }
+    sleep 5
+  done
+  show "$name"; echo "::error::'$1' is not on screen: $2"; diagnose; exit 1
 }
 
 # What tapping one of the app's notifications does: the same intent its
@@ -157,6 +161,10 @@ back "vehicle page"
 tap "Live map" "live map tab" 10
 tap "Reports" "reports tab" 6
 tap "Driving behaviour" "driving report" 6
+tap "Halts" "halts report" 10
+expect "Share halt" "the halts report lists the day's halts"
+tap "Share halt" "share a halt" 4
+back "share sheet"
 tap "More" "more tab" 4
 tap "Notifications" "notifications screen" 4
 expect "Alert settings" "the bell opens Notifications"

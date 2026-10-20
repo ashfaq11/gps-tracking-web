@@ -187,7 +187,7 @@ object MapLayers {
         )
         style.addLayer(
             SymbolLayer(HEAD, HEAD).withProperties(
-                PropertyFactory.iconImage(Expression.get("icon")),
+                PropertyFactory.iconImage(IMG_MOVING),
                 PropertyFactory.iconRotate(Expression.get("bearing")),
                 PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
                 PropertyFactory.iconAllowOverlap(true),
@@ -331,13 +331,17 @@ object MapLayers {
         source(style, TOP)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
-    fun setHead(style: Style, lat: Double?, lng: Double?, bearing: Double?, moving: Boolean, vehicleType: String = "car", speedLabel: String? = null) {
+    /**
+     * The replay marker. One colour throughout -- the green disc with its
+     * heading pointer -- so a replay never swaps images as the speed crosses
+     * zero; the speed label says whether it is moving.
+     */
+    fun setHead(style: Style, lat: Double?, lng: Double?, bearing: Double?, vehicleType: String = "car", speedLabel: String? = null) {
         val features = if (lat == null || lng == null) {
             emptyList()
         } else {
             listOf(
                 Feature.fromGeometry(Point.fromLngLat(lng, lat)).apply {
-                    addStringProperty("icon", if (moving && bearing != null) IMG_MOVING else IMG_PARKED)
                     addNumberProperty("bearing", bearing ?: 0.0)
                     addStringProperty("vtype", vehicleType)
                     addStringProperty("speed", speedLabel.orEmpty())

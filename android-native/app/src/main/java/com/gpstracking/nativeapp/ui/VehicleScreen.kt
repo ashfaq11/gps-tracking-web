@@ -224,6 +224,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     // playing frame redraws the marker and the card, not the whole page.
     LaunchedEffect(style, replay, vehicleType) {
         val s = style ?: return@LaunchedEffect
+        var lastPan = 0L
         snapshotFlow { at to playing }.collect { (a, p) ->
             val point = replay.point(a)
             val shownFix = point?.let { route.getOrNull(it.fixIndex) }
@@ -231,8 +232,23 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             // scrubbed back from the end); at rest on the latest position it
             // stays clean.
             val speedLabel = if (p || a < replay.end - 1e-6) shownFix?.let { formatSpeed(it.speedKmh ?: 0) } else null
-            MapLayers.setHead(s, point?.lat, point?.lng, point?.bearing, moving = (shownFix?.speedKmh ?: 0) > 0, vehicleType = vehicleType, speedLabel = speedLabel)
-            if (p && point != null) map?.moveCamera(CameraUpdateFactory.newLatLng(LatLng(point.lat, point.lng)))
+            MapLayers.setHead(s, point?.lat, point?.lng, point?.bearing, vehicleType = vehicleType, speedLabel = speedLabel)
+            // The map holds still while the vehicle drives across it, and
+            // glides to re-centre only as it nears the edge. Re-centring on
+            // every frame made it jitter: the camera moves at once, the
+            // marker's source update lands a frame later.
+            val m = map
+            if (p && point != null && m != null) {
+                val here = LatLng(point.lat, point.lng)
+                val xy = m.projection.toScreenLocation(here)
+                val (w, h) = m.width to m.height
+                val inside = xy.x in w * 0.2f..w * 0.8f && xy.y in h * 0.2f..h * 0.8f
+                val now = System.currentTimeMillis()
+                if (!inside && now - lastPan > 700) {
+                    lastPan = now
+                    m.animateCamera(CameraUpdateFactory.newLatLng(here), 600)
+                }
+            }
         }
     }
 
@@ -365,7 +381,7 @@ private fun DayPicker(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> 
 
 /** One halt's details -- when, how long, where -- with a way to share them. */
 @Composable
-private fun HaltCard(vehicle: String, stop: Stop, modifier: Modifier = Modifier, onClose: () -> Unit) {
+internal fun HaltCard(vehicle: String, stop: Stop, modifier: Modifier = Modifier, onClose: () -> Unit) {
     val context = LocalContext.current
     val from = stop.fixes.first().time()
     val to = from.plusSeconds((stop.minutes * 60).toLong())
