@@ -20,6 +20,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -181,18 +182,47 @@ fun AlertSettingsCard(app: App) {
                     Switch(checked = k in kinds, onCheckedChange = { app.alerts.setKind(k, it) })
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(tr("driving.limit", "Speed limit"))
-                SPEED_LIMITS.forEach { l ->
-                    FilterChip(selected = limit == l, onClick = { app.alerts.setSpeedLimit(l) }, label = { Text("$l") })
-                }
-            }
+            SpeedLimitPicker(limit, app.session.user.collectAsStateWithLifecycle().value?.isAdmin == true, 1..250) { app.alerts.setSpeedLimit(it) }
             OutlinedButton(onClick = { Notifier.showTest(context) }) { Text(tr("settings.sound.test", "Play test sound")) }
             Text(
                 "Keep the phone's alarm volume up. While alerts are on, Android shows a small \"Watching your vehicles\" notification.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+/**
+ * The speed-limit chips, plus for admins a custom value -- handy for testing
+ * overspeed alerts and reports at a walking pace. `range` is what the
+ * consumer accepts (the driving report's API allows 5..200).
+ */
+@Composable
+fun SpeedLimitPicker(limit: Int, isAdmin: Boolean, range: IntRange, onPick: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(tr("driving.limit", "Speed limit"))
+            SPEED_LIMITS.forEach { l ->
+                FilterChip(selected = limit == l, onClick = { onPick(l) }, label = { Text("$l") })
+            }
+        }
+        if (isAdmin) {
+            var custom by remember(limit) { mutableStateOf(if (limit in SPEED_LIMITS) "" else limit.toString()) }
+            val value = custom.toIntOrNull()
+            val valid = value != null && value in range
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = custom,
+                    onValueChange = { custom = it.filter(Char::isDigit).take(3) },
+                    label = { Text(tr("native.limit.custom", "Custom km/h ({min}–{max})", "min" to range.first, "max" to range.last)) },
+                    singleLine = true,
+                    isError = custom.isNotEmpty() && !valid,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedButton(enabled = valid && value != limit, onClick = { onPick(value!!) }) { Text(tr("native.limit.set", "Set")) }
+            }
         }
     }
 }
