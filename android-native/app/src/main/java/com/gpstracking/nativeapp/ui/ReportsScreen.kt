@@ -1,5 +1,6 @@
 package com.gpstracking.nativeapp.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,17 +11,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -30,15 +32,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.Device
+import com.gpstracking.core.DrivingEvent
 import com.gpstracking.core.DrivingReport
 import com.gpstracking.core.GeofenceReport
 import com.gpstracking.core.ReportTotals
@@ -47,13 +52,14 @@ import com.gpstracking.core.dayWindow
 import com.gpstracking.core.fleetReportText
 import com.gpstracking.core.formatDate
 import com.gpstracking.core.formatDateTime
-import com.gpstracking.core.todayIst
 import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.formatDurationMin
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
+import com.gpstracking.core.todayIst
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 
@@ -233,6 +239,11 @@ private fun TripReportView(app: App, span: ReportSpan, deviceId: String?) {
 @Composable
 private fun DrivingView(app: App, span: ReportSpan, deviceId: String?) {
     var limit by rememberSaveable { mutableIntStateOf(app.alerts.speedLimitKmh.value.coerceIn(5, 200)) }
+    // An overspeed opened on the map, and a share that could not be made.
+    var opened by remember { mutableStateOf<Pair<String, DrivingEvent>?>(null) }
+    var shareError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val (report, error) = rememberReport<DrivingReport>(span, limit) {
         val (since, until) = span.window()
         app.api.drivingReport(since, until, limit)
@@ -248,6 +259,8 @@ private fun DrivingView(app: App, span: ReportSpan, deviceId: String?) {
         Muted(tr("driving.empty", "No vehicles drove in this period."))
         return
     }
+    ErrorText(shareError)
+    opened?.let { (id, event) -> OverspeedDialog(app, id, event, report.speedLimitKmh) { opened = null } }
     shown.sortedBy { it.score ?: 101 }.forEach { d ->
         SectionCard(app.fleet.labelFor(d.deviceId)) {
             val score = d.score
@@ -290,7 +303,21 @@ private fun DrivingView(app: App, span: ReportSpan, deviceId: String?) {
                     "long_idle" -> tr("driving.event.long_idle", "Engine on without moving for {duration}", "duration" to formatDurationMin(e.minutes))
                     else -> tr("driving.event.long_halt", "Parked for {duration}", "duration" to formatDurationMin(e.minutes))
                 }
-                Muted("${parseTime(e.at)?.let { formatDateTime(it) } ?: ""} · $text")
+                val line = "${parseTime(e.at)?.let { formatDateTime(it) } ?: ""} · $text"
+                if (e.kind == "overspeed") {
+                    // Where it happened, on a map, and shareable -- as a halt is.
+                    Row(Modifier.fillMaxWidth().clickable { opened = d.deviceId to e }, verticalAlignment = Alignment.CenterVertically) {
+                        Muted(line, Modifier.weight(1f))
+                        IconButton(onClick = { opened = d.deviceId to e }) {
+                            Icon(Icons.Default.LocationOn, contentDescription = tr("native.overspeed.map", "Show on map"))
+                        }
+                        IconButton(onClick = { scope.launch { shareOverspeed(context, app, d.deviceId, e) { shareError = it } } }) {
+                            Icon(Icons.Default.Share, contentDescription = tr("native.overspeed.share", "Share overspeed"))
+                        }
+                    }
+                } else {
+                    Muted(line)
+                }
             }
         }
     }
