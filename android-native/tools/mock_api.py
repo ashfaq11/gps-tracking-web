@@ -51,11 +51,19 @@ def speed_at(t):
 
 
 def build_day(now):
-    """Every 10 s since IST midnight (at least an hour's worth): the load a real day puts on the app."""
-    midnight = now.astimezone(IST).replace(hour=0, minute=0, second=0, microsecond=0)
-    start = min(midnight, now - timedelta(hours=1))
+    """
+    Every 10 s from yesterday's IST midnight: a whole day (halts every 90
+    minutes) and today so far -- the load a real day puts on the app. The
+    cycles are anchored an hour before now, so the last half hour is always
+    driving and today always has a route and a top speed, whatever the hour
+    (just after midnight "today" is only minutes long).
+    """
+    start = (now.astimezone(IST) - timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
     count = int((now - start).total_seconds() // STEP_S) + 1
-    speeds = [speed_at(i * STEP_S) for i in range(count)]
+    # Seconds from the anchor, an hour before now; earlier fixes wrap into
+    # earlier cycles (16 of them a day, the third with the top speed).
+    first = -((count - 1) * STEP_S - 3600)
+    speeds = [speed_at((first + i * STEP_S) % (5400 * 16)) for i in range(count)]
     lat, lng = 12.9716, 77.5946
     fixes = []
     start = now - timedelta(seconds=STEP_S * (len(speeds) - 1))
