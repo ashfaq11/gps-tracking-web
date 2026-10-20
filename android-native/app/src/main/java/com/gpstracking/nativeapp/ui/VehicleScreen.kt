@@ -381,7 +381,7 @@ private fun DayPicker(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> 
 
 /** One halt's details -- when, how long, where -- with a way to share them. */
 @Composable
-private fun HaltCard(vehicle: String, stop: Stop, modifier: Modifier = Modifier, onClose: () -> Unit) {
+internal fun HaltCard(vehicle: String, stop: Stop, modifier: Modifier = Modifier, onClose: () -> Unit) {
     val context = LocalContext.current
     val from = stop.fixes.first().time()
     val to = from.plusSeconds((stop.minutes * 60).toLong())

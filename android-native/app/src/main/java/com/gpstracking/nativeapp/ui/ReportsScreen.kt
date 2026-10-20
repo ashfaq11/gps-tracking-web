@@ -1,6 +1,7 @@
 package com.gpstracking.nativeapp.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -68,8 +69,8 @@ data class ReportSpan(val period: Period, val day: LocalDate?) {
 fun ReportSpan.label(): String = day?.let { formatDate(it) } ?: tr(period.key, period.fallback)
 
 /**
- * Trips and driving behaviour, for a chosen period or day, each shareable
- * as text. (The geofence report is hidden for now, with geofences.)
+ * Trips, driving behaviour and halts, for a chosen period or day, each
+ * shareable. (The geofence report is hidden for now, with geofences.)
  */
 @Composable
 fun ReportsScreen(app: App) {
@@ -83,7 +84,8 @@ fun ReportsScreen(app: App) {
     // pick. Admins also get 7 and 30 days (the driving report stops at 8).
     val isAdmin = app.session.user.collectAsStateWithLifecycle().value?.isAdmin == true
     val periods = when {
-        !isAdmin -> listOf(Period.TODAY, Period.YESTERDAY)
+        // Halts are found from one day's positions: a day at a time for everyone.
+        !isAdmin || tab == 2 -> listOf(Period.TODAY, Period.YESTERDAY)
         tab == 1 -> Period.entries - Period.MONTH
         else -> Period.entries
     }
@@ -94,11 +96,9 @@ fun ReportsScreen(app: App) {
         TabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(tr("report.title.mine", "Trip report")) })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(tr("driving.title", "Driving")) })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(tr("native.halts.title", "Halts")) })
         }
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        val periodChips: @Composable () -> Unit = {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(periods) { p ->
                     FilterChip(selected = day == null && p == shownPeriod, onClick = { period = p; day = null }, label = { Text(tr(p.key, p.fallback)) })
@@ -112,9 +112,24 @@ fun ReportsScreen(app: App) {
                     )
                 }
             }
-            when (tab) {
-                0 -> TripReportView(app, span)
-                else -> DrivingView(app, span)
+        }
+        // Not scrollable: its map takes drag gestures, and its list scrolls itself.
+        if (tab == 2) {
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) { periodChips() }
+                val haltDay = span.day ?: if (shownPeriod == Period.YESTERDAY) today.minusDays(1) else today
+                HaltsReportView(app, haltDay, Modifier.weight(1f))
+            }
+        } else {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                periodChips()
+                when (tab) {
+                    0 -> TripReportView(app, span)
+                    else -> DrivingView(app, span)
+                }
             }
         }
     }

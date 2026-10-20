@@ -157,6 +157,10 @@ back "vehicle page"
 tap "Live map" "live map tab" 10
 tap "Reports" "reports tab" 6
 tap "Driving behaviour" "driving report" 6
+tap "Halts" "halts report" 10
+expect "Share halt" "the halts report lists the day's halts"
+tap "Share halt" "share a halt" 4
+back "share sheet"
 tap "More" "more tab" 4
 tap "Notifications" "notifications screen" 4
 expect "Alert settings" "the bell opens Notifications"
