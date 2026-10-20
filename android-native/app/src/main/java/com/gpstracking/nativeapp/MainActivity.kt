@@ -5,15 +5,19 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.gpstracking.nativeapp.alerts.AlertService
 import com.gpstracking.nativeapp.alerts.Notifier
 import com.gpstracking.nativeapp.ui.AppRoot
 import com.gpstracking.nativeapp.ui.GpsTheme
 import com.gpstracking.nativeapp.ui.LocalTranslator
+import com.gpstracking.nativeapp.ui.NoticeBanner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -48,7 +52,10 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalTranslator provides translator, LocalLayoutDirection provides direction) {
                 GpsTheme {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        AppRoot(app, openRoute) { openRoute.value = null }
+                        Box(Modifier.fillMaxSize()) {
+                            AppRoot(app, openRoute) { openRoute.value = null }
+                            NoticeBanner(app, Modifier.align(Alignment.TopCenter).statusBarsPadding())
+                        }
                     }
                 }
             }

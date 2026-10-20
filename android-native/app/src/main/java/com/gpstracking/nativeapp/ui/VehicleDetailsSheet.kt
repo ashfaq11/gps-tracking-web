@@ -2,6 +2,7 @@ package com.gpstracking.nativeapp.ui
 
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -77,88 +78,92 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(device?.label ?: deviceId, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Text(deviceId, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            message?.let { Muted(it) }
+        // The sheet is its own window, above the screen's banner: it shows its own.
+        Box {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(device?.label ?: deviceId, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(deviceId, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                message?.let { Muted(it) }
 
-            // Subscription first: the question an owner opens this for.
-            SubscriptionSection(app, deviceId, subscription ?: device?.let {
-                DeviceSubscription(it.deviceId, it.subscriptionEndDate, it.subscriptionStatus ?: "active", it.installedAt, it.simExpiryDate)
-            }, isAdmin) { subscription = it }
-            device?.let { d ->
-                KpiGrid(
-                    listOf(
-                        Triple(tr("native.details.lastSeen", "Last seen"), relativeTime(parseTime(d.lastSeen)), parseTime(d.lastSeen)?.let { formatDateTime(it) }),
-                        Triple(tr("native.details.owner", "Owner"), d.ownerUsername ?: "--", null),
-                    ),
-                )
-            }
-            HorizontalDivider()
-
-            // Name and icon.
-            Text(tr("settings.deviceNames.title", "Vehicle names & icons"), fontWeight = FontWeight.SemiBold)
-            Field(tr("settings.vehicle.nameHint", "Vehicle number or name"), name) { name = it }
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(VEHICLE_ICONS) { i ->
-                    FilterChip(selected = icon == i, onClick = { icon = i }, label = { Text(tr("marker.icon.$i", i.replaceFirstChar(Char::uppercase))) })
+                // Subscription first: the question an owner opens this for.
+                SubscriptionSection(app, deviceId, subscription ?: device?.let {
+                    DeviceSubscription(it.deviceId, it.subscriptionEndDate, it.subscriptionStatus ?: "active", it.installedAt, it.simExpiryDate)
+                }, isAdmin) { subscription = it }
+                device?.let { d ->
+                    KpiGrid(
+                        listOf(
+                            Triple(tr("native.details.lastSeen", "Last seen"), relativeTime(parseTime(d.lastSeen)), parseTime(d.lastSeen)?.let { formatDateTime(it) }),
+                            Triple(tr("native.details.owner", "Owner"), d.ownerUsername ?: "--", null),
+                        ),
+                    )
                 }
-            }
-            val saved = tr("settings.markers.saved", "Saved")
-            Button(onClick = {
-                scope.launch {
-                    message = try {
-                        app.api.updateDevice(deviceId, DeviceProfileUpdate(name = name.trim(), icon = icon))
-                        app.fleet.refresh()
-                        saved
-                    } catch (e: Exception) {
-                        messageFor(e)
+                HorizontalDivider()
+
+                // Name and icon.
+                Text(tr("settings.deviceNames.title", "Vehicle names & icons"), fontWeight = FontWeight.SemiBold)
+                Field(tr("settings.vehicle.nameHint", "Vehicle number or name"), name) { name = it }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(VEHICLE_ICONS) { i ->
+                        FilterChip(selected = icon == i, onClick = { icon = i }, label = { Text(tr("marker.icon.$i", i.replaceFirstChar(Char::uppercase))) })
                     }
                 }
-            }) { Text(tr("geofence.save", "Save")) }
-
-
-            HorizontalDivider()
-            // Share live location.
-            Text(tr("native.share.title", "Share live location"), fontWeight = FontWeight.SemiBold)
-            val code = subscription?.secretCode
-            if (code != null) {
-                val web = "${BuildConfig.WEB_BASE_URL}/track/$code"
-                Muted(tr("native.share.hint", "Anyone with this link can watch the vehicle live — no account needed."))
-                Text(web, fontFamily = FontFamily.Monospace)
+                val saved = tr("settings.markers.saved", "Saved")
                 Button(onClick = {
-                    val send = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, "${device?.label ?: deviceId}: $web")
-                    }
-                    context.startActivity(Intent.createChooser(send, null))
-                }) { Text(tr("native.share.button", "Share link")) }
-            } else {
-                Muted(tr("native.share.none", "No share code yet. Ask your provider to set one up."))
-            }
-            if (isAdmin) {
-                var custom by remember { mutableStateOf("") }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(custom, { custom = it.trim() }, label = { Text(tr("native.share.custom", "Custom code")) }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedButton(onClick = {
-                        scope.launch {
-                            runCatching { app.api.setSecretCode(deviceId, custom.ifBlank { null }) }
-                                .onSuccess { r -> subscription = subscription?.copy(secretCode = r.secretCode) ?: runCatching { app.api.subscription(deviceId) }.getOrNull() }
-                                .onFailure { message = messageFor(it) }
+                    scope.launch {
+                        message = try {
+                            app.api.updateDevice(deviceId, DeviceProfileUpdate(name = name.trim(), icon = icon))
+                            app.fleet.refresh()
+                            saved
+                        } catch (e: Exception) {
+                            messageFor(e)
                         }
-                    }) { Text(if (custom.isBlank()) tr("native.share.generate", "Generate") else tr("native.share.set", "Set")) }
+                    }
+                }) { Text(tr("geofence.save", "Save")) }
+
+
+                HorizontalDivider()
+                // Share live location.
+                Text(tr("native.share.title", "Share live location"), fontWeight = FontWeight.SemiBold)
+                val code = subscription?.secretCode
+                if (code != null) {
+                    val web = "${BuildConfig.WEB_BASE_URL}/track/$code"
+                    Muted(tr("native.share.hint", "Anyone with this link can watch the vehicle live — no account needed."))
+                    Text(web, fontFamily = FontFamily.Monospace)
+                    Button(onClick = {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, "${device?.label ?: deviceId}: $web")
+                        }
+                        context.startActivity(Intent.createChooser(send, null))
+                    }) { Text(tr("native.share.button", "Share link")) }
+                } else {
+                    Muted(tr("native.share.none", "No share code yet. Ask your provider to set one up."))
+                }
+                if (isAdmin) {
+                    var custom by remember { mutableStateOf("") }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(custom, { custom = it.trim() }, label = { Text(tr("native.share.custom", "Custom code")) }, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                runCatching { app.api.setSecretCode(deviceId, custom.ifBlank { null }) }
+                                    .onSuccess { r -> subscription = subscription?.copy(secretCode = r.secretCode) ?: runCatching { app.api.subscription(deviceId) }.getOrNull() }
+                                    .onFailure { message = messageFor(it) }
+                            }
+                        }) { Text(if (custom.isBlank()) tr("native.share.generate", "Generate") else tr("native.share.set", "Set")) }
+                    }
+                }
+
+                if (isAdmin) {
+                    HorizontalDivider()
+                    EngineSection(app, deviceId)
+                    HorizontalDivider()
+                    TrackerSection(app, deviceId)
                 }
             }
-
-            if (isAdmin) {
-                HorizontalDivider()
-                EngineSection(app, deviceId)
-                HorizontalDivider()
-                TrackerSection(app, deviceId)
-            }
+            NoticeBanner(app, Modifier.align(Alignment.TopCenter), inSheet = true)
         }
     }
 }
