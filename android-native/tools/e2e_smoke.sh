@@ -154,6 +154,7 @@ tap "Sign in" "sign in" 8
 
 tap "Vehicles" "vehicles tab" 5
 tap "Truck 1" "open the vehicle page (history)" 15
+tap "Play" "play the replay" 8
 tap "Top speed" "jump to the top speed" 5
 snap "vehicle-after-top-speed" || true
 back "vehicle page"
