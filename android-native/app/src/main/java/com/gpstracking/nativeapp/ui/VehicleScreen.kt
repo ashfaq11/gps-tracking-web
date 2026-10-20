@@ -217,10 +217,11 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
         }
     }
 
-    val vehicleType = app.fleet.devices.collectAsStateWithLifecycle().value.firstOrNull { it.deviceId == deviceId }?.icon ?: "car"
+    app.vehicleColors.colors.collectAsStateWithLifecycle().value
+    val vehicleType = app.vehicleColors.imageFor(deviceId, app.fleet.devices.collectAsStateWithLifecycle().value.firstOrNull { it.deviceId == deviceId }?.icon)
     val point = replay.point(at)
     val shownFix = point?.let { route.getOrNull(it.fixIndex) }
-    LaunchedEffect(style, point) {
+    LaunchedEffect(style, point, vehicleType) {
         val s = style ?: return@LaunchedEffect
         MapLayers.setHead(s, point?.lat, point?.lng, point?.bearing, moving = (shownFix?.speedKmh ?: 0) > 0, vehicleType = vehicleType)
         if (playing && point != null) map?.moveCamera(CameraUpdateFactory.newLatLng(LatLng(point.lat, point.lng)))
