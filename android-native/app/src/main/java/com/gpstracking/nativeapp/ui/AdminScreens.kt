@@ -176,6 +176,17 @@ private fun UserForm(
     }
 }
 
+/** A tracker: its vehicle's name over the IMEI when it has one, else the IMEI alone. */
+@Composable
+private fun TrackerName(imei: String, name: String?) {
+    if (name == null) {
+        Text(imei, fontFamily = FontFamily.Monospace)
+    } else {
+        Text(name, fontWeight = FontWeight.SemiBold)
+        Text(imei, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 /** Administrators: which trackers may connect, and new ones waiting. */
 @Composable
 fun TrackersScreen(app: App) {
@@ -185,6 +196,9 @@ fun TrackersScreen(app: App) {
     var settings by remember { mutableStateOf<TrackerSettings?>(null) }
     var imei by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    // Names the vehicles were given (Devices), so a tracker reads as its vehicle.
+    val names = app.fleet.devices.collectAsStateWithLifecycle().value
+        .mapNotNull { d -> d.name?.takeIf { it.isNotBlank() }?.let { d.deviceId to it } }.toMap()
 
     suspend fun load() {
         try {
@@ -221,7 +235,7 @@ fun TrackersScreen(app: App) {
                 HorizontalDivider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(a.deviceId, fontFamily = FontFamily.Monospace)
+                        TrackerName(a.deviceId, names[a.deviceId])
                         Muted("${a.attempts} tries · ${relativeTime(parseTime(a.lastSeen))}")
                     }
                     TextButton(onClick = { act { app.api.allowTracker(a.deviceId) } }) { Text(tr("native.trackers.approve", "Approve")) }
@@ -240,7 +254,7 @@ fun TrackersScreen(app: App) {
                 HorizontalDivider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(t.deviceId, fontFamily = FontFamily.Monospace)
+                        TrackerName(t.deviceId, names[t.deviceId])
                         Muted(listOfNotNull(t.source, t.addedBy, relativeTime(parseTime(t.addedAt))).joinToString(" · "))
                     }
                     TextButton(onClick = { act { app.api.removeTracker(t.deviceId) } }) { Text(tr("geofence.delete", "Remove"), color = MaterialTheme.colorScheme.error) }
