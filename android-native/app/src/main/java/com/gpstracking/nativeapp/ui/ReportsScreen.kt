@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.DrivingReport
 import com.gpstracking.core.GeofenceReport
 import com.gpstracking.core.TripReport
@@ -78,8 +79,15 @@ fun ReportsScreen(app: App) {
     var picking by remember { mutableStateOf(false) }
     // The driving report covers at most 8 days (the API refuses more), so
     // its tab offers no 30-day period and falls back to 7 days.
-    val periods = if (tab == 1) Period.entries - Period.MONTH else Period.entries
-    val shownPeriod = if (period in periods) period else Period.WEEK
+    // Customers report a day at a time: Today, Yesterday or a date they
+    // pick. Admins also get 7 and 30 days (the driving report stops at 8).
+    val isAdmin = app.session.user.collectAsStateWithLifecycle().value?.isAdmin == true
+    val periods = when {
+        !isAdmin -> listOf(Period.TODAY, Period.YESTERDAY)
+        tab == 1 -> Period.entries - Period.MONTH
+        else -> Period.entries
+    }
+    val shownPeriod = if (period in periods) period else periods.last()
     val span = ReportSpan(shownPeriod, day?.let(LocalDate::parse))
     val today = remember { todayIst() }
     Column(Modifier.fillMaxSize()) {
