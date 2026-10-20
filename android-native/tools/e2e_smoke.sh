@@ -162,7 +162,13 @@ back "vehicle page"
 tap "Live map" "live map tab" 10
 tap "Reports" "reports tab" 6
 tap "Driving behaviour" "driving report" 6
+tap "60" "speed limit 60 (the mock reports an overspeed under 78)" 6
+tap "Show on map" "an overspeed on the map" 10
+expect "Close" "the overspeed map opens"
+tap "Close" "close the overspeed map" 4
 tap "Halts" "halts report" 10
+# Yesterday is a whole day of the mock's cycles; today can be minutes long.
+tap "Yesterday" "yesterday's halts" 10
 expect "Share halt" "the halts report lists the day's halts"
 tap "Share halt" "share a halt" 4
 back "share sheet"
