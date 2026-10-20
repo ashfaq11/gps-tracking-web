@@ -9,19 +9,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.Fix
@@ -121,15 +124,13 @@ fun HaltsReportView(app: App, day: LocalDate, modifier: Modifier = Modifier) {
 
     val vehicle = deviceId?.let(app.fleet::labelFor).orEmpty()
     Column(modifier.fillMaxSize()) {
-        if (devices.size > 1) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                items(devices, key = { it.deviceId }) { d ->
-                    FilterChip(selected = d.deviceId == deviceId, onClick = { picked = d.deviceId }, label = { Text(app.fleet.labelFor(d.deviceId)) })
-                }
-            }
+        if (deviceId != null) {
+            VehicleDropdown(
+                selected = vehicle,
+                choices = devices.map { it.deviceId to app.fleet.labelFor(it.deviceId) },
+                onPick = { picked = it },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
         // Map and list share the height, so a small phone still shows halts.
         Box(Modifier.fillMaxWidth().weight(0.55f).padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -208,4 +209,21 @@ fun haltText(vehicle: String, stop: Stop): String {
     val coords = String.format(java.util.Locale.ENGLISH, "%.5f, %.5f", place.latitude, place.longitude)
     val link = "https://maps.google.com/?q=${place.latitude},${place.longitude}"
     return "$vehicle\nHalted ${formatDurationMin(stop.minutes)}\n${formatDateTime(from)} – ${formatClock(to)}\n$coords\n$link"
+}
+
+/** Which vehicle a report is for: its name, opening a list of the others. */
+@Composable
+private fun VehicleDropdown(selected: String, choices: List<Pair<String, String>>, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        OutlinedButton(onClick = { open = true }, enabled = choices.size > 1) {
+            Text(selected, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 240.dp))
+            if (choices.size > 1) Icon(Icons.Default.ArrowDropDown, contentDescription = tr("native.vehicle.pick", "Choose vehicle"))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            choices.forEach { (id, name) ->
+                DropdownMenuItem(text = { Text(name) }, onClick = { onPick(id); open = false })
+            }
+        }
+    }
 }

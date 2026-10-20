@@ -85,8 +85,8 @@ fun ReportsScreen(app: App) {
     val isAdmin = app.session.user.collectAsStateWithLifecycle().value?.isAdmin == true
     val periods = when {
         // Halts are found from one day's positions: a day at a time for everyone.
-        !isAdmin || tab == 2 -> listOf(Period.TODAY, Period.YESTERDAY)
-        tab == 1 -> Period.entries - Period.MONTH
+        !isAdmin || tab == 1 -> listOf(Period.TODAY, Period.YESTERDAY)
+        tab == 2 -> Period.entries - Period.MONTH
         else -> Period.entries
     }
     val shownPeriod = if (period in periods) period else periods.last()
@@ -95,8 +95,8 @@ fun ReportsScreen(app: App) {
     Column(Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(tr("report.title.mine", "Trip report")) })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(tr("driving.title", "Driving")) })
-            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(tr("native.halts.title", "Halts")) })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(tr("native.halts.title", "Halts")) })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(tr("driving.title", "Driving")) })
         }
         val periodChips: @Composable () -> Unit = {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -114,7 +114,7 @@ fun ReportsScreen(app: App) {
             }
         }
         // Not scrollable: its map takes drag gestures, and its list scrolls itself.
-        if (tab == 2) {
+        if (tab == 1) {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) { periodChips() }
                 val haltDay = span.day ?: if (shownPeriod == Period.YESTERDAY) today.minusDays(1) else today
