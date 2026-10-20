@@ -221,9 +221,13 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     val vehicleType = app.vehicleColors.imageFor(deviceId, app.fleet.devices.collectAsStateWithLifecycle().value.firstOrNull { it.deviceId == deviceId }?.icon)
     val point = replay.point(at)
     val shownFix = point?.let { route.getOrNull(it.fixIndex) }
-    LaunchedEffect(style, point, vehicleType) {
+    // The speed rides on the vehicle while a replay plays (or is scrubbed
+    // back from the end); at rest on the latest position it stays clean.
+    val replaying = playing || at < replay.end - 1e-6
+    val speedLabel = if (replaying) shownFix?.let { formatSpeed(it.speedKmh ?: 0) } else null
+    LaunchedEffect(style, point, vehicleType, speedLabel) {
         val s = style ?: return@LaunchedEffect
-        MapLayers.setHead(s, point?.lat, point?.lng, point?.bearing, moving = (shownFix?.speedKmh ?: 0) > 0, vehicleType = vehicleType)
+        MapLayers.setHead(s, point?.lat, point?.lng, point?.bearing, moving = (shownFix?.speedKmh ?: 0) > 0, vehicleType = vehicleType, speedLabel = speedLabel)
         if (playing && point != null) map?.moveCamera(CameraUpdateFactory.newLatLng(LatLng(point.lat, point.lng)))
     }
 
@@ -272,6 +276,17 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                             valueRange = 0f..replay.end.toFloat().coerceAtLeast(0.001f),
                             modifier = Modifier.weight(1f).padding(start = 8.dp),
                         )
+                        // Share where the vehicle is (or was, at this point of the replay).
+                        IconButton(onClick = {
+                            val f = shownFix ?: return@IconButton
+                            val name = app.fleet.labelFor(deviceId)
+                            val link = "https://maps.google.com/?q=${f.latitude},${f.longitude}"
+                            shareText(
+                                context,
+                                name,
+                                "$name\n${formatDateTime(f.time())} · ${formatSpeed(f.speedKmh ?: 0)}\n$link",
+                            )
+                        }) { Icon(Icons.Default.Share, contentDescription = tr("native.share.location", "Share location")) }
                     }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(REPLAY_SPEEDS) { s ->
