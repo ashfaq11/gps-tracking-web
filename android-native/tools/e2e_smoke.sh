@@ -151,6 +151,9 @@ crash_check "launch"
 # Sign in: the two text fields in order, then the button.
 snap 00-login || { diagnose; exit 1; }
 show 00-login
+# Nothing filled in: the form says which fields it needs.
+tap "Sign in" "sign in with nothing filled in" 3
+expect "Required" "empty fields are marked Required"
 # One field at a time, re-reading the screen in between: the keyboard
 # opening resizes the layout and moves everything below it.
 for field in "0 admin" "1 secret"; do

@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gpstracking.core.Forms
 import com.gpstracking.core.SelfUpdate
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.launch
@@ -38,16 +39,27 @@ fun AccountScreen(app: App) {
     var imei by remember { mutableStateOf("") }
     var claimMessage by remember { mutableStateOf<String?>(null) }
     val saved = tr("settings.markers.saved", "Saved")
-    val mismatch = tr("signup.passwordMismatch", "Passwords do not match.")
+    // Each form's problems show once its button has been tapped.
+    var triedProfile by remember { mutableStateOf(false) }
+    var triedPassword by remember { mutableStateOf(false) }
+    var triedClaim by remember { mutableStateOf(false) }
+    val emailProblem = Forms.email(email)
+    val mobileProblem = Forms.mobile(mobile)
+    val currentProblem = Forms.required(current)
+    val nextProblem = Forms.password(next)
+    val confirmProblem = Forms.confirm(next, confirm)
+    val imeiProblem = Forms.imei(imei, required = true)
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionCard(tr("settings.account.title", "My account")) {
             Muted(user?.username.orEmpty())
             Field(tr("signup.fullName", "Full name"), fullName) { fullName = it }
-            Field(tr("signup.email", "Email"), email, KeyboardType.Email) { email = it }
-            Field(tr("signup.mobile", "Mobile number"), mobile, KeyboardType.Phone) { mobile = it }
+            Field(tr("signup.email", "Email"), email, KeyboardType.Email, error = problemText(emailProblem.takeIf { triedProfile })) { email = it }
+            Field(tr("signup.mobile", "Mobile number"), mobile, KeyboardType.Phone, error = problemText(mobileProblem.takeIf { triedProfile })) { mobile = it }
             profileMessage?.let { Muted(it) }
             Button(onClick = {
+                triedProfile = true
+                if (emailProblem != null || mobileProblem != null) return@Button
                 scope.launch {
                     profileMessage = try {
                         app.api.updateMe(SelfUpdate(fullName = fullName.trim(), email = email.trim().ifBlank { null }, mobile = mobile.trim().ifBlank { null }))
@@ -60,16 +72,14 @@ fun AccountScreen(app: App) {
         }
 
         SectionCard(tr("settings.account.changePassword", "Change password")) {
-            Field(tr("settings.account.currentPassword", "Current password"), current, KeyboardType.Password, secret = true) { current = it }
-            Field(tr("settings.account.newPassword", "New password"), next, KeyboardType.Password, secret = true) { next = it }
-            Field(tr("settings.account.confirmPassword", "Confirm new password"), confirm, KeyboardType.Password, secret = true) { confirm = it }
+            Field(required(tr("settings.account.currentPassword", "Current password")), current, KeyboardType.Password, secret = true, error = problemText(currentProblem.takeIf { triedPassword })) { current = it }
+            Field(required(tr("settings.account.newPassword", "New password")), next, KeyboardType.Password, secret = true, error = problemText(nextProblem.takeIf { triedPassword })) { next = it }
+            Field(required(tr("settings.account.confirmPassword", "Confirm new password")), confirm, KeyboardType.Password, secret = true, error = problemText(confirmProblem.takeIf { triedPassword })) { confirm = it }
             Muted(tr("settings.account.passwordHint", "Changing your password signs you out everywhere."))
             passwordMessage?.let { ErrorText(it) }
-            Button(enabled = current.isNotEmpty() && next.length >= 8, onClick = {
-                if (next != confirm) {
-                    passwordMessage = mismatch
-                    return@Button
-                }
+            Button(onClick = {
+                triedPassword = true
+                if (currentProblem != null || nextProblem != null || confirmProblem != null) return@Button
                 scope.launch {
                     try {
                         app.api.updateMe(SelfUpdate(currentPassword = current, password = next))
@@ -85,14 +95,17 @@ fun AccountScreen(app: App) {
 
         SectionCard(tr("settings.addDevice.title", "Add vehicle")) {
             Muted(tr("settings.addDevice.hint", "Claim another tracker for this account by its IMEI. It must already be switched on and reporting."))
-            Field(tr("settings.addDevice.placeholder", "Device IMEI"), imei, KeyboardType.Number) { imei = it.filter(Char::isDigit) }
+            Field(required(tr("settings.addDevice.placeholder", "Device IMEI")), imei, KeyboardType.Number, error = problemText(imeiProblem.takeIf { triedClaim })) { imei = it.filter(Char::isDigit) }
             claimMessage?.let { Muted(it) }
-            Button(enabled = imei.length >= 10, onClick = {
+            Button(onClick = {
+                triedClaim = true
+                if (imeiProblem != null) return@Button
                 scope.launch {
                     claimMessage = try {
                         val device = app.api.claimDevice(imei)
                         app.fleet.refresh()
                         imei = ""
+                        triedClaim = false
                         "${device.label} ✓"
                     } catch (e: Exception) {
                         messageFor(e)

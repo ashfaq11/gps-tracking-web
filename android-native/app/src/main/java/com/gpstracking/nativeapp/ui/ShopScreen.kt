@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.gpstracking.core.Forms
 import com.gpstracking.core.Order
 import com.gpstracking.core.OrderCreate
 import com.gpstracking.core.Product
@@ -63,6 +64,17 @@ fun ShopScreen(app: App) {
     var notes by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var placed by remember { mutableStateOf<String?>(null) }
+    // Problems show once "Place order" has been tapped, not while typing.
+    var tried by remember { mutableStateOf(false) }
+    val problems = mapOf(
+        "contact" to Forms.required(contact),
+        "phone" to Forms.mobile(phone, required = true),
+        "address" to Forms.address(address),
+        "city" to Forms.required(city),
+        "pincode" to Forms.pincode(pincode),
+    )
+    fun shown(key: String) = if (tried) problems[key] else null
+    val fixFields = fixFieldsText()
 
     suspend fun load() {
         try {
@@ -101,22 +113,26 @@ fun ShopScreen(app: App) {
                     Text(tr("native.shop.quantity", "Quantity"))
                     OutlinedButton(onClick = { if (quantity > 1) quantity-- }) { Text("−") }
                     Text("$quantity", style = MaterialTheme.typography.titleMedium)
-                    OutlinedButton(onClick = { if (quantity < 20) quantity++ }) { Text("+") }
+                    OutlinedButton(onClick = { if (quantity < 10) quantity++ }) { Text("+") }
                     Text(rupees(product.price * quantity), fontWeight = FontWeight.SemiBold)
                 }
-                Field(tr("signup.fullName", "Name"), contact) { contact = it }
-                Field(tr("signup.mobile", "Mobile number"), phone, KeyboardType.Phone) { phone = it }
-                Field(tr("native.shop.address", "Address"), address, singleLine = false) { address = it }
-                Field(tr("native.shop.city", "City"), city) { city = it }
+                Field(required(tr("signup.fullName", "Name")), contact, error = problemText(shown("contact"))) { contact = it }
+                Field(required(tr("signup.mobile", "Mobile number")), phone, KeyboardType.Phone, error = problemText(shown("phone"))) { phone = it }
+                Field(required(tr("native.shop.address", "Address")), address, singleLine = false, error = problemText(shown("address"))) { address = it }
+                Field(required(tr("native.shop.city", "City")), city, error = problemText(shown("city"))) { city = it }
                 Field(tr("native.shop.state", "State"), state) { state = it }
-                Field(tr("native.shop.pincode", "PIN code"), pincode, KeyboardType.Number) { pincode = it.filter(Char::isDigit).take(6) }
+                Field(required(tr("native.shop.pincode", "PIN code")), pincode, KeyboardType.Number, error = problemText(shown("pincode"))) { pincode = it.filter(Char::isDigit).take(6) }
                 Field(tr("native.shop.notes", "Notes for delivery (optional)"), notes) { notes = it }
                 ErrorText(error)
                 placed?.let { Text(it, color = StatusColors.live) }
                 val placedText = tr("native.shop.placed", "Order placed. We'll call you to confirm.")
                 Button(
-                    enabled = contact.isNotBlank() && phone.length >= 10 && address.isNotBlank() && city.isNotBlank() && pincode.length == 6,
                     onClick = {
+                        tried = true
+                        if (problems.values.any { it != null }) {
+                            error = fixFields
+                            return@Button
+                        }
                         scope.launch {
                             try {
                                 app.api.placeOrder(

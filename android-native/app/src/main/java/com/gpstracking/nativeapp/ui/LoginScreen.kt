@@ -42,8 +42,14 @@ fun LoginScreen(app: App, onSignUp: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    // "Required" under an empty field once Sign in has been tapped.
+    var tried by remember { mutableStateOf(false) }
+    val requiredText = tr("form.required", "Required")
+    val usernameError = requiredText.takeIf { tried && username.isBlank() }
+    val passwordError = requiredText.takeIf { tried && password.isEmpty() }
 
     fun submit() {
+        tried = true
         if (busy || username.isBlank() || password.isEmpty()) return
         busy = true
         error = null
@@ -74,6 +80,8 @@ fun LoginScreen(app: App, onSignUp: () -> Unit) {
                     onValueChange = { username = it },
                     label = { Text(tr("login.username", "Username")) },
                     singleLine = true,
+                    isError = usernameError != null,
+                    supportingText = usernameError?.let { { Text(it) } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -82,6 +90,8 @@ fun LoginScreen(app: App, onSignUp: () -> Unit) {
                     onValueChange = { password = it },
                     label = { Text(tr("login.password", "Password")) },
                     singleLine = true,
+                    isError = passwordError != null,
+                    supportingText = passwordError?.let { { Text(it) } },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
@@ -90,7 +100,7 @@ fun LoginScreen(app: App, onSignUp: () -> Unit) {
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 Button(
                     onClick = ::submit,
-                    enabled = !busy && username.isNotBlank() && password.isNotEmpty(),
+                    enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(tr("login.signIn", "Sign in"))
