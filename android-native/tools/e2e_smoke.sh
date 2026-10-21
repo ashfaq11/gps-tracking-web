@@ -170,10 +170,12 @@ tap "Vehicles" "vehicles tab" 5
 tap "Truck 1" "open the vehicle page (history)" 15
 tap "Play" "play the replay" 8
 tap "Top speed" "jump to the top speed" 5
+tap "Focus on vehicle" "focus on the replay vehicle" 4
 snap "vehicle-after-top-speed" || true
 back "vehicle page"
 
 tap "Live map" "live map tab" 10
+tap "Focus on vehicle" "focus on the vehicle on the live map" 4
 tap "Reports" "reports tab" 6
 tap "Driving behaviour" "driving report" 6
 tap "60" "speed limit 60 (the mock reports an overspeed under 78)" 6
