@@ -128,7 +128,11 @@ fun MapLibreView(
         mapView.getMapAsync { map ->
             map.uiSettings.isRotateGesturesEnabled = false
             map.uiSettings.isTiltGesturesEnabled = false
-            val builder = if (styleUrl.startsWith("{")) Style.Builder().fromJson(styleUrl) else Style.Builder().fromUri(styleUrl)
+            val leaflet = styleUrl.startsWith("{")
+            // A Leaflet basemap is classic tiles: no MapLibre logo on it. The
+            // attribution (i) stays -- the tile providers ask for credit.
+            map.uiSettings.isLogoEnabled = !leaflet
+            val builder = if (leaflet) Style.Builder().fromJson(styleUrl) else Style.Builder().fromUri(styleUrl)
             map.setStyle(builder) { style -> ready(map, style) }
         }
     }
