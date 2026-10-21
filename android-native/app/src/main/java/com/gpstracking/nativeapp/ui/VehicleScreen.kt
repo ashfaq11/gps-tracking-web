@@ -333,7 +333,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                         IconButton(onClick = {
                             val f = shownFix ?: return@IconButton
                             val name = app.fleet.labelFor(deviceId)
-                            val link = "https://maps.google.com/?q=${f.latitude},${f.longitude}"
+                            val link = mapsLink(f.latitude, f.longitude)
                             shareText(
                                 context,
                                 name,
@@ -418,7 +418,7 @@ internal fun HaltCard(vehicle: String, stop: Stop, modifier: Modifier = Modifier
     val to = from.plusSeconds((stop.minutes * 60).toLong())
     val place = stop.midpoint
     val coords = String.format(java.util.Locale.ENGLISH, "%.5f, %.5f", place.latitude, place.longitude)
-    val link = "https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}#map=17/${place.latitude}/${place.longitude}"
+    val link = mapsLink(place.latitude, place.longitude)
     val halted = tr("native.halt.title", "Halted {duration}", "duration" to formatDurationMin(stop.minutes))
     val period = "${formatDateTime(from)} – ${formatClock(to)}"
     Card(

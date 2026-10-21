@@ -68,7 +68,7 @@ suspend fun loadOverspeedPlace(app: App, deviceId: String, event: DrivingEvent):
 /** An overspeed's share text: the vehicle, how fast and for how long, when, and a map link. */
 fun overspeedText(vehicle: String, event: DrivingEvent, fastest: Fix): String {
     val coords = String.format(java.util.Locale.ENGLISH, "%.5f, %.5f", fastest.latitude, fastest.longitude)
-    val link = "https://maps.google.com/?q=${fastest.latitude},${fastest.longitude}"
+    val link = mapsLink(fastest.latitude, fastest.longitude)
     return "$vehicle\nOverspeed: ${formatSpeed(fastest.speedKmh ?: event.maxSpeedKmh)} for ${formatDurationMin(event.minutes)}\n" +
         "${formatDateTime(fastest.time())}\n$coords\n$link"
 }
