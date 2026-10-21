@@ -34,6 +34,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.AllowedTracker
+import com.gpstracking.core.Forms
 import com.gpstracking.core.LoginAttempt
 import com.gpstracking.core.Order
 import com.gpstracking.core.OrderUpdate
@@ -119,13 +120,25 @@ private fun UserForm(
     var admin by remember(user) { mutableStateOf(user?.isAdmin == true) }
     var active by remember(user) { mutableStateOf(user?.isActive != false) }
     val chosen = remember(user) { mutableStateListOf<String>().apply { addAll(user?.devices.orEmpty()) } }
+    // Problems show once Save has been tapped, not while typing.
+    var tried by remember(user) { mutableStateOf(false) }
+    val problems = mapOf(
+        "username" to if (user == null) Forms.username(username) else null,
+        "email" to Forms.email(email),
+        "mobile" to Forms.mobile(mobile),
+        "password" to Forms.password(password, required = user == null),
+    )
+    fun shown(key: String) = if (tried) problems[key] else null
 
     SectionCard(if (user == null) tr("native.users.new", "New user") else user.username) {
-        if (user == null) Field(tr("login.username", "Username"), username) { username = it }
+        if (user == null) Field(required(tr("login.username", "Username")), username, error = problemText(shown("username"))) { username = it }
         Field(tr("signup.fullName", "Full name"), fullName) { fullName = it }
-        Field(tr("signup.email", "Email"), email, KeyboardType.Email) { email = it }
-        Field(tr("signup.mobile", "Mobile number"), mobile, KeyboardType.Phone) { mobile = it }
-        Field(if (user == null) tr("login.password", "Password") else tr("native.users.newPassword", "New password (optional)"), password, KeyboardType.Password, secret = true) { password = it }
+        Field(tr("signup.email", "Email"), email, KeyboardType.Email, error = problemText(shown("email"))) { email = it }
+        Field(tr("signup.mobile", "Mobile number"), mobile, KeyboardType.Phone, error = problemText(shown("mobile"))) { mobile = it }
+        Field(
+            if (user == null) required(tr("login.password", "Password")) else tr("native.users.newPassword", "New password (optional)"),
+            password, KeyboardType.Password, secret = true, error = problemText(shown("password")),
+        ) { password = it }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("native.users.admin", "Administrator"), Modifier.weight(1f))
             Switch(checked = admin, onCheckedChange = { admin = it })
@@ -147,8 +160,9 @@ private fun UserForm(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                enabled = (user != null || (username.isNotBlank() && password.length >= 8)),
                 onClick = {
+                    tried = true
+                    if (problems.values.any { it != null }) return@Button
                     val role = if (admin) "admin" else "user"
                     if (user == null) {
                         onSave(
@@ -367,16 +381,21 @@ private fun ProductsSection(products: List<Product>, onSave: (Long?, ProductIn) 
             var description by remember(p) { mutableStateOf(p?.description.orEmpty()) }
             var price by remember(p) { mutableStateOf(p?.price?.toString().orEmpty()) }
             var active by remember(p) { mutableStateOf(p?.active ?: true) }
-            Field(tr("geofence.name", "Name"), name) { name = it }
+            var tried by remember(p) { mutableStateOf(false) }
+            val nameProblem = Forms.required(name)
+            val priceProblem = Forms.price(price)
+            Field(required(tr("geofence.name", "Name")), name, error = problemText(nameProblem.takeIf { tried })) { name = it }
             Field(tr("native.products.description", "Description"), description, singleLine = false) { description = it }
-            Field(tr("native.products.price", "Price (₹)"), price, KeyboardType.Decimal) { price = it }
+            Field(required(tr("native.products.price", "Price (₹)")), price, KeyboardType.Decimal, error = problemText(priceProblem.takeIf { tried })) { price = it }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("native.products.onSale", "On sale"), Modifier.weight(1f))
                 Switch(checked = active, onCheckedChange = { active = it })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = name.isNotBlank() && price.toDoubleOrNull() != null, onClick = {
-                    onSave(p?.id, ProductIn(name.trim(), description.trim().ifBlank { null }, price.toDouble(), active))
+                Button(onClick = {
+                    tried = true
+                    if (nameProblem != null || priceProblem != null) return@Button
+                    onSave(p?.id, ProductIn(name.trim(), description.trim().ifBlank { null }, price.trim().toDouble(), active))
                     editing = null
                     adding = false
                 }) { Text(tr("geofence.save", "Save")) }

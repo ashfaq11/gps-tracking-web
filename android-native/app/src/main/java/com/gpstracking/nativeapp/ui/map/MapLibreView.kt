@@ -1,5 +1,6 @@
 package com.gpstracking.nativeapp.ui.map
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,7 +21,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -140,7 +143,24 @@ fun MapLibreView(
     Box(modifier) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
         StylePicker(mapStyle, prefs::set, Modifier.align(Alignment.TopStart).padding(8.dp))
+        // The Leaflet maps' mark, where the MapLibre logo sits on the others
+        // (that logo is hidden for them; the attribution (i) stays beside it).
+        if (mapStyle.engine == MapEngine.LEAFLET) LeafletMark(Modifier.align(Alignment.BottomStart).padding(4.dp))
     }
+}
+
+/** "Leaflet" with its leaf, small, as the web dashboard's Leaflet map credits it. Lets taps through. */
+@Composable
+private fun LeafletMark(modifier: Modifier = Modifier) {
+    Text(
+        "\uD83C\uDF43 Leaflet",
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = Color(0xFF199900),
+        modifier = modifier
+            .background(Color.White.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
+            .padding(horizontal = 5.dp, vertical = 2.dp),
+    )
 }
 
 @Composable

@@ -25,6 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.gpstracking.core.FieldProblem
+import com.gpstracking.core.Forms
 import com.gpstracking.core.SignupRequest
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.launch
@@ -42,7 +44,18 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
     var busy by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val mismatch = tr("signup.passwordMismatch", "Passwords do not match.")
+    // Problems show once "Create account" has been tapped, not while typing.
+    var tried by rememberSaveable { mutableStateOf(false) }
+    val problems = mapOf(
+        "username" to Forms.username(username),
+        "email" to Forms.email(email),
+        "mobile" to Forms.mobile(mobile),
+        "imei" to Forms.imei(imei),
+        "password" to Forms.password(password),
+        "confirm" to Forms.confirm(password, confirm),
+    )
+    fun shown(key: String) = if (tried) problems[key] else null
+    val fixFields = fixFieldsText()
 
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -50,20 +63,21 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
     ) {
         Text(tr("signup.submit", "Create account"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Muted(tr("signup.tagline", "Create an account for your tracker."))
-        Field(tr("login.username", "Username"), username) { username = it }
+        Field(required(tr("login.username", "Username")), username, error = problemText(shown("username"))) { username = it }
         Field(tr("signup.fullName", "Full name"), fullName) { fullName = it }
-        Field(tr("signup.email", "Email"), email, KeyboardType.Email) { email = it }
-        Field(tr("signup.mobile", "Mobile number"), mobile, KeyboardType.Phone) { mobile = it }
-        Field(tr("signup.deviceIdOptional", "Device IMEI (optional)"), imei, KeyboardType.Number) { imei = it.filter(Char::isDigit) }
+        Field(tr("signup.email", "Email"), email, KeyboardType.Email, error = problemText(shown("email"))) { email = it }
+        Field(tr("signup.mobile", "Mobile number"), mobile, KeyboardType.Phone, error = problemText(shown("mobile"))) { mobile = it }
+        Field(tr("signup.deviceIdOptional", "Device IMEI (optional)"), imei, KeyboardType.Number, error = problemText(shown("imei"))) { imei = it.filter(Char::isDigit) }
         Muted(tr("signup.deviceId.hintOptional", "Have a tracker? Enter the IMEI on its label. No tracker yet? Leave it empty and order one."))
-        Field(tr("login.password", "Password"), password, KeyboardType.Password, secret = true) { password = it }
-        Field(tr("signup.confirmPassword", "Confirm password"), confirm, KeyboardType.Password, secret = true) { confirm = it }
+        Field(required(tr("login.password", "Password")), password, KeyboardType.Password, secret = true, error = problemText(shown("password"))) { password = it }
+        Field(required(tr("signup.confirmPassword", "Confirm password")), confirm, KeyboardType.Password, secret = true, error = problemText(shown("confirm"))) { confirm = it }
         Muted(tr("signup.password.hint", "At least 8 characters."))
         ErrorText(error)
         Button(
             onClick = {
-                if (password != confirm) {
-                    error = mismatch
+                tried = true
+                if (problems.values.any { it != null }) {
+                    error = fixFields
                     return@Button
                 }
                 busy = true
@@ -88,7 +102,7 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
                     }
                 }
             },
-            enabled = !busy && username.isNotBlank() && password.length >= 8,
+            enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
         ) { Text(if (busy) tr("signup.submitting", "Creating account…") else tr("signup.submit", "Create account")) }
         TextButton(onClick = onSignIn) {
@@ -105,6 +119,7 @@ fun Field(
     secret: Boolean = false,
     modifier: Modifier = Modifier.fillMaxWidth(),
     singleLine: Boolean = true,
+    error: String? = null,
     onChange: (String) -> Unit,
 ) {
     OutlinedTextField(
@@ -114,6 +129,31 @@ fun Field(
         singleLine = singleLine,
         visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
         modifier = modifier,
     )
 }
+
+/** A field's label marked as one that must be filled in. */
+fun required(label: String) = "$label *"
+
+/** What to tell the person about a field's problem (Forms), in their language. */
+@Composable
+fun problemText(problem: FieldProblem?): String? = when (problem) {
+    null -> null
+    FieldProblem.REQUIRED -> tr("form.required", "Required")
+    FieldProblem.USERNAME -> tr("form.username", "3–32 letters, digits, dot, dash or underscore")
+    FieldProblem.PASSWORD_SHORT -> tr("form.passwordShort", "At least {count} characters", "count" to Forms.MIN_PASSWORD)
+    FieldProblem.MISMATCH -> tr("signup.passwordMismatch", "Passwords do not match.")
+    FieldProblem.EMAIL -> tr("form.email", "Enter a valid email, e.g. name@example.com")
+    FieldProblem.MOBILE -> tr("form.mobile", "Enter a valid mobile number")
+    FieldProblem.ADDRESS_SHORT -> tr("form.address", "Enter the full address")
+    FieldProblem.PINCODE -> tr("form.pincode", "Six digits")
+    FieldProblem.IMEI -> tr("form.imei", "The IMEI is 10 or more digits")
+    FieldProblem.PRICE -> tr("form.price", "Enter a price in rupees")
+}
+
+/** Shown over a form that was sent with fields still to fix. */
+@Composable
+fun fixFieldsText() = tr("form.fix", "Please fill in the fields marked in red.")

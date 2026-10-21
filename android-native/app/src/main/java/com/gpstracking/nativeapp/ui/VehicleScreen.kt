@@ -20,10 +20,9 @@ import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Card
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -33,7 +32,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -51,8 +52,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,9 +75,9 @@ import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.formatDurationMin
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.haltedMinutesAt
-import com.gpstracking.core.topSpeedIndex
 import com.gpstracking.core.time
 import com.gpstracking.core.todayIst
+import com.gpstracking.core.topSpeedIndex
 import com.gpstracking.core.trackDistanceKm
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
@@ -297,6 +298,16 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 style = readyStyle
             }
             if (route.isNotEmpty()) ReplayMarker(vehicleType, { headPos }, { headTurn }, { speedLabel })
+            // Focus: back to the vehicle -- where the replay is, or where it is now.
+            if (route.isNotEmpty()) {
+                SmallFloatingActionButton(
+                    onClick = {
+                        val p = replay.point(at) ?: return@SmallFloatingActionButton
+                        map?.let { m -> m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lng), maxOf(m.cameraPosition.zoom, 16.0)), 600) }
+                    },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                ) { Icon(FocusIcon, contentDescription = tr("native.map.focus", "Focus on vehicle")) }
+            }
             stops.getOrNull(selectedStop ?: -1)?.let { stop ->
                 HaltCard(app.fleet.labelFor(deviceId), stop, Modifier.align(Alignment.BottomCenter)) { selectedStop = null }
             }
