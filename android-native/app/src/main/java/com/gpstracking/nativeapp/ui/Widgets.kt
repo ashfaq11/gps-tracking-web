@@ -112,6 +112,13 @@ fun messageFor(e: Throwable): String = when (e) {
     else -> "Cannot reach the server. Check your internet connection."
 }
 
+/**
+ * The link every shared location carries: Google Maps, which opens in the
+ * Maps app on nearly every phone -- the web dashboard shares the same.
+ */
+fun mapsLink(latitude: Double, longitude: Double): String =
+    String.format(java.util.Locale.ENGLISH, "https://www.google.com/maps?q=%.6f,%.6f", latitude, longitude)
+
 /** Opens the share sheet (WhatsApp, SMS, email...) with plain text. */
 fun shareText(context: Context, subject: String, text: String) {
     val send = Intent(Intent.ACTION_SEND).apply {

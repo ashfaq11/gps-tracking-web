@@ -198,7 +198,7 @@ fun haltText(vehicle: String, stop: Stop): String {
     val to = from.plusSeconds((stop.minutes * 60).toLong())
     val place = stop.midpoint
     val coords = String.format(java.util.Locale.ENGLISH, "%.5f, %.5f", place.latitude, place.longitude)
-    val link = "https://maps.google.com/?q=${place.latitude},${place.longitude}"
+    val link = mapsLink(place.latitude, place.longitude)
     return "$vehicle\nHalted ${formatDurationMin(stop.minutes)}\n${formatDateTime(from)} – ${formatClock(to)}\n$coords\n$link"
 }
 
