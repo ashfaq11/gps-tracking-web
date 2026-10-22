@@ -110,6 +110,13 @@ class AlertsSettings(context: Context) {
         limitState.value = kmh
     }
 
+    /** Whether first start has asked for the app's permissions yet. */
+    val permissionsAsked: Boolean get() = prefs.getBoolean(KEY_ASKED, false)
+
+    fun markPermissionsAsked() {
+        prefs.edit().putBoolean(KEY_ASKED, true).apply()
+    }
+
     fun markSeen(at: Long) {
         if (at <= seenState.value) return
         prefs.edit().putLong(KEY_SEEN, at).apply()
@@ -134,6 +141,7 @@ class AlertsSettings(context: Context) {
         const val KEY_LIMIT = "speed_limit_kmh"
         const val KEY_SEEN = "last_seen_at"
         const val KEY_GEOFENCE_CURSOR = "geofence_cursor"
+        const val KEY_ASKED = "permissions_asked"
 
         /** The kinds there were when [KEY_KINDS] was saved. */
         val OLD_KINDS = setOf("MOTION", "IGNITION", "OVERSPEED", "HARSH")
