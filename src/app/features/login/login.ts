@@ -19,6 +19,8 @@ export class Login {
 
   protected readonly username = signal('');
   protected readonly password = signal('');
+  /** The eye on the password field: show what was typed. */
+  protected readonly showPassword = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly submitting = signal(false);
   protected readonly trackingCode = signal('');

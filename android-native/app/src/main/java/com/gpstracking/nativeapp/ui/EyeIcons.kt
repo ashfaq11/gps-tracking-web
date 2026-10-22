@@ -46,7 +46,7 @@ fun RevealButton(shown: Boolean, onToggle: () -> Unit) {
     IconButton(onClick = onToggle) {
         Icon(
             if (shown) EyeOffIcon else EyeIcon,
-            contentDescription = if (shown) tr("native.password.hide", "Hide password") else tr("native.password.show", "Show password"),
+            contentDescription = if (shown) tr("login.hidePassword", "Hide password") else tr("login.showPassword", "Show password"),
         )
     }
 }
