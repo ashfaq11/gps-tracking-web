@@ -371,3 +371,44 @@ data class TrackerSettingsIn(@SerialName("auto_approve") val autoApprove: Boolea
 
 @Serializable
 data class AllowTrackerIn(@SerialName("device_id") val deviceId: String)
+
+/** One week's server log file (admin): `19102026_25102026.log`, Monday to Sunday IST. */
+@Serializable
+data class LogFile(
+    val name: String,
+    @SerialName("week_start") val weekStart: String,
+    @SerialName("week_end") val weekEnd: String,
+    val packets: Boolean = false,
+    @SerialName("size_bytes") val sizeBytes: Long = 0,
+    @SerialName("modified_at") val modifiedAt: String? = null,
+)
+
+/** One record of a log file; `at` is UTC, shown in IST. */
+@Serializable
+data class LogEntry(
+    val line: Int,
+    val at: String,
+    val level: String? = null,
+    val source: String,
+    val logger: String? = null,
+    @SerialName("request_id") val requestId: String? = null,
+    val message: String,
+    val details: String? = null,
+)
+
+/** A page of a log file's records, newest first. */
+@Serializable
+data class LogPage(
+    val name: String,
+    val page: Int,
+    val size: Int,
+    val total: Int,
+    val pages: Int,
+    val entries: List<LogEntry>,
+)
+
+@Serializable
+data class LogLevelState(val level: String, val saved: Boolean = false)
+
+@Serializable
+data class LogLevelIn(val level: String)

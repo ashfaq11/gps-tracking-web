@@ -24,6 +24,8 @@ import {
   Health,
   IngestAccepted,
   LocationIn,
+  LogFile,
+  LogPage,
   LoginAttempt,
   LoginResponse,
   Order,
@@ -38,6 +40,7 @@ import {
   SecretCodeLocation,
   SecretCodeResponse,
   SelfUpdate,
+  ServerLogLevel,
   SignupRequest,
   StatsSummary,
   TrackerSettings,
@@ -225,6 +228,35 @@ export class ApiService {
     return this.http.get<DeviceSubscription>(
       `${this.base}/devices/${encodeURIComponent(deviceId)}/subscription`,
     );
+  }
+
+  // --- server logs (admin only) ---
+  //
+  // The weekly warning/error files the API and the gateway write; see
+  // api/routers/logs.py.
+
+  logFiles(): Observable<LogFile[]> {
+    return this.http.get<LogFile[]>(`${this.base}/logs`);
+  }
+
+  logEntries(
+    name: string,
+    opts: { page?: number; size?: number; level?: ServerLogLevel | null; q?: string },
+  ): Observable<LogPage> {
+    let params = new HttpParams()
+      .set('page', String(opts.page ?? 1))
+      .set('size', String(opts.size ?? 50));
+    if (opts.level) params = params.set('level', opts.level);
+    if (opts.q?.trim()) params = params.set('q', opts.q.trim());
+    return this.http.get<LogPage>(`${this.base}/logs/${encodeURIComponent(name)}/entries`, { params });
+  }
+
+  logLevel(): Observable<{ level: string; saved: boolean }> {
+    return this.http.get<{ level: string; saved: boolean }>(`${this.base}/logs/level`);
+  }
+
+  setLogLevel(level: ServerLogLevel): Observable<{ level: string; saved: boolean }> {
+    return this.http.put<{ level: string; saved: boolean }>(`${this.base}/logs/level`, { level });
   }
 
   // --- tracker allowlist (admin only) ---

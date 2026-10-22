@@ -608,3 +608,36 @@ export interface OrderUpdate {
   admin_note?: string | null;
   device_ids?: string[];
 }
+
+/** One week's server log file (admin): `19102026_25102026.log`, Monday to Sunday IST. */
+export interface LogFile {
+  name: string;
+  week_start: string;
+  week_end: string;
+  packets: boolean;
+  size_bytes: number;
+  modified_at: string;
+}
+
+/** One record of a log file; `at` is UTC, shown in IST. */
+export interface LogEntry {
+  line: number;
+  at: string;
+  level: string | null;
+  source: 'api' | 'gateway' | 'packets';
+  logger: string | null;
+  request_id: string | null;
+  message: string;
+  details: string | null;
+}
+
+export interface LogPage {
+  name: string;
+  page: number;
+  size: number;
+  total: number;
+  pages: number;
+  entries: LogEntry[];
+}
+
+export type ServerLogLevel = 'ERROR' | 'WARNING';

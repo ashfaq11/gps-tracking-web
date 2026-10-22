@@ -216,15 +216,13 @@ The browser never talks to the API directly. The site is HTTPS and the API
 answers plain HTTP, so a direct call is mixed content and the browser blocks
 it; going through the same origin also means the API needs no CORS
 configuration and its address is not baked into the bundle. Leave
-`API_BASE_URL` empty for this build, exactly as for Vercel — the app then
-asks its own origin for `/api`, and the Worker does the rest.
+`API_BASE_URL` empty for this build — the app then asks its own origin for
+`/api`, and the Worker does the rest.
 
-Two things differ from the Vercel deployment, and both are Cloudflare
-specifics rather than choices:
+Two Cloudflare specifics to know:
 
-- **A rewrite is not enough.** `vercel.json` proxies `/api` with a rewrite
-  rule. Cloudflare has no equivalent for an external origin, so the same job
-  has to be real code — `worker/index.ts`. It also carries the live map's
+- **A rewrite is not enough.** Cloudflare has no rewrite rule for an
+  external origin, so forwarding `/api` is real code — `worker/index.ts`. It also carries the live map's
   WebSocket, which is why it hands a 101 back with its socket attached
   rather than copying the response.
 - **The compatibility date is load-bearing.** The API answers on port 8000,

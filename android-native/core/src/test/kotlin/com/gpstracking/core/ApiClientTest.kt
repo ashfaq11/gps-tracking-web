@@ -138,6 +138,23 @@ class ApiClientTest {
     }
 
     @Test
+    fun readsALogFileAPageAtATime() = runBlocking {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"name":"19102026_25102026.log","page":2,"size":50,"total":51,"pages":2,"entries":[{"line":1,"at":"2026-10-22T04:30:00Z","level":"ERROR","source":"api","logger":"api.error","request_id":"3f9a1c0b7e21","message":"it broke","details":"Traceback ..."}]}""",
+            ),
+        )
+        val page = api.logEntries("19102026_25102026.log", page = 2, level = "ERROR", query = " abc ")
+        assertEquals(2, page.pages)
+        assertEquals("3f9a1c0b7e21", page.entries.single().requestId)
+        val url = server.takeRequest().requestUrl!!
+        assertEquals("/api/v1/logs/19102026_25102026.log/entries", url.encodedPath)
+        assertEquals("2", url.queryParameter("page"))
+        assertEquals("ERROR", url.queryParameter("level"))
+        assertEquals("abc", url.queryParameter("q"))
+    }
+
+    @Test
     fun surfacesTheApisOwnErrorMessage() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(401).setBody("""{"detail":"Invalid username or password","request_id":"x"}"""))
         val error = assertFailsWith<ApiException> { api.login("a", "b") }

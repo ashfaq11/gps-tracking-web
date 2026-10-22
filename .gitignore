@@ -47,7 +47,6 @@ Thumbs.db
 .env
 .env.local
 /src/environments/env.generated.ts
-.vercel
 .env*
 
 # Wrangler's local state from `wrangler pages dev` -- caches and a local

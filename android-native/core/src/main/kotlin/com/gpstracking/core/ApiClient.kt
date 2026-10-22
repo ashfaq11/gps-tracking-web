@@ -221,6 +221,28 @@ class ApiClient(
             GeofenceReport.serializer(),
         )
 
+    // --- server logs (admin) --------------------------------------------
+
+    /** The weekly log files, newest first. */
+    suspend fun logFiles(): List<LogFile> = get(url("logs"), ListSerializer(LogFile.serializer()))
+
+    /** A page of one file's records, newest first; `level` ERROR/WARNING, `query` any text. */
+    suspend fun logEntries(name: String, page: Int = 1, size: Int = 50, level: String? = null, query: String? = null): LogPage =
+        get(
+            url("logs/$name/entries") {
+                addQueryParameter("page", page.toString())
+                addQueryParameter("size", size.toString())
+                level?.let { addQueryParameter("level", it) }
+                query?.takeIf { it.isNotBlank() }?.let { addQueryParameter("q", it.trim()) }
+            },
+            LogPage.serializer(),
+        )
+
+    suspend fun logLevel(): LogLevelState = get(url("logs/level"), LogLevelState.serializer())
+
+    suspend fun setLogLevel(level: String): LogLevelState =
+        send("PUT", "logs/level", body(LogLevelIn.serializer(), LogLevelIn(level)), LogLevelState.serializer())
+
     // --- shop -----------------------------------------------------------
 
     suspend fun products(): List<Product> = get(url("shop/products"), ListSerializer(Product.serializer()))

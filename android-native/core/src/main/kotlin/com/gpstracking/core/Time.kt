@@ -77,12 +77,16 @@ fun Instant.toApi(): String = DateTimeFormatter.ISO_INSTANT.format(this.atOffset
 private val CLOCK = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH).withZone(IST)
 private val DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yy, h:mm a", Locale.ENGLISH).withZone(IST)
 private val DATE = DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH).withZone(IST)
+private val SECONDS = DateTimeFormatter.ofPattern("dd/MM/yy, h:mm:ss a", Locale.ENGLISH).withZone(IST)
 
 fun formatClock(instant: Instant): String = CLOCK.format(instant).lowercase(Locale.ENGLISH)
 
 fun formatDateTime(instant: Instant): String = DATE_TIME.format(instant).replace("AM", "am").replace("PM", "pm")
 
 fun formatDate(day: LocalDate): String = DATE.format(day.atStartOfDay(IST))
+
+/** "22/10/26, 10:00:09 am" IST -- a log line, where seconds matter. */
+fun formatDateTimeSeconds(instant: Instant): String = SECONDS.format(instant).replace("AM", "am").replace("PM", "pm")
 
 /** "just now", "5m ago", "3h ago", "6d ago". */
 fun relativeTime(instant: Instant?, now: Instant = Instant.now()): String {
