@@ -155,8 +155,12 @@ export class LiveMap {
     }
   }
 
+  /** A click on a vehicle selects it and follows it -- every click, the
+   * same vehicle again included (it used to toggle the selection off,
+   * which read as the click not working). Clear deselects. */
   protected select(deviceId: string): void {
-    this.selected.update((current) => (current === deviceId ? null : deviceId));
+    this.selected.set(deviceId);
+    this.follow.set(true);
     this.loadExtraStats(deviceId);
   }
 
