@@ -652,7 +652,6 @@
  "users.field.newPassword": "नया पासवर्ड",
  "users.field.password": "पासवर्ड",
  "users.field.password.hintEdit": "वर्तमान पासवर्ड रखने के लिए खाली छोड़ें। इसे बदलने पर खाता साइन आउट हो जाएगा।",
- "users.field.password.hintNew": "कम से कम 8 वर्ण।",
  "users.field.role": "भूमिका",
  "users.field.username": "उपयोगकर्ता नाम",
  "users.field.username.hint": "अक्षर, अंक, बिंदु, डैश, अंडरस्कोर। बाद में बदला नहीं जा सकता।",

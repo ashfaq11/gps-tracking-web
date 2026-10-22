@@ -5,6 +5,7 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { Language } from '../../core/language.service';
+import { isStrongPassword } from '../../core/password-rule';
 import { Device, Role, User, UserCreate, UserUpdate } from '../../core/models';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
@@ -204,10 +205,16 @@ export class Users {
     if (!target || this.saving()) {
       return;
     }
+    const draft = this.draft();
+    // A new account needs a password; an edit only if one was typed. Either
+    // way it must pass the API's rule, said here before sending.
+    if ((target === 'new' || draft.password) && !isStrongPassword(draft.password)) {
+      this.formError.set(this.language.t('signup.password.hint'));
+      return;
+    }
     this.saving.set(true);
     this.formError.set(null);
 
-    const draft = this.draft();
     const done = (message: string) => (user: User) => {
       this.saving.set(false);
       this.editing.set(null);

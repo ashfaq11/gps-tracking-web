@@ -4,6 +4,8 @@ import { Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth.service';
 import { digitsOnly } from '../../core/format';
+import { Language } from '../../core/language.service';
+import { isStrongPassword } from '../../core/password-rule';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
 /**
@@ -26,6 +28,7 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 export class Signup {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly language = inject(Language);
 
   /** IMEI is numeric only -- bound directly in the template. */
   protected readonly digitsOnly = digitsOnly;
@@ -48,7 +51,12 @@ export class Signup {
     // the one mistake this form can actually see and the backend cannot --
     // it never receives the second copy.
     if (this.password() !== this.confirmPassword()) {
-      this.error.set('Passwords do not match.');
+      this.error.set(this.language.t('signup.passwordMismatch'));
+      return;
+    }
+    // The API refuses a weak password anyway; saying so here is clearer.
+    if (!isStrongPassword(this.password())) {
+      this.error.set(this.language.t('signup.password.hint'));
       return;
     }
     this.submitting.set(true);

@@ -636,7 +636,6 @@
  "users.field.newPassword": "ಹೊಸ ಪಾಸ್‌ವರ್ಡ್",
  "users.field.password": "ಪಾಸ್‌ವರ್ಡ್",
  "users.field.password.hintEdit": "ಪ್ರಸ್ತುತ ಪಾಸ್‌ವರ್ಡ್ ಉಳಿಸಿಕೊಳ್ಳಲು ಖಾಲಿ ಬಿಡಿ. ಬದಲಾಯಿಸಿದರೆ ಖಾತೆ ಸೈನ್ ಔಟ್ ಆಗುತ್ತದೆ.",
- "users.field.password.hintNew": "ಕನಿಷ್ಠ 8 ಅಕ್ಷರಗಳು.",
  "users.field.role": "ಪಾತ್ರ",
  "users.field.username": "ಬಳಕೆದಾರ ಹೆಸರು",
  "users.field.username.hint": "ಅಕ್ಷರಗಳು, ಅಂಕಿಗಳು, ಚುಕ್ಕಿ, ಡ್ಯಾಶ್, ಅಂಡರ್‌ಸ್ಕೋರ್. ನಂತರ ಬದಲಾಯಿಸಲಾಗದು.",

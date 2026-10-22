@@ -34,44 +34,50 @@ export function isVehicleIcon(value: unknown): value is VehicleIcon {
 }
 
 const SHAPES: Record<VehicleIcon, string> = {
-  // 1. CAR: a saloon seen from directly above, drawn to read as "a car" at
-  // marker size first -- a solid blue body (the colour most maps use for
-  // "you/your vehicle", and clear on both light and dark basemaps), a pale
-  // windscreen and rear window so the nose and tail are obvious even when
-  // rotated, a darker roof panel, mirrors, headlights and tail lights. The
-  // earlier grey version with blacked-out glass read as a phone at 32px.
+  // 1. CAR: drawn as a Cybertruck-style electric pickup from directly
+  // above -- an angular brushed-steel body with chamfered corners and a dark
+  // outline (clear on light and dark basemaps), a big dark windscreen, the
+  // flat roof panel, a slatted cargo cover, a full-width light bar at the
+  // nose and a red one at the tail, so the nose and tail read when rotated.
+  // The Android app's veh_car.png is this drawing, rendered.
   car:
-    '<rect class="wheel" x="5.1" y="4.6" width="2" height="3.8" rx="0.9" fill="#111827"/>' +
-    '<rect class="wheel" x="16.9" y="4.6" width="2" height="3.8" rx="0.9" fill="#111827"/>' +
-    '<rect class="wheel" x="5.1" y="15.4" width="2" height="3.8" rx="0.9" fill="#111827"/>' +
-    '<rect class="wheel" x="16.9" y="15.4" width="2" height="3.8" rx="0.9" fill="#111827"/>' +
-    '<ellipse cx="5.5" cy="9.6" rx="1.1" ry="0.7" fill="#1d4ed8" stroke="#0f172a" stroke-width="0.4"/>' +
-    '<ellipse cx="18.5" cy="9.6" rx="1.1" ry="0.7" fill="#1d4ed8" stroke="#0f172a" stroke-width="0.4"/>' +
-    '<path class="shell" d="M12 1.4c3.3 0 5.1 1.1 5.4 3.7l.4 4v9.5c0 2.7-1.9 3.9-5.8 3.9s-5.8-1.2-5.8-3.9V9.1l.4-4C6.9 2.5 8.7 1.4 12 1.4z" fill="#2563eb" stroke="#0f172a" stroke-width="0.6"/>' +
-    '<path class="glass" d="M8 9.6l.8-3.2c2.1-.7 4.3-.7 6.4 0l.8 3.2c-2.7-.5-5.3-.5-8 0z" fill="#dbeafe" stroke="#0f172a" stroke-width="0.35"/>' +
-    '<rect x="8.2" y="10.1" width="7.6" height="6.4" rx="1.4" fill="#1e40af"/>' +
-    '<path class="glass" d="M8.4 16.9c2.4.4 4.8.4 7.2 0l-.6 2.3c-2 .4-4 .4-6 0z" fill="#bfdbfe" stroke="#0f172a" stroke-width="0.35"/>' +
-    '<rect x="7.4" y="2.3" width="2.4" height="1" rx="0.5" fill="#fef9c3"/>' +
-    '<rect x="14.2" y="2.3" width="2.4" height="1" rx="0.5" fill="#fef9c3"/>' +
-    '<rect x="7.3" y="21.1" width="2.5" height="0.9" rx="0.45" fill="#ef4444"/>' +
-    '<rect x="14.2" y="21.1" width="2.5" height="0.9" rx="0.45" fill="#ef4444"/>',
+    '<rect class="wheel" x="4.6" y="3.6" width="1.9" height="4.4" rx="0.4" fill="#111827"/>' +
+    '<rect class="wheel" x="17.5" y="3.6" width="1.9" height="4.4" rx="0.4" fill="#111827"/>' +
+    '<rect class="wheel" x="4.6" y="15.8" width="1.9" height="4.4" rx="0.4" fill="#111827"/>' +
+    '<rect class="wheel" x="17.5" y="15.8" width="1.9" height="4.4" rx="0.4" fill="#111827"/>' +
+    '<path d="M5.3 8.6l-0.9 0.5 0.2 0.8 1.1-0.2z" fill="#9aa3ad" stroke="#0f172a" stroke-width="0.3"/>' +
+    '<path d="M18.7 8.6l0.9 0.5-0.2 0.8-1.1-0.2z" fill="#9aa3ad" stroke="#0f172a" stroke-width="0.3"/>' +
+    '<path class="shell" d="M7.6 1.4h8.8l1.9 1.6v18.6l-1.3 1.2H7l-1.3-1.2V3z" fill="#c3c9d0" stroke="#0f172a" stroke-width="0.55"/>' +
+    '<path d="M6.6 2.4h10.8" stroke="#f8fafc" stroke-width="0.6" stroke-linecap="round"/>' +
+    '<path class="glass" d="M7.4 5.2h9.2l-0.9 4.3H8.3z" fill="#0b1120" stroke="#0f172a" stroke-width="0.3"/>' +
+    '<path d="M8.3 9.5h7.4l0.5 3.1H7.8z" fill="#d6dbe0" stroke="#7b848e" stroke-width="0.25"/>' +
+    '<path d="M7.8 12.6h8.4" stroke="#7b848e" stroke-width="0.25"/>' +
+    '<path class="glass" d="M7.8 12.6h8.4l-0.3 1.3H8.1z" fill="#1f2937"/>' +
+    '<rect x="7.5" y="14.3" width="9" height="7.1" rx="0.3" fill="#b4bbc3" stroke="#7b848e" stroke-width="0.3"/>' +
+    '<path d="M7.7 15.8h8.6M7.7 17.2h8.6M7.7 18.6h8.6M7.7 20h8.6" stroke="#9aa3ad" stroke-width="0.22"/>' +
+    '<path d="M6.9 22.3h10.2" stroke="#dc2626" stroke-width="0.6" stroke-linecap="round"/>',
 
-  // 2. BIKE: a motorcycle from above -- narrow front wheel under a faired
-  // nose, handlebars crossing the frame, tank, then the seat and rear
-  // wheel. Deep crimson over gunmetal rather than a flat primary red.
+  // 2. BIKE: a Ducati-style superbike from directly above -- narrow front
+  // wheel under a pointed red fairing with twin headlight slits and a
+  // smoked screen, clip-on bars, a red tank with a white centre stripe, a
+  // black seat, the exhaust beside it, and a pointed tail over the wider
+  // rear tyre. The Android app's veh_bike.png is this drawing, rendered.
   bike:
-    '<rect class="wheel" x="11" y="1.4" width="2" height="5.4" rx="1" fill="#0b1120"/>' +
-    '<rect class="wheel" x="11" y="17.2" width="2" height="5.4" rx="1" fill="#0b1120"/>' +
-    '<rect x="11.4" y="6.2" width="1.2" height="11.6" rx="0.6" fill="#334155"/>' +
-    '<rect x="8.1" y="7.1" width="7.8" height="1" rx="0.5" fill="#475569"/>' +
-    '<circle cx="8.3" cy="7.6" r="0.7" fill="#334155"/>' +
-    '<circle cx="15.7" cy="7.6" r="0.7" fill="#334155"/>' +
-    '<path class="shell" d="M12 4.3c1.6 0 2.6 1.1 2.8 2.8l.3 2.1H8.9l.3-2.1c.2-1.7 1.2-2.8 2.8-2.8z" fill="#991b1b" stroke="#0f172a" stroke-width="0.45"/>' +
-    '<path class="shell" d="M10.1 9.5h3.8c.5 0 .9.4.9.9v2.4c0 .9-.7 1.6-1.6 1.6h-2.4c-.9 0-1.6-.7-1.6-1.6v-2.4c0-.5.4-.9.9-.9z" fill="#b91c1c"/>' +
-    '<path d="M10.6 14.9h2.8c.6 0 1.1.5 1.1 1.1v1.5c0 .6-.5 1.1-1.1 1.1h-2.8c-.6 0-1.1-.5-1.1-1.1v-1.5c0-.6.5-1.1 1.1-1.1z" fill="#1e293b"/>' +
-    '<path class="glass" d="M10.5 5.5h3l.3 1.7h-3.6z" fill="#0b1120" opacity="0.85"/>' +
-    '<rect x="11" y="4" width="2" height="0.9" rx="0.45" fill="#f1f5f9"/>' +
-    '<rect x="11.2" y="18.7" width="1.6" height="0.8" rx="0.4" fill="#dc2626"/>',
+    '<rect class="wheel" x="11.05" y="0.9" width="1.9" height="5.6" rx="0.95" fill="#0b1120"/>' +
+    '<rect class="wheel" x="10.6" y="16.4" width="2.8" height="6.4" rx="1.3" fill="#0b1120"/>' +
+    '<rect x="8.2" y="8.1" width="7.6" height="0.8" rx="0.4" fill="#1f2937"/>' +
+    '<circle cx="8.1" cy="8.5" r="0.55" fill="#1f2937"/>' +
+    '<circle cx="15.9" cy="8.5" r="0.55" fill="#1f2937"/>' +
+    '<path d="M9.1 6.4l-1.3-0.4 0.1 0.8 1.1 0.2zM14.9 6.4l1.3-0.4-0.1 0.8-1.1 0.2z" fill="#111827"/>' +
+    '<path class="shell" d="M12 3.1c1.3 0 2.6 1.6 3 4.1l0.3 2.3c0.1 0.8-0.4 1.3-1.1 1.3H9.8c-0.7 0-1.2-0.5-1.1-1.3l0.3-2.3c0.4-2.5 1.7-4.1 3-4.1z" fill="#c8102e" stroke="#0f172a" stroke-width="0.45"/>' +
+    '<path class="glass" d="M10.7 5.6c0.8-0.4 1.8-0.4 2.6 0l0.4 2.2h-3.4z" fill="#0b1120" opacity="0.9"/>' +
+    '<path d="M10.3 4.6l0.9 0.5M13.7 4.6l-0.9 0.5" stroke="#f8fafc" stroke-width="0.45" stroke-linecap="round"/>' +
+    '<path class="shell" d="M12 9.6c1.7 0 2.7 0.8 2.7 2.2v1.6c0 1-1 1.7-2.7 1.7s-2.7-0.7-2.7-1.7v-1.6c0-1.4 1-2.2 2.7-2.2z" fill="#c8102e" stroke="#0f172a" stroke-width="0.4"/>' +
+    '<path d="M12 9.9v4.9" stroke="#f8fafc" stroke-width="0.35" opacity="0.85"/>' +
+    '<path d="M10.4 14.8h3.2c0.5 0 0.8 0.3 0.8 0.8v1.6c0 0.4-0.3 0.7-0.7 0.7h-3.4c-0.4 0-0.7-0.3-0.7-0.7v-1.6c0-0.5 0.3-0.8 0.8-0.8z" fill="#111827"/>' +
+    '<path class="shell" d="M10.2 17.6h3.6l-0.6 3.2c-0.1 0.5-0.6 0.8-1.2 0.8s-1.1-0.3-1.2-0.8z" fill="#c8102e" stroke="#0f172a" stroke-width="0.4"/>' +
+    '<path d="M11.3 21.2h1.4" stroke="#ef4444" stroke-width="0.5" stroke-linecap="round"/>' +
+    '<path d="M14.4 15.4l1.1 2.6" stroke="#9ca3af" stroke-width="0.7" stroke-linecap="round"/>',
 
   // 3. AUTO: an auto-rickshaw from above -- one wheel at the nose under a
   // canopy that tapers to it, two at the back under the passenger cabin.
