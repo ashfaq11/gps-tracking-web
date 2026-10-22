@@ -119,6 +119,7 @@ private fun UserForm(
     var password by remember(user) { mutableStateOf("") }
     var admin by remember(user) { mutableStateOf(user?.isAdmin == true) }
     var active by remember(user) { mutableStateOf(user?.isActive != false) }
+    var geofences by remember(user) { mutableStateOf(user?.geofenceEnabled == true) }
     val chosen = remember(user) { mutableStateListOf<String>().apply { addAll(user?.devices.orEmpty()) } }
     // Problems show once Save has been tapped, not while typing.
     var tried by remember(user) { mutableStateOf(false) }
@@ -150,6 +151,14 @@ private fun UserForm(
             }
         }
         if (!admin) {
+            // An admin always has geofences; anyone else only once switched on here.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("users.field.geofences", "Geofences"))
+                    Muted(tr("users.field.geofences.hint", "Let this account draw geofences, get their alerts and see the geofence report."))
+                }
+                Switch(checked = geofences, onCheckedChange = { geofences = it })
+            }
             Text(tr("geofence.vehicles", "Vehicles"), fontWeight = FontWeight.SemiBold)
             deviceIds.forEach { (id, label) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -166,7 +175,7 @@ private fun UserForm(
                     val role = if (admin) "admin" else "user"
                     if (user == null) {
                         onSave(
-                            UserCreate(username.trim(), password, fullName.trim().ifBlank { null }, email.trim().ifBlank { null }, mobile.trim().ifBlank { null }, role, chosen.toList()),
+                            UserCreate(username.trim(), password, fullName.trim().ifBlank { null }, email.trim().ifBlank { null }, mobile.trim().ifBlank { null }, role, chosen.toList(), geofenceEnabled = geofences),
                             null,
                         )
                     } else {
@@ -180,6 +189,7 @@ private fun UserForm(
                                 isActive = active,
                                 devices = chosen.toList(),
                                 password = password.ifBlank { null },
+                                geofenceEnabled = geofences,
                             ),
                         )
                     }

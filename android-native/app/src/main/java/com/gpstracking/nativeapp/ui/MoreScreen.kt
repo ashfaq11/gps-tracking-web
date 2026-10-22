@@ -33,7 +33,10 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Heading(tr("nav.section.monitor", "Monitor"))
         Item(tr("native.nav.devices", "Devices"), tr("native.nav.devicesHint", "Names, icons and subscriptions of your vehicles")) { onOpen("devices") }
-        // Geofences are hidden for now; GeofencesScreen stays for when they return.
+        // Geofences only for an account an admin switched them on for (or an admin).
+        if (user?.canUseGeofences == true) {
+            Item(tr("nav.geofences", "Geofences"), tr("nav.geofences.hint", "Draw zones, see who came and went")) { onOpen("geofences") }
+        }
         Item(
             tr("native.nav.notifications", "Notifications"),
             if (alerts.isEmpty()) tr("native.nav.notificationsHint", "Start/stop, ignition, overspeed and harsh-driving alerts") else "${alerts.size}",

@@ -250,6 +250,8 @@ export const EN: Record<string, string> = {
   'users.field.mobile': 'Mobile number',
   'users.field.password': 'Password',
   'users.field.newPassword': 'New password',
+  'users.field.geofences': 'Geofences',
+  'users.field.geofences.hint': 'Let this account draw geofences, get their alerts and see the geofence report.',
   'users.field.password.hintNew': 'At least 8 characters, with an upper-case letter, a lower-case letter, a digit and a symbol.',
   'users.field.password.hintEdit': 'Leave blank to keep the current password. Changing it signs the account out.',
   'users.field.role': 'Role',

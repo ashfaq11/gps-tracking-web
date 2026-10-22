@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
-import { adminGuard, authGuard, guestGuard } from './core/auth.guard';
+import { adminGuard, authGuard, geofenceGuard, guestGuard } from './core/auth.guard';
 
 /**
  * Feature screens are lazy: the map pulls in Leaflet, which is most of the
@@ -57,6 +57,7 @@ export const routes: Routes = [
       },
       {
         path: 'geofences',
+        canActivate: [geofenceGuard],
         title: 'Geofence report - GPS Tracking',
         loadComponent: () =>
           import('./features/geofence-report/geofence-report-page').then((m) => m.GeofenceReportPage),

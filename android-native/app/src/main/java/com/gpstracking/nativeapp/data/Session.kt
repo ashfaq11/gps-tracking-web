@@ -31,6 +31,13 @@ class Session(context: Context) {
         current.value = login.user
     }
 
+    /** The account as the server has it now -- after an admin changed it, say. */
+    fun update(user: User) {
+        if (current.value?.id != user.id || prefs.getString(KEY_TOKEN, null) == null) return
+        prefs.edit().putString(KEY_USER, json.encodeToString(User.serializer(), user)).apply()
+        current.value = user
+    }
+
     fun clear() {
         prefs.edit().clear().apply()
         current.value = null

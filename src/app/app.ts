@@ -97,6 +97,8 @@ interface NavItem {
   hintKey: string;
   /** Shown indented beneath this item while it is the open one. */
   children?: NavChild[];
+  /** Shown only to an account with geofences switched on (or an admin). */
+  geofences?: boolean;
 }
 
 interface NavSection {
@@ -142,6 +144,7 @@ const NAV: NavSection[] = [
         labelKey: 'nav.geofences',
         icon: 'fence',
         hintKey: 'nav.geofences.hint',
+        geofences: true,
       },
     ],
   },
@@ -229,10 +232,14 @@ export class App {
   protected readonly role = this.auth.role;
   protected readonly isAdmin = this.auth.isAdmin;
 
-  /** Sections this account may actually reach. */
-  protected readonly sections = computed(() =>
-    NAV.filter((section) => !section.adminOnly || this.isAdmin()),
-  );
+  /** Sections, and items, this account may actually reach. */
+  protected readonly sections = computed(() => {
+    const geofences = this.auth.canUseGeofences();
+    return NAV.filter((section) => !section.adminOnly || this.isAdmin()).map((section) => ({
+      ...section,
+      items: section.items.filter((item) => !item.geofences || geofences),
+    }));
+  });
 
   /** The current URL, kept as a signal so the panel can react to it --
    * routerLinkActive handles the parent links, but sub-items also need to

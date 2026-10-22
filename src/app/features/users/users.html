@@ -252,6 +252,18 @@
       @if (draft().role === 'admin') {
         <p class="faint hint">{{ 'users.adminNoAssign' | translate }}</p>
       } @else {
+        <div class="field">
+          <label class="check">
+            <input
+              type="checkbox"
+              name="geofences"
+              [checked]="draft().geofences"
+              (change)="patchDraft('geofences', !draft().geofences)"
+            />
+            <span class="name">{{ 'users.field.geofences' | translate }}</span>
+          </label>
+          <span class="faint hint">{{ 'users.field.geofences.hint' | translate }}</span>
+        </div>
         <fieldset class="field">
           <legend>{{ 'users.devicesLegend' | translate: { count: draft().devices.length } }}</legend>
 

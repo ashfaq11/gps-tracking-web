@@ -78,7 +78,7 @@ fun ReportSpan.label(): String = day?.let { formatDate(it) } ?: tr(period.key, p
 
 /**
  * Trips, driving behaviour and halts, for a chosen period or day, each
- * shareable. (The geofence report is hidden for now, with geofences.)
+ * shareable, and the geofence report for an account with geofences switched on.
  */
 @Composable
 fun ReportsScreen(app: App) {
@@ -90,7 +90,12 @@ fun ReportsScreen(app: App) {
     // its tab offers no 30-day period and falls back to 7 days.
     // Customers report a day at a time: Today, Yesterday or a date they
     // pick. Admins also get 7 and 30 days (the driving report stops at 8).
-    val isAdmin = app.session.user.collectAsStateWithLifecycle().value?.isAdmin == true
+    val user by app.session.user.collectAsStateWithLifecycle()
+    val isAdmin = user?.isAdmin == true
+    // The geofence report is a fourth tab, for an account an admin switched
+    // geofences on for (or an admin); switched off, its tab goes.
+    val geofences = user?.canUseGeofences == true
+    LaunchedEffect(geofences) { if (!geofences && tab == 3) tab = 0 }
     val periods = when {
         // Halts are found from one day's positions: a day at a time for everyone.
         !isAdmin || tab == 1 -> listOf(Period.TODAY, Period.YESTERDAY)
@@ -111,7 +116,7 @@ fun ReportsScreen(app: App) {
         val choices = devices.map<Device, Pair<String?, String>> { it.deviceId to app.fleet.labelFor(it.deviceId) }
         if (tab == 1) {
             haltsVehicle?.let { VehicleDropdown(app.fleet.labelFor(it), choices, onPick = { id -> vehicle = id }) }
-        } else if (devices.size > 1) {
+        } else if (tab != 3 && devices.size > 1) {
             VehicleDropdown(picked?.let(app.fleet::labelFor) ?: allVehicles, listOf<Pair<String?, String>>(null to allVehicles) + choices, onPick = { vehicle = it })
         }
     }
@@ -120,6 +125,7 @@ fun ReportsScreen(app: App) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(tr("report.title.mine", "Trip report")) })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(tr("native.halts.title", "Halts")) })
             Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(tr("driving.title", "Driving")) })
+            if (geofences) Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text(tr("nav.geofences", "Geofences")) })
         }
         val periodChips: @Composable () -> Unit = {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -155,6 +161,7 @@ fun ReportsScreen(app: App) {
                 vehiclePicker()
                 when (tab) {
                     0 -> TripReportView(app, span, picked)
+                    3 -> GeofenceReportView(app, span)
                     else -> DrivingView(app, span, picked)
                 }
             }
@@ -342,7 +349,7 @@ private fun TripReport.only(deviceId: String?): TripReport {
     )
 }
 
-@Suppress("unused") // Hidden with geofences for now.
+/** Per geofence over the span: crossings, vehicles, time inside and alerts. */
 @Composable
 private fun GeofenceReportView(app: App, span: ReportSpan) {
     val (report, error) = rememberReport<GeofenceReport>(span) {

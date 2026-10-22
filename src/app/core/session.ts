@@ -23,6 +23,10 @@ export interface Session {
   fullName: string | null;
   role: Role;
   scope: DeviceScope;
+  /** May use geofences and their report: an admin, or an account an admin
+   * switched them on for. Missing from a session saved before the switch
+   * existed -- read as off until the startup refresh (`verify`) fills it. */
+  geofences?: boolean;
   /** Epoch ms, from the API's own expiry. */
   expiresAt: number;
 }
@@ -41,6 +45,12 @@ export function sessionFrom(token: string, expiresAt: string, user: User): Sessi
     role: user.role,
     // An admin has no device rows precisely because it sees everything.
     scope: user.role === 'admin' ? 'all' : [...user.devices],
+    geofences: canUseGeofences(user),
     expiresAt: Date.parse(expiresAt),
   };
+}
+
+/** Geofences are switched on per account by an admin; an admin always has them. */
+export function canUseGeofences(user: User): boolean {
+  return user.role === 'admin' || user.geofence_enabled === true;
 }

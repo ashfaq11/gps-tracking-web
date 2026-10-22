@@ -33,6 +33,20 @@ export const adminGuard: CanActivateFn = () => {
   return auth.isAdmin() ? true : router.createUrlTree(['/dashboard']);
 };
 
+/**
+ * Geofence screens: for an admin, or an account an admin switched geofences
+ * on for. Redirects, like adminGuard; the API answers 403 regardless.
+ */
+export const geofenceGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+
+  if (!auth.isAuthenticated()) {
+    return router.createUrlTree(['/login']);
+  }
+  return auth.canUseGeofences() ? true : router.createUrlTree(['/dashboard']);
+};
+
 /** Keeps a signed-in user off the login page. */
 export const guestGuard: CanActivateFn = () => {
   const auth = inject(AuthService);

@@ -186,6 +186,9 @@ export interface User {
   mobile: string | null;
   role: Role;
   is_active: boolean;
+  /** Geofences and their report, switched on per account by an admin (an
+   * admin always has them). Absent from an older API: treated as off. */
+  geofence_enabled?: boolean;
   /** Devices this account may see. Empty for an admin, which sees all. */
   devices: string[];
   created_at: string;
@@ -200,6 +203,7 @@ export interface UserCreate {
   mobile?: string | null;
   role: Role;
   devices: string[];
+  geofence_enabled?: boolean;
 }
 
 /** Only the fields present are changed. */
@@ -211,6 +215,7 @@ export interface UserUpdate {
   is_active?: boolean;
   devices?: string[];
   password?: string;
+  geofence_enabled?: boolean;
 }
 
 /**

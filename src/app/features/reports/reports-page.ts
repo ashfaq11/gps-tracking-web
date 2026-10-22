@@ -25,10 +25,15 @@ import { TripReportCard } from './trip-report';
       </div>
       <app-trip-report [fleet]="isAdmin()" />
       <app-driving-report />
-      <app-geofence-report />
+      @if (canUseGeofences()) {
+        <app-geofence-report />
+      }
     </div>
   `,
 })
 export class ReportsPage {
-  protected readonly isAdmin = inject(AuthService).isAdmin;
+  private readonly auth = inject(AuthService);
+  protected readonly isAdmin = this.auth.isAdmin;
+  /** The geofence report only for an account with geofences switched on. */
+  protected readonly canUseGeofences = this.auth.canUseGeofences;
 }

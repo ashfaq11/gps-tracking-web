@@ -49,11 +49,15 @@ data class User(
     val mobile: String? = null,
     val role: String = "user",
     @SerialName("is_active") val isActive: Boolean = true,
+    @SerialName("geofence_enabled") val geofenceEnabled: Boolean = false,
     val devices: List<String> = emptyList(),
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("last_login_at") val lastLoginAt: String? = null,
 ) {
     val isAdmin: Boolean get() = role == "admin"
+
+    /** Geofences and their report: switched on per account by an admin; an admin always has them. */
+    val canUseGeofences: Boolean get() = isAdmin || geofenceEnabled
     val displayName: String get() = fullName?.takeIf { it.isNotBlank() } ?: username
 }
 

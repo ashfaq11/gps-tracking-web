@@ -279,6 +279,7 @@ data class UserCreate(
     val mobile: String? = null,
     val role: String = "user",
     val devices: List<String> = emptyList(),
+    @SerialName("geofence_enabled") val geofenceEnabled: Boolean = false,
 )
 
 @Serializable
@@ -290,6 +291,7 @@ data class UserUpdate(
     @SerialName("is_active") val isActive: Boolean? = null,
     val devices: List<String>? = null,
     val password: String? = null,
+    @SerialName("geofence_enabled") val geofenceEnabled: Boolean? = null,
 )
 
 @Serializable
