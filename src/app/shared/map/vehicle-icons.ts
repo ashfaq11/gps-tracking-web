@@ -34,27 +34,22 @@ export function isVehicleIcon(value: unknown): value is VehicleIcon {
 }
 
 const SHAPES: Record<VehicleIcon, string> = {
-  // 1. CAR: a saloon seen from directly above, drawn to read as "a car" at
-  // marker size first -- a solid blue body (the colour most maps use for
-  // "you/your vehicle", and clear on both light and dark basemaps), a pale
-  // windscreen and rear window so the nose and tail are obvious even when
-  // rotated, a darker roof panel, mirrors, headlights and tail lights. The
-  // earlier grey version with blacked-out glass read as a phone at 32px.
+  // 1. CAR: a Tesla-style electric saloon seen from directly above -- a
+  // smooth pearl-white teardrop body with a dark outline (clear on light and
+  // dark basemaps alike), one continuous black glass roof from windscreen to
+  // tail, slim swept headlights and a full-width red tail-light bar, so the
+  // nose and tail read even when rotated. The Android app's veh_car.png is
+  // this drawing, rendered.
   car:
-    '<rect class="wheel" x="5.1" y="4.6" width="2" height="3.8" rx="0.9" fill="#111827"/>' +
-    '<rect class="wheel" x="16.9" y="4.6" width="2" height="3.8" rx="0.9" fill="#111827"/>' +
-    '<rect class="wheel" x="5.1" y="15.4" width="2" height="3.8" rx="0.9" fill="#111827"/>' +
-    '<rect class="wheel" x="16.9" y="15.4" width="2" height="3.8" rx="0.9" fill="#111827"/>' +
-    '<ellipse cx="5.5" cy="9.6" rx="1.1" ry="0.7" fill="#1d4ed8" stroke="#0f172a" stroke-width="0.4"/>' +
-    '<ellipse cx="18.5" cy="9.6" rx="1.1" ry="0.7" fill="#1d4ed8" stroke="#0f172a" stroke-width="0.4"/>' +
-    '<path class="shell" d="M12 1.4c3.3 0 5.1 1.1 5.4 3.7l.4 4v9.5c0 2.7-1.9 3.9-5.8 3.9s-5.8-1.2-5.8-3.9V9.1l.4-4C6.9 2.5 8.7 1.4 12 1.4z" fill="#2563eb" stroke="#0f172a" stroke-width="0.6"/>' +
-    '<path class="glass" d="M8 9.6l.8-3.2c2.1-.7 4.3-.7 6.4 0l.8 3.2c-2.7-.5-5.3-.5-8 0z" fill="#dbeafe" stroke="#0f172a" stroke-width="0.35"/>' +
-    '<rect x="8.2" y="10.1" width="7.6" height="6.4" rx="1.4" fill="#1e40af"/>' +
-    '<path class="glass" d="M8.4 16.9c2.4.4 4.8.4 7.2 0l-.6 2.3c-2 .4-4 .4-6 0z" fill="#bfdbfe" stroke="#0f172a" stroke-width="0.35"/>' +
-    '<rect x="7.4" y="2.3" width="2.4" height="1" rx="0.5" fill="#fef9c3"/>' +
-    '<rect x="14.2" y="2.3" width="2.4" height="1" rx="0.5" fill="#fef9c3"/>' +
-    '<rect x="7.3" y="21.1" width="2.5" height="0.9" rx="0.45" fill="#ef4444"/>' +
-    '<rect x="14.2" y="21.1" width="2.5" height="0.9" rx="0.45" fill="#ef4444"/>',
+    '<ellipse cx="5.5" cy="8.4" rx="1.05" ry="0.62" fill="#e5e9ee" stroke="#0f172a" stroke-width="0.4"/>' +
+    '<ellipse cx="18.5" cy="8.4" rx="1.05" ry="0.62" fill="#e5e9ee" stroke="#0f172a" stroke-width="0.4"/>' +
+    '<path class="shell" d="M12 1.2C15.1 1.2 17.2 2.4 17.6 5L18 8.5C18.25 10.6 18.25 15 18.05 17.6 17.85 21 15.85 22.8 12 22.8S6.15 21 5.95 17.6C5.75 15 5.75 10.6 6 8.5L6.4 5C6.8 2.4 8.9 1.2 12 1.2Z" fill="#f8fafc" stroke="#0f172a" stroke-width="0.55"/>' +
+    '<path d="M9.2 2.9C10.8 3.9 13.2 3.9 14.8 2.9" fill="none" stroke="#cbd2db" stroke-width="0.35"/>' +
+    '<path class="glass" d="M8.15 7.5C10.6 6.5 13.4 6.5 15.85 7.5L16.35 10.6C16.5 13.1 16.5 15.5 16.3 17.6 15.9 19 14.2 19.65 12 19.65S8.1 19 7.7 17.6C7.5 15.5 7.5 13.1 7.65 10.6Z" fill="#0b1120" stroke="#0f172a" stroke-width="0.3"/>' +
+    '<path d="M9.1 8.3C10.9 7.8 13.1 7.8 14.9 8.3" fill="none" stroke="#64748b" stroke-width="0.35" opacity="0.8"/>' +
+    '<path d="M7.2 3.6C7.9 2.7 9 2.3 10.1 2.25" fill="none" stroke="#bae6fd" stroke-width="0.65" stroke-linecap="round"/>' +
+    '<path d="M16.8 3.6C16.1 2.7 15 2.3 13.9 2.25" fill="none" stroke="#bae6fd" stroke-width="0.65" stroke-linecap="round"/>' +
+    '<path d="M7.5 21.2C10.4 22.05 13.6 22.05 16.5 21.2" fill="none" stroke="#dc2626" stroke-width="0.7" stroke-linecap="round"/>',
 
   // 2. BIKE: a motorcycle from above -- narrow front wheel under a faired
   // nose, handlebars crossing the frame, tank, then the seat and rear
