@@ -13,6 +13,7 @@ import com.gpstracking.nativeapp.data.AppI18n
 import com.gpstracking.nativeapp.data.CrashLog
 import com.gpstracking.nativeapp.data.FleetRepository
 import com.gpstracking.nativeapp.data.MapPrefs
+import com.gpstracking.nativeapp.data.ThemePrefs
 import com.gpstracking.nativeapp.data.SavedNotice
 import com.gpstracking.nativeapp.data.Session
 import kotlinx.coroutines.CoroutineScope
