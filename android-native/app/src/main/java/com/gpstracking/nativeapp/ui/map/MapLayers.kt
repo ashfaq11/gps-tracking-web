@@ -19,6 +19,7 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.FillLayer
+import org.maplibre.android.style.layers.Layer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
@@ -124,11 +125,14 @@ object MapLayers {
      * A day's route, its halts and its top speed -- the vehicle page. The
      * replay marker is not a map layer: it is drawn over the map (ReplayMarker).
      */
-    fun addDay(style: Style) {
+    fun addDay(style: Style, below: String? = null) {
+        // Under `below` (the live map's vehicles) when given, so the trail never covers them.
+        fun add(layer: Layer) =
+            if (below != null && style.getLayer(below) != null) style.addLayerBelow(layer, below) else style.addLayer(layer)
         style.addSource(GeoJsonSource(ROUTE, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(STOPS, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(TOP, FeatureCollection.fromFeatures(emptyList())))
-        style.addLayer(
+        add(
             LineLayer("$ROUTE-casing", ROUTE).withProperties(
                 PropertyFactory.lineColor("#FFFFFF"),
                 PropertyFactory.lineWidth(7f),
@@ -136,7 +140,7 @@ object MapLayers {
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             ),
         )
-        style.addLayer(
+        add(
             LineLayer(ROUTE, ROUTE).withProperties(
                 PropertyFactory.lineColor("#0369A1"),
                 PropertyFactory.lineWidth(4f),
@@ -148,7 +152,7 @@ object MapLayers {
         // line, turned with it -- as Google Maps draws a route. Spaced well
         // apart, dropped rather than crowded where the line bunches up, and
         // left out when zoomed far out, so the line stays clean.
-        style.addLayer(
+        add(
             SymbolLayer("$ROUTE-arrows", ROUTE).withProperties(
                 PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE),
                 PropertyFactory.symbolSpacing(110f),
@@ -159,7 +163,7 @@ object MapLayers {
                 PropertyFactory.iconPadding(4f),
             ).apply { minZoom = 11f },
         )
-        style.addLayer(
+        add(
             CircleLayer(STOPS, STOPS).withProperties(
                 PropertyFactory.circleRadius(6f),
                 PropertyFactory.circleColor("#4F46E5"),
@@ -167,7 +171,7 @@ object MapLayers {
                 PropertyFactory.circleStrokeWidth(2f),
             ),
         )
-        style.addLayer(
+        add(
             SymbolLayer("$STOPS-labels", STOPS).withProperties(
                 PropertyFactory.textField(Expression.get("label")),
                 PropertyFactory.textFont(FONT),
@@ -182,7 +186,7 @@ object MapLayers {
         )
         // Where the day's top speed was reached: a red dot, captioned above
         // (halt captions sit below their dots, so the two never collide).
-        style.addLayer(
+        add(
             CircleLayer(TOP, TOP).withProperties(
                 PropertyFactory.circleRadius(6f),
                 PropertyFactory.circleColor("#DC2626"),
@@ -190,7 +194,7 @@ object MapLayers {
                 PropertyFactory.circleStrokeWidth(2f),
             ),
         )
-        style.addLayer(
+        add(
             SymbolLayer("$TOP-label", TOP).withProperties(
                 PropertyFactory.textField(Expression.get("label")),
                 PropertyFactory.textFont(FONT),
@@ -281,7 +285,8 @@ object MapLayers {
         val vehicleType: String = "car",
     )
 
-    fun setVehicles(style: Style, markers: List<VehicleMarker>) {
+    /** False when the style is not ready for it (yet): the caller tries again. */
+    fun setVehicles(style: Style, markers: List<VehicleMarker>): Boolean {
         val features = markers.map { m ->
             Feature.fromGeometry(Point.fromLngLat(m.lng, m.lat)).apply {
                 addStringProperty("id", m.id)
@@ -291,7 +296,9 @@ object MapLayers {
                 addStringProperty("vtype", m.vehicleType)
             }
         }
-        source(style, VEHICLES)?.setGeoJson(FeatureCollection.fromFeatures(features))
+        val vehicles = source(style, VEHICLES) ?: return false
+        vehicles.setGeoJson(FeatureCollection.fromFeatures(features))
+        return true
     }
 
     fun setRoute(style: Style, route: List<Fix>, stops: List<Stop>) {
