@@ -155,6 +155,7 @@ const NAV: NavSection[] = [
       { path: '/users', labelKey: 'nav.users', icon: 'users', hintKey: 'nav.users.hint' },
       { path: '/trackers', labelKey: 'nav.trackers', icon: 'shield', hintKey: 'nav.trackers.hint' },
       { path: '/orders', labelKey: 'nav.orders', icon: 'box', hintKey: 'nav.orders.hint' },
+      { path: '/logs', labelKey: 'nav.logs', icon: 'list', hintKey: 'nav.logs.hint' },
     ],
   },
   {

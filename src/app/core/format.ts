@@ -452,8 +452,10 @@ export function trackSummary(fixes: readonly Fix[]): {
  * cannot arrive before it was taken, and no tracker buffers a month.
  */
 export function fixTime(fix: Fix): string {
-  const fixed = fix.fixed_at ? Date.parse(fix.fixed_at) : NaN;
-  const received = Date.parse(fix.received_at);
+  // parseTime, not Date.parse: a time without a zone is UTC (the API's
+  // convention), never the browser's own zone.
+  const fixed = parseTime(fix.fixed_at) ?? NaN;
+  const received = parseTime(fix.received_at) ?? NaN;
   if (
     Number.isNaN(fixed) ||
     fixed > received + FIX_CLOCK_SKEW_MS ||

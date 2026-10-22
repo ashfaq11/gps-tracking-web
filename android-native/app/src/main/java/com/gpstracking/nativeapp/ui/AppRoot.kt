@@ -69,6 +69,7 @@ private val TITLES = mapOf(
     "users" to ("nav.users" to "Users"),
     "trackers" to ("nav.trackers" to "Trackers"),
     "orders" to ("nav.orders" to "Orders"),
+    "logs" to ("native.nav.logs" to "Server logs"),
     "account" to ("settings.account.title" to "My account"),
     "settings" to ("nav.settings" to "Settings"),
     "devices" to ("native.nav.devices" to "Devices"),
@@ -201,6 +202,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             }
             composable("alerts") { AlertsScreen(app, open) }
             composable("shop") { ShopScreen(app) }
+            composable("logs") { LogsScreen(app) }
             composable("users") { UsersScreen(app) }
             composable("trackers") { TrackersScreen(app) }
             composable("orders") { OrdersAdminScreen(app) }
