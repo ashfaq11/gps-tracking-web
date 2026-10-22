@@ -4,7 +4,7 @@ import { Observable, catchError, map, of, tap } from 'rxjs';
 import { ApiCache } from './api-cache';
 import { ApiService } from './api.service';
 import { clearFleetSnapshots } from './fleet-snapshot';
-import { DeviceScope, Role, Session, isExpired, sessionFrom } from './session';
+import { DeviceScope, Role, Session, canUseGeofences, isExpired, sessionFrom } from './session';
 import { SignupRequest, User } from './models';
 import { clearTileCache } from './tile-cache';
 
@@ -42,6 +42,11 @@ export class AuthService {
   });
   readonly role = computed<Role | null>(() => this.session()?.role ?? null);
   readonly isAdmin = computed(() => this.session()?.role === 'admin');
+  /** Geofences and their report: an admin, or an account an admin switched them on for. */
+  readonly canUseGeofences = computed(() => {
+    const session = this.session();
+    return session ? session.role === 'admin' || session.geofences === true : false;
+  });
   readonly token = computed(() => this.session()?.token ?? null);
 
   constructor() {
@@ -147,6 +152,7 @@ export class AuthService {
       fullName: user.full_name,
       role: user.role,
       scope: user.role === 'admin' ? 'all' : [...user.devices],
+      geofences: canUseGeofences(user),
     });
   }
 

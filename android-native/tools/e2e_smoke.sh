@@ -189,6 +189,13 @@ tap "Yesterday" "yesterday's halts" 10
 expect "Share halt" "the halts report lists the day's halts"
 tap "Share halt" "share a halt" 4
 back "share sheet"
+tap "Geofences" "geofence report" 8
+# The crossings list sits below the totals and the geofence's figures.
+scroll_to "Entered"
+scroll_to "Show on map"
+tap "Show on map" "a geofence crossing on the map" 8
+expect "Close" "the crossing map opens"
+tap "Close" "close the crossing map" 4
 tap "More" "more tab" 4
 tap "Notifications" "notifications screen" 4
 expect "Alert settings" "the bell opens Notifications"

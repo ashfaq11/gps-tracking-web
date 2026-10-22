@@ -30,6 +30,8 @@ interface Draft {
   email: string;
   mobile: string;
   role: Role;
+  /** Geofences and their report for this account (an admin always has them). */
+  geofences: boolean;
   devices: string[];
 }
 
@@ -40,6 +42,7 @@ const EMPTY: Draft = {
   email: '',
   mobile: '',
   role: 'user',
+  geofences: false,
   devices: [],
 };
 
@@ -155,6 +158,7 @@ export class Users {
       email: user.email ?? '',
       mobile: user.mobile ?? '',
       role: user.role,
+      geofences: user.geofence_enabled === true,
       devices: [...user.devices],
     });
     this.manualDeviceId.set('');
@@ -235,6 +239,7 @@ export class Users {
         email: draft.email.trim() || null,
         mobile: draft.mobile.trim() || null,
         role: draft.role,
+        geofence_enabled: draft.geofences,
         devices: draft.devices,
       };
       this.api.createUser(body).subscribe({
@@ -249,6 +254,7 @@ export class Users {
       email: draft.email.trim() || null,
       mobile: draft.mobile.trim() || null,
       role: draft.role,
+      geofence_enabled: draft.geofences,
       devices: draft.devices,
     };
     // Only send a password when one was typed, so saving an edit does not

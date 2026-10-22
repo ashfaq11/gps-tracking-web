@@ -40,7 +40,8 @@ import { Loading } from '../../shared/ui/loading';
 export class LiveMap {
   protected readonly store = inject(TrackingStore);
   /** Status badges are for admins; a user account sees last-seen only. */
-  protected readonly isAdmin = inject(AuthService).isAdmin;
+  private readonly auth = inject(AuthService);
+  protected readonly isAdmin = this.auth.isAdmin;
   protected readonly names = inject(DeviceNames);
   private readonly icons = inject(DeviceIcons);
   private readonly language = inject(Language);
@@ -88,10 +89,13 @@ export class LiveMap {
     this.store.refreshIfStale();
     // Once per visit, not per poll: fences change only when someone edits
     // them in Settings, and a failure just leaves the map without outlines.
-    this.api.geofences().subscribe({
-      next: (fences) => this.geofences.set(fences),
-      error: () => {},
-    });
+    // Only for an account with geofences switched on -- the API refuses others.
+    if (this.auth.canUseGeofences()) {
+      this.api.geofences().subscribe({
+        next: (fences) => this.geofences.set(fences),
+        error: () => {},
+      });
+    }
   }
 
   protected select(deviceId: string): void {

@@ -45,7 +45,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.Device
 import com.gpstracking.core.DrivingEvent
 import com.gpstracking.core.DrivingReport
-import com.gpstracking.core.GeofenceReport
 import com.gpstracking.core.ReportTotals
 import com.gpstracking.core.TripReport
 import com.gpstracking.core.dayWindow
@@ -78,7 +77,7 @@ fun ReportSpan.label(): String = day?.let { formatDate(it) } ?: tr(period.key, p
 
 /**
  * Trips, driving behaviour and halts, for a chosen period or day, each
- * shareable. (The geofence report is hidden for now, with geofences.)
+ * shareable, and the geofence report for an account with geofences switched on.
  */
 @Composable
 fun ReportsScreen(app: App) {
@@ -90,7 +89,12 @@ fun ReportsScreen(app: App) {
     // its tab offers no 30-day period and falls back to 7 days.
     // Customers report a day at a time: Today, Yesterday or a date they
     // pick. Admins also get 7 and 30 days (the driving report stops at 8).
-    val isAdmin = app.session.user.collectAsStateWithLifecycle().value?.isAdmin == true
+    val user by app.session.user.collectAsStateWithLifecycle()
+    val isAdmin = user?.isAdmin == true
+    // The geofence report is a fourth tab, for an account an admin switched
+    // geofences on for (or an admin); switched off, its tab goes.
+    val geofences = user?.canUseGeofences == true
+    LaunchedEffect(geofences) { if (!geofences && tab == 3) tab = 0 }
     val periods = when {
         // Halts are found from one day's positions: a day at a time for everyone.
         !isAdmin || tab == 1 -> listOf(Period.TODAY, Period.YESTERDAY)
@@ -120,6 +124,7 @@ fun ReportsScreen(app: App) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(tr("report.title.mine", "Trip report")) })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(tr("native.halts.title", "Halts")) })
             Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(tr("driving.title", "Driving")) })
+            if (geofences) Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text(tr("nav.geofences", "Geofences")) })
         }
         val periodChips: @Composable () -> Unit = {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -155,6 +160,7 @@ fun ReportsScreen(app: App) {
                 vehiclePicker()
                 when (tab) {
                     0 -> TripReportView(app, span, picked)
+                    3 -> GeofenceReportView(app, span, picked)
                     else -> DrivingView(app, span, picked)
                 }
             }
@@ -167,7 +173,7 @@ fun ReportsScreen(app: App) {
 
 /** Loads `load` for each span; null while loading, error text on failure. */
 @Composable
-private fun <T> rememberReport(span: ReportSpan, vararg keys: Any, load: suspend () -> T): Pair<T?, String?> {
+internal fun <T> rememberReport(span: ReportSpan, vararg keys: Any, load: suspend () -> T): Pair<T?, String?> {
     var data by remember { mutableStateOf<T?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(span.key, *keys) {
@@ -340,39 +346,4 @@ private fun TripReport.only(deviceId: String?): TripReport {
             noDataMinutes = rows.sumOf { it.noDataMinutes },
         ),
     )
-}
-
-@Suppress("unused") // Hidden with geofences for now.
-@Composable
-private fun GeofenceReportView(app: App, span: ReportSpan) {
-    val (report, error) = rememberReport<GeofenceReport>(span) {
-        val (since, until) = span.window()
-        app.api.geofenceReport(since, until)
-    }
-    ErrorText(error)
-    if (report == null) {
-        if (error == null) Loading()
-        return
-    }
-    val t = report.totals
-    SectionCard(null) {
-        KpiGrid(
-            listOf(
-                Triple(tr("native.geo.crossings", "Crossings"), (t.entries + t.exits).toString(), "${t.entries} in · ${t.exits} out"),
-                Triple(tr("native.geo.vehicles", "Vehicles"), t.vehicles.toString(), null),
-                Triple(tr("native.geo.inside", "Time inside"), formatDurationMin(t.timeInsideMinutes), null),
-                Triple(tr("native.geo.outside", "Time outside"), formatDurationMin(t.timeOutsideMinutes), null),
-                Triple(tr("native.geo.alerts", "Alerts sent"), t.alerts.toString(), null),
-            ),
-        )
-    }
-    if (report.geofences.isEmpty()) {
-        Muted(tr("geofence.reportEmpty", "No vehicle has crossed a geofence yet."))
-        return
-    }
-    report.geofences.forEach { g ->
-        SectionCard(g.name) {
-            Muted("${g.entries} in · ${g.exits} out · ${g.alerts} alerts · inside ${formatDurationMin(g.timeInsideMinutes)}")
-        }
-    }
 }

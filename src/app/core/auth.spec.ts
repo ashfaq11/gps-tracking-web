@@ -56,6 +56,21 @@ describe('AuthService', () => {
       .flush({ token, expires_at: '2099-01-01T00:00:00Z', user: user(overrides) });
   }
 
+  it('lets an admin, or an account an admin switched geofences on for, use them', () => {
+    signIn();
+    expect(auth.canUseGeofences()).toBe(true);
+
+    signIn({ id: 2, username: 'plain', role: 'user', devices: ['dev-a'] });
+    expect(auth.canUseGeofences()).toBe(false);
+
+    signIn({ id: 3, username: 'fencer', role: 'user', devices: ['dev-a'], geofence_enabled: true });
+    expect(auth.canUseGeofences()).toBe(true);
+
+    // Switched off later: the startup refresh (or an edit) brings it in.
+    auth.applyUser(user({ id: 3, username: 'fencer', role: 'user', devices: ['dev-a'], geofence_enabled: false }));
+    expect(auth.canUseGeofences()).toBe(false);
+  });
+
   it('signs an admin in with the whole fleet', () => {
     signIn();
     expect(auth.isAuthenticated()).toBe(true);

@@ -162,18 +162,32 @@ class ApiClient(
         send<Unit>("DELETE", "geofences/$id", null, null)
     }
 
-    suspend fun geofenceEvents(since: Instant? = null, until: Instant? = null, limit: Int = 100): List<GeofenceEvent> =
+    /** Crossings, newest first; `deviceId` narrows to one vehicle. */
+    suspend fun geofenceEvents(
+        since: Instant? = null,
+        until: Instant? = null,
+        limit: Int = 100,
+        deviceId: String? = null,
+    ): List<GeofenceEvent> =
         get(
             url("geofences/events") {
                 addQueryParameter("limit", limit.toString())
                 since?.let { addQueryParameter("since", it.toApi()) }
                 until?.let { addQueryParameter("until", it.toApi()) }
+                deviceId?.let { addQueryParameter("device_id", it) }
             },
             ListSerializer(GeofenceEvent.serializer()),
         )
 
-    suspend fun geofenceReport(since: Instant, until: Instant): GeofenceReport =
-        get(url("geofences/report") { window(since, until) }, GeofenceReport.serializer())
+    /** Per geofence over the window; `deviceId` narrows everything to one vehicle. */
+    suspend fun geofenceReport(since: Instant, until: Instant, deviceId: String? = null): GeofenceReport =
+        get(
+            url("geofences/report") {
+                window(since, until)
+                deviceId?.let { addQueryParameter("device_id", it) }
+            },
+            GeofenceReport.serializer(),
+        )
 
     // --- shop -----------------------------------------------------------
 

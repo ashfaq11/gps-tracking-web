@@ -101,6 +101,12 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
     val seenAt by app.alerts.lastSeenAt.collectAsStateWithLifecycle()
     val unread = alertEntries.count { it.at > seenAt }
 
+    // The account as the server has it now: an admin may have changed it
+    // (switched geofences on or off, say) since this phone signed in.
+    LaunchedEffect(user?.id) {
+        runCatching { app.api.me() }.onSuccess { app.session.update(it) }
+    }
+
     // Wait for the NavHost to have its graph (a notification tapped with the
     // app closed lands here before it does), then open the screen once.
     val graphReady = backStack != null

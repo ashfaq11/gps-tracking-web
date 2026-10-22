@@ -27,4 +27,35 @@ class ReportTextTest {
     fun `a vehicle with no trips says so`() {
         assertEquals("Truck — Today\nNo trips in this period.", vehicleReportText("Truck", "Today", null, null))
     }
+
+    @Test
+    fun `geofence report lists each geofence, its vehicles and the crossings`() {
+        val report = GeofenceReport(
+            since = "2026-10-21T18:30:00Z",
+            until = "2026-10-22T18:30:00Z",
+            totals = GeofenceReportTotals(
+                geofences = 1, entries = 2, exits = 1, alerts = 1, vehicles = 1,
+                timeInsideMinutes = 95.0, timeOutsideMinutes = 0.0,
+            ),
+            geofences = listOf(
+                GeofenceReportRow(
+                    geofenceId = 7, name = "Depot", entries = 2, exits = 1, alerts = 1,
+                    timeInsideMinutes = 95.0, timeOutsideMinutes = 0.0,
+                    vehicles = listOf(GeofenceReportVehicle("A1", entries = 2, exits = 1, timeInsideMinutes = 95.0)),
+                ),
+                // A quiet geofence is left out of the text.
+                GeofenceReportRow(geofenceId = 8, name = "Quiet", entries = 0, exits = 0, alerts = 0, timeInsideMinutes = 0.0, timeOutsideMinutes = 0.0),
+            ),
+        )
+        val crossing = GeofenceEvent(
+            id = 1, geofenceId = 7, geofenceName = "Depot", deviceId = "A1", kind = "enter",
+            latitude = 12.97, longitude = 77.59, occurredAt = "2026-10-22T04:30:00Z",
+        )
+        val text = geofenceReportText("Today", report, listOf(crossing)) { if (it == "A1") "Truck" else it }
+        assertTrue(text.startsWith("Geofence report — Today\n3 crossing(s): 2 in · 1 out"), text)
+        assertTrue("Depot\nIn: 2 · Out: 1" in text, text)
+        assertTrue("  Truck: 2 in · 1 out" in text, text)
+        assertTrue("Truck entered Depot" in text, text)
+        assertTrue("Quiet" !in text, text)
+    }
 }

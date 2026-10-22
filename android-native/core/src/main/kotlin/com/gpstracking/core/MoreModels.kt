@@ -175,6 +175,17 @@ data class GeofenceEvent(
     val alerted: Boolean = false,
 )
 
+/** One vehicle at one geofence over the report window. */
+@Serializable
+data class GeofenceReportVehicle(
+    @SerialName("device_id") val deviceId: String,
+    val entries: Int,
+    val exits: Int,
+    @SerialName("time_inside_minutes") val timeInsideMinutes: Double,
+    @SerialName("time_outside_minutes") val timeOutsideMinutes: Double = 0.0,
+    @SerialName("last_event_at") val lastEventAt: String? = null,
+)
+
 @Serializable
 data class GeofenceReportRow(
     @SerialName("geofence_id") val geofenceId: Long,
@@ -184,6 +195,9 @@ data class GeofenceReportRow(
     val alerts: Int,
     @SerialName("time_inside_minutes") val timeInsideMinutes: Double,
     @SerialName("time_outside_minutes") val timeOutsideMinutes: Double,
+    @SerialName("last_event_at") val lastEventAt: String? = null,
+    /** Most crossings first. */
+    val vehicles: List<GeofenceReportVehicle> = emptyList(),
 )
 
 @Serializable
@@ -203,6 +217,8 @@ data class GeofenceReport(
     val until: String,
     val totals: GeofenceReportTotals,
     val geofences: List<GeofenceReportRow>,
+    /** More crossings in the window than one report reads: the figures cover the newest. */
+    val truncated: Boolean = false,
 )
 
 @Serializable
@@ -279,6 +295,7 @@ data class UserCreate(
     val mobile: String? = null,
     val role: String = "user",
     val devices: List<String> = emptyList(),
+    @SerialName("geofence_enabled") val geofenceEnabled: Boolean = false,
 )
 
 @Serializable
@@ -290,6 +307,7 @@ data class UserUpdate(
     @SerialName("is_active") val isActive: Boolean? = null,
     val devices: List<String>? = null,
     val password: String? = null,
+    @SerialName("geofence_enabled") val geofenceEnabled: Boolean? = null,
 )
 
 @Serializable

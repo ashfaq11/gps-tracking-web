@@ -59,9 +59,11 @@ export class GeofenceAlerts {
       }
     });
     inject(DestroyRef).onDestroy(() => positions.unsubscribe());
+    // Only an account with geofences switched on has crossings to fetch;
+    // for any other the API answers 403.
     effect(() => {
-      const signedIn = this.auth.isAuthenticated();
-      untracked(() => (signedIn ? this.start() : this.stop()));
+      const watching = this.auth.isAuthenticated() && this.auth.canUseGeofences();
+      untracked(() => (watching ? this.start() : this.stop()));
     });
   }
 
