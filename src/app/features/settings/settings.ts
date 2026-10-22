@@ -42,11 +42,15 @@ export class Settings {
   protected readonly notifications = inject(VehicleNotifications);
   protected readonly alertSound = inject(AlertSound);
   protected readonly alerts = inject(AlertCenter);
-  protected readonly alertKinds: readonly { id: AlertKind; titleKey: string }[] = [
+  private readonly allAlertKinds: readonly { id: AlertKind; titleKey: string }[] = [
     { id: 'ignition', titleKey: 'settings.notifications.kind.ignition' },
     { id: 'motion', titleKey: 'settings.notifications.rowTitle' },
     { id: 'geofence', titleKey: 'settings.notifications.kind.geofence' },
   ];
+  /** Geofence alerts only for an account with geofences switched on (or an admin). */
+  protected readonly alertKinds = computed(() =>
+    this.allAlertKinds.filter((kind) => kind.id !== 'geofence' || this.auth.canUseGeofences()),
+  );
   protected readonly store = inject(TrackingStore);
   protected readonly language = inject(Language);
   protected readonly names = inject(DeviceNames);
