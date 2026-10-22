@@ -53,6 +53,14 @@ fun kindLabel(kind: AlertKind): String = when (kind) {
     AlertKind.IGNITION -> tr("native.kind.ignition", "Ignition")
     AlertKind.OVERSPEED -> tr("native.kind.overspeed", "Overspeed")
     AlertKind.HARSH -> tr("native.kind.harsh", "Harsh driving")
+    AlertKind.GEOFENCE -> tr("nav.geofences", "Geofences")
+}
+
+/** The alert kinds this account has: geofence alerts only where an admin switched geofences on. */
+@Composable
+fun alertKinds(app: App): List<AlertKind> {
+    val user by app.session.user.collectAsStateWithLifecycle()
+    return AlertKind.entries.filter { it != AlertKind.GEOFENCE || user?.canUseGeofences == true }
 }
 
 /**
@@ -65,6 +73,7 @@ fun kindLabel(kind: AlertKind): String = when (kind) {
 fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
     val entries by app.history.entries.collectAsStateWithLifecycle()
     val seenAt = remember { app.alerts.lastSeenAt.value }
+    val kinds = alertKinds(app)
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
 
@@ -79,7 +88,7 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     item { FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text(tr("native.kind.all", "All")) }) }
-                    items(AlertKind.entries) { k ->
+                    items(kinds) { k ->
                         FilterChip(selected = filter == k.name, onClick = { filter = k.name }, label = { Text(kindLabel(k)) })
                     }
                 }
@@ -131,6 +140,7 @@ fun AlertSettingsCard(app: App) {
     val alertsOn by app.alerts.enabled.collectAsStateWithLifecycle()
     val kinds by app.alerts.kinds.collectAsStateWithLifecycle()
     val limit by app.alerts.speedLimitKmh.collectAsStateWithLifecycle()
+    val offered = alertKinds(app)
 
     fun enableAlerts() {
         app.alerts.set(true)
@@ -166,7 +176,7 @@ fun AlertSettingsCard(app: App) {
                     },
                 )
             }
-            AlertKind.entries.forEach { k ->
+            offered.forEach { k ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(kindLabel(k))
@@ -176,6 +186,7 @@ fun AlertSettingsCard(app: App) {
                                 AlertKind.IGNITION -> tr("native.kind.ignitionHint", "Ignition switches on or off")
                                 AlertKind.OVERSPEED -> tr("native.kind.overspeedHint", "Goes over {limit} km/h", "limit" to limit)
                                 AlertKind.HARSH -> tr("native.kind.harshHint", "Speed changes by 40 km/h within 15 s")
+                                AlertKind.GEOFENCE -> tr("native.kind.geofenceHint", "A vehicle leaves or enters a geofence set to alert")
                             },
                         )
                     }

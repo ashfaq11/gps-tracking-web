@@ -7,8 +7,12 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.content.ContextCompat
+import com.gpstracking.core.AlertKind
 import com.gpstracking.core.ApiException
 import com.gpstracking.core.EventDetector
+import com.gpstracking.core.GEOFENCE_GAP_MS
+import com.gpstracking.core.GEOFENCE_POLL_MS
+import com.gpstracking.core.GeofenceAlerts
 import com.gpstracking.core.VehicleEvent
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.CancellationException
@@ -17,12 +21,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Vehicle alerts with the app closed. A foreground service (Android's rule
@@ -33,7 +39,10 @@ import kotlinx.coroutines.sync.withLock
  * - flags going over the chosen speed limit, and harsh braking or
  *   acceleration (the driving report's thresholds), from the same fixes;
  * - re-reads the vehicle list every minute for ignition switches, which a
- *   tracker reports in heartbeats the socket does not carry.
+ *   tracker reports in heartbeats the socket does not carry;
+ * - for an account with geofences switched on, asks the server for new
+ *   geofence crossings -- right after a live fix, as the server finds a
+ *   crossing when it stores the position, and at least every minute.
  *
  * Free and self-contained: no Firebase or other push service, so nothing to
  * set up -- at the cost of the ongoing "Watching your vehicles" notification.
@@ -44,6 +53,9 @@ class AlertService : Service() {
     private val detector = EventDetector()
     private val lock = Mutex()
     private val labels = mutableMapOf<String, String>()
+
+    /** Poked by every live fix: a geofence crossing can only follow a new position. */
+    private val geofenceNudge = Channel<Unit>(Channel.CONFLATED)
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -71,6 +83,7 @@ class AlertService : Service() {
     private suspend fun watch(app: App) = coroutineScope {
         launch { pollDevices(app) }
         launch { followLive(app) }
+        launch { watchGeofences(app) }
     }
 
     private suspend fun pollDevices(app: App) {
@@ -102,6 +115,7 @@ class AlertService : Service() {
             try {
                 app.api.live().collect { fix ->
                     backoff = 2_000L
+                    geofenceNudge.trySend(Unit)
                     lock.withLock {
                         detector.speedLimitKmh = app.alerts.speedLimitKmh.value
                         detector.onFixAll(fix)
@@ -114,6 +128,39 @@ class AlertService : Service() {
             }
             delay(backoff)
             backoff = (backoff * 2).coerceAtMost(60_000L)
+        }
+    }
+
+    /**
+     * Geofence crossings (GeofenceAlerts). Where it got to is saved, so a
+     * restart -- the phone rebooting, Android stopping the service -- still
+     * announces a vehicle that left while it was down.
+     */
+    private suspend fun watchGeofences(app: App) {
+        val crossings = GeofenceAlerts(app.alerts.geofenceCursor) { after, limit ->
+            app.api.geofenceEvents(limit = limit, afterId = after)
+        }
+        while (scope.isActive) {
+            if (app.session.user.value?.canUseGeofences == true && app.alerts.wants(AlertKind.GEOFENCE)) {
+                try {
+                    val before = crossings.cursor
+                    val events = crossings.check()
+                    if (crossings.cursor != before && app.alerts.enabled.value) app.alerts.geofenceCursor = crossings.cursor
+                    events.forEach(::announce)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (signedOut(e, app)) return
+                    // An admin switched geofences off since this phone last asked.
+                    if (e is ApiException && e.status == 403) runCatching { app.api.me() }.onSuccess(app.session::update)
+                }
+            } else {
+                // Nothing to ask; switched on again, it starts from then.
+                crossings.cursor = null
+                app.alerts.geofenceCursor = null
+            }
+            delay(GEOFENCE_GAP_MS)
+            withTimeoutOrNull(GEOFENCE_POLL_MS) { geofenceNudge.receive() }
         }
     }
 

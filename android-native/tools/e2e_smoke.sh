@@ -95,11 +95,12 @@ tap() {
   crash_check "$2"
 }
 
-# expect <label> <what this step shows>: fails unless <label> comes on
-# screen within ~30s (a day's positions can take a while to load).
+# expect <label> <what this step shows> [tries]: fails unless <label> comes
+# on screen within ~30s (a day's positions can take a while to load), or
+# within <tries> looks about 5s apart.
 expect() {
   local name; name="check-${2// /-}"
-  for _ in 1 2 3 4 5 6; do
+  for _ in $(seq "${3:-6}"); do
     snap "$name" || { echo "::error::could not read the screen for: $2"; diagnose; exit 1; }
     $FIND "$OUT/$name.xml" "$1" >/dev/null && { echo "    ok: $2"; return 0; }
     sleep 5
@@ -165,6 +166,15 @@ for field in "0 admin" "1 secret"; do
   sleep 2
 done
 tap "Sign in" "sign in" 8
+
+# Geofence alerts: to a client polling for crossings newer than the newest it
+# has seen, the mock reports the truck leaving the depot -- which the app's
+# second look, 15-75 s after signing in, turns into an alert. Waited for
+# here, before the walk through the screens, so the banner that comes with
+# it cannot land on a button mid-way.
+tap "Notifications" "the bell (geofence alert)" 4
+expect "Truck 1 left Depot" "a geofence crossing raises an alert" 20
+back "notifications (geofence alert)"
 
 tap "Vehicles" "vehicles tab" 5
 tap "Truck 1" "open the vehicle page (history)" 15

@@ -122,15 +122,27 @@ def geofence():
     }
 
 
-def geofence_events():
+# The truck leaving the depot again: happens the first time a client polls
+# for newer crossings (after_id, as the app's geofence alerts do), and is
+# part of the history from then on, as it would be on the real server.
+LATER = []
+
+
+def geofence_events(after_id=None, limit=100):
     """A vehicle leaving the depot and coming back, newest first."""
     out, back = FIXES[len(FIXES) // 3], FIXES[2 * len(FIXES) // 3]
-    return [
+    if after_id is not None and not LATER:
+        latest = FIXES[-1]
+        LATER.append({"id": 3, "geofence_id": 7, "geofence_name": "Depot", "device_id": DEVICE, "kind": "exit",
+                      "latitude": latest["latitude"], "longitude": latest["longitude"],
+                      "occurred_at": iso(datetime.now(timezone.utc)), "alerted": True})
+    rows = LATER + [
         {"id": 2, "geofence_id": 7, "geofence_name": "Depot", "device_id": DEVICE, "kind": "enter",
          "latitude": back["latitude"], "longitude": back["longitude"], "occurred_at": back["received_at"], "alerted": True},
         {"id": 1, "geofence_id": 7, "geofence_name": "Depot", "device_id": DEVICE, "kind": "exit",
          "latitude": out["latitude"], "longitude": out["longitude"], "occurred_at": out["received_at"], "alerted": True},
     ]
+    return [r for r in rows if after_id is None or r["id"] > after_id][:limit]
 
 
 def geofence_report(since, until):
@@ -195,7 +207,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/v1/geofences/report":
             return self.send(200, geofence_report(q.get("since", ""), q.get("until", "")))
         if path == "/api/v1/geofences/events":
-            return self.send(200, geofence_events())
+            after = int(q["after_id"]) if "after_id" in q else None
+            return self.send(200, geofence_events(after, int(q.get("limit", "100"))))
         if path == "/api/v1/stats/report":
             return self.send(200, trip_report(q.get("since", ""), q.get("until", "")))
         if path == "/api/v1/stats/driving":

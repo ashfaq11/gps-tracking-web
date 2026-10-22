@@ -4,7 +4,7 @@ import java.time.Duration
 import java.time.Instant
 
 /** What kind of alert, for settings and filtering. */
-enum class AlertKind { MOTION, IGNITION, OVERSPEED, HARSH }
+enum class AlertKind { MOTION, IGNITION, OVERSPEED, HARSH, GEOFENCE }
 
 /** Something worth an alert. */
 sealed class VehicleEvent {
@@ -28,6 +28,17 @@ sealed class VehicleEvent {
     /** Speed changed by HARSH_DELTA_KMH or more within HARSH_WINDOW -- a sudden stop or start. */
     data class Harsh(override val deviceId: String, val braking: Boolean, val fromKmh: Int, val toKmh: Int, override val at: Instant) : VehicleEvent() {
         override val kind get() = AlertKind.HARSH
+    }
+
+    /** Crossed a geofence's edge -- found by the server, so it is a row of the geofence report. */
+    data class Geofence(
+        override val deviceId: String,
+        val entered: Boolean,
+        val geofenceId: Long,
+        val geofenceName: String,
+        override val at: Instant,
+    ) : VehicleEvent() {
+        override val kind get() = AlertKind.GEOFENCE
     }
 }
 
@@ -125,5 +136,58 @@ class EventDetector(
         ignition.clear()
         lastFix.clear()
         lastOverspeed.clear()
+    }
+}
+
+/** Catching up after a gap announces at most this many crossings, the newest. */
+const val MAX_GEOFENCE_CATCH_UP = 3
+
+/**
+ * The server finds a crossing as it stores the position, so a look for new
+ * ones follows a live fix -- at most one per GEOFENCE_GAP_MS however many
+ * vehicles move -- and GEOFENCE_POLL_MS is the back-up, should the live
+ * socket be down or miss one.
+ */
+const val GEOFENCE_GAP_MS = 15_000L
+const val GEOFENCE_POLL_MS = 60_000L
+
+/**
+ * Geofence alerts. The server records every crossing as it stores the
+ * position (the check_geofences trigger, the same rows as the geofence
+ * report), so this only asks for the crossings newer than the last one it
+ * has seen -- [cursor], an event id, null before the first look:
+ *
+ * - The first look only notes the newest crossing: history is not news.
+ * - Only crossings their geofence is set to alert for count (`alerted`).
+ * - After a gap -- the phone off, the service stopped -- at most
+ *   [MAX_GEOFENCE_CATCH_UP] are announced, the newest: a vehicle in and out
+ *   of a fence all night is not a wall of alarms.
+ *
+ * Not thread-safe; call from one coroutine.
+ */
+class GeofenceAlerts(
+    var cursor: Long? = null,
+    private val fetch: suspend (afterId: Long?, limit: Int) -> List<GeofenceEvent>,
+) {
+    /** The crossings since the last look worth an alert, oldest first. */
+    suspend fun check(): List<VehicleEvent.Geofence> {
+        val after = cursor
+        if (after == null) {
+            cursor = fetch(null, 1).maxOfOrNull { it.id } ?: 0
+            return emptyList()
+        }
+        val fresh = fetch(after, PAGE).filter { it.id > after } // newest first, as the API lists them
+        if (fresh.isEmpty()) return emptyList()
+        cursor = fresh.maxOf { it.id }
+        return fresh.filter { it.alerted }.take(MAX_GEOFENCE_CATCH_UP).reversed().mapNotNull { it.toAlert() }
+    }
+
+    private fun GeofenceEvent.toAlert(): VehicleEvent.Geofence? {
+        val at = parseTime(occurredAt) ?: return null
+        return VehicleEvent.Geofence(deviceId, entered = kind == "enter", geofenceId, geofenceName, at)
+    }
+
+    private companion object {
+        const val PAGE = 50
     }
 }

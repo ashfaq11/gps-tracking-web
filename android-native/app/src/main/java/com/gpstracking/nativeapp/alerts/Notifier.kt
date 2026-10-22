@@ -45,7 +45,7 @@ object Notifier {
         // and a resource id can change from one build to the next.
         val sound = Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/raw/vehicle_alert")
         val alerts = NotificationChannel(CHANNEL_ALERTS, "Vehicle alerts", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "A vehicle starting, stopping, speeding, braking hard, or its ignition switching"
+            description = "A vehicle starting, stopping, speeding, braking hard, crossing a geofence, or its ignition switching"
             setSound(
                 sound,
                 AudioAttributes.Builder()
@@ -103,6 +103,15 @@ object Notifier {
                         i18n.t("native.alert.harshAcceleration", "{vehicle}: harsh acceleration", "vehicle" to label)
                     }
                     ) to "${event.fromKmh} → ${event.toKmh} km/h · ${formatClock(event.at)}"
+            // The web dashboard's own words, so they come translated.
+            is VehicleEvent.Geofence ->
+                (
+                    if (event.entered) {
+                        i18n.t("geofence.alert.enter", "{vehicle} entered {fence}", "vehicle" to label, "fence" to event.geofenceName)
+                    } else {
+                        i18n.t("geofence.alert.exit", "{vehicle} left {fence}", "vehicle" to label, "fence" to event.geofenceName)
+                    }
+                    ) to formatClock(event.at)
         }
     }
 
@@ -118,7 +127,10 @@ object Notifier {
     fun show(context: Context, event: VehicleEvent, label: String) {
         val (title, text) = record(context, event, label) ?: return
         if (!canNotify(context)) return
-        val id = (event.deviceId.hashCode() * 31 + event.javaClass.simpleName.hashCode()) and 0x7fffffff
+        // One notification per vehicle and kind (a start replaces the stop),
+        // and per geofence: leaving one does not hide entering another.
+        val base = event.deviceId.hashCode() * 31 + event.javaClass.simpleName.hashCode()
+        val id = (if (event is VehicleEvent.Geofence) base * 31 + event.geofenceId.hashCode() else base) and 0x7fffffff
         val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_stat_vehicle)
             .setContentTitle(title)

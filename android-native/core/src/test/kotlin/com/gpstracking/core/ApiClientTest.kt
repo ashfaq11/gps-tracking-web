@@ -100,6 +100,22 @@ class ApiClientTest {
     }
 
     @Test
+    fun pollsForGeofenceCrossingsNewerThanTheLastSeen() = runBlocking {
+        server.enqueue(
+            MockResponse().setBody(
+                """[{"id":13,"geofence_id":7,"geofence_name":"Depot","device_id":"1","kind":"enter","latitude":1,"longitude":2,"occurred_at":"2026-10-11T05:00:00Z","alerted":true}]""",
+            ),
+        )
+        val crossing = api.geofenceEvents(limit = 50, afterId = 12).single()
+        assertEquals("Depot", crossing.geofenceName)
+        assertTrue(crossing.alerted)
+        val url = server.takeRequest().requestUrl!!
+        assertEquals("/api/v1/geofences/events", url.encodedPath)
+        assertEquals("12", url.queryParameter("after_id"))
+        assertEquals("50", url.queryParameter("limit"))
+    }
+
+    @Test
     fun surfacesTheApisOwnErrorMessage() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(401).setBody("""{"detail":"Invalid username or password","request_id":"x"}"""))
         val error = assertFailsWith<ApiException> { api.login("a", "b") }
