@@ -31,6 +31,10 @@ val apiBaseUrl: String = (findProperty("apiBaseUrl") as String?)
 /** CI's run number, so every build installs over the last one. */
 val buildNumber: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
+/** The web dashboard's version (package.json), so the two always match; the build number tells builds apart. */
+val appVersion: String = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"")
+    .find(rootDir.resolve("../package.json").readText())?.groupValues?.get(1) ?: "1.0.0"
+
 /**
  * The release signing key, from CI secrets (ANDROID_KEYSTORE_BASE64 decoded
  * to this path by the workflow). One key for every build is what lets an
@@ -49,7 +53,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = buildNumber
-        versionName = "1.0.$buildNumber"
+        versionName = appVersion
         buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl.trimEnd('/')}\"")
         buildConfigField("String", "WEB_BASE_URL", "\"${webBaseUrl.trimEnd('/')}\"")
         // Phones only: MapLibre's native library is most of the APK, and

@@ -8,6 +8,8 @@ export const environment = {
   production: true,
   // Must be absolute: there is no dev proxy in a built bundle, and the
   // Android WebView has no origin to be relative to.
+  /** package.json's version -- the Android app shows the same one. */
+  version: generatedEnv.appVersion as string,
   apiBaseUrl: generatedEnv.apiBaseUrl || generatedEnv.apiBaseUrlProd,
   refreshMs: generatedEnv.refreshMs,
   /**

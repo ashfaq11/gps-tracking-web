@@ -35,11 +35,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gpstracking.core.Fix
+import com.gpstracking.core.byFixTime
+import com.gpstracking.core.cleanRoute
 import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.relativeTime
 import com.gpstracking.core.statusOf
+import com.gpstracking.core.todayIst
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.filter
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
@@ -48,7 +54,12 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 
-/** Every vehicle on one map, updating live; tap one for its card. */
+/**
+ * Every vehicle on one map, updating live; tap one for its card. The tapped
+ * vehicle (or the only one) gets its trail -- today's route, then a line
+ * from each position to the next as they arrive, with the history page's
+ * direction arrows -- and the camera follows it.
+ */
 @Composable
 fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     val context = LocalContext.current
@@ -85,12 +96,16 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         )
     }
 
+    // The vehicle whose trail is drawn and followed: the tapped one, or the only one.
+    val target = selectedId ?: markers.singleOrNull()?.id
+
     LaunchedEffect(style, markers) {
         val s = style ?: return@LaunchedEffect
         MapLayers.setVehicles(s, markers)
         val m = map
         if (!framed && m != null && markers.isNotEmpty()) {
-            MapLayers.fit(m, markers.map { LatLng(it.lat, it.lng) }, padding)
+            // A followed vehicle gets the close-up (below) instead.
+            if (target == null) MapLayers.fit(m, markers.map { LatLng(it.lat, it.lng) }, padding)
             framed = true
         }
         val f = markers.firstOrNull { it.id == following }
@@ -99,6 +114,39 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             followedAt[0] = here
             m.animateCamera(CameraUpdateFactory.newLatLng(here), 500)
         }
+    }
+
+    var trail by remember { mutableStateOf<List<Fix>>(emptyList()) }
+    LaunchedEffect(target) {
+        trail = emptyList()
+        val id = target ?: return@LaunchedEffect
+        following = id
+        followedAt[0] = null
+        val today = try {
+            app.fleet.day(id, todayIst())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+        trail = (today + listOfNotNull(app.fleet.latest.value[id])).distinctBy { it.id }.byFixTime()
+        app.fleet.liveFixes.filter { it.deviceId == id }.collect { fix ->
+            if (trail.none { it.id == fix.id }) trail = (trail + fix).byFixTime().takeLast(5000)
+        }
+    }
+    // Close in on it once the map is there, then keep it in view as it moves.
+    LaunchedEffect(target, map) {
+        val m = map ?: return@LaunchedEffect
+        val id = target ?: return@LaunchedEffect
+        val fix = app.fleet.latest.value[id] ?: return@LaunchedEffect
+        val here = LatLng(fix.latitude, fix.longitude)
+        following = id
+        followedAt[0] = here
+        m.animateCamera(CameraUpdateFactory.newLatLngZoom(here, maxOf(m.cameraPosition.zoom, 16.0)), 600)
+    }
+    LaunchedEffect(style, trail) {
+        val s = style ?: return@LaunchedEffect
+        MapLayers.setRoute(s, cleanRoute(trail), emptyList())
     }
 
     fun focus(id: String) {
@@ -112,6 +160,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     Box(Modifier.fillMaxSize()) {
         MapLibreView(Modifier.fillMaxSize()) { readyMap, readyStyle ->
             MapLayers.addImages(context, readyStyle)
+            MapLayers.addDay(readyStyle)
             MapLayers.addVehicles(readyStyle)
             // Dragging the map ends following a vehicle.
             readyMap.addOnCameraMoveStartedListener { reason ->
@@ -135,7 +184,6 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                 },
             ) { Icon(Icons.Default.LocationOn, contentDescription = "Show all vehicles") }
             // Focus on the tapped vehicle (or the only one), and follow it.
-            val target = selectedId ?: markers.singleOrNull()?.id
             if (target != null) {
                 SmallFloatingActionButton(
                     onClick = { focus(target) },
