@@ -41,6 +41,8 @@ class App : Application() {
         private set
     lateinit var map: MapPrefs
         private set
+    lateinit var theme: ThemePrefs
+        private set
     lateinit var crashes: CrashLog
         private set
     lateinit var notices: SavedNotice
@@ -55,6 +57,7 @@ class App : Application() {
         history = AlertHistory(this)
         i18n = AppI18n(this)
         map = MapPrefs(this)
+        theme = ThemePrefs(this)
         notices = SavedNotice(this)
         api = ApiClient(
             BuildConfig.API_BASE_URL,

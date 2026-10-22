@@ -5,7 +5,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import com.gpstracking.nativeapp.data.ThemeMode
 
 /** The web dashboard's palette: sky-blue accent on slate. */
 private val Light = lightColorScheme(
@@ -46,7 +49,17 @@ object StatusColors {
     val offline = Color(0xFF94A3B8)
 }
 
+/** Whether the app is showing its dark theme -- the user's choice, or the phone's. */
+val LocalDarkTheme = staticCompositionLocalOf { false }
+
 @Composable
-fun GpsTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
+fun GpsTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
+    val dark = when (mode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    }
+    CompositionLocalProvider(LocalDarkTheme provides dark) {
+        MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
+    }
 }

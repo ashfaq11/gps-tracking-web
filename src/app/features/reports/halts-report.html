@@ -1,0 +1,84 @@
+<section class="card report">
+  <div class="card-head">
+    <h2>{{ 'halts.title' | translate }}</h2>
+    <div class="segmented" role="radiogroup" [attr.aria-label]="'report.period' | translate">
+      <button type="button" role="radio" [attr.aria-checked]="day() === days.today" [class.active]="day() === days.today" (click)="setDay(days.today)">
+        {{ 'report.period.today' | translate }}
+      </button>
+      <button type="button" role="radio" [attr.aria-checked]="day() === yesterday" [class.active]="day() === yesterday" (click)="setDay(yesterday)">
+        {{ 'report.period.yesterday' | translate }}
+      </button>
+    </div>
+    <input
+      #dayPick
+      class="day-pick"
+      type="date"
+      [value]="day()"
+      [class.active]="day() !== days.today && day() !== yesterday"
+      [min]="days.earliest"
+      [max]="days.today"
+      (change)="setDay(dayPick.value)"
+      [attr.aria-label]="'report.day' | translate"
+    />
+    @if (store.fleet().length > 1) {
+      <label class="vehicle-pick">
+        <span>{{ 'halts.vehicle' | translate }}</span>
+        <select #vehicle (change)="pick(vehicle.value)">
+          @for (entry of store.fleet(); track entry.device.device_id) {
+            <option [value]="entry.device.device_id" [selected]="entry.device.device_id === deviceId()">
+              {{ names.labelFor(entry.device.device_id) }}
+            </option>
+          }
+        </select>
+      </label>
+    }
+  </div>
+
+  @if (error(); as message) {
+    <p class="alert" role="alert">{{ message }}</p>
+  }
+
+  @if (!deviceId()) {
+    <p class="faint">{{ 'halts.noVehicle' | translate }}</p>
+  } @else if (loading()) {
+    <p><app-loading>{{ 'halts.loading' | translate }}</app-loading></p>
+  } @else if (halts(); as list) {
+    @if (list.length) {
+      <p class="summary">{{ 'halts.count' | translate: { count: list.length, duration: formatDurationMin(totalMinutes()) } }}</p>
+      <ul class="halts">
+        @for (h of list; track h.from; let n = $index) {
+          <li>
+            <button type="button" class="halt" (click)="opened.set(h)">
+              <span class="title">{{ n + 1 }}. {{ 'halts.halted' | translate: { duration: formatDurationMin(h.minutes) } }}</span>
+              <span class="faint">{{ clock(h.from) }} – {{ clock(h.to) }}</span>
+            </button>
+            <button type="button" class="ghost icon" (click)="opened.set(h)" [title]="'halts.showOnMap' | translate" [attr.aria-label]="'halts.showOnMap' | translate">📍</button>
+            <button type="button" class="ghost icon" (click)="share(h)" [title]="'halts.shareOne' | translate" [attr.aria-label]="'halts.shareOne' | translate">⤴</button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="faint">{{ 'halts.empty' | translate }}</p>
+    }
+  }
+  @if (copied()) {
+    <p class="faint" role="status">{{ 'halts.copied' | translate }}</p>
+  }
+</section>
+
+@if (opened(); as h) {
+  <div class="backdrop" (click)="opened.set(null)">
+    <div class="dialog card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <h3>{{ names.labelFor(deviceId() ?? '') }} · {{ 'halts.halted' | translate: { duration: formatDurationMin(h.minutes) } }}</h3>
+      <div class="dialog-map">
+        <app-map [pin]="openedPin()" [zoom]="16" />
+      </div>
+      <p class="faint">{{ when(h.from) }} – {{ clock(h.to) }}</p>
+      <p class="faint mono">{{ formatCoords(h.lat, h.lng) }}</p>
+      <div class="actions">
+        <button type="button" (click)="share(h)">{{ 'halts.share' | translate }}</button>
+        <button type="button" class="ghost" (click)="opened.set(null)">{{ 'halts.close' | translate }}</button>
+      </div>
+    </div>
+  </div>
+}

@@ -4,17 +4,18 @@ import { AuthService } from '../../core/auth.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DrivingReportCard } from './driving-report';
 import { GeofenceReportCard } from './geofence-report';
+import { HaltsReportCard } from './halts-report';
 import { TripReportCard } from './trip-report';
 
 /**
  * Reports: the full trip report (per vehicle, today / yesterday / 7 / 30
- * days), driving behaviour and the geofence report, moved off the dashboard so it stays a
+ * days), driving behaviour, halts (each on a map, shareable) and the geofence report, moved off the dashboard so it stays a
  * quick overview. Both are scoped by the API -- an admin sees the whole
  * fleet (with owners), anyone else their own vehicles.
  */
 @Component({
   selector: 'app-reports-page',
-  imports: [TranslatePipe, TripReportCard, DrivingReportCard, GeofenceReportCard],
+  imports: [TranslatePipe, TripReportCard, DrivingReportCard, HaltsReportCard, GeofenceReportCard],
   template: `
     <div class="page">
       <div class="page-head">
@@ -25,6 +26,7 @@ import { TripReportCard } from './trip-report';
       </div>
       <app-trip-report [fleet]="isAdmin()" />
       <app-driving-report />
+      <app-halts-report />
       @if (canUseGeofences()) {
         <app-geofence-report />
       }

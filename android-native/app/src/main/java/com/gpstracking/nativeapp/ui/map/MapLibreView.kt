@@ -1,7 +1,6 @@
 package com.gpstracking.nativeapp.ui.map
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -28,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.gpstracking.nativeapp.ui.AppLoadingMark
+import com.gpstracking.nativeapp.ui.LocalDarkTheme
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -120,7 +120,7 @@ fun MapLibreView(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val prefs = (context.applicationContext as App).map
     val mapStyle by prefs.style.collectAsStateWithLifecycle()
-    val styleUrl = mapStyle.url(isSystemInDarkTheme())
+    val styleUrl = mapStyle.url(LocalDarkTheme.current)
     val mapView = remember { MapView(context).apply { onCreate(null) } }
     val ready by rememberUpdatedState(onReady)
     var styleReady by remember { mutableStateOf(false) }

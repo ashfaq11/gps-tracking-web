@@ -46,11 +46,12 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val language by app.i18n.language.collectAsState()
+            val theme by app.theme.mode.collectAsState()
             val translator = remember(language) { app.i18n.translator(language) }
             // Urdu reads right to left; the layout follows.
             val direction = if (language == "ur") LayoutDirection.Rtl else LayoutDirection.Ltr
             CompositionLocalProvider(LocalTranslator provides translator, LocalLayoutDirection provides direction) {
-                GpsTheme {
+                GpsTheme(theme) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         Box(Modifier.fillMaxSize()) {
                             AppRoot(app, openRoute) { openRoute.value = null }
