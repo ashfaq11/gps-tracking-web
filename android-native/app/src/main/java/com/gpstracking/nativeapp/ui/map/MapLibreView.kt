@@ -5,6 +5,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -47,23 +48,32 @@ const val STYLE_POSITRON = "$OFM/positron"
 
 private const val ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services"
 
+/** Who a Leaflet basemap's tiles come from, as each provider asks to be credited; null for MapLibre's. */
+fun MapStyle.attribution(): String? = when (this) {
+    MapStyle.OSM -> "© OpenStreetMap contributors"
+    MapStyle.ESRI_LIGHT, MapStyle.ESRI_DARK -> "Tiles © Esri, HERE, Garmin, © OpenStreetMap contributors"
+    MapStyle.SATELLITE -> "Imagery © Esri, Maxar, Earthstar Geographics"
+    MapStyle.TERRAIN -> "© OpenStreetMap contributors, SRTM © OpenTopoMap"
+    else -> null
+}
+
 /** A vector style's URL, or for a Leaflet basemap a raster style document (begins with "{"). */
 fun MapStyle.url(darkTheme: Boolean): String = when (this) {
     MapStyle.AUTO -> if (darkTheme) STYLE_DARK else STYLE_LIGHT
     MapStyle.STREETS -> STYLE_STREETS
     MapStyle.LIGHT -> STYLE_POSITRON
     MapStyle.DARK -> STYLE_DARK
-    MapStyle.OSM -> rasterStyle("https://tile.openstreetmap.org/{z}/{x}/{y}.png", 19, "© OpenStreetMap contributors")
+    MapStyle.OSM -> rasterStyle("https://tile.openstreetmap.org/{z}/{x}/{y}.png", 19, attribution()!!)
     MapStyle.ESRI_LIGHT -> rasterStyle(
-        "$ESRI/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", 16, "Tiles © Esri, HERE, Garmin, © OpenStreetMap contributors",
+        "$ESRI/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", 16, attribution()!!,
         labels = "$ESRI/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
     )
     MapStyle.ESRI_DARK -> rasterStyle(
-        "$ESRI/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", 16, "Tiles © Esri, HERE, Garmin, © OpenStreetMap contributors",
+        "$ESRI/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", 16, attribution()!!,
         labels = "$ESRI/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
     )
-    MapStyle.SATELLITE -> rasterStyle("$ESRI/World_Imagery/MapServer/tile/{z}/{y}/{x}", 19, "Imagery © Esri, Maxar, Earthstar Geographics")
-    MapStyle.TERRAIN -> rasterStyle("https://a.tile.opentopomap.org/{z}/{x}/{y}.png", 17, "© OpenStreetMap contributors, SRTM © OpenTopoMap")
+    MapStyle.SATELLITE -> rasterStyle("$ESRI/World_Imagery/MapServer/tile/{z}/{y}/{x}", 19, attribution()!!)
+    MapStyle.TERRAIN -> rasterStyle("https://a.tile.opentopomap.org/{z}/{x}/{y}.png", 17, attribution()!!)
 }
 
 /**
@@ -132,9 +142,11 @@ fun MapLibreView(
             map.uiSettings.isRotateGesturesEnabled = false
             map.uiSettings.isTiltGesturesEnabled = false
             val leaflet = styleUrl.startsWith("{")
-            // A Leaflet basemap is classic tiles: no MapLibre logo on it. The
-            // attribution (i) stays -- the tile providers ask for credit.
+            // A Leaflet basemap is classic tiles: no MapLibre logo, and no
+            // (i) opening MapLibre's own dialog -- the tile providers are
+            // credited on the map itself instead, as Leaflet does (below).
             map.uiSettings.isLogoEnabled = !leaflet
+            map.uiSettings.isAttributionEnabled = !leaflet
             val builder = if (leaflet) Style.Builder().fromJson(styleUrl) else Style.Builder().fromUri(styleUrl)
             map.setStyle(builder) { style -> ready(map, style) }
         }
@@ -143,10 +155,28 @@ fun MapLibreView(
     Box(modifier) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
         StylePicker(mapStyle, prefs::set, Modifier.align(Alignment.TopStart).padding(8.dp))
-        // The Leaflet maps' mark, where the MapLibre logo sits on the others
-        // (that logo is hidden for them; the attribution (i) stays beside it).
-        if (mapStyle.engine == MapEngine.LEAFLET) LeafletMark(Modifier.align(Alignment.BottomStart).padding(4.dp))
+        // The Leaflet maps' mark, where the MapLibre logo sits on the others,
+        // and their tile credit bottom-right, as Leaflet shows it on the web.
+        if (mapStyle.engine == MapEngine.LEAFLET) {
+            LeafletMark(Modifier.align(Alignment.BottomStart).padding(4.dp))
+            mapStyle.attribution()?.let { TileCredit(it, Modifier.align(Alignment.BottomEnd)) }
+        }
     }
+}
+
+/** A Leaflet map's tile credit: small grey text on a pale strip, in the corner. Lets taps through. */
+@Composable
+private fun TileCredit(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        color = Color(0xFF333333),
+        maxLines = 2,
+        modifier = modifier
+            .widthIn(max = 240.dp)
+            .background(Color.White.copy(alpha = 0.8f), RoundedCornerShape(topStart = 4.dp))
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+    )
 }
 
 /** "Leaflet" with its leaf, small, as the web dashboard's Leaflet map credits it. Lets taps through. */
