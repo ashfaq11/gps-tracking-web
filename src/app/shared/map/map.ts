@@ -3,6 +3,7 @@ import { Component, DestroyRef, effect, inject, input, output, signal, untracked
 import { AuthService } from '../../core/auth.service';
 import { MapEngine, MapEngineKind } from '../../core/map-engine.service';
 import { TranslatePipe } from '../pipes/translate.pipe';
+import { Loading } from '../ui/loading';
 import { Geofence } from '../../core/models';
 import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
 import { MapLeaflet } from './map-leaflet';
@@ -27,7 +28,7 @@ interface MapCamera {
  */
 @Component({
   selector: 'app-map',
-  imports: [MapLeaflet, MapMaplibre, TranslatePipe],
+  imports: [MapLeaflet, MapMaplibre, TranslatePipe, Loading],
   template: `
     <!-- Both engines stay mounted for the life of the page, with the
          inactive one hidden, rather than being created and destroyed on
@@ -105,6 +106,11 @@ interface MapCamera {
         </button>
       }
     </div>
+    }
+
+    <!-- The page is still fetching what goes on the map. -->
+    @if (loading()) {
+      <div class="map-loading"><app-loading>{{ 'map.loading' | translate }}</app-loading></div>
     }
 
     <!-- The recentre affordance every maps app has: puts the vehicles back
@@ -211,6 +217,20 @@ interface MapCamera {
       cursor: pointer;
     }
 
+    .map-loading {
+      position: absolute;
+      z-index: 1100;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: var(--bg-raised);
+      color: var(--text);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+      pointer-events: none;
+    }
+
     .recentre:hover {
       color: var(--accent);
     }
@@ -235,6 +255,8 @@ export class MapView {
   ] as const satisfies readonly { kind: MapEngineKind; label: string }[];
 
   readonly markers = input<readonly MapMarker[]>([]);
+  /** Shows "Loading map…" over the map while its data is on the way. */
+  readonly loading = input(false);
   readonly track = input<MapTrack | null>(null);
   readonly points = input<readonly MapPoint[]>([]);
   readonly pin = input<MapPin | null>(null);

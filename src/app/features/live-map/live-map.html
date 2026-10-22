@@ -104,6 +104,7 @@
   <div class="map">
     <app-map
       [markers]="markers()"
+      [loading]="store.loading() && !markers().length"
       [track]="liveTrack()"
       [selectedId]="trailId()"
       [follow]="follow()"

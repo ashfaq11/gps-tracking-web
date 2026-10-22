@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -58,7 +57,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.maps.Style
 import java.time.LocalDate
 
 /**
@@ -144,7 +142,6 @@ private fun HaltRow(vehicle: String, number: Int, stop: Stop, onOpen: () -> Unit
 @Composable
 private fun HaltDialog(vehicle: String, stop: Stop, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    var style by remember { mutableStateOf<Style?>(null) }
     val place = stop.midpoint
     val from = stop.fixes.first().time()
     val to = from.plusSeconds((stop.minutes * 60).toLong())
@@ -160,9 +157,7 @@ private fun HaltDialog(vehicle: String, stop: Stop, onDismiss: () -> Unit) {
                         MapLayers.addDay(readyStyle)
                         MapLayers.setMark(readyStyle, place.latitude, place.longitude, formatDurationMin(stop.minutes))
                         readyMap.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(place.latitude, place.longitude), 16.0))
-                        style = readyStyle
                     }
-                    if (style == null) CircularProgressIndicator(Modifier.align(Alignment.Center))
                 }
                 Muted("${formatDateTime(from)} – ${formatClock(to)}")
                 Muted(String.format(java.util.Locale.ENGLISH, "%.5f, %.5f", place.latitude, place.longitude))

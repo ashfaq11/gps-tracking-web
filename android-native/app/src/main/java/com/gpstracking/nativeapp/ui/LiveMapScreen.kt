@@ -71,6 +71,8 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
     val latest by app.fleet.latest.collectAsStateWithLifecycle()
     val last24h by app.fleet.last24h.collectAsStateWithLifecycle()
+    val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
+    val fleetLoading by app.fleet.loading.collectAsStateWithLifecycle()
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     // Not saved: coming back to the map shows every vehicle again.
@@ -188,7 +190,9 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        MapLibreView(Modifier.fillMaxSize()) { readyMap, readyStyle ->
+        // Waiting for the vehicles' positions: the first load, or a refresh of an empty map.
+        val waiting = markers.isEmpty() && (loadedAt == null || fleetLoading)
+        MapLibreView(Modifier.fillMaxSize(), loading = waiting) { readyMap, readyStyle ->
             // The vehicles first, and each step on its own: nothing that goes
             // wrong with the trail's layers may cost the map its vehicles.
             runCatching { MapLayers.addImages(context, readyStyle) }

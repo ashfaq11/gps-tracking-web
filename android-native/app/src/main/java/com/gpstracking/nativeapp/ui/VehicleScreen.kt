@@ -278,7 +278,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
         DayPicker(date, today, onPick = { day = it.toString() })
 
         Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp).clipToBounds()) {
-            MapLibreView(Modifier.fillMaxSize()) { readyMap, readyStyle ->
+            MapLibreView(Modifier.fillMaxSize(), loading = fixes == null && error == null) { readyMap, readyStyle ->
                 MapLayers.addImages(context, readyStyle)
                 MapLayers.addDay(readyStyle)
                 // Tap a halt dot for its details (registered once per map).
