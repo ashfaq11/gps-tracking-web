@@ -19,6 +19,11 @@ class FormsTest {
             assertEquals(FieldProblem.PASSWORD_WEAK, Forms.password(weak), weak)
         }
         assertNull(Forms.password("Strong-pass1"))
+        assertEquals(FieldProblem.PASSWORD_LONG, Forms.password("Strong-pass1" + "x".repeat(61)))
+        assertNull(Forms.password("Strong-pass1" + "x".repeat(60))) // 72: still fine
+        assertNull(Forms.fullName(""))
+        assertNull(Forms.fullName("Priya Sharma"))
+        assertEquals(FieldProblem.NAME_LONG, Forms.fullName("x".repeat(121)))
         assertEquals(FieldProblem.MISMATCH, Forms.confirm("a-good-pass", "a-good-pas"))
         assertNull(Forms.confirm("a-good-pass", "a-good-pass"))
 
@@ -28,6 +33,7 @@ class FormsTest {
         assertEquals(FieldProblem.REQUIRED, Forms.mobile("", required = true))
         assertEquals(FieldProblem.MOBILE, Forms.mobile("12345"))
         assertNull(Forms.mobile("+91 98450 12345"))
+        assertEquals(FieldProblem.MOBILE, Forms.mobile("+91 98450 12345 67890")) // over the API's 20
 
         assertEquals(FieldProblem.PINCODE, Forms.pincode("56003"))
         assertNull(Forms.pincode("560038"))

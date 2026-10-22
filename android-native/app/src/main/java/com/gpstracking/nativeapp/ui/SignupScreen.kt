@@ -17,6 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -24,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.gpstracking.core.FieldProblem
 import com.gpstracking.core.Forms
@@ -48,6 +50,7 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
     var tried by rememberSaveable { mutableStateOf(false) }
     val problems = mapOf(
         "username" to Forms.username(username),
+        "fullName" to Forms.fullName(fullName),
         "email" to Forms.email(email),
         "mobile" to Forms.mobile(mobile),
         "imei" to Forms.imei(imei),
@@ -64,7 +67,7 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
         Text(tr("signup.submit", "Create account"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Muted(tr("signup.tagline", "Create an account for your tracker."))
         Field(required(tr("login.username", "Username")), username, error = problemText(shown("username"))) { username = it }
-        Field(tr("signup.fullName", "Full name"), fullName) { fullName = it }
+        Field(tr("signup.fullName", "Full name"), fullName, error = problemText(shown("fullName"))) { fullName = it }
         Field(tr("signup.email", "Email"), email, KeyboardType.Email, error = problemText(shown("email"))) { email = it }
         Field(tr("signup.mobile", "Mobile number"), mobile, KeyboardType.Phone, error = problemText(shown("mobile"))) { mobile = it }
         Field(tr("signup.deviceIdOptional", "Device IMEI (optional)"), imei, KeyboardType.Number, error = problemText(shown("imei"))) { imei = it.filter(Char::isDigit) }
@@ -78,6 +81,7 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
                 tried = true
                 if (problems.values.any { it != null }) {
                     error = fixFields
+                    app.notices.show(fixFields, isError = true)
                     return@Button
                 }
                 busy = true
@@ -111,6 +115,7 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
     }
 }
 
+/** A form's text field; `secret` hides what is typed, with an eye at its end to show it. */
 @Composable
 fun Field(
     label: String,
@@ -122,12 +127,18 @@ fun Field(
     error: String? = null,
     onChange: (String) -> Unit,
 ) {
+    var reveal by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
         singleLine = singleLine,
-        visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        visualTransformation = if (secret && !reveal) PasswordVisualTransformation() else VisualTransformation.None,
+        trailingIcon = if (secret) {
+            { RevealButton(reveal) { reveal = !reveal } }
+        } else {
+            null
+        },
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
         isError = error != null,
         supportingText = error?.let { { Text(it) } },
@@ -144,6 +155,8 @@ fun problemText(problem: FieldProblem?): String? = when (problem) {
     null -> null
     FieldProblem.REQUIRED -> tr("form.required", "Required")
     FieldProblem.USERNAME -> tr("form.username", "3–32 letters, digits, dot, dash or underscore")
+    FieldProblem.NAME_LONG -> tr("native.form.nameLong", "At most 120 characters")
+    FieldProblem.PASSWORD_LONG -> tr("native.form.passwordLong", "At most 72 characters")
     FieldProblem.PASSWORD_SHORT, FieldProblem.PASSWORD_WEAK ->
         tr("signup.password.hint", "At least 8 characters, with an upper-case letter, a lower-case letter, a digit and a symbol.")
     FieldProblem.MISMATCH -> tr("signup.passwordMismatch", "Passwords do not match.")

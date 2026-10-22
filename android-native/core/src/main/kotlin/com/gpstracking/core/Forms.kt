@@ -6,13 +6,17 @@ package com.gpstracking.core
  * to fix instead of failing as a whole. Each check returns null when the
  * value is fine.
  */
-enum class FieldProblem { REQUIRED, USERNAME, PASSWORD_SHORT, PASSWORD_WEAK, MISMATCH, EMAIL, MOBILE, ADDRESS_SHORT, PINCODE, IMEI, PRICE }
+enum class FieldProblem { REQUIRED, USERNAME, NAME_LONG, PASSWORD_SHORT, PASSWORD_WEAK, PASSWORD_LONG, MISMATCH, EMAIL, MOBILE, ADDRESS_SHORT, PINCODE, IMEI, PRICE }
 
 object Forms {
     const val MIN_PASSWORD = 8
+
+    /** bcrypt reads no further, so the API refuses longer (MAX_PASSWORD_BYTES). */
+    const val MAX_PASSWORD_BYTES = 72
+    const val MAX_NAME = 120
     private val USERNAME = Regex("^[a-zA-Z0-9._-]{3,32}$")
     private val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
-    private val MOBILE = Regex("^\\+?[0-9][0-9 \\-]{6,18}$")
+    private val MOBILE = Regex("^\\+?[0-9][0-9 \\-]{6,19}$")
     private val PINCODE = Regex("^[0-9]{6}$")
 
     fun required(value: String): FieldProblem? = if (value.isBlank()) FieldProblem.REQUIRED else null
@@ -23,6 +27,9 @@ object Forms {
         else -> null
     }
 
+    /** A full name: optional, at most MAX_NAME characters. */
+    fun fullName(value: String): FieldProblem? = if (value.trim().length > MAX_NAME) FieldProblem.NAME_LONG else null
+
     /**
      * A password being set: the API's rule (api/security.py password_problem)
      * -- MIN_PASSWORD or more, with an upper-case letter, a lower-case letter,
@@ -32,6 +39,7 @@ object Forms {
     fun password(value: String, required: Boolean = true): FieldProblem? = when {
         value.isEmpty() -> if (required) FieldProblem.REQUIRED else null
         value.length < MIN_PASSWORD -> FieldProblem.PASSWORD_SHORT
+        value.toByteArray(Charsets.UTF_8).size > MAX_PASSWORD_BYTES -> FieldProblem.PASSWORD_LONG
         value.none(Char::isLowerCase) || value.none(Char::isUpperCase) || value.none(Char::isDigit) ||
             value.all { it.isLetterOrDigit() || it.isWhitespace() } -> FieldProblem.PASSWORD_WEAK
         else -> null
@@ -46,13 +54,13 @@ object Forms {
     /** Optional unless `required`: empty is fine, anything else must look like an address. */
     fun email(value: String, required: Boolean = false): FieldProblem? = when {
         value.isBlank() -> if (required) FieldProblem.REQUIRED else null
-        !EMAIL.matches(value.trim()) -> FieldProblem.EMAIL
+        value.trim().length > 254 || !EMAIL.matches(value.trim()) -> FieldProblem.EMAIL
         else -> null
     }
 
     fun mobile(value: String, required: Boolean = false): FieldProblem? = when {
         value.isBlank() -> if (required) FieldProblem.REQUIRED else null
-        !MOBILE.matches(value.trim()) -> FieldProblem.MOBILE
+        value.trim().length > 20 || !MOBILE.matches(value.trim()) -> FieldProblem.MOBILE
         else -> null
     }
 

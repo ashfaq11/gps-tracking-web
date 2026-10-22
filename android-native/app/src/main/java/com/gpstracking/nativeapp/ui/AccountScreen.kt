@@ -23,7 +23,12 @@ import com.gpstracking.core.SelfUpdate
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.launch
 
-/** My account (name, email, mobile, password) and adding another tracker. */
+/**
+ * My account (name, email, mobile, password) and adding another tracker.
+ * Each form checks its fields before sending -- what to fix under the
+ * field, and a red banner on top -- and every save answers with the green
+ * or red banner (SavedNotice).
+ */
 @Composable
 fun AccountScreen(app: App) {
     val user by app.session.user.collectAsStateWithLifecycle()
@@ -31,18 +36,20 @@ fun AccountScreen(app: App) {
     var fullName by remember(user) { mutableStateOf(user?.fullName.orEmpty()) }
     var email by remember(user) { mutableStateOf(user?.email.orEmpty()) }
     var mobile by remember(user) { mutableStateOf(user?.mobile.orEmpty()) }
-    var profileMessage by remember { mutableStateOf<String?>(null) }
+    var profileError by remember { mutableStateOf<String?>(null) }
     var current by remember { mutableStateOf("") }
     var next by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var passwordMessage by remember { mutableStateOf<String?>(null) }
     var imei by remember { mutableStateOf("") }
     var claimMessage by remember { mutableStateOf<String?>(null) }
-    val saved = tr("settings.markers.saved", "Saved")
+    val fixFields = fixFieldsText()
+    val passwordChanged = tr("native.account.passwordChanged", "Password changed. Please sign in again.")
     // Each form's problems show once its button has been tapped.
     var triedProfile by remember { mutableStateOf(false) }
     var triedPassword by remember { mutableStateOf(false) }
     var triedClaim by remember { mutableStateOf(false) }
+    val nameProblem = Forms.fullName(fullName)
     val emailProblem = Forms.email(email)
     val mobileProblem = Forms.mobile(mobile)
     val currentProblem = Forms.required(current)
@@ -53,17 +60,21 @@ fun AccountScreen(app: App) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionCard(tr("settings.account.title", "My account")) {
             Muted(user?.username.orEmpty())
-            Field(tr("signup.fullName", "Full name"), fullName) { fullName = it }
+            Field(tr("signup.fullName", "Full name"), fullName, error = problemText(nameProblem.takeIf { triedProfile })) { fullName = it }
             Field(tr("signup.email", "Email"), email, KeyboardType.Email, error = problemText(emailProblem.takeIf { triedProfile })) { email = it }
             Field(tr("signup.mobile", "Mobile number"), mobile, KeyboardType.Phone, error = problemText(mobileProblem.takeIf { triedProfile })) { mobile = it }
-            profileMessage?.let { Muted(it) }
+            ErrorText(profileError)
             Button(onClick = {
                 triedProfile = true
-                if (emailProblem != null || mobileProblem != null) return@Button
+                if (nameProblem != null || emailProblem != null || mobileProblem != null) {
+                    app.notices.show(fixFields, isError = true)
+                    return@Button
+                }
                 scope.launch {
-                    profileMessage = try {
-                        app.api.updateMe(SelfUpdate(fullName = fullName.trim(), email = email.trim().ifBlank { null }, mobile = mobile.trim().ifBlank { null }))
-                        saved
+                    profileError = try {
+                        val updated = app.api.updateMe(SelfUpdate(fullName = fullName.trim(), email = email.trim().ifBlank { null }, mobile = mobile.trim().ifBlank { null }))
+                        app.session.update(updated)
+                        null
                     } catch (e: Exception) {
                         messageFor(e)
                     }
@@ -79,11 +90,15 @@ fun AccountScreen(app: App) {
             passwordMessage?.let { ErrorText(it) }
             Button(onClick = {
                 triedPassword = true
-                if (currentProblem != null || nextProblem != null || confirmProblem != null) return@Button
+                if (currentProblem != null || nextProblem != null || confirmProblem != null) {
+                    app.notices.show(fixFields, isError = true)
+                    return@Button
+                }
                 scope.launch {
                     try {
                         app.api.updateMe(SelfUpdate(currentPassword = current, password = next))
                         // Every session ends with a password change, this one included.
+                        app.notices.show(passwordChanged, isError = false)
                         app.fleet.clear()
                         app.session.clear()
                     } catch (e: Exception) {
@@ -99,7 +114,10 @@ fun AccountScreen(app: App) {
             claimMessage?.let { Muted(it) }
             Button(onClick = {
                 triedClaim = true
-                if (imeiProblem != null) return@Button
+                if (imeiProblem != null) {
+                    app.notices.show(fixFields, isError = true)
+                    return@Button
+                }
                 scope.launch {
                     claimMessage = try {
                         val device = app.api.claimDevice(imei)

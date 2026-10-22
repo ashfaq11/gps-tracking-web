@@ -4,13 +4,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -76,6 +76,27 @@ data class ReportSpan(val period: Period, val day: LocalDate?) {
 fun ReportSpan.label(): String = day?.let { formatDate(it) } ?: tr(period.key, period.fallback)
 
 /**
+ * The period chips, then a date chip that opens a day picker -- the
+ * reports' and the geofence alerts'. They wrap onto a second line rather
+ * than scroll, so the date chip is never off the edge of a narrow phone.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SpanChips(periods: List<Period>, span: ReportSpan, onPeriod: (Period) -> Unit, onPickDate: () -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        periods.forEach { p ->
+            FilterChip(selected = span.day == null && p == span.period, onClick = { onPeriod(p) }, label = { Text(tr(p.key, p.fallback)) })
+        }
+        FilterChip(
+            selected = span.day != null,
+            onClick = onPickDate,
+            leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp)) },
+            label = { Text(span.day?.let { formatDate(it) } ?: tr("native.report.pickDate", "Date")) },
+        )
+    }
+}
+
+/**
  * Trips, driving behaviour and halts, for a chosen period or day, each
  * shareable, and the geofence report for an account with geofences switched on.
  */
@@ -127,19 +148,7 @@ fun ReportsScreen(app: App) {
             if (geofences) Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text(tr("nav.geofences", "Geofences")) })
         }
         val periodChips: @Composable () -> Unit = {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(periods) { p ->
-                    FilterChip(selected = day == null && p == shownPeriod, onClick = { period = p; day = null }, label = { Text(tr(p.key, p.fallback)) })
-                }
-                item {
-                    FilterChip(
-                        selected = day != null,
-                        onClick = { picking = true },
-                        leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        label = { Text(span.day?.let { formatDate(it) } ?: tr("native.report.pickDate", "Date")) },
-                    )
-                }
-            }
+            SpanChips(periods, span, onPeriod = { period = it; day = null }, onPickDate = { picking = true })
         }
         // Not scrollable: its map takes drag gestures, and its list scrolls itself.
         if (tab == 1) {

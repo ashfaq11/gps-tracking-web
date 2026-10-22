@@ -47,6 +47,7 @@ import com.gpstracking.core.UserUpdate
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.relativeTime
 import com.gpstracking.nativeapp.App
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** Administrators: accounts, roles, vehicle access, switching an account off. */
@@ -69,22 +70,15 @@ fun UsersScreen(app: App) {
         ErrorText(error)
         if (creating || editing != null) {
             UserForm(
+                app,
                 user = editing,
                 deviceIds = devices.map { it.deviceId to it.label },
                 onCancel = { creating = false; editing = null },
-                onSave = { create, update ->
-                    scope.launch {
-                        try {
-                            val target = editing
-                            if (target == null) app.api.createUser(create!!) else app.api.updateUser(target.id, update!!)
-                            creating = false
-                            editing = null
-                            error = null
-                            load()
-                        } catch (e: Exception) {
-                            error = messageFor(e)
-                        }
-                    }
+                onSaved = {
+                    creating = false
+                    editing = null
+                    error = null
+                    scope.launch { load() }
                 },
             )
         }
@@ -105,13 +99,24 @@ fun UsersScreen(app: App) {
     }
 }
 
+/**
+ * A new account, or changes to one. Each field is checked as the API would
+ * before anything is sent: what to fix shows under the field, with a red
+ * banner on top; the save itself answers with the green or red banner
+ * (SavedNotice), and a refusal also stays above the buttons.
+ */
 @Composable
 private fun UserForm(
+    app: App,
     user: User?,
     deviceIds: List<Pair<String, String>>,
     onCancel: () -> Unit,
-    onSave: (UserCreate?, UserUpdate?) -> Unit,
+    onSaved: () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
+    var saving by remember(user) { mutableStateOf(false) }
+    var saveError by remember(user) { mutableStateOf<String?>(null) }
+    val fixFields = fixFieldsText()
     var username by remember(user) { mutableStateOf(user?.username.orEmpty()) }
     var fullName by remember(user) { mutableStateOf(user?.fullName.orEmpty()) }
     var email by remember(user) { mutableStateOf(user?.email.orEmpty()) }
@@ -125,6 +130,7 @@ private fun UserForm(
     var tried by remember(user) { mutableStateOf(false) }
     val problems = mapOf(
         "username" to if (user == null) Forms.username(username) else null,
+        "fullName" to Forms.fullName(fullName),
         "email" to Forms.email(email),
         "mobile" to Forms.mobile(mobile),
         "password" to Forms.password(password, required = user == null),
@@ -133,7 +139,7 @@ private fun UserForm(
 
     SectionCard(if (user == null) tr("native.users.new", "New user") else user.username) {
         if (user == null) Field(required(tr("login.username", "Username")), username, error = problemText(shown("username"))) { username = it }
-        Field(tr("signup.fullName", "Full name"), fullName) { fullName = it }
+        Field(tr("signup.fullName", "Full name"), fullName, error = problemText(shown("fullName"))) { fullName = it }
         Field(tr("signup.email", "Email"), email, KeyboardType.Email, error = problemText(shown("email"))) { email = it }
         Field(tr("signup.mobile", "Mobile number"), mobile, KeyboardType.Phone, error = problemText(shown("mobile"))) { mobile = it }
         Field(
@@ -167,34 +173,51 @@ private fun UserForm(
                 }
             }
         }
+        ErrorText(saveError)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
+                enabled = !saving,
                 onClick = {
                     tried = true
-                    if (problems.values.any { it != null }) return@Button
+                    if (problems.values.any { it != null }) {
+                        app.notices.show(fixFields, isError = true)
+                        return@Button
+                    }
                     val role = if (admin) "admin" else "user"
-                    if (user == null) {
-                        onSave(
-                            UserCreate(username.trim(), password, fullName.trim().ifBlank { null }, email.trim().ifBlank { null }, mobile.trim().ifBlank { null }, role, chosen.toList(), geofenceEnabled = geofences),
-                            null,
-                        )
-                    } else {
-                        onSave(
-                            null,
-                            UserUpdate(
-                                fullName = fullName.trim(),
-                                email = email.trim().ifBlank { null },
-                                mobile = mobile.trim().ifBlank { null },
-                                role = role,
-                                isActive = active,
-                                devices = chosen.toList(),
-                                password = password.ifBlank { null },
-                                geofenceEnabled = geofences,
-                            ),
-                        )
+                    saving = true
+                    saveError = null
+                    scope.launch {
+                        try {
+                            if (user == null) {
+                                app.api.createUser(
+                                    UserCreate(username.trim(), password, fullName.trim().ifBlank { null }, email.trim().ifBlank { null }, mobile.trim().ifBlank { null }, role, chosen.toList(), geofenceEnabled = geofences),
+                                )
+                            } else {
+                                app.api.updateUser(
+                                    user.id,
+                                    UserUpdate(
+                                        fullName = fullName.trim(),
+                                        email = email.trim().ifBlank { null },
+                                        mobile = mobile.trim().ifBlank { null },
+                                        role = role,
+                                        isActive = active,
+                                        devices = chosen.toList(),
+                                        password = password.ifBlank { null },
+                                        geofenceEnabled = geofences,
+                                    ),
+                                )
+                            }
+                            onSaved()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            saveError = messageFor(e)
+                        } finally {
+                            saving = false
+                        }
                     }
                 },
-            ) { Text(tr("geofence.save", "Save")) }
+            ) { Text(if (saving) tr("native.saving", "Saving…") else tr("geofence.save", "Save")) }
             TextButton(onClick = onCancel) { Text(tr("geofence.cancel", "Cancel")) }
         }
     }

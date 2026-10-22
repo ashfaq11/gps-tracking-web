@@ -28,10 +28,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -41,38 +41,68 @@ import com.gpstracking.core.GeoPoint
 import com.gpstracking.core.Geofence
 import com.gpstracking.core.GeofenceEvent
 import com.gpstracking.core.GeofenceIn
-import com.gpstracking.core.formatDateTime
-import com.gpstracking.core.parseTime
+import com.gpstracking.core.todayIst
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
+import java.time.LocalDate
 
 /** Radius steps, as on the web: 50 m up to 50 km. */
 private val RADIUS_STEPS = listOf(50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 10000, 20000, 30000, 40000, 50000)
 
+/** The most crossings one look at the alerts reads (the API's own cap). */
+private const val CROSSINGS = 500
+
+/**
+ * The account's geofences -- add, edit, delete -- and their alerts: every
+ * crossing in a chosen period or on a picked day (the Reports chips),
+ * date by date, each showable on the map and shareable.
+ */
 @Composable
 fun GeofencesScreen(app: App, onEdit: (Long?) -> Unit) {
     var fences by remember { mutableStateOf<List<Geofence>?>(null) }
-    var events by remember { mutableStateOf<List<GeofenceEvent>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
     var armedDelete by remember { mutableStateOf<Long?>(null) }
-    var shown by remember { mutableIntStateOf(10) }
     val scope = rememberCoroutineScope()
 
     suspend fun load() {
         try {
             fences = app.api.geofences()
-            events = app.api.geofenceEvents(limit = 100)
             error = null
         } catch (e: Exception) {
             error = messageFor(e)
         }
     }
     LaunchedEffect(Unit) { load() }
+
+    var period by rememberSaveable { mutableStateOf(Period.TODAY) }
+    var day by rememberSaveable { mutableStateOf<String?>(null) }
+    var picking by remember { mutableStateOf(false) }
+    val span = ReportSpan(period, day?.let(LocalDate::parse))
+    val today = remember { todayIst() }
+    var events by remember { mutableStateOf<List<GeofenceEvent>?>(null) }
+    var eventsError by remember { mutableStateOf<String?>(null) }
+    var shown by remember { mutableIntStateOf(20) }
+    var opened by remember { mutableStateOf<GeofenceEvent?>(null) }
+
+    LaunchedEffect(span.key) {
+        events = null
+        eventsError = null
+        shown = 20
+        val (since, until) = span.window()
+        try {
+            events = app.api.geofenceEvents(since, until, CROSSINGS)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            eventsError = messageFor(e)
+        }
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionCard(tr("nav.geofences", "Geofences")) {
@@ -114,27 +144,26 @@ fun GeofencesScreen(app: App, onEdit: (Long?) -> Unit) {
         }
 
         SectionCard(tr("geofence.report", "Geofence alerts")) {
-            if (events.isEmpty()) Muted(tr("geofence.reportEmpty", "No vehicle has crossed a geofence yet."))
-            events.take(shown).forEach { e ->
-                val vehicle = app.fleet.labelFor(e.deviceId)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.padding(end = 8.dp)) {
-                        Text("●", color = if (e.kind == "enter") StatusColors.live else Color(0xFFDC2626))
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            if (e.kind == "enter") {
-                                tr("geofence.alert.enter", "{vehicle} entered {fence}", "vehicle" to vehicle, "fence" to e.geofenceName)
-                            } else {
-                                tr("geofence.alert.exit", "{vehicle} left {fence}", "vehicle" to vehicle, "fence" to e.geofenceName)
-                            },
-                        )
-                        Muted(parseTime(e.occurredAt)?.let { formatDateTime(it) } ?: "")
+            SpanChips(Period.entries, span, onPeriod = { period = it; day = null }, onPickDate = { picking = true })
+            ErrorText(eventsError)
+            val list = events
+            when {
+                list == null -> if (eventsError == null) Loading()
+                list.isEmpty() -> Muted(tr("native.geofence.noneInPeriod", "No vehicle crossed a geofence in this period."))
+                else -> {
+                    Muted(tr("native.geofence.inPeriod", "{count} crossing(s) · {period}", "count" to list.size, "period" to span.label()))
+                    CrossingList(app, list.take(shown)) { opened = it }
+                    if (list.size > shown) TextButton(onClick = { shown += 20 }) { Text(tr("geofence.showMore", "Show more")) }
+                    if (list.size >= CROSSINGS) {
+                        Muted(tr("native.geofence.latestOnly", "Showing the latest {count}. Pick a day to see the rest.", "count" to CROSSINGS))
                     }
                 }
             }
-            if (events.size > shown) TextButton(onClick = { shown += 20 }) { Text(tr("geofence.showMore", "Show more")) }
         }
+    }
+    opened?.let { e -> CrossingDialog(app, e) { opened = null } }
+    if (picking) {
+        DayPickerDialog(span.day ?: today, today.minusDays(90), today, onPick = { day = it.toString() }) { picking = false }
     }
 }
 
