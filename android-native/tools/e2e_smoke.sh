@@ -144,6 +144,9 @@ for launcher in com.google.android.apps.nexuslauncher com.android.launcher3; do
 done
 settle
 adb install -r -g "$APK" || exit 1
+# -g grants the notification permission; this exempts the app from battery
+# saving too, so first start does not stop on Android's exemption prompt.
+adb shell dumpsys deviceidle whitelist +"$PKG" >/dev/null 2>&1 || true
 adb logcat -c; adb logcat -b crash -c; adb logcat -b events -c
 adb shell am start -W -n "$PKG/.MainActivity"
 sleep 8

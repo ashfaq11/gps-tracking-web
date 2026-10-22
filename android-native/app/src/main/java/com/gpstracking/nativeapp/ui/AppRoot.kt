@@ -1,5 +1,16 @@
 package com.gpstracking.nativeapp.ui
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.gpstracking.nativeapp.alerts.AlertService
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -101,6 +112,25 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
     val alertEntries by app.history.entries.collectAsStateWithLifecycle()
     val seenAt by app.alerts.lastSeenAt.collectAsStateWithLifecycle()
     val unread = alertEntries.count { it.at > seenAt }
+
+    // First start: ask for every permission the app uses -- notifications
+    // (Android 13+), then staying exempt from battery saving -- and switch
+    // vehicle alerts on, every kind, so they work from the start. Android
+    // grants nothing at install time; this is the earliest it can be asked.
+    // Once per install; Settings can switch alerts off again.
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        app.alerts.markPermissionsAsked()
+        if (granted) enableAlertsByDefault(context, app)
+    }
+    LaunchedEffect(user?.id) {
+        if (app.alerts.permissionsAsked) return@LaunchedEffect
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !Notifier.canNotify(context)) {
+            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            app.alerts.markPermissionsAsked()
+            enableAlertsByDefault(context, app)
+        }
+    }
 
     // Live positions (and the in-app alerts they bring) from signing in --
     // otherwise they would wait for the app to next come to the front.
@@ -229,5 +259,21 @@ private fun NavHostController.openTab(route: String) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
         restoreState = true
+    }
+}
+
+/** Alerts on, then the battery-saving exemption that keeps them running with the app closed. */
+@SuppressLint("BatteryLife")
+private fun enableAlertsByDefault(context: Context, app: App) {
+    app.alerts.set(true)
+    AlertService.start(context)
+    val power = context.getSystemService(PowerManager::class.java)
+    if (power != null && !power.isIgnoringBatteryOptimizations(context.packageName)) {
+        runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
     }
 }
