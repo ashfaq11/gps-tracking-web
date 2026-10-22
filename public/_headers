@@ -1,8 +1,7 @@
 # Response headers for the Cloudflare deployment.
 #
 # Read by Workers from the uploaded assets, the same way Pages read it.
-# Vercel has no equivalent file in this repo, so these apply to the
-# Cloudflare deployment only. Nothing here changes what the app does --
+# Nothing here changes what the app does --
 # they are all instructions to the browser about how to treat what it is
 # given.
 

@@ -160,8 +160,8 @@ const BASEMAPS = [
     // The light-theme default -- real place/road labels, reads like Google
     // Maps. Raw tile.openstreetmap.org: OSM's usage policy disallows
     // production/heavy use and it actively blocks traffic it flags (hit
-    // "Access denied" from it directly while testing this app's Vercel
-    // deployment) -- worth a paid provider (MapTiler etc., see .env's
+    // "Access denied" from it directly while testing a deployment of this
+    // app) -- worth a paid provider (MapTiler etc., see .env's
     // MAP_TILE_* vars) if this app gets real production traffic.
     theme: 'light' as const,
   },

@@ -1,10 +1,6 @@
 # Cloudflare deployment: a Worker serving the built site, with /api
 # forwarded to the API server by worker/index.ts.
 #
-# The Vercel equivalent is vercel.json, which is still in the tree: the two
-# describe the same site for two different hosts, and neither reads the
-# other's file.
-#
 # Build command is `npm run build`; deploy command is `npx wrangler deploy`.
 
 name = "gps-tracking-web"
@@ -27,8 +23,7 @@ binding = "ASSETS"
 
 # Angular routes are client-side: /devices/86812... exists in the router,
 # not on disk, so a cold load or a refresh there has to be answered with
-# index.html rather than a 404. This is the Workers equivalent of the second
-# rewrite in vercel.json.
+# index.html rather than a 404.
 not_found_handling = "single-page-application"
 
 # Everything except /api is served straight from the uploaded assets without

@@ -4,16 +4,14 @@
  * The deployed site: static assets, plus everything under /api forwarded to
  * the API server.
  *
- * On Vercel the forwarding is three lines of vercel.json -- a rewrite from
- * /api/:path* to the API's own URL. Cloudflare has no equivalent for an
- * external origin in either of its static-file mechanisms, so the same job
- * has to be actual code, and this is it.
+ * Cloudflare has no rewrite rule for an external origin in either of its
+ * static-file mechanisms, so forwarding is actual code, and this is it.
  *
  * Why proxy at all rather than let the browser call the API directly: the
  * site is served over HTTPS and the API answers plain HTTP, so a direct
  * call is mixed content and the browser blocks it outright. Going through
  * the same origin also means no CORS configuration on the API, and no API
- * address baked into the bundle. Same reasoning as the Vercel rewrite.
+ * address baked into the bundle.
  *
  * Only /api/* reaches this Worker, by `run_worker_first` in the Wrangler
  * config. Everything else is served straight from the uploaded assets
