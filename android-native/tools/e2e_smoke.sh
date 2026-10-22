@@ -227,6 +227,9 @@ back "geofences"
 # A new user saved empty: each field says what it needs.
 tap "Users" "users screen" 5
 tap "+ New user" "the new-user form" 3
+# The form is taller than the screen; its password field (Required once
+# saved empty) sits a few rows above Save.
+scroll_to "Save"
 tap "Save" "save an empty user" 3
 expect "Required" "an empty user form marks what is required"
 back "users"
