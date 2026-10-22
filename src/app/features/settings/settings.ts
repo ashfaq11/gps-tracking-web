@@ -123,6 +123,8 @@ export class Settings {
 
   protected readonly query = signal('');
   protected readonly refreshMs = signal(environment.refreshMs);
+  /** The same version the Android app shows (package.json). */
+  protected readonly version = environment.version;
 
   /** The visible fleet, filtered to whatever the search box has typed. Not
    * the richer sort/filter from devices.ts: this list exists to find a

@@ -104,7 +104,8 @@
   <div class="map">
     <app-map
       [markers]="markers()"
-      [selectedId]="selected()"
+      [track]="liveTrack()"
+      [selectedId]="trailId()"
       [follow]="follow()"
       [rotateToHeading]="follow()"
       [autoFit]="true"

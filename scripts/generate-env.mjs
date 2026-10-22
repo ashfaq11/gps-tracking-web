@@ -73,7 +73,12 @@ const number = (key, fallback) => {
 // Trailing slash plus the service's own /api/v1 would give //api/v1.
 const stripSlash = (url) => url.replace(/\/+$/, '');
 
+// The one version number of the web dashboard and the Android app
+// (android-native/app/build.gradle.kts reads the same package.json).
+const appVersion = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')).version;
+
 const generated = {
+  appVersion,
   apiBaseUrl: stripSlash(config.API_BASE_URL),
   apiBaseUrlProd: stripSlash(config.API_BASE_URL_PROD || config.API_BASE_URL),
   refreshMs: number('REFRESH_MS', 60000),

@@ -17,6 +17,8 @@ export const environment = {
    * build CANNOT use a relative URL -- inside the WebView the origin is
    * capacitor://localhost, which is not the API -- so set API_BASE_URL there.
    */
+  /** package.json's version -- the Android app shows the same one. */
+  version: generatedEnv.appVersion as string,
   apiBaseUrl: generatedEnv.apiBaseUrl,
   /** Dashboard poll interval. Trackers report every 10-30s. */
   refreshMs: generatedEnv.refreshMs,
