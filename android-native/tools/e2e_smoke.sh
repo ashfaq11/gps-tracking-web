@@ -205,6 +205,9 @@ tap "Yesterday" "yesterday's halts" 10
 expect "Share halt" "the halts report lists the day's halts"
 tap "Share halt" "share a halt" 4
 back "share sheet"
+tap "Show on map" "a halt on the map" 8
+expect "Close" "the halt map opens"
+tap "Close" "close the halt map" 4
 tap "Geofences" "geofence report" 8
 # The crossings list sits below the totals and the geofence's figures.
 scroll_to "Entered"

@@ -8,16 +8,19 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -25,6 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,13 +38,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.gpstracking.core.Fix
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.gpstracking.core.Stop
-import com.gpstracking.core.cleanRoute
 import com.gpstracking.core.dayWindow
 import com.gpstracking.core.findStops
 import com.gpstracking.core.formatClock
@@ -55,43 +58,31 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import java.time.LocalDate
 
 /**
- * One vehicle's halts (stops of 10+ minutes) on one day: on a map, with the
- * day's route for context, and listed below it. Tapping a halt -- on the map
- * or in the list -- shows when and how long, with a way to share where.
- * Found from the day's positions by the vehicle page's own rule.
+ * One vehicle's halts (stops of 10+ minutes) on one day, listed as the
+ * geofence report lists crossings: each one showable on a small map and
+ * shareable. Found from the day's positions by the vehicle page's own rule.
  */
 @Composable
 fun HaltsReportView(app: App, deviceId: String?, day: LocalDate, modifier: Modifier = Modifier) {
-
-    var route by remember { mutableStateOf<List<Fix>>(emptyList()) }
     var stops by remember { mutableStateOf<List<Stop>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var selected by remember { mutableStateOf<Int?>(null) }
-    var map by remember { mutableStateOf<MapLibreMap?>(null) }
-    var style by remember { mutableStateOf<Style?>(null) }
-    val padding = with(LocalDensity.current) { 40.dp.roundToPx() }
-    val listState = rememberLazyListState()
-    val context = LocalContext.current
+    var opened by remember { mutableStateOf<Stop?>(null) }
 
     LaunchedEffect(deviceId, day) {
-        route = emptyList()
         stops = null
         error = null
-        selected = null
+        opened = null
         val id = deviceId ?: return@LaunchedEffect
         try {
             val loaded = app.fleet.day(id, day)
-            val (cleaned, found) = withContext(Dispatchers.Default) {
+            stops = withContext(Dispatchers.Default) {
                 val w = dayWindow(day)
-                cleanRoute(loaded) to findStops(loaded, since = w.since, until = w.until)
+                findStops(loaded, since = w.since, until = w.until)
             }
-            route = cleaned
-            stops = found
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -99,92 +90,89 @@ fun HaltsReportView(app: App, deviceId: String?, day: LocalDate, modifier: Modif
         }
     }
 
-    // Indices into `stops` (the map's dots carry the same index), halts only.
-    val halts = stops.orEmpty().withIndex().filter { it.value.isHalt }
-
-    LaunchedEffect(style, route, stops) {
-        val s = style ?: return@LaunchedEffect
-        MapLayers.setRoute(s, route, stops.orEmpty())
-        val points = halts.map { LatLng(it.value.midpoint.latitude, it.value.midpoint.longitude) }
-            .ifEmpty { route.map { LatLng(it.latitude, it.longitude) } }
-        map?.let { m -> MapLayers.fit(m, points, padding) }
-    }
-
-    fun focus(index: Int) {
-        selected = index
-        val stop = stops?.getOrNull(index) ?: return
-        map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(stop.midpoint.latitude, stop.midpoint.longitude), 16.0), 500)
-    }
-
-    LaunchedEffect(selected) {
-        val i = halts.indexOfFirst { it.index == selected }
-        if (i >= 0) listState.animateScrollToItem(i)
-    }
-
+    val halts = stops.orEmpty().filter { it.isHalt }
     val vehicle = deviceId?.let(app.fleet::labelFor).orEmpty()
     Column(modifier.fillMaxSize()) {
-        // Map and list share the height, so a small phone still shows halts.
-        Box(Modifier.fillMaxWidth().weight(0.55f).padding(horizontal = 12.dp, vertical = 8.dp)) {
-            MapLibreView(Modifier.fillMaxSize()) { readyMap, readyStyle ->
-                MapLayers.addImages(context, readyStyle)
-                MapLayers.addDay(readyStyle)
-                if (map !== readyMap) {
-                    readyMap.addOnMapClickListener { point ->
-                        val screen = readyMap.projection.toScreenLocation(point)
-                        val hit = runCatching { readyMap.queryRenderedFeatures(screen, MapLayers.STOPS) }.getOrNull()?.firstOrNull()
-                        hit?.getNumberProperty("stop")?.toInt()?.let { selected = it }
-                        hit != null
-                    }
-                }
-                map = readyMap
-                style = readyStyle
-            }
-            stops?.getOrNull(selected ?: -1)?.let { stop ->
-                HaltCard(vehicle, stop, Modifier.align(Alignment.BottomCenter)) { selected = null }
-            }
-        }
         when {
             deviceId == null -> Muted(tr("native.vehicles.empty", "No vehicles yet."), Modifier.padding(16.dp))
             error != null -> ErrorText(error)
             stops == null -> Loading()
             halts.isEmpty() -> Muted(tr("native.halts.empty", "No halts of 10 min or more on this day."), Modifier.padding(16.dp))
             else -> LazyColumn(
-                Modifier.fillMaxWidth().weight(0.45f),
-                state = listState,
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 item {
                     Text(
-                        tr("native.halts.count", "{count} halt(s) · {duration} halted", "count" to halts.size, "duration" to formatDurationMin(halts.sumOf { it.value.minutes })),
+                        tr("native.halts.count", "{count} halt(s) · {duration} halted", "count" to halts.size, "duration" to formatDurationMin(halts.sumOf { it.minutes })),
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                     )
                 }
-                itemsIndexed(halts, key = { _, h -> h.index }) { n, (index, stop) ->
-                    HaltRow(vehicle, n + 1, stop, selected == index) { focus(index) }
+                itemsIndexed(halts) { n, stop ->
+                    HaltRow(vehicle, n + 1, stop) { opened = stop }
                 }
             }
         }
     }
+    opened?.let { stop -> HaltDialog(vehicle, stop) { opened = null } }
 }
 
 @Composable
-private fun HaltRow(vehicle: String, number: Int, stop: Stop, isSelected: Boolean, onClick: () -> Unit) {
+private fun HaltRow(vehicle: String, number: Int, stop: Stop, onOpen: () -> Unit) {
     val context = LocalContext.current
     val from = stop.fixes.first().time()
     val to = from.plusSeconds((stop.minutes * 60).toLong())
-    Card(
-        Modifier.fillMaxWidth().clickable(onClick = onClick),
-        colors = if (isSelected) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors(),
-    ) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
         Row(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("$number. " + tr("native.halt.title", "Halted {duration}", "duration" to formatDurationMin(stop.minutes)), fontWeight = FontWeight.SemiBold)
                 Muted("${formatClock(from)} – ${formatClock(to)}")
             }
+            IconButton(onClick = onOpen) {
+                Icon(Icons.Default.LocationOn, contentDescription = tr("native.overspeed.map", "Show on map"))
+            }
             IconButton(onClick = { shareText(context, haltSubject(vehicle, stop), haltText(vehicle, stop)) }) {
                 Icon(Icons.Default.Share, contentDescription = tr("native.halt.shareOne", "Share halt"))
+            }
+        }
+    }
+}
+
+/** One halt on a small map: where the vehicle stood, when and how long -- as a geofence crossing opens. */
+@Composable
+private fun HaltDialog(vehicle: String, stop: Stop, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var style by remember { mutableStateOf<Style?>(null) }
+    val place = stop.midpoint
+    val from = stop.fixes.first().time()
+    val to = from.plusSeconds((stop.minutes * 60).toLong())
+    val title = tr("native.halt.title", "Halted {duration}", "duration" to formatDurationMin(stop.minutes))
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Card(Modifier.fillMaxWidth().padding(16.dp)) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("$vehicle · $title", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Box(Modifier.fillMaxWidth().height(260.dp)) {
+                    MapLibreView(Modifier.fillMaxWidth().height(260.dp)) { readyMap, readyStyle ->
+                        MapLayers.addImages(context, readyStyle)
+                        MapLayers.addDay(readyStyle)
+                        MapLayers.setMark(readyStyle, place.latitude, place.longitude, formatDurationMin(stop.minutes))
+                        readyMap.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(place.latitude, place.longitude), 16.0))
+                        style = readyStyle
+                    }
+                    if (style == null) CircularProgressIndicator(Modifier.align(Alignment.Center))
+                }
+                Muted("${formatDateTime(from)} – ${formatClock(to)}")
+                Muted(String.format(java.util.Locale.ENGLISH, "%.5f, %.5f", place.latitude, place.longitude))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = { shareText(context, haltSubject(vehicle, stop), haltText(vehicle, stop)) }) {
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text("  " + tr("native.halt.share", "Share"))
+                    }
+                    TextButton(onClick = { onDismiss() }) { Text(tr("native.close", "Close")) }
+                }
             }
         }
     }
