@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -257,7 +256,6 @@ internal fun CrossingDialog(app: App, e: GeofenceEvent, onDismiss: () -> Unit) {
                         map = readyMap
                         style = readyStyle
                     }
-                    if (style == null) CircularProgressIndicator(Modifier.align(Alignment.Center))
                 }
                 Muted(parseTime(e.occurredAt)?.let { formatDateTime(it) }.orEmpty())
                 Muted(String.format(java.util.Locale.ENGLISH, "%.5f, %.5f", e.latitude, e.longitude))

@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun DevicesScreen(app: App, onOpen: (String) -> Unit, onAddVehicle: () -> Unit) {
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
+    val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
+    val loading by app.fleet.loading.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { if (app.fleet.loadedAt.value == null) app.fleet.refresh() }
     var details by remember { mutableStateOf<String?>(null) }
     details?.let { id -> VehicleDetailsSheet(app, id) { details = null } }
 
@@ -61,7 +65,9 @@ fun DevicesScreen(app: App, onOpen: (String) -> Unit, onAddVehicle: () -> Unit) 
             }
         }
         if (devices.isEmpty()) {
-            item { Muted(tr("dash.empty.title", "No devices yet")) }
+            item {
+                if (loadedAt == null || loading) Loading() else Muted(tr("dash.empty.title", "No devices yet"))
+            }
         }
         items(devices, key = { it.deviceId }) { device ->
             DeviceEditor(app, device, onOpen = { onOpen(device.deviceId) }, onDetails = { details = device.deviceId })

@@ -63,6 +63,7 @@
     <div class="map-frame">
       <app-map
         [markers]="markers()"
+        [loading]="store.loading() && !markers().length"
         [selectedId]="selected()"
         [autoFit]="true"
         [animateMoves]="true"

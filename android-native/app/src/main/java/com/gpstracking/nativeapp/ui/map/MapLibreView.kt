@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.gpstracking.nativeapp.ui.AppLoadingMark
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -110,6 +111,9 @@ private const val OFM_FONTS = "https://tiles.openfreemap.org/fonts/{fontstack}/{
 @Composable
 fun MapLibreView(
     modifier: Modifier = Modifier,
+    // The screen is still fetching what goes on the map: a spinner over it
+    // until then, as there is until the basemap itself has loaded.
+    loading: Boolean = false,
     onReady: (MapLibreMap, Style) -> Unit,
 ) {
     val context = LocalContext.current
@@ -119,6 +123,7 @@ fun MapLibreView(
     val styleUrl = mapStyle.url(isSystemInDarkTheme())
     val mapView = remember { MapView(context).apply { onCreate(null) } }
     val ready by rememberUpdatedState(onReady)
+    var styleReady by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycle, mapView) {
         var state = Lifecycle.State.CREATED
@@ -141,6 +146,7 @@ fun MapLibreView(
     }
 
     LaunchedEffect(styleUrl) {
+        styleReady = false
         mapView.getMapAsync { map ->
             map.uiSettings.isRotateGesturesEnabled = false
             map.uiSettings.isTiltGesturesEnabled = false
@@ -151,12 +157,18 @@ fun MapLibreView(
             map.uiSettings.isLogoEnabled = !leaflet
             map.uiSettings.isAttributionEnabled = !leaflet
             val builder = if (leaflet) Style.Builder().fromJson(styleUrl) else Style.Builder().fromUri(styleUrl)
-            map.setStyle(builder) { style -> ready(map, style) }
+            map.setStyle(builder) { style ->
+                styleReady = true
+                ready(map, style)
+            }
         }
     }
 
     Box(modifier) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+        if (loading || !styleReady) {
+            AppLoadingMark(Modifier.align(Alignment.Center))
+        }
         StylePicker(mapStyle, prefs::set, Modifier.align(Alignment.TopStart).padding(8.dp))
         // The Leaflet maps' mark, where the MapLibre logo sits on the others,
         // and their tile credit bottom-right, as Leaflet shows it on the web.

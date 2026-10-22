@@ -13,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -128,13 +127,12 @@ fun OverspeedDialog(app: App, deviceId: String, event: DrivingEvent, limitKmh: I
                     fontWeight = FontWeight.SemiBold,
                 )
                 Box(Modifier.fillMaxWidth().height(260.dp)) {
-                    MapLibreView(Modifier.fillMaxWidth().height(260.dp)) { readyMap, readyStyle ->
+                    MapLibreView(Modifier.fillMaxWidth().height(260.dp), loading = place == null && error == null) { readyMap, readyStyle ->
                         MapLayers.addImages(context, readyStyle)
                         MapLayers.addDay(readyStyle)
                         map = readyMap
                         style = readyStyle
                     }
-                    if (place == null && error == null) CircularProgressIndicator(Modifier.align(Alignment.Center))
                 }
                 ErrorText(error)
                 place?.let { p ->

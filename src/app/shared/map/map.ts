@@ -3,6 +3,7 @@ import { Component, DestroyRef, effect, inject, input, output, signal, untracked
 import { AuthService } from '../../core/auth.service';
 import { MapEngine, MapEngineKind } from '../../core/map-engine.service';
 import { TranslatePipe } from '../pipes/translate.pipe';
+import { Loading } from '../ui/loading';
 import { Geofence } from '../../core/models';
 import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
 import { MapLeaflet } from './map-leaflet';
@@ -27,7 +28,7 @@ interface MapCamera {
  */
 @Component({
   selector: 'app-map',
-  imports: [MapLeaflet, MapMaplibre, TranslatePipe],
+  imports: [MapLeaflet, MapMaplibre, TranslatePipe, Loading],
   template: `
     <!-- Both engines stay mounted for the life of the page, with the
          inactive one hidden, rather than being created and destroyed on
@@ -105,6 +106,29 @@ interface MapCamera {
         </button>
       }
     </div>
+    }
+
+    <!-- The page is still fetching what goes on the map. -->
+    @if (loading()) {
+      <div class="map-loading">
+        <!-- The app's icon (the Android launcher's tile and pin), as the app shows it while waiting. -->
+        <span class="app-mark" aria-hidden="true">
+          <svg viewBox="0 0 108 108">
+            <defs>
+              <linearGradient id="app-mark-bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#1E3A8A" />
+                <stop offset="1" stop-color="#0284C7" />
+              </linearGradient>
+            </defs>
+            <circle cx="54" cy="54" r="54" fill="url(#app-mark-bg)" />
+            <path d="M28,82 C36,80 34,70 42,68 C48,66.5 50,72 54,74" stroke="rgba(255,255,255,0.7)" stroke-width="3" stroke-linecap="round" fill="none" />
+            <circle cx="28" cy="82" r="3.5" fill="rgba(255,255,255,0.7)" />
+            <path d="M54,24 C43.5,24 35,32.3 35,42.6 C35,56 54,76 54,76 C54,76 73,56 73,42.6 C73,32.3 64.5,24 54,24 Z" fill="#fff" />
+            <path d="M54,32 L62,52 L54,47.5 L46,52 Z" fill="#0369A1" />
+          </svg>
+        </span>
+        <app-loading>{{ 'map.loading' | translate }}</app-loading>
+      </div>
     }
 
     <!-- The recentre affordance every maps app has: puts the vehicles back
@@ -211,6 +235,30 @@ interface MapCamera {
       cursor: pointer;
     }
 
+    .map-loading {
+      position: absolute;
+      z-index: 1100;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: var(--bg-raised);
+      color: var(--text);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .app-mark svg {
+      display: block;
+      width: 44px;
+      height: 44px;
+    }
+
     .recentre:hover {
       color: var(--accent);
     }
@@ -235,6 +283,8 @@ export class MapView {
   ] as const satisfies readonly { kind: MapEngineKind; label: string }[];
 
   readonly markers = input<readonly MapMarker[]>([]);
+  /** Shows "Loading map…" over the map while its data is on the way. */
+  readonly loading = input(false);
   readonly track = input<MapTrack | null>(null);
   readonly points = input<readonly MapPoint[]>([]);
   readonly pin = input<MapPin | null>(null);
