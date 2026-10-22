@@ -72,7 +72,10 @@ fun MapStyle.url(darkTheme: Boolean): String = when (this) {
         "$ESRI/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", 16, attribution()!!,
         labels = "$ESRI/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
     )
-    MapStyle.SATELLITE -> rasterStyle("$ESRI/World_Imagery/MapServer/tile/{z}/{y}/{x}", 19, attribution()!!)
+    // 17, not 19: past the imagery an area has, Esri sends a "Map data not
+    // yet available" placeholder (around many Indian towns from 18 on);
+    // MapLibre enlarges level 17 instead.
+    MapStyle.SATELLITE -> rasterStyle("$ESRI/World_Imagery/MapServer/tile/{z}/{y}/{x}", 17, attribution()!!)
     MapStyle.TERRAIN -> rasterStyle("https://a.tile.opentopomap.org/{z}/{x}/{y}.png", 17, attribution()!!)
 }
 

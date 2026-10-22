@@ -20,7 +20,6 @@ import { Language } from '../../core/language.service';
 import { Theme } from '../../core/theme.service';
 import { haltLabelFontSize } from './halt-label-size';
 import { cachedTileLayer } from './cached-tile-layer';
-import { prefetchTiles, routeTiles, tileUrl } from './route-tile-prefetch';
 import { COMPACT_SCALE, effectiveMarkerScale } from './marker-zoom-scale';
 import { Geofence } from '../../core/models';
 import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
@@ -171,7 +170,13 @@ const BASEMAPS = [
     labels: null,
     attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
     maxZoom: 19,
-    maxNativeZoom: 19,
+    /**
+     * Past the imagery an area has, Esri answers 200 with a "Map data not
+     * yet available" placeholder -- around many Indian towns that starts
+     * at 18. Level 17 is there almost everywhere; closer in, Leaflet
+     * enlarges it, softer but never a placeholder.
+     */
+    maxNativeZoom: 17,
     theme: null,
   },
   {
@@ -694,10 +699,6 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
   private focusVehicle = false;
   private readonly cleanups: (() => void)[] = [];
   private readonly baseLayers: Record<string, Layer> = {};
-  /** Each basemap's tile URL templates, for prefetchRoute. */
-  private readonly basemapTiles: Record<string, { urls: string[]; maxNativeZoom: number }> = {};
-  /** Bumped per route, so an old route's prefetch stops early. */
-  private prefetchGeneration = 0;
   /**
    * The basemap on screen. A signal underneath so the trail can restyle
    * when it changes (see trailColors); read untracked through the accessor
@@ -770,17 +771,9 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     // crawling across it; pressing play is asking to watch the vehicle.
     // Only where there is one vehicle the map is about (focusTarget) -- on
     // the fleet map, follow keeps whatever zoom the viewer chose.
-    // A day's route on a single vehicle's map: fetch the street-level tiles
-    // along it now, so pressing play (which closes in to FOCUS_ZOOM) finds
-    // them already on the device instead of loading each one as the camera
-    // reaches it.
-    effect(() => {
-      const points = this.track()?.points;
-      if (!this.ready() || !this.followId() || !points?.length) {
-        return;
-      }
-      untracked(() => this.prefetchRoute(points));
-    });
+    // Tiles are fetched only as they come into view -- never ahead along a
+    // route: OpenStreetMap's tile policy forbids downloading tiles before
+    // they are shown, and Esri's terms are no looser.
 
     let following = false;
     effect(() => {
@@ -914,7 +907,6 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     }
     clearTimeout(this.programmaticTimer);
     clearTimeout(this.followSettleTimer);
-    this.prefetchGeneration++;
     for (const frame of this.moveFrames.values()) {
       cancelAnimationFrame(frame);
     }
@@ -948,10 +940,6 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     }).setView([20, 0], 2);
 
     for (const basemap of AVAILABLE_BASEMAPS) {
-      this.basemapTiles[basemap.name] = {
-        urls: basemap.labels ? [basemap.url, basemap.labels] : [basemap.url],
-        maxNativeZoom: basemap.maxNativeZoom,
-      };
       const tiles = cachedTileLayer(L, basemap.url, {
         maxZoom: basemap.maxZoom,
         maxNativeZoom: basemap.maxNativeZoom,
@@ -1735,30 +1723,6 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Warm the tile cache with the tiles a replay of this route will show at
-   * FOCUS_ZOOM, in route order, for the basemap on screen -- see
-   * route-tile-prefetch.ts. Waits a moment first, so the route and the
-   * tiles of the current view load before this starts.
-   */
-  private prefetchRoute(points: readonly (readonly [number, number])[]): void {
-    const generation = ++this.prefetchGeneration;
-    const base = this.basemapTiles[this.currentBase];
-    if (!base) {
-      return;
-    }
-    const zoom = Math.min(FOCUS_ZOOM, base.maxNativeZoom);
-    const urls = routeTiles(points, zoom, PREFETCH_MAX_TILES).flatMap((tile) =>
-      base.urls.map((template) => tileUrl(template, tile)),
-    );
-    const cancelled = () => generation !== this.prefetchGeneration || !this.map;
-    setTimeout(() => {
-      if (!cancelled()) {
-        void prefetchTiles(urls, cancelled);
-      }
-    }, PREFETCH_DELAY_MS);
-  }
-
-  /**
    * Keep (lat, lng) centred, called every animation frame while following
    * a replay or a gliding vehicle.
    *
@@ -2108,7 +2072,3 @@ const FOLLOW_SETTLE_MS = 250;
  */
 const MOVING_TILE_OPTIONS = { updateWhenIdle: false, keepBuffer: 4 };
 
-/** At most this many tiles (per basemap layer) fetched ahead along a route:
- * a day's drive at street level is typically 100-250. */
-const PREFETCH_MAX_TILES = 300;
-const PREFETCH_DELAY_MS = 1500;
