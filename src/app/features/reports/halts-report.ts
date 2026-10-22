@@ -1,0 +1,197 @@
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { EMPTY, Observable, Subscription, expand, reduce } from 'rxjs';
+
+import { ApiService } from '../../core/api.service';
+import {
+  HALTED_THRESHOLD_MIN,
+  byFixTime,
+  fixTime,
+  formatClock,
+  formatCoords,
+  formatDurationMin,
+  formatTimestamp,
+  parseTime,
+} from '../../core/format';
+import { Fix } from '../../core/models';
+import { DeviceNames } from '../../core/device-names.service';
+import { TrackingStore, messageFor } from '../../core/tracking-store';
+import { MapView } from '../../shared/map/map';
+import { MapPin } from '../../shared/map/map.types';
+import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { Loading } from '../../shared/ui/loading';
+import { shiftDate } from '../geofence-report/day-window';
+import { pickableDays, pickedDayWindow } from './report-window';
+
+const PAGE = 1000;
+const MAX_PAGES = 50;
+
+/** A run of stationary fixes, the app's Stops.kt rule. */
+export interface Halt {
+  from: number;
+  to: number;
+  minutes: number;
+  lat: number;
+  lng: number;
+}
+
+/**
+ * Every stop of HALTED_THRESHOLD_MIN or more in `fixes` (oldest first): two
+ * or more 0 km/h fixes in a row, or one if it is the newest (still going,
+ * measured to `end`) -- the app's findStops, so both list the same halts.
+ * No halt is measured outside [since, end].
+ */
+export function findHalts(fixes: readonly Fix[], since: number, end: number): Halt[] {
+  const halts: Halt[] = [];
+  const latestId = fixes.at(-1)?.id;
+  let run: Fix[] = [];
+  const flush = (trailing: boolean) => {
+    const ongoing = trailing && run.length > 0 && run[run.length - 1].id === latestId;
+    if (run.length >= 2 || ongoing) {
+      const first = Math.max(since, parseTime(fixTime(run[0])) ?? since);
+      const last = Math.min(end, ongoing ? end : (parseTime(fixTime(run[run.length - 1])) ?? end));
+      const minutes = Math.max(0, last - first) / 60_000;
+      const mid = run[Math.floor(run.length / 2)];
+      if (minutes >= HALTED_THRESHOLD_MIN) {
+        halts.push({ from: first, to: first + minutes * 60_000, minutes, lat: mid.latitude, lng: mid.longitude });
+      }
+    }
+    run = [];
+  };
+  for (const fix of fixes) {
+    if ((fix.speed_kmh ?? 0) === 0) {
+      run.push(fix);
+    } else {
+      flush(false);
+    }
+  }
+  flush(true);
+  return halts;
+}
+
+/**
+ * One vehicle's halts on one day, as the app's Halts report lists them:
+ * each with "Show on map" (a small map of where it stood) and Share --
+ * the way a geofence crossing opens. No day map above the list.
+ */
+@Component({
+  selector: 'app-halts-report',
+  imports: [Loading, TranslatePipe, MapView],
+  templateUrl: './halts-report.html',
+  styleUrl: './halts-report.css',
+})
+export class HaltsReportCard {
+  private readonly api = inject(ApiService);
+  protected readonly store = inject(TrackingStore);
+  protected readonly names = inject(DeviceNames);
+
+  protected readonly days = pickableDays(new Date());
+  protected readonly yesterday = shiftDate(this.days.today, -1);
+  protected readonly day = signal(this.days.today);
+  private readonly picked = signal<string | null>(null);
+  protected readonly deviceId = computed(() => this.picked() ?? this.store.fleet()[0]?.device.device_id ?? null);
+
+  protected readonly halts = signal<Halt[] | null>(null);
+  protected readonly loading = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly opened = signal<Halt | null>(null);
+  protected readonly totalMinutes = computed(() => (this.halts() ?? []).reduce((sum, h) => sum + h.minutes, 0));
+  protected readonly openedPin = computed<MapPin | null>(() => {
+    const h = this.opened();
+    return h ? { id: 1, lat: h.lat, lng: h.lng, label: formatDurationMin(h.minutes) } : null;
+  });
+
+  protected readonly formatDurationMin = formatDurationMin;
+  protected readonly formatCoords = formatCoords;
+  protected readonly clock = (at: number) => formatClock(new Date(at).toISOString());
+  protected readonly when = (at: number) => formatTimestamp(new Date(at).toISOString());
+
+  private request: Subscription | null = null;
+
+  constructor() {
+    effect(() => {
+      const id = this.deviceId();
+      const day = this.day();
+      untracked(() => this.load(id, day));
+    });
+    inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
+  }
+
+  protected pick(id: string): void {
+    this.picked.set(id);
+  }
+
+  protected setDay(day: string): void {
+    if (day) {
+      this.day.set(day);
+    }
+  }
+
+  private load(id: string | null, day: string): void {
+    this.request?.unsubscribe();
+    this.halts.set(null);
+    this.opened.set(null);
+    this.error.set(null);
+    const window = pickedDayWindow(day, new Date());
+    if (!id || !window) {
+      this.loading.set(false);
+      return;
+    }
+    this.loading.set(true);
+    const since = window.since.toISOString();
+    this.request = this.allHistory(id, since, window.until.toISOString()).subscribe({
+      next: (fixes) => {
+        this.halts.set(findHalts(byFixTime(fixes), window.since.getTime(), window.until.getTime()));
+        this.loading.set(false);
+      },
+      error: (err: unknown) => {
+        this.error.set(messageFor(err));
+        this.loading.set(false);
+      },
+    });
+  }
+
+  /** The whole day, a page at a time (the API caps one answer). */
+  private allHistory(id: string, since: string, until: string): Observable<Fix[]> {
+    return this.api.history(id, PAGE, since, until).pipe(
+      expand((page, index) =>
+        page.length < PAGE || index + 1 >= MAX_PAGES
+          ? EMPTY
+          : this.api.history(id, PAGE, since, page[page.length - 1].received_at),
+      ),
+      reduce((all, page) => {
+        const seen = new Set(all.map((f) => f.id));
+        return all.concat(page.filter((f) => !seen.has(f.id)));
+      }, [] as Fix[]),
+    );
+  }
+
+  /** The vehicle, how long, when, and a map link -- the app's haltText. */
+  private shareText(h: Halt): string {
+    const vehicle = this.names.labelFor(this.deviceId() ?? '');
+    return [
+      vehicle,
+      `Halted ${formatDurationMin(h.minutes)}`,
+      `${this.when(h.from)} – ${this.clock(h.to)}`,
+      `${h.lat.toFixed(5)}, ${h.lng.toFixed(5)}`,
+      `https://www.google.com/maps?q=${h.lat.toFixed(6)},${h.lng.toFixed(6)}`,
+    ].join('\n');
+  }
+
+  protected async share(h: Halt): Promise<void> {
+    const text = this.shareText(h);
+    const title = `${this.names.labelFor(this.deviceId() ?? '')} · Halted ${formatDurationMin(h.minutes)}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title, text });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      this.copied.set(true);
+      setTimeout(() => this.copied.set(false), 2000);
+    } catch {
+      /* dismissed */
+    }
+  }
+
+  protected readonly copied = signal(false);
+}

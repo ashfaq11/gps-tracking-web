@@ -32,6 +32,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -45,6 +46,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.gpstracking.nativeapp.data.ThemeMode
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -192,6 +196,16 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
                     }
                 },
                 actions = {
+                    // Light, dark or the phone's -- as the web header's button.
+                    val themeMode by app.theme.mode.collectAsStateWithLifecycle()
+                    val (themeIcon, themeLabel) = when (themeMode) {
+                        ThemeMode.LIGHT -> "☀" to tr("native.theme.light", "Light theme")
+                        ThemeMode.DARK -> "☾" to tr("native.theme.dark", "Dark theme")
+                        ThemeMode.SYSTEM -> "◐" to tr("native.theme.system", "System theme")
+                    }
+                    IconButton(onClick = { app.theme.next() }) {
+                        Text(themeIcon, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { contentDescription = themeLabel })
+                    }
                     if (isTab) {
                         IconButton(onClick = { nav.navigate("alerts") { launchSingleTop = true } }) {
                             BadgedBox(badge = { if (unread > 0) Badge { Text(if (unread > 99) "99+" else "$unread") } }) {
