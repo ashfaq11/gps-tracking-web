@@ -57,29 +57,25 @@ class Session(context: Context) {
 
 /**
  * Alert preferences: whether alerts run in the background (the
- * AlertService), which kinds are announced, the overspeed limit, when the
- * notifications screen was last opened (for the unread badge), and how far
- * the service has got through the geofence crossings.
+ * AlertService), which kinds are announced, the speed limit the driving
+ * report starts from (each vehicle's overspeed *alert* limit is the
+ * server's), and how far the service has got through the alerts history.
  */
 class AlertsSettings(context: Context) {
     private val prefs = context.getSharedPreferences("alerts", Context.MODE_PRIVATE)
     private val state = MutableStateFlow(prefs.getBoolean(KEY, false))
     private val kindsState = MutableStateFlow(loadKinds())
     private val limitState = MutableStateFlow(prefs.getInt(KEY_LIMIT, 80))
-    private val seenState = MutableStateFlow(prefs.getLong(KEY_SEEN, 0L))
 
     val enabled: StateFlow<Boolean> = state.asStateFlow()
     val kinds: StateFlow<Set<AlertKind>> = kindsState.asStateFlow()
     val speedLimitKmh: StateFlow<Int> = limitState.asStateFlow()
 
-    /** Epoch millis of the newest alert the user has seen. */
-    val lastSeenAt: StateFlow<Long> = seenState.asStateFlow()
-
     fun set(on: Boolean) {
         val edit = prefs.edit().putBoolean(KEY, on)
-        // Back on later, geofence alerts start from then: crossings while
-        // alerts were off are not announced.
-        if (!on) edit.remove(KEY_GEOFENCE_CURSOR)
+        // Back on later, alerts start from then: those while alerts were off
+        // are not announced (they are in the history).
+        if (!on) edit.remove(KEY_ALERT_CURSOR)
         edit.apply()
         state.value = on
     }
@@ -92,35 +88,24 @@ class AlertsSettings(context: Context) {
     }
 
     /**
-     * The newest geofence crossing the alert service has looked at (an
-     * event id), so a restart -- the phone rebooting, Android stopping the
-     * service -- catches up instead of missing a vehicle leaving overnight.
+     * The newest alert the alert service has looked at (an alert id), so a
+     * restart -- the phone rebooting, Android stopping the service --
+     * catches up instead of missing a vehicle stopping overnight.
      * Null: start from now.
      */
-    var geofenceCursor: Long?
-        get() = if (prefs.contains(KEY_GEOFENCE_CURSOR)) prefs.getLong(KEY_GEOFENCE_CURSOR, 0L) else null
+    var alertCursor: Long?
+        get() = if (prefs.contains(KEY_ALERT_CURSOR)) prefs.getLong(KEY_ALERT_CURSOR, 0L) else null
         set(value) {
             val edit = prefs.edit()
-            if (value == null) edit.remove(KEY_GEOFENCE_CURSOR) else edit.putLong(KEY_GEOFENCE_CURSOR, value)
+            if (value == null) edit.remove(KEY_ALERT_CURSOR) else edit.putLong(KEY_ALERT_CURSOR, value)
             edit.apply()
         }
-
-    fun setSpeedLimit(kmh: Int) {
-        prefs.edit().putInt(KEY_LIMIT, kmh).apply()
-        limitState.value = kmh
-    }
 
     /** Whether first start has asked for the app's permissions yet. */
     val permissionsAsked: Boolean get() = prefs.getBoolean(KEY_ASKED, false)
 
     fun markPermissionsAsked() {
         prefs.edit().putBoolean(KEY_ASKED, true).apply()
-    }
-
-    fun markSeen(at: Long) {
-        if (at <= seenState.value) return
-        prefs.edit().putLong(KEY_SEEN, at).apply()
-        seenState.value = at
     }
 
     fun wants(kind: AlertKind): Boolean = kind in kindsState.value
@@ -139,8 +124,7 @@ class AlertsSettings(context: Context) {
         const val KEY_KINDS = "kinds"
         const val KEY_KINDS_OFF = "kinds_off"
         const val KEY_LIMIT = "speed_limit_kmh"
-        const val KEY_SEEN = "last_seen_at"
-        const val KEY_GEOFENCE_CURSOR = "geofence_cursor"
+        const val KEY_ALERT_CURSOR = "alert_cursor"
         const val KEY_ASKED = "permissions_asked"
 
         /** The kinds there were when [KEY_KINDS] was saved. */

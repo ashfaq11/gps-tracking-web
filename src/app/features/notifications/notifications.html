@@ -1,0 +1,87 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1 class="tab-title">{{ 'notifications.title' | translate }}</h1>
+      <p class="sub">{{ 'notifications.subtitle' | translate }}</p>
+    </div>
+    <button type="button" (click)="load(1)" [disabled]="loading()">{{ 'trackers.refresh' | translate }}</button>
+  </div>
+
+  @if (error(); as message) {
+    <p class="alert" role="alert">{{ message }}</p>
+  }
+
+  <div class="filters">
+    <div class="segmented" role="radiogroup" [attr.aria-label]="'report.period' | translate">
+      <button type="button" role="radio" [attr.aria-checked]="day() === days.today" [class.active]="day() === days.today" (click)="setDay(days.today)">
+        {{ 'report.period.today' | translate }}
+      </button>
+      <button type="button" role="radio" [attr.aria-checked]="day() === yesterday" [class.active]="day() === yesterday" (click)="setDay(yesterday)">
+        {{ 'report.period.yesterday' | translate }}
+      </button>
+    </div>
+    <input
+      #dayPick
+      class="day-pick"
+      type="date"
+      [value]="day()"
+      [class.active]="day() !== days.today && day() !== yesterday"
+      [min]="days.earliest"
+      [max]="days.today"
+      (change)="setDay(dayPick.value)"
+      [attr.aria-label]="'report.day' | translate"
+    />
+    @if (store.fleet().length > 1) {
+      <select #vehiclePick [attr.aria-label]="'halts.vehicle' | translate" (change)="pickVehicle(vehiclePick.value)">
+        <option value="">{{ 'notifications.allVehicles' | translate }}</option>
+        @for (entry of store.fleet(); track entry.device.device_id) {
+          <option [value]="entry.device.device_id" [selected]="entry.device.device_id === vehicle()">
+            {{ names.labelFor(entry.device.device_id) }}
+          </option>
+        }
+      </select>
+    }
+  </div>
+  <div class="segmented kinds" role="radiogroup" [attr.aria-label]="'notifications.kind' | translate">
+    <button type="button" role="radio" [class.active]="group() === null" [attr.aria-checked]="group() === null" (click)="pickGroup(null)">
+      {{ 'logs.all' | translate }}
+    </button>
+    @for (g of groups(); track g) {
+      <button type="button" role="radio" [class.active]="group() === g" [attr.aria-checked]="group() === g" (click)="pickGroup(g)">
+        {{ 'notifications.kind.' + g | translate }}
+      </button>
+    }
+  </div>
+
+  @if (data(); as page) {
+    <p class="faint count">
+      {{ 'notifications.count' | translate: { count: page.total } }}
+      @if (loading()) { · … }
+    </p>
+    @if (page.entries.length === 0) {
+      <p class="card note faint">{{ 'notifications.none' | translate }}</p>
+    }
+    <ul class="entries">
+      @for (row of rows(); track row.alert.id) {
+        <li
+          class="card entry"
+          [class.unread]="row.unread"
+          [class.tone-on]="row.view.tone === 'on'"
+          [class.tone-warn]="row.view.tone === 'warn'"
+        >
+          <a class="text" [routerLink]="['/devices', row.alert.device_id]">{{ row.view.text }}</a>
+          <span class="when faint">{{ formatTimestamp(row.alert.occurred_at) }}</span>
+        </li>
+      }
+    </ul>
+    @if (page.pages > 1) {
+      <nav class="pager">
+        <button type="button" [disabled]="page.page <= 1 || loading()" (click)="goTo(page.page - 1)">‹ {{ 'logs.newer' | translate }}</button>
+        <span>{{ 'logs.page' | translate: { page: page.page, pages: page.pages } }}</span>
+        <button type="button" [disabled]="page.page >= page.pages || loading()" (click)="goTo(page.page + 1)">{{ 'logs.older' | translate }} ›</button>
+      </nav>
+    }
+  } @else if (!error()) {
+    <app-loading>{{ 'notifications.loading' | translate }}</app-loading>
+  }
+</div>

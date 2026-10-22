@@ -51,6 +51,11 @@ fun DevicesScreen(app: App, onOpen: (String) -> Unit, onAddVehicle: () -> Unit) 
     val loading by app.fleet.loading.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { if (app.fleet.loadedAt.value == null) app.fleet.refresh() }
     var details by remember { mutableStateOf<String?>(null) }
+    // Each vehicle's overspeed limit, the server's: the same one the web shows.
+    var limits by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    LaunchedEffect(Unit) {
+        limits = runCatching { app.api.speedLimits().associate { it.deviceId to it.limitKmh } }.getOrDefault(emptyMap())
+    }
     details?.let { id -> VehicleDetailsSheet(app, id) { details = null } }
 
     LazyColumn(
@@ -70,13 +75,20 @@ fun DevicesScreen(app: App, onOpen: (String) -> Unit, onAddVehicle: () -> Unit) 
             }
         }
         items(devices, key = { it.deviceId }) { device ->
-            DeviceEditor(app, device, onOpen = { onOpen(device.deviceId) }, onDetails = { details = device.deviceId })
+            DeviceEditor(
+                app,
+                device,
+                limit = limits[device.deviceId] ?: 80,
+                onLimit = { limits = limits + (device.deviceId to it) },
+                onOpen = { onOpen(device.deviceId) },
+                onDetails = { details = device.deviceId },
+            )
         }
     }
 }
 
 @Composable
-private fun DeviceEditor(app: App, device: Device, onOpen: () -> Unit, onDetails: () -> Unit) {
+private fun DeviceEditor(app: App, device: Device, limit: Int, onLimit: (Int) -> Unit, onOpen: () -> Unit, onDetails: () -> Unit) {
     val scope = rememberCoroutineScope()
     var name by remember(device.name) { mutableStateOf(device.name.orEmpty()) }
     var icon by remember(device.icon) { mutableStateOf(device.icon ?: "car") }
@@ -114,6 +126,27 @@ private fun DeviceEditor(app: App, device: Device, onOpen: () -> Unit, onDetails
                         selected = icon == i,
                         onClick = { icon = i },
                         label = { Text("${vehicleGlyph(i)} ${tr("marker.icon.$i", i.replaceFirstChar(Char::uppercase))}") },
+                    )
+                }
+            }
+            // The speed above which this vehicle raises an overspeed alert; saved at once.
+            Text(tr("speedLimit.label", "Speed limit (km/h)"), style = MaterialTheme.typography.labelLarge)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items((listOf(40, 60, 80, 100, 120) + limit).distinct().sorted()) { l ->
+                    FilterChip(
+                        selected = limit == l,
+                        onClick = {
+                            scope.launch {
+                                message = try {
+                                    app.api.setSpeedLimit(device.deviceId, l)
+                                    onLimit(l)
+                                    saved
+                                } catch (e: Exception) {
+                                    messageFor(e)
+                                }
+                            }
+                        },
+                        label = { Text("$l") },
                     )
                 }
             }

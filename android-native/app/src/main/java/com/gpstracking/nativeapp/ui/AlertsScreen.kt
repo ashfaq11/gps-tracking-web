@@ -18,10 +18,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +30,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,17 +44,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.AlertKind
-import com.gpstracking.core.IST
+import com.gpstracking.core.ServerAlert
+import com.gpstracking.core.dayWindow
+import com.gpstracking.core.parseTime
+import com.gpstracking.core.toEvent
 import com.gpstracking.core.formatDate
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.todayIst
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.alerts.AlertService
 import com.gpstracking.nativeapp.alerts.Notifier
-import java.time.Instant
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
-/** Speed limits offered for overspeed alerts, as in the driving report. */
+/** Speed limits offered by the driving report. (A vehicle's overspeed alert limit is set in Devices.) */
 val SPEED_LIMITS = listOf(60, 80, 100, 120)
 
 @Composable
@@ -73,33 +77,72 @@ fun alertKinds(app: App): List<AlertKind> {
     return AlertKind.entries.filter { it != AlertKind.GEOFENCE || user?.canUseGeofences == true }
 }
 
+/** Alerts fetched at a time; "Load more" reads the next page. */
+private const val PAGE_SIZE = 50
+
 /**
- * The notifications screen: the alerts on this phone, kept until deleted or
- * cleared, newest first -- one day at a time (today unless another is
- * picked) and by kind; tap one to open the vehicle, the bin deletes it. Opening it marks every
- * alert seen (the top bar's badge counts the unseen ones). The gear shows
- * the alert settings.
+ * The notifications screen: the server's alerts history -- every alert, kept
+ * 3 months and the same as on the web -- newest first, one day at a time
+ * (today unless another is picked), by kind and by vehicle, a page at a time.
+ * Nothing here can be cleared or deleted. Tap one to open the vehicle.
+ * Looking at the newest marks them read, here and on the web (the top bar's
+ * badge counts the unread ones). The gear shows the alert settings.
  */
 @Composable
 fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
-    val entries by app.history.entries.collectAsStateWithLifecycle()
-    val seenAt = remember { app.alerts.lastSeenAt.value }
+    val context = LocalContext.current
+    val devices by app.fleet.devices.collectAsStateWithLifecycle()
     val kinds = alertKinds(app)
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    var vehicle by rememberSaveable { mutableStateOf<String?>(null) }
     val today = remember { todayIst() }
     var day by rememberSaveable { mutableStateOf(today.toString()) }
     var picking by remember { mutableStateOf(false) }
     val shownDay = LocalDate.parse(day)
     var showSettings by rememberSaveable { mutableStateOf(false) }
 
-    // Seen once looked at -- including alerts arriving while it is open.
-    LaunchedEffect(entries) {
-        entries.firstOrNull()?.let { app.alerts.markSeen(it.at) }
+    var entries by remember { mutableStateOf<List<ServerAlert>>(emptyList()) }
+    var total by remember { mutableIntStateOf(0) }
+    var page by remember { mutableIntStateOf(1) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
+    // The read mark when the screen opened, so what was unread stays marked.
+    var seenOnOpen by remember { mutableStateOf<Long?>(null) }
+    val scope = rememberCoroutineScope()
+
+    suspend fun fetch(pageNo: Int): com.gpstracking.core.AlertPage {
+        val window = dayWindow(shownDay)
+        return app.api.alerts(
+            since = window.since,
+            until = window.until,
+            kinds = AlertKind.entries.firstOrNull { it.name == filter }?.serverKinds.orEmpty(),
+            deviceId = vehicle,
+            page = pageNo,
+            size = PAGE_SIZE,
+        )
     }
 
-    val shown = entries.filter {
-        (filter == null || it.kind == filter) && Instant.ofEpochMilli(it.at).atZone(IST).toLocalDate() == shownDay
+    LaunchedEffect(Unit) { seenOnOpen = runCatching { app.api.alertsUnread().seenId }.getOrDefault(0L) }
+    LaunchedEffect(day, filter, vehicle, reload) {
+        loading = true
+        error = null
+        entries = emptyList()
+        page = 1
+        try {
+            val first = fetch(1)
+            entries = first.entries
+            total = first.total
+            // Looking at the newest, unfiltered: that much is read, here and on the web.
+            if (filter == null && vehicle == null) first.entries.firstOrNull()?.let { app.fleet.markAlertsSeen(it.id) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = messageFor(e)
+        }
+        loading = false
     }
+
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -112,7 +155,7 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(selected = shownDay == today, onClick = { day = today.toString() }, label = { Text(tr("report.period.today", "Today")) })
                 FilterChip(
                     selected = shownDay != today,
@@ -120,62 +163,89 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
                     leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     label = { Text(if (shownDay == today) tr("native.report.pickDate", "Date") else formatDate(shownDay)) },
                 )
+                if (devices.size > 1) {
+                    VehicleDropdown(
+                        vehicle?.let(app.fleet::labelFor) ?: tr("notifications.allVehicles", "All vehicles"),
+                        listOf<Pair<String?, String>>(null to tr("notifications.allVehicles", "All vehicles")) + devices.map { it.deviceId to it.label },
+                        onPick = { vehicle = it },
+                    )
+                }
             }
         }
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { showSettings = !showSettings }) {
-                    Text(if (showSettings) tr("native.alerts.hideSettings", "Hide settings") else tr("native.alerts.settings", "Alert settings"))
-                }
-                if (entries.isNotEmpty()) TextButton(onClick = { app.history.clear() }) { Text(tr("dash.clear", "Clear")) }
+            TextButton(onClick = { showSettings = !showSettings }) {
+                Text(if (showSettings) tr("native.alerts.hideSettings", "Hide settings") else tr("native.alerts.settings", "Alert settings"))
             }
         }
         if (showSettings) item { AlertSettingsCard(app) }
-        if (shown.isEmpty()) {
+        item {
+            if (!loading && error == null) {
+                Muted(tr("notifications.count", "{count} notification(s)", "count" to total))
+            }
+        }
+        if (loading) item { Loading() }
+        error?.let { message -> item { ErrorText(message); TextButton(onClick = { reload++ }) { Text(tr("trackers.refresh", "Refresh")) } } }
+        if (!loading && error == null && entries.isEmpty()) {
             item {
                 Muted(
-                    if (entries.isEmpty()) {
-                        tr("native.alerts.empty", "No alerts yet. They appear here when a vehicle starts, stops, speeds, brakes hard or its ignition switches.")
-                    } else {
-                        tr("native.alerts.noneOnDay", "No alerts on {day} for this filter.", "day" to formatDate(shownDay))
-                    },
+                    tr("native.alerts.noneOnDay", "No alerts on {day} for this filter.", "day" to formatDate(shownDay)),
                     Modifier.padding(vertical = 8.dp),
                 )
             }
         }
-        items(shown) { e ->
-            val unread = e.at > seenAt
+        items(entries, key = { it.id }) { e ->
+            val event = e.toEvent()
+            val (title, text) = event?.let { Notifier.describe(context, it, app.fleet.labelFor(e.deviceId)) } ?: (e.kind to "")
+            val unread = e.id > (seenOnOpen ?: Long.MAX_VALUE)
             Card(
                 Modifier.fillMaxWidth().clickable { onOpen(e.deviceId) },
                 colors = if (unread) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors(),
             ) {
-                Row(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(e.title, fontWeight = FontWeight.SemiBold)
-                        Muted("${e.text} · ${formatDateTime(Instant.ofEpochMilli(e.at))}")
-                    }
-                    IconButton(onClick = { app.history.remove(e) }) {
-                        Icon(Icons.Default.Delete, contentDescription = tr("native.alerts.delete", "Delete alert"))
-                    }
+                Column(Modifier.padding(14.dp)) {
+                    Text(title, fontWeight = FontWeight.SemiBold)
+                    Muted("$text · ${parseTime(e.occurredAt)?.let { formatDateTime(it) }.orEmpty()}")
                 }
+            }
+        }
+        if (!loading && entries.size < total) {
+            item {
+                var more by remember { mutableStateOf(false) }
+                OutlinedButton(
+                    enabled = !more,
+                    onClick = {
+                        scope.launch {
+                            more = true
+                            try {
+                                val next = fetch(page + 1)
+                                entries = entries + next.entries.filter { n -> entries.none { it.id == n.id } }
+                                page += 1
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                error = messageFor(e)
+                            }
+                            more = false
+                        }
+                    },
+                ) { Text(tr("notifications.loadMore", "Load more ({shown} of {total})", "shown" to entries.size, "total" to total)) }
             }
         }
     }
     if (picking) {
-        DayPickerDialog(shownDay, today.minusDays(365), today, onPick = { day = it.toString() }) { picking = false }
+        DayPickerDialog(shownDay, today.minusDays(90), today, onPick = { day = it.toString() }) { picking = false }
     }
 }
 
 /**
- * Alerts on/off in the background, which kinds, the overspeed limit and a
- * test sound -- on the notifications screen and in Settings.
+ * Alerts on/off in the background, which kinds are announced and a test
+ * sound -- on the notifications screen and in Settings. (Each vehicle's
+ * overspeed limit is set in Devices.)
  */
 @Composable
 fun AlertSettingsCard(app: App) {
     val context = LocalContext.current
     val alertsOn by app.alerts.enabled.collectAsStateWithLifecycle()
     val kinds by app.alerts.kinds.collectAsStateWithLifecycle()
-    val limit by app.alerts.speedLimitKmh.collectAsStateWithLifecycle()
     val offered = alertKinds(app)
 
     fun enableAlerts() {
@@ -220,7 +290,7 @@ fun AlertSettingsCard(app: App) {
                             when (k) {
                                 AlertKind.MOTION -> tr("native.kind.motionHint", "A vehicle starts moving or stops")
                                 AlertKind.IGNITION -> tr("native.kind.ignitionHint", "Ignition switches on or off")
-                                AlertKind.OVERSPEED -> tr("native.kind.overspeedHint", "Goes over {limit} km/h", "limit" to limit)
+                                AlertKind.OVERSPEED -> tr("native.kind.overspeedHint2", "Goes over the vehicle's speed limit (set per vehicle in Devices)")
                                 AlertKind.HARSH -> tr("native.kind.harshHint", "Speed changes by 40 km/h within 15 s")
                                 AlertKind.GEOFENCE -> tr("native.kind.geofenceHint", "A vehicle leaves or enters a geofence set to alert")
                             },
@@ -229,7 +299,6 @@ fun AlertSettingsCard(app: App) {
                     Switch(checked = k in kinds, onCheckedChange = { app.alerts.setKind(k, it) })
                 }
             }
-            SpeedLimitPicker(limit, app.session.user.collectAsStateWithLifecycle().value?.isAdmin == true, 1..250) { app.alerts.setSpeedLimit(it) }
             OutlinedButton(onClick = { Notifier.showTest(context) }) { Text(tr("settings.sound.test", "Play test sound")) }
             Text(
                 "Keep the phone's alarm volume up. While alerts are on, Android shows a small \"Watching your vehicles\" notification.",

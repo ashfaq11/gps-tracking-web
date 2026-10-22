@@ -429,6 +429,10 @@ main.with-panel.nav-collapsed {
   border-left-color: var(--accent);
 }
 
+.toast.warn {
+  border-left-color: var(--danger);
+}
+
 .toast span {
   flex: 1;
 }

@@ -45,6 +45,8 @@ export class Settings {
   private readonly allAlertKinds: readonly { id: AlertKind; titleKey: string }[] = [
     { id: 'ignition', titleKey: 'settings.notifications.kind.ignition' },
     { id: 'motion', titleKey: 'settings.notifications.rowTitle' },
+    { id: 'overspeed', titleKey: 'settings.notifications.kind.overspeed' },
+    { id: 'harsh', titleKey: 'settings.notifications.kind.harsh' },
     { id: 'geofence', titleKey: 'settings.notifications.kind.geofence' },
   ];
   /** Geofence alerts only for an account with geofences switched on (or an admin). */
@@ -77,6 +79,31 @@ export class Settings {
     clearTimeout(this.savedTimer);
     this.justSaved.set(deviceId);
     this.savedTimer = setTimeout(() => this.justSaved.set(null), 1500);
+  }
+
+  /** Each vehicle's overspeed limit (km/h), as set on the server -- the same
+   * one the app shows; a vehicle not in the list has 80. */
+  protected readonly speedLimits = signal<Record<string, number>>({});
+  protected readonly speedLimitChoices: readonly number[] = [40, 60, 80, 100, 120];
+  protected readonly limitSaved = signal<string | null>(null);
+
+  protected limitOf(deviceId: string): number {
+    return this.speedLimits()[deviceId] ?? 80;
+  }
+
+  protected setSpeedLimit(deviceId: string, value: string): void {
+    const limit = Number(value);
+    if (!Number.isFinite(limit)) {
+      return;
+    }
+    this.api.setSpeedLimit(deviceId, limit).subscribe({
+      next: (saved) => {
+        this.speedLimits.update((all) => ({ ...all, [saved.device_id]: saved.limit_kmh }));
+        this.limitSaved.set(deviceId);
+        setTimeout(() => this.limitSaved.set(null), 1500);
+      },
+      error: () => {},
+    });
   }
 
   protected readonly languages = LANGS;
@@ -295,6 +322,11 @@ export class Settings {
   }
 
   constructor() {
+    this.api.speedLimits().subscribe({
+      next: (list) =>
+        this.speedLimits.set(Object.fromEntries(list.map((l) => [l.device_id, l.limit_kmh]))),
+      error: () => {},
+    });
     // No ?section= at all is the list. Otherwise only a recognised section
     // wins -- a hand-typed or stale one leaves whatever was showing rather
     // than blanking the page.

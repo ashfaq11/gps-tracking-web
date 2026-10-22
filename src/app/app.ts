@@ -19,22 +19,23 @@ import {
   RouterOutlet,
 } from '@angular/router';
 
-import { AlertCenter, AlertEntry, AlertKind, AlertTone } from './core/alert-center.service';
+import { AlertCenter } from './core/alert-center.service';
+import { AlertFeed } from './core/alert-feed.service';
+import { AlertKind, AlertTone, describeAlert } from './core/alert-text';
 import { AlertSound } from './core/alert-sound.service';
 import { AndroidBack } from './core/android-back.service';
 import { ApiActivity } from './core/api-activity';
 import { AuthService } from './core/auth.service';
 import { DeviceNames } from './core/device-names.service';
 import { formatAlertTime, parseTime } from './core/format';
-import { GeofenceAlerts } from './core/geofence-alerts.service';
-import { GeofenceEvent } from './core/models';
+import { ServerAlert } from './core/models';
 import { Language } from './core/language.service';
 import { MapEngine } from './core/map-engine.service';
 import { NativeChrome } from './core/native-chrome.service';
 import { createPoller } from './core/polling';
 import { NativeNotifications } from './core/native-notifications.service';
 import { Theme } from './core/theme.service';
-import { IgnitionEvent, MotionEvent, TrackingStore } from './core/tracking-store';
+import { TrackingStore } from './core/tracking-store';
 import { VehicleNotifications } from './core/vehicle-notifications.service';
 import { TranslatePipe } from './shared/pipes/translate.pipe';
 import { AlertsBell } from './shared/ui/alerts-bell';
@@ -50,6 +51,8 @@ interface MotionToast {
   text: string;
   /** When the event happened, already formatted. */
   time: string;
+  /** Overspeed or harsh driving: something to look at. */
+  warn?: boolean;
   /** Set for a geofence alert rather than a start/stop one. */
   geofence?: 'exit' | 'enter';
 }
@@ -80,7 +83,8 @@ type IconName =
   | 'shield'
   | 'cart'
   | 'box'
-  | 'gear';
+  | 'gear'
+  | 'bell';
 
 /** A section of the Settings page, reached as a sub-item of the Settings
  * link rather than from a second menu inside the page itself. */
@@ -139,6 +143,12 @@ const NAV: NavSection[] = [
         hintKey: 'nav.history.hint',
       },
       { path: '/reports', labelKey: 'nav.reports', icon: 'report', hintKey: 'nav.reports.hint' },
+      {
+        path: '/notifications',
+        labelKey: 'nav.notifications',
+        icon: 'bell',
+        hintKey: 'nav.notifications.hint',
+      },
       {
         path: '/geofences',
         labelKey: 'nav.geofences',
@@ -212,9 +222,8 @@ export class App {
   protected readonly androidBack = inject(AndroidBack);
   private readonly nativeChrome = inject(NativeChrome);
   private readonly names = inject(DeviceNames);
-  private readonly geofenceAlerts = inject(GeofenceAlerts);
-  private lastGeofenceBatch: readonly GeofenceEvent[] | null = null;
-  private lastIgnitionBatch: readonly IgnitionEvent[] | null = null;
+  private readonly alertFeed = inject(AlertFeed);
+  private lastFeedBatch: readonly ServerAlert[] | null = null;
 
   /** The notification panel: what was announced, and why nothing is
    * reaching the phone's tray if it is not. */
@@ -328,20 +337,15 @@ export class App {
   protected readonly expandedItemPath = signal<string | null>(null);
 
   /**
-   * In-app toasts for a device crossing stopped/moving, straight from
-   * `store.motionEvents()` -- no service worker, no browser permission, no
-   * push service in the loop, so it works the instant the poll that already
-   * runs (including the one on page load) sees the change. See
-   * VehicleNotifications for the OS-push version of the same event (browser
-   * tabs only -- Android's WebView cannot receive Web Push), and
-   * NativeNotifications for the Android-tray version, fired from this same
-   * effect below rather than delivered by a server.
+   * In-app toasts for each new alert in the server's history (AlertFeed) --
+   * no service worker, no browser permission, no push service in the loop.
+   * See VehicleNotifications for the OS-push version of start/stop and
+   * geofence alerts (browser tabs only -- Android's WebView cannot receive
+   * Web Push), and NativeNotifications for the Android-tray version, fired
+   * from the same place below rather than delivered by a server.
    */
   protected readonly toasts = signal<MotionToast[]>([]);
   private toastSeq = 0;
-  /** The last batch of motion events already turned into toasts, held by
-   * identity so the same one is never announced twice. */
-  private lastAnnounced: readonly MotionEvent[] | null = null;
 
   constructor() {
     // Nearly every signed-in screen opens on a map: fetch its code as soon
@@ -418,45 +422,19 @@ export class App {
       });
     }
 
+    // New alerts from the server's history, each batch announced once. The
+    // batch is the only thing read tracked and announcing happens untracked:
+    // announcing reads the device's label, which reads store.devices(),
+    // which a refresh rebuilds -- as a tracked dependency that re-announced
+    // every past alert once per refresh. The identity check is the belt to
+    // those braces.
     effect(() => {
-      const batch = this.store.motionEvents();
-      // The store *replaces* this list and never clears it, so the last
-      // batch stays readable forever -- which makes any extra run of this
-      // effect a replay of notifications the user already saw. That is not
-      // hypothetical: announce() below reads the device's label, which
-      // reads store.devices(), which `refresh()` rebuilds on every poll.
-      // As a tracked dependency that re-fired every past motion event once
-      // per refresh, for as long as the app stayed open.
-      //
-      // So the batch is the only thing read tracked, and announcing happens
-      // untracked. The identity check is the belt to that braces: it makes
-      // a replay impossible even if some later edit lets another signal
-      // back into the dependency set.
-      if (batch === this.lastAnnounced) {
+      const batch = this.alertFeed.batch();
+      if (batch === this.lastFeedBatch) {
         return;
       }
-      this.lastAnnounced = batch;
+      this.lastFeedBatch = batch;
       untracked(() => this.announce(batch));
-    });
-
-    // Ignition switching on or off, the same way.
-    effect(() => {
-      const batch = this.store.ignitionEvents();
-      if (batch === this.lastIgnitionBatch) {
-        return;
-      }
-      this.lastIgnitionBatch = batch;
-      untracked(() => this.announceIgnition(batch));
-    });
-
-    // Geofence alerts, the same way: each batch announced once, untracked.
-    effect(() => {
-      const batch = this.geofenceAlerts.batch();
-      if (batch === this.lastGeofenceBatch) {
-        return;
-      }
-      this.lastGeofenceBatch = batch;
-      untracked(() => this.announceGeofence(batch));
     });
   }
 
@@ -475,12 +453,11 @@ export class App {
     }
     const { kind, tone, deviceId, text, at } = alert;
     const time = formatAlertTime(at);
-    this.alerts.add({ kind, tone, deviceId, text, at });
 
     const id = this.toastSeq++;
     this.toasts.update((list) => [
       ...list,
-      { id, deviceId, moving: tone === 'on', text, time, geofence: alert.geofence },
+      { id, deviceId, moving: tone === 'on', warn: tone === 'warn', text, time, geofence: alert.geofence },
     ]);
     setTimeout(() => this.dismissToast(id), alert.showMs);
 
@@ -494,65 +471,31 @@ export class App {
       const body = `${text} · ${time}`;
       void this.nativeNotifications.notify(alert.title, body, deviceId);
       // A browser is sent start/stop and geofence pushes by the server;
-      // ignition has no server push, so the open tab raises its own.
-      if (kind === 'ignition') {
+      // ignition, overspeed and harsh driving have no server push, so the
+      // open tab raises its own.
+      if (kind === 'ignition' || kind === 'overspeed' || kind === 'harsh') {
         void this.notifications.show(alert.title, body, deviceId);
       }
     }
   }
 
-  /** Longer on screen than a start/stop pop-up -- this is the one someone
-   * asked to be told about. */
-  private announceGeofence(events: readonly GeofenceEvent[]): void {
-    for (const event of events) {
-      this.raise({
-        kind: 'geofence',
-        tone: event.kind === 'enter' ? 'on' : 'off',
-        deviceId: event.device_id,
-        title: this.language.t('geofence.alert.title'),
-        text: this.language.t(
-          event.kind === 'exit' ? 'geofence.alert.exit' : 'geofence.alert.enter',
-          { vehicle: this.names.labelFor(event.device_id), fence: event.geofence_name },
-        ),
-        at: parseTime(event.occurred_at) ?? Date.now(),
-        showMs: 12_000,
-        geofence: event.kind,
-      });
-    }
-  }
-
-  private announceIgnition(events: readonly IgnitionEvent[]): void {
-    for (const event of events) {
-      const vehicle = this.names.labelFor(event.deviceId);
-      this.raise({
-        kind: 'ignition',
-        tone: event.on ? 'on' : 'off',
-        deviceId: event.deviceId,
-        title: this.language.t(event.on ? 'alert.ignition.onTitle' : 'alert.ignition.offTitle'),
-        text: this.language.t(event.on ? 'alert.ignition.on' : 'alert.ignition.off', { vehicle }),
-        at: event.at,
-        showMs: 8000,
-      });
-    }
-  }
-
   /** Called untracked -- see the effect above. */
-  private announce(events: readonly MotionEvent[]): void {
-    for (const event of events) {
-      const vehicle = this.names.labelFor(event.deviceId);
-      const text = !event.moving
-        ? this.language.t('alert.motion.stop', { vehicle })
-        : event.speedKmh
-          ? this.language.t('alert.motion.startSpeed', { vehicle, speed: event.speedKmh })
-          : this.language.t('alert.motion.start', { vehicle });
+  private announce(alerts: readonly ServerAlert[]): void {
+    for (const alert of alerts) {
+      const view = describeAlert(alert, this.names.labelFor(alert.device_id), (key, params) =>
+        this.language.t(key, params),
+      );
       this.raise({
-        kind: 'motion',
-        tone: event.moving ? 'on' : 'off',
-        deviceId: event.deviceId,
-        title: this.language.t(event.moving ? 'alert.motion.startTitle' : 'alert.motion.stopTitle'),
-        text,
-        at: event.at,
-        showMs: 6000,
+        kind: view.group,
+        tone: view.tone,
+        deviceId: alert.device_id,
+        title: view.title,
+        text: view.text,
+        at: parseTime(alert.occurred_at) ?? Date.now(),
+        // Longer on screen for what someone asked to be told about, or has to look at.
+        showMs: view.group === 'geofence' ? 12_000 : view.tone === 'warn' ? 10_000 : 6000,
+        geofence:
+          alert.kind === 'geofence_exit' ? 'exit' : alert.kind === 'geofence_enter' ? 'enter' : undefined,
       });
     }
   }
@@ -560,6 +503,7 @@ export class App {
   protected openAlerts(): void {
     this.panelOpen.set(false);
     this.alertsOpen.set(true);
+    this.alerts.refresh();
     void this.notifications.refreshPermission();
   }
 
@@ -572,9 +516,15 @@ export class App {
     }
   }
 
-  protected openAlert(entry: AlertEntry): void {
+  /** "View all": the full history, by day, kind and vehicle. */
+  protected openHistory(): void {
     this.closeAlerts();
-    void this.router.navigate(['/devices', entry.deviceId]);
+    void this.router.navigate(['/notifications']);
+  }
+
+  protected openAlert(alert: ServerAlert): void {
+    this.closeAlerts();
+    void this.router.navigate(['/devices', alert.device_id]);
   }
 
   protected dismissToast(id: number): void {
@@ -620,7 +570,7 @@ export class App {
     this.store.clear();
     // The next account on this phone should not read this one's alerts.
     this.alertsOpen.set(false);
-    this.alerts.clear();
+    this.alerts.reset();
     void this.router.navigate(['/login']);
   }
 }

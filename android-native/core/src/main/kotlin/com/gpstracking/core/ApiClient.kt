@@ -211,6 +211,48 @@ class ApiClient(
             ListSerializer(GeofenceEvent.serializer()),
         )
 
+    // --- alerts history -------------------------------------------------
+
+    /**
+     * The server's alerts history, newest first, a page at a time (`page`
+     * 1 is the newest). `kinds` are server kinds (see AlertKind.serverKinds);
+     * `afterId` returns only alerts newer than one already seen -- how alerts poll.
+     */
+    suspend fun alerts(
+        since: Instant? = null,
+        until: Instant? = null,
+        kinds: List<String> = emptyList(),
+        deviceId: String? = null,
+        afterId: Long? = null,
+        page: Int = 1,
+        size: Int = 50,
+    ): AlertPage =
+        get(
+            url("alerts") {
+                addQueryParameter("page", page.toString())
+                addQueryParameter("size", size.toString())
+                since?.let { addQueryParameter("since", it.toApi()) }
+                until?.let { addQueryParameter("until", it.toApi()) }
+                kinds.forEach { addQueryParameter("kind", it) }
+                deviceId?.let { addQueryParameter("device_id", it) }
+                afterId?.let { addQueryParameter("after_id", it.toString()) }
+            },
+            AlertPage.serializer(),
+        )
+
+    suspend fun alertsUnread(): AlertUnread = get(url("alerts/unread"), AlertUnread.serializer())
+
+    /** Everything up to `seenId` counts as read -- here and on the web. */
+    suspend fun markAlertsSeen(seenId: Long): AlertUnread =
+        send("PUT", "alerts/seen", body(SeenBody.serializer(), SeenBody(seenId)), AlertUnread.serializer())
+
+    /** The overspeed limits that were set; a vehicle not listed has 80. */
+    suspend fun speedLimits(): List<SpeedLimitEntry> =
+        get(url("alerts/speed-limits"), ListSerializer(SpeedLimitEntry.serializer()))
+
+    suspend fun setSpeedLimit(deviceId: String, limitKmh: Int): SpeedLimitEntry =
+        send("PUT", "alerts/speed-limits/$deviceId", body(SpeedLimitBody.serializer(), SpeedLimitBody(limitKmh)), SpeedLimitEntry.serializer())
+
     /** Per geofence over the window; `deviceId` narrows everything to one vehicle. */
     suspend fun geofenceReport(since: Instant, until: Instant, deviceId: String? = null): GeofenceReport =
         get(

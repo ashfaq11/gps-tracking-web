@@ -7,13 +7,12 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.content.ContextCompat
-import com.gpstracking.core.AlertKind
+import com.gpstracking.core.ALERT_GAP_MS
+import com.gpstracking.core.ALERT_POLL_MS
+import com.gpstracking.core.AlertFeed
 import com.gpstracking.core.ApiException
-import com.gpstracking.core.EventDetector
-import com.gpstracking.core.GEOFENCE_GAP_MS
-import com.gpstracking.core.GEOFENCE_POLL_MS
-import com.gpstracking.core.GeofenceAlerts
 import com.gpstracking.core.VehicleEvent
+import com.gpstracking.core.toEvent
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -26,23 +25,18 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Vehicle alerts with the app closed. A foreground service (Android's rule
- * for background work that must not be killed) that:
- *
- * - holds the live socket and turns each vehicle's 0 <-> moving crossing
- *   into a "started moving" / "stopped" alert, the moment the fix lands;
- * - flags going over the chosen speed limit, and harsh braking or
- *   acceleration (the driving report's thresholds), from the same fixes;
- * - re-reads the vehicle list every minute for ignition switches, which a
- *   tracker reports in heartbeats the socket does not carry;
- * - for an account with geofences switched on, asks the server for new
- *   geofence crossings -- right after a live fix, as the server finds a
- *   crossing when it stores the position, and at least every minute.
+ * for background work that must not be killed) that announces each new alert
+ * in the server's alerts history -- started/stopped, ignition, overspeed,
+ * harsh driving, geofence crossings -- the same rows the History screen and
+ * the web dashboard list, so a notification and its history entry are one
+ * thing. Alerts are found by the server as it stores each position, so this
+ * only asks: right after a live fix (the socket is held open for that), and
+ * at least every minute. Where it got to is saved, so a restart announces
+ * a few of what happened while it was down.
  *
  * Free and self-contained: no Firebase or other push service, so nothing to
  * set up -- at the cost of the ongoing "Watching your vehicles" notification.
@@ -50,12 +44,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 class AlertService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
-    private val detector = EventDetector()
-    private val lock = Mutex()
     private val labels = mutableMapOf<String, String>()
 
-    /** Poked by every live fix: a geofence crossing can only follow a new position. */
-    private val geofenceNudge = Channel<Unit>(Channel.CONFLATED)
+    /** Poked by every live fix: an alert can only follow a new position. */
+    private val alertNudge = Channel<Unit>(Channel.CONFLATED)
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -83,27 +75,14 @@ class AlertService : Service() {
     private suspend fun watch(app: App) = coroutineScope {
         launch { pollDevices(app) }
         launch { followLive(app) }
-        launch { watchGeofences(app) }
-        launch { confirmStops() }
+        launch { watchAlerts(app) }
     }
 
-    /** "Stopped" once a vehicle has stood still long enough, even if its tracker then goes quiet. */
-    private suspend fun confirmStops() {
-        while (scope.isActive) {
-            delay(30_000)
-            lock.withLock { detector.dueStops() }.forEach(::announce)
-        }
-    }
-
+    /** The vehicle names the notifications use. */
     private suspend fun pollDevices(app: App) {
         while (scope.isActive) {
             try {
-                val devices = app.api.devices()
-                val events = lock.withLock {
-                    devices.forEach { labels[it.deviceId] = it.label }
-                    detector.onDevices(devices)
-                }
-                events.forEach(::announce)
+                app.api.devices().forEach { labels[it.deviceId] = it.label }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -113,22 +92,14 @@ class AlertService : Service() {
         }
     }
 
+    /** Holds the live socket; each fix only prompts a look at the history. */
     private suspend fun followLive(app: App) {
-        // The starting point: each vehicle's current state is remembered,
-        // not announced -- only changes from here on are news.
-        runCatching { app.api.latestAll() }.getOrNull()?.values?.forEach { fix ->
-            lock.withLock { detector.onFixAll(fix) }
-        }
         var backoff = 2_000L
         while (scope.isActive) {
             try {
-                app.api.live().collect { fix ->
+                app.api.live().collect {
                     backoff = 2_000L
-                    geofenceNudge.trySend(Unit)
-                    lock.withLock {
-                        detector.speedLimitKmh = app.alerts.speedLimitKmh.value
-                        detector.onFixAll(fix)
-                    }.forEach(::announce)
+                    alertNudge.trySend(Unit)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -140,36 +111,22 @@ class AlertService : Service() {
         }
     }
 
-    /**
-     * Geofence crossings (GeofenceAlerts). Where it got to is saved, so a
-     * restart -- the phone rebooting, Android stopping the service -- still
-     * announces a vehicle that left while it was down.
-     */
-    private suspend fun watchGeofences(app: App) {
-        val crossings = GeofenceAlerts(app.alerts.geofenceCursor) { after, limit ->
-            app.api.geofenceEvents(limit = limit, afterId = after)
-        }
+    /** New alerts (AlertFeed); the cursor is saved so a restart still catches up. */
+    private suspend fun watchAlerts(app: App) {
+        val feed = AlertFeed(app.alerts.alertCursor) { after, limit -> app.api.alerts(afterId = after, size = limit).entries }
         while (scope.isActive) {
-            if (app.session.user.value?.canUseGeofences == true && app.alerts.wants(AlertKind.GEOFENCE)) {
-                try {
-                    val before = crossings.cursor
-                    val events = crossings.check()
-                    if (crossings.cursor != before && app.alerts.enabled.value) app.alerts.geofenceCursor = crossings.cursor
-                    events.forEach(::announce)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    if (signedOut(e, app)) return
-                    // An admin switched geofences off since this phone last asked.
-                    if (e is ApiException && e.status == 403) runCatching { app.api.me() }.onSuccess(app.session::update)
-                }
-            } else {
-                // Nothing to ask; switched on again, it starts from then.
-                crossings.cursor = null
-                app.alerts.geofenceCursor = null
+            try {
+                val before = feed.cursor
+                val fresh = feed.check()
+                if (feed.cursor != before && app.alerts.enabled.value) app.alerts.alertCursor = feed.cursor
+                fresh.mapNotNull { it.toEvent() }.forEach(::announce)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (signedOut(e, app)) return
             }
-            delay(GEOFENCE_GAP_MS)
-            withTimeoutOrNull(GEOFENCE_POLL_MS) { geofenceNudge.receive() }
+            delay(ALERT_GAP_MS)
+            withTimeoutOrNull(ALERT_POLL_MS) { alertNudge.receive() }
         }
     }
 

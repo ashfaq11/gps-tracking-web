@@ -8,13 +8,14 @@ import { Subject } from 'rxjs';
 import { App } from './app';
 import { DeviceNames } from './core/device-names.service';
 import { AlertCenter } from './core/alert-center.service';
+import { AlertFeed } from './core/alert-feed.service';
 import { AlertSound } from './core/alert-sound.service';
 import { NativeNotifications } from './core/native-notifications.service';
-import { IgnitionEvent, MotionEvent, TrackingStore } from './core/tracking-store';
+import { TrackingStore } from './core/tracking-store';
 import { VehicleNotifications } from './core/vehicle-notifications.service';
 import { AuthService } from './core/auth.service';
 import { LiveSocket } from './core/live-socket.service';
-import { Fix, User } from './core/models';
+import { Fix, ServerAlert, User } from './core/models';
 import { environment } from '../environments/environment';
 import { routes } from './app.routes';
 
@@ -129,36 +130,40 @@ describe('App', () => {
 });
 
 /**
- * Motion announcements, isolated from the poll that normally produces them.
+ * Alert announcements, isolated from the feed that normally produces them.
  *
- * The store, the names and both notification services are faked here so a
- * batch of motion events can be handed to the component directly -- what is
- * under test is what App does with a batch, not how one is detected (that
- * is tracking-store.spec.ts's job).
+ * The feed, the store, the names and both notification services are faked
+ * here so a batch of server alerts can be handed to the component directly
+ * -- what is under test is what App does with a batch, not how one is found
+ * (the server's triggers do that) or fetched (AlertFeed).
  */
-describe('App motion announcements', () => {
-  let motionEvents: ReturnType<typeof signal<MotionEvent[]>>;
-  let ignitionEvents: ReturnType<typeof signal<IgnitionEvent[]>>;
+describe('App alert announcements', () => {
+  let feedBatch: ReturnType<typeof signal<readonly ServerAlert[]>>;
   let deviceLabels: ReturnType<typeof signal<Record<string, string>>>;
   let notify: ReturnType<typeof vi.fn>;
   let playSound: ReturnType<typeof vi.fn>;
   let native: { loudTray: boolean };
+  let wanted: (kind: string) => boolean;
+  let seq = 0;
 
-  const batch = (moving: boolean): MotionEvent[] => [
-    { deviceId: 'dev-a', moving, speedKmh: moving ? 18 : 0, at: Date.now() },
-  ];
+  const alert = (kind: ServerAlert['kind'], over: Partial<ServerAlert> = {}): ServerAlert => ({
+    id: ++seq,
+    device_id: 'dev-a',
+    kind,
+    occurred_at: new Date().toISOString(),
+    latitude: null,
+    longitude: null,
+    speed_kmh: kind === 'moving' ? 18 : null,
+    from_kmh: null,
+    limit_kmh: null,
+    geofence_id: null,
+    geofence_name: null,
+    ...over,
+  });
 
   beforeEach(async () => {
-    motionEvents = signal<MotionEvent[]>([]);
-    ignitionEvents = signal<IgnitionEvent[]>([]);
-    // The alert panel's history and per-kind switches persist per browser.
-    for (const key of ['gps.alerts.history', 'gps.alerts.kinds']) {
-      try {
-        localStorage.removeItem(key);
-      } catch {
-        /* no storage in this environment -- nothing to reset */
-      }
-    }
+    feedBatch = signal<readonly ServerAlert[]>([]);
+    wanted = () => true;
     deviceLabels = signal<Record<string, string>>({ 'dev-a': 'Truck 1' });
     notify = vi.fn().mockResolvedValue(undefined);
     playSound = vi.fn();
@@ -173,11 +178,22 @@ describe('App motion announcements', () => {
           provide: LiveSocket,
           useValue: { fixes$: new Subject<Fix>().asObservable(), connected: signal(false) },
         },
+        { provide: AlertFeed, useValue: { batch: feedBatch } },
+        {
+          provide: AlertCenter,
+          useValue: {
+            wants: (kind: string) => wanted(kind),
+            latest: signal([]),
+            seen: signal(0),
+            unread: signal(0),
+            refresh: () => {},
+            markAllRead: () => {},
+            reset: () => {},
+          },
+        },
         {
           provide: TrackingStore,
           useValue: {
-            motionEvents,
-            ignitionEvents,
             refreshIfStale: () => {},
             clear: () => {},
             error: signal(null),
@@ -218,13 +234,16 @@ describe('App motion announcements', () => {
     }).compileComponents();
   });
 
-  it('announces a batch of motion events once', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-
-    motionEvents.set(batch(true));
+  async function announce(fixture: ReturnType<typeof TestBed.createComponent<App>>, batch: ServerAlert[]) {
+    feedBatch.set(batch);
     fixture.detectChanges();
     await fixture.whenStable();
+  }
+
+  it('announces a batch of alerts once', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    await announce(fixture, [alert('moving')]);
 
     expect(notify).toHaveBeenCalledTimes(1);
     expect(notify.mock.calls[0][1]).toContain('Truck 1');
@@ -233,9 +252,7 @@ describe('App motion announcements', () => {
   it('leaves the alarm to a tray notification that plays it itself', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    motionEvents.set(batch(true));
-    fixture.detectChanges();
-    await fixture.whenStable();
+    await announce(fixture, [alert('moving')]);
     expect(notify).toHaveBeenCalledTimes(1);
     expect(playSound).not.toHaveBeenCalled();
   });
@@ -244,24 +261,19 @@ describe('App motion announcements', () => {
     native.loudTray = false;
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    motionEvents.set(batch(true));
-    fixture.detectChanges();
-    await fixture.whenStable();
+    await announce(fixture, [alert('moving')]);
     expect(playSound).toHaveBeenCalledTimes(1);
   });
 
   it('does not re-announce the same batch when the device list changes', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-
-    motionEvents.set(batch(true));
-    fixture.detectChanges();
-    await fixture.whenStable();
+    await announce(fixture, [alert('moving')]);
     expect(notify).toHaveBeenCalledTimes(1);
 
     // What a poll does: the device list is rebuilt, so anything reading it
-    // gets a fresh value. The motion batch has not changed, so nothing
-    // should fire -- this used to replay the batch on every single refresh.
+    // gets a fresh value. The batch has not changed, so nothing should fire
+    // -- this used to replay the batch on every single refresh.
     deviceLabels.set({ 'dev-a': 'Truck 1' });
     fixture.detectChanges();
     await fixture.whenStable();
@@ -275,14 +287,8 @@ describe('App motion announcements', () => {
   it('still announces the next genuine batch', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-
-    motionEvents.set(batch(true));
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    motionEvents.set(batch(false));
-    fixture.detectChanges();
-    await fixture.whenStable();
+    await announce(fixture, [alert('moving')]);
+    await announce(fixture, [alert('stopped')]);
 
     expect(notify).toHaveBeenCalledTimes(2);
     expect(notify.mock.calls[1][0]).toBe('Vehicle stopped');
@@ -291,11 +297,8 @@ describe('App motion announcements', () => {
   it('says when it happened, and which vehicle a tap should open', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-
-    const at = Date.parse('2026-10-03T08:05:00Z'); // 1:35 pm IST
-    motionEvents.set([{ deviceId: 'dev-a', moving: true, speedKmh: 18, at }]);
-    fixture.detectChanges();
-    await fixture.whenStable();
+    // 1:35 pm IST
+    await announce(fixture, [alert('moving', { occurred_at: '2026-10-03T08:05:00Z' })]);
 
     expect(notify.mock.calls[0][1]).toMatch(/1:35/);
     expect(notify.mock.calls[0][2]).toBe('dev-a');
@@ -304,41 +307,33 @@ describe('App motion announcements', () => {
   it('announces ignition switching on and off', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-
-    ignitionEvents.set([{ deviceId: 'dev-a', on: true, at: Date.now() }]);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    ignitionEvents.set([{ deviceId: 'dev-a', on: false, at: Date.now() }]);
-    fixture.detectChanges();
-    await fixture.whenStable();
+    await announce(fixture, [alert('ignition_on')]);
+    await announce(fixture, [alert('ignition_off')]);
 
     expect(notify.mock.calls.map((call) => call[0])).toEqual(['Ignition ON', 'Ignition OFF']);
     expect(notify.mock.calls[0][1]).toContain('Truck 1');
   });
 
-  it('stays silent for a kind of alert that is switched off', async () => {
-    TestBed.inject(AlertCenter).setWanted('ignition', false);
+  it('announces overspeed and harsh driving, with the figures', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
+    await announce(fixture, [
+      alert('overspeed', { speed_kmh: 95, limit_kmh: 80 }),
+      alert('harsh_braking', { from_kmh: 96, speed_kmh: 20 }),
+    ]);
 
-    ignitionEvents.set([{ deviceId: 'dev-a', on: true, at: Date.now() }]);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(notify).not.toHaveBeenCalled();
-    expect(TestBed.inject(AlertCenter).history().length).toBe(0);
+    expect(notify.mock.calls.map((call) => call[0])).toEqual(['Overspeed', 'Harsh braking']);
+    expect(notify.mock.calls[0][1]).toContain('95');
+    expect(notify.mock.calls[0][1]).toContain('80');
+    expect(notify.mock.calls[1][1]).toContain('96 → 20');
   });
 
-  it('keeps what it announced in the notification panel', async () => {
+  it('stays silent for a kind of alert that is switched off', async () => {
+    wanted = (kind) => kind !== 'ignition';
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
+    await announce(fixture, [alert('ignition_on')]);
 
-    motionEvents.set(batch(true));
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const alerts = TestBed.inject(AlertCenter);
-    expect(alerts.unread()).toBe(1);
-    expect(alerts.history()[0].text).toContain('Truck 1');
+    expect(notify).not.toHaveBeenCalled();
   });
 });

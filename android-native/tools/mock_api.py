@@ -158,6 +158,43 @@ def geofence_report(since, until):
     }
 
 
+# The alerts history (GET /alerts): a few from earlier, and -- the first time a
+# client polls for newer ones (after_id, as the app's alert feed does) -- the
+# truck leaving the depot, which the feed's second look turns into a banner.
+ALERT_KIND_DEFAULTS = {"latitude": None, "longitude": None, "speed_kmh": None, "from_kmh": None,
+                       "limit_kmh": None, "geofence_id": None, "geofence_name": None}
+SEEN = {"id": 0}
+LIMITS = {}
+EARLIER = [
+    {"id": 1, "device_id": DEVICE, "kind": "stopped", "occurred_at": iso(NOW - timedelta(minutes=50)), "speed_kmh": 0},
+    {"id": 2, "device_id": DEVICE, "kind": "overspeed", "occurred_at": iso(NOW - timedelta(minutes=40)),
+     "speed_kmh": 95, "limit_kmh": 80},
+    {"id": 3, "device_id": DEVICE, "kind": "ignition_on", "occurred_at": iso(NOW - timedelta(minutes=30))},
+    {"id": 4, "device_id": DEVICE, "kind": "harsh_braking", "occurred_at": iso(NOW - timedelta(minutes=20)),
+     "from_kmh": 96, "speed_kmh": 20},
+]
+LATER_ALERTS = []
+
+
+def alerts_page(q, kinds):
+    after = int(q["after_id"]) if "after_id" in q else None
+    if after is not None and not LATER_ALERTS:
+        LATER_ALERTS.append({"id": 5, "device_id": DEVICE, "kind": "geofence_exit", "occurred_at": iso(datetime.now(timezone.utc)),
+                             "geofence_id": 7, "geofence_name": "Depot"})
+    since, until = parse(q.get("since", ""), datetime.min.replace(tzinfo=timezone.utc)), parse(q.get("until", ""), datetime.max.replace(tzinfo=timezone.utc))
+    rows = [{**ALERT_KIND_DEFAULTS, **r} for r in reversed(EARLIER + LATER_ALERTS)
+            if (after is None or r["id"] > after) and (not kinds or r["kind"] in kinds)
+            and since <= parse(r["occurred_at"], NOW) <= until]
+    page, size = int(q.get("page", "1")), int(q.get("size", "50"))
+    return {"page": page, "size": size, "total": len(rows), "pages": max(1, -(-len(rows) // size)),
+            "entries": rows[(page - 1) * size: page * size]}
+
+
+def alerts_unread():
+    ids = [r["id"] for r in EARLIER + LATER_ALERTS]
+    return {"unread": sum(1 for i in ids if i > SEEN["id"]), "seen_id": SEEN["id"]}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.command, self.path))
@@ -179,6 +216,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"token": "smoke", "expires_at": iso(NOW + timedelta(days=1)), "user": USER})
         if path == "/api/v1/auth/logout":
             return self.send(204)
+        self.send(404, {"detail": "Not Found"})
+
+    def do_PUT(self):
+        path = urlparse(self.path).path
+        length = int(self.headers.get("Content-Length") or 0)
+        body = json.loads(self.rfile.read(length) or b"{}")
+        if path == "/api/v1/alerts/seen":
+            SEEN["id"] = max(SEEN["id"], int(body.get("seen_id", 0)))
+            return self.send(200, alerts_unread())
+        if path.startswith("/api/v1/alerts/speed-limits/"):
+            device = path.rsplit("/", 1)[-1]
+            LIMITS[device] = int(body["limit_kmh"])
+            return self.send(200, {"device_id": device, "limit_kmh": LIMITS[device]})
         self.send(404, {"detail": "Not Found"})
 
     def do_GET(self):
@@ -209,6 +259,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/v1/geofences/events":
             after = int(q["after_id"]) if "after_id" in q else None
             return self.send(200, geofence_events(after, int(q.get("limit", "100"))))
+        if path == "/api/v1/alerts":
+            kinds = parse_qs(url.query).get("kind", [])
+            return self.send(200, alerts_page(q, kinds))
+        if path == "/api/v1/alerts/unread":
+            return self.send(200, alerts_unread())
+        if path == "/api/v1/alerts/speed-limits":
+            return self.send(200, [{"device_id": d, "limit_kmh": v} for d, v in LIMITS.items()])
         if path == "/api/v1/stats/report":
             return self.send(200, trip_report(q.get("since", ""), q.get("until", "")))
         if path == "/api/v1/stats/driving":

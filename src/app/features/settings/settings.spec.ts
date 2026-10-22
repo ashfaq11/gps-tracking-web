@@ -30,6 +30,7 @@ function setup(devices: ReturnType<typeof signal<Device[]>>) {
   // DeviceIcons.set() now trusts this response over its own optimistic
   // guess, so a fake that ignored the body would silently undo the pick.
   const fakeApi = {
+    speedLimits: () => of([]),
     updateDeviceProfile: (deviceId: string, body: { name?: string | null; icon?: string }) =>
       of({ device_id: deviceId, name: body.name ?? null, icon: body.icon ?? 'car' }),
     me: () =>
@@ -73,6 +74,7 @@ describe('Settings — my account', () => {
     let sentBody: unknown;
     const fakeStore = { devices, hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {} };
     const fakeApi = {
+      speedLimits: () => of([]),
       me: () =>
         of({
           id: 1,

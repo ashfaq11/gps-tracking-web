@@ -1,14 +1,13 @@
 package com.gpstracking.nativeapp.data
 
-import com.gpstracking.core.AlertKind
+import com.gpstracking.core.ALERT_GAP_MS
+import com.gpstracking.core.ALERT_POLL_MS
+import com.gpstracking.core.AlertFeed
 import com.gpstracking.core.ApiClient
 import com.gpstracking.core.ApiException
 import com.gpstracking.core.Device
-import com.gpstracking.core.EventDetector
-import com.gpstracking.core.GEOFENCE_GAP_MS
-import com.gpstracking.core.GEOFENCE_POLL_MS
-import com.gpstracking.core.GeofenceAlerts
 import com.gpstracking.core.VehicleEvent
+import com.gpstracking.core.toEvent
 import com.gpstracking.core.Fix
 import com.gpstracking.core.TripReport
 import com.gpstracking.core.byFixTime
@@ -44,7 +43,6 @@ import java.time.LocalDate
 class FleetRepository(
     private val api: ApiClient,
     private val session: Session,
-    private val alerts: AlertsSettings,
     private val scope: CoroutineScope,
 ) {
     private val devicesState = MutableStateFlow<List<Device>>(emptyList())
@@ -74,19 +72,40 @@ class FleetRepository(
     val last24h: StateFlow<TripReport?> = last24hState.asStateFlow()
 
     private var liveJob: Job? = null
-    private var geofenceJob: Job? = null
-    private val detector = EventDetector()
+    private var alertJob: Job? = null
 
-    /** Poked by every live fix: a geofence crossing can only follow a new position. */
-    private val geofenceNudge = Channel<Unit>(Channel.CONFLATED)
+    /** Poked by every live fix: an alert can only follow a new position. */
+    private val alertNudge = Channel<Unit>(Channel.CONFLATED)
 
-    init {
-        scope.launch { alerts.speedLimitKmh.collect { detector.speedLimitKmh = it } }
-    }
     private val eventsFlow = MutableSharedFlow<VehicleEvent>(extraBufferCapacity = 16)
 
-    /** Start/stop, ignition, overspeed, harsh-driving and geofence alerts noticed while the app is open, for an in-app banner. */
+    /** New alerts from the server's history noticed while the app is open, for an in-app banner. */
     val events: SharedFlow<VehicleEvent> = eventsFlow.asSharedFlow()
+
+    private val unreadState = MutableStateFlow(0)
+
+    /** Alerts this account has not read -- the server's count, so reading on the web clears it here. */
+    val unreadAlerts: StateFlow<Int> = unreadState.asStateFlow()
+
+    suspend fun refreshUnread() {
+        try {
+            unreadState.value = api.alertsUnread().unread
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Offline: the count stays as it was.
+        }
+    }
+
+    /** Everything up to alert `id` counts as read, on every device. */
+    suspend fun markAlertsSeen(id: Long) {
+        try {
+            unreadState.value = api.markAlertsSeen(id).unread
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
 
     private val liveFixesFlow = MutableSharedFlow<Fix>(extraBufferCapacity = 64)
 
@@ -119,8 +138,6 @@ class FleetRepository(
             val latest = api.latestAll()
             devicesState.value = devices.sortedByDescending { it.lastSeen ?: "" }
             latestState.update { known -> latest.mapValues { (id, fix) -> placed(known[id], fix) } }
-            latest.values.forEach { detector.onFixAll(it).forEach(eventsFlow::tryEmit) }
-            detector.onDevices(devices).forEach(eventsFlow::tryEmit)
             loadedAtState.value = Instant.now()
             errorState.value = null
             refreshLast24h()
@@ -165,17 +182,8 @@ class FleetRepository(
 
     fun startLive() {
         if (liveJob?.isActive == true || session.token == null) return
-        geofenceJob?.cancel()
-        geofenceJob = scope.launch {
-            launch { watchGeofences() }
-            // "Stopped" once a vehicle has stood still long enough (EventDetector).
-            launch {
-                while (true) {
-                    delay(30_000)
-                    detector.dueStops().forEach(eventsFlow::tryEmit)
-                }
-            }
-        }
+        alertJob?.cancel()
+        alertJob = scope.launch { watchAlerts() }
         liveJob = scope.launch {
             var backoff = 2_000L
             while (isActive && session.token != null) {
@@ -185,8 +193,7 @@ class FleetRepository(
                         backoff = 2_000L
                         latestState.update { it + (fix.deviceId to placed(it[fix.deviceId], fix)) }
                         liveFixesFlow.tryEmit(fix)
-                        geofenceNudge.trySend(Unit)
-                        detector.onFixAll(fix).forEach(eventsFlow::tryEmit)
+                        alertNudge.trySend(Unit)
                         devicesState.update { list ->
                             list.map { if (it.deviceId == fix.deviceId) it.copy(lastSeen = fix.receivedAt) else it }
                         }
@@ -210,39 +217,36 @@ class FleetRepository(
     fun stopLive() {
         liveJob?.cancel()
         liveJob = null
-        geofenceJob?.cancel()
-        geofenceJob = null
+        alertJob?.cancel()
+        alertJob = null
     }
 
     /**
-     * Geofence crossings while the app is open, for the banner: the alert
-     * service's looks (GeofenceAlerts), starting afresh each time the app
-     * comes to the front -- what happened while it was away is the
-     * service's to announce.
+     * New alerts while the app is open, for the banner and the unread
+     * count: the alert service's looks (AlertFeed) at the server's history,
+     * starting afresh each time the app comes to the front -- what happened
+     * while it was away is the service's to announce, and is in the history.
      */
-    private suspend fun watchGeofences() {
-        val crossings = GeofenceAlerts { after, limit -> api.geofenceEvents(limit = limit, afterId = after) }
+    private suspend fun watchAlerts() {
+        val feed = AlertFeed { after, limit -> api.alerts(afterId = after, size = limit).entries }
         while (true) {
-            if (session.user.value?.canUseGeofences == true && alerts.wants(AlertKind.GEOFENCE)) {
-                try {
-                    crossings.check().forEach(eventsFlow::tryEmit)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // Offline, or geofences just switched off: the next look tells.
-                }
-            } else {
-                crossings.cursor = null
+            try {
+                feed.check().mapNotNull { it.toEvent() }.forEach(eventsFlow::tryEmit)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Offline: the next look tells.
             }
-            delay(GEOFENCE_GAP_MS)
-            withTimeoutOrNull(GEOFENCE_POLL_MS) { geofenceNudge.receive() }
+            refreshUnread()
+            delay(ALERT_GAP_MS)
+            withTimeoutOrNull(ALERT_POLL_MS) { alertNudge.receive() }
         }
     }
 
     /** Forget everything -- on sign-out, so the next account starts empty. */
     fun clear() {
         stopLive()
-        detector.reset()
+        unreadState.value = 0
         devicesState.value = emptyList()
         latestState.value = emptyMap()
         loadedAtState.value = null

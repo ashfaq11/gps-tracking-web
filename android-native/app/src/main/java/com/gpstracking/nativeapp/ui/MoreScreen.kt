@@ -28,7 +28,7 @@ import com.gpstracking.nativeapp.App
 @Composable
 fun MoreScreen(app: App, onOpen: (String) -> Unit) {
     val user by app.session.user.collectAsStateWithLifecycle()
-    val alerts by app.history.entries.collectAsStateWithLifecycle()
+    val unread by app.fleet.unreadAlerts.collectAsStateWithLifecycle()
     var confirmSignOut by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Heading(tr("nav.section.monitor", "Monitor"))
@@ -39,7 +39,7 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
         }
         Item(
             tr("native.nav.notifications", "Notifications"),
-            if (alerts.isEmpty()) tr("native.nav.notificationsHint", "Start/stop, ignition, overspeed and harsh-driving alerts") else "${alerts.size}",
+            if (unread == 0) tr("native.nav.notificationsHint", "Start/stop, ignition, overspeed and harsh-driving alerts") else "$unread",
         ) { onOpen("alerts") }
         Item(tr("nav.order", "Order a tracker"), tr("nav.order.hint", "Buy a GPS tracker, cash on delivery")) { onOpen("shop") }
         if (user?.isAdmin == true) {
