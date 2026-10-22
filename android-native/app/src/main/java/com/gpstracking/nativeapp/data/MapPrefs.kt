@@ -32,7 +32,10 @@ enum class MapStyle(val key: String, val fallback: String, val engine: MapEngine
 class MapPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("map", Context.MODE_PRIVATE)
     private val state = MutableStateFlow(
-        prefs.getString(KEY, null)?.let { name -> MapStyle.entries.firstOrNull { it.name == name } } ?: MapStyle.OSM,
+        // OpenFreeMap by default: free with no key and no limits, meant for
+        // apps. OpenStreetMap's own tiles stay a choice, but their usage
+        // policy asks a widely installed app not to make them its default.
+        prefs.getString(KEY, null)?.let { name -> MapStyle.entries.firstOrNull { it.name == name } } ?: MapStyle.AUTO,
     )
     val style: StateFlow<MapStyle> = state.asStateFlow()
 
