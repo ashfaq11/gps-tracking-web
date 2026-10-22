@@ -44,9 +44,11 @@ import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.relativeTime
 import com.gpstracking.core.statusOf
-import com.gpstracking.core.todayIst
-import kotlinx.coroutines.CancellationException
+import com.gpstracking.core.time
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.withContext
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
@@ -57,9 +59,10 @@ import org.maplibre.android.maps.Style
 
 /**
  * Every vehicle on one map, updating live; tap one for its card. The tapped
- * vehicle (or the only one) gets its trail -- today's route, then a line
- * from each position to the next as they arrive, with the history page's
- * direction arrows -- and the camera follows it.
+ * vehicle (or the only one) gets its live trail -- from where it was when
+ * watching began, a line to each position as it arrives, with the history
+ * page's direction arrows (the day's whole route is the History tab's) --
+ * and the camera follows its current position.
  */
 @Composable
 fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
@@ -81,6 +84,8 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     // Where the followed vehicle was when the camera last went to it, so the
     // camera moves only when the vehicle does.
     val followedAt = remember { arrayOfNulls<LatLng>(1) }
+    // The map the tap and drag listeners are on.
+    var listening by remember { mutableStateOf<MapLibreMap?>(null) }
 
     LaunchedEffect(Unit) { if (app.fleet.loadedAt.value == null) app.fleet.refresh() }
     // A tapped vehicle's card shows its last 24 hours; make sure they are recent.
@@ -88,6 +93,8 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
 
     val markers = devices.mapNotNull { device ->
         val fix = latest[device.deviceId] ?: return@mapNotNull null
+        // A tracker that never had a lock reports 0,0: no place to draw (or fly to).
+        if (fix.latitude == 0.0 && fix.longitude == 0.0) return@mapNotNull null
         MapLayers.VehicleMarker(
             id = device.deviceId,
             label = device.label,
@@ -105,7 +112,10 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
 
     LaunchedEffect(style, markers) {
         val s = style ?: return@LaunchedEffect
-        MapLayers.setVehicles(s, markers)
+        // A style still settling is not ready for the icons: try again shortly,
+        // rather than leave the map without them until the next position.
+        var tries = 0
+        while (!MapLayers.setVehicles(s, markers) && tries++ < 20) delay(250)
         val m = map
         if (!framed && m != null && markers.isNotEmpty()) {
             // A followed vehicle gets the close-up (below) instead.
@@ -126,16 +136,16 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         val id = target ?: return@LaunchedEffect
         following = id
         followedAt[0] = null
-        val today = try {
-            app.fleet.day(id, todayIst())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            emptyList()
-        }
-        trail = (today + listOfNotNull(app.fleet.latest.value[id])).distinctBy { it.id }.byFixTime()
+        // From where it is now, not the day's earlier route: that is the
+        // History tab's. Each position that arrives extends it.
+        trail = listOfNotNull(app.fleet.latest.value[id])
         app.fleet.liveFixes.filter { it.deviceId == id }.collect { fix ->
-            if (trail.none { it.id == fix.id }) trail = (trail + fix).byFixTime().takeLast(5000)
+            if (trail.any { it.id == fix.id }) return@collect
+            // Positions arrive in order nearly always: append, and sort only
+            // for the odd late one. Capped, so a long watch stays light.
+            val last = trail.lastOrNull()
+            val next = if (last == null || !fix.time().isBefore(last.time())) trail + fix else (trail + fix).byFixTime()
+            trail = next.takeLast(MAX_LIVE_TRAIL)
         }
     }
     // Close in on it once the map is there, then keep it in view as it moves.
@@ -143,6 +153,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         val m = map ?: return@LaunchedEffect
         val id = target ?: return@LaunchedEffect
         val fix = app.fleet.latest.value[id] ?: return@LaunchedEffect
+        if (fix.latitude == 0.0 && fix.longitude == 0.0) return@LaunchedEffect
         val here = LatLng(fix.latitude, fix.longitude)
         following = id
         followedAt[0] = here
@@ -150,7 +161,8 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     }
     LaunchedEffect(style, trail) {
         val s = style ?: return@LaunchedEffect
-        MapLayers.setRoute(s, cleanRoute(trail), emptyList())
+        val route = withContext(Dispatchers.Default) { cleanRoute(trail) }
+        MapLayers.setRoute(s, route, emptyList())
     }
 
     fun focus(id: String) {
@@ -163,9 +175,16 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
 
     Box(Modifier.fillMaxSize()) {
         MapLibreView(Modifier.fillMaxSize()) { readyMap, readyStyle ->
-            MapLayers.addImages(context, readyStyle)
-            MapLayers.addDay(readyStyle)
-            MapLayers.addVehicles(readyStyle)
+            // The vehicles first, and each step on its own: nothing that goes
+            // wrong with the trail's layers may cost the map its vehicles.
+            runCatching { MapLayers.addImages(context, readyStyle) }
+            runCatching { MapLayers.addVehicles(readyStyle) }
+            runCatching { MapLayers.addDay(readyStyle, below = MapLayers.VEHICLES) }
+            map = readyMap
+            style = readyStyle
+            // Once per map: a basemap switch reloads the style, not the map.
+            if (listening === readyMap) return@MapLibreView
+            listening = readyMap
             // Dragging the map ends following a vehicle.
             readyMap.addOnCameraMoveStartedListener { reason ->
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) following = null
@@ -180,8 +199,6 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                 // A tap on empty map leaves the selection alone; the card's ✕ clears it.
                 hit != null
             }
-            map = readyMap
-            style = readyStyle
         }
 
         Column(Modifier.align(Alignment.TopEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -238,3 +255,6 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         }
     }
 }
+
+/** The most positions a live trail keeps: hours of driving, still light to redraw. */
+private const val MAX_LIVE_TRAIL = 2000

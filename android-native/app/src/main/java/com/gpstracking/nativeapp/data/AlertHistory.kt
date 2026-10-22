@@ -19,7 +19,7 @@ data class AlertEntry(
 )
 
 /**
- * Recent alerts, newest first, kept on the phone -- the native version of
+ * Alerts, newest first, kept on the phone until deleted or cleared -- the native version of
  * the web app's notifications panel. Written by both the alert service and
  * the app's own live connection, so the same alert arriving from both is
  * kept once.
@@ -41,6 +41,14 @@ class AlertHistory(context: Context) {
         prefs.edit().putString(KEY, json.encodeToString(serializer, next)).apply()
     }
 
+    /** Deletes one alert. */
+    @Synchronized
+    fun remove(entry: AlertEntry) {
+        val next = state.value.filterNot { it == entry }
+        state.value = next
+        prefs.edit().putString(KEY, json.encodeToString(serializer, next)).apply()
+    }
+
     @Synchronized
     fun clear() {
         state.value = emptyList()
@@ -52,7 +60,9 @@ class AlertHistory(context: Context) {
 
     private companion object {
         const val KEY = "entries"
-        const val MAX = 100
+        // Kept until deleted or cleared; this only stops the store growing
+        // without end (a busy fleet makes a few hundred a month).
+        const val MAX = 5000
         const val DUPLICATE_MS = 120_000L
     }
 }
