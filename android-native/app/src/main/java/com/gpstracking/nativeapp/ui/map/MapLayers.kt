@@ -47,6 +47,7 @@ object MapLayers {
     private const val IMG_MOVING = "veh-moving"
     private const val IMG_PARKED = "veh-parked"
     private const val IMG_OFFLINE = "veh-offline"
+    private const val IMG_ARROW = "route-arrow"
     private val FONT = arrayOf("Noto Sans Regular")
 
     /**
@@ -59,6 +60,7 @@ object MapLayers {
         style.addImage(IMG_MOVING, halo(density, MOVING_GREEN, pointer = true))
         style.addImage(IMG_PARKED, halo(density, PARKED_AMBER, pointer = false))
         style.addImage(IMG_OFFLINE, halo(density, OFFLINE_GREY, pointer = false))
+        style.addImage(IMG_ARROW, arrow(density))
         // The web dashboard's own top-down artwork (res/drawable-nodpi), nose up.
         val size = (30 * density).toInt()
         VEHICLE_ART.forEach { (type, res) ->
@@ -141,6 +143,21 @@ object MapLayers {
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             ),
+        )
+        // Which way the route went: a small chevron every so often along the
+        // line, turned with it -- as Google Maps draws a route. Spaced well
+        // apart, dropped rather than crowded where the line bunches up, and
+        // left out when zoomed far out, so the line stays clean.
+        style.addLayer(
+            SymbolLayer("$ROUTE-arrows", ROUTE).withProperties(
+                PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE),
+                PropertyFactory.symbolSpacing(110f),
+                PropertyFactory.iconImage(IMG_ARROW),
+                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+                PropertyFactory.iconAllowOverlap(false),
+                PropertyFactory.iconIgnorePlacement(true),
+                PropertyFactory.iconPadding(4f),
+            ).apply { minZoom = 11f },
         )
         style.addLayer(
             CircleLayer(STOPS, STOPS).withProperties(
@@ -351,6 +368,34 @@ object MapLayers {
      * and when moving, an arrowhead just ahead of the nose (the layer turns it
      * with the heading).
      */
+    /**
+     * The route's direction chevron, pointing along the line (to the right,
+     * as line-placed symbols are drawn): route blue on a white edge, so it
+     * reads on the line and off it.
+     */
+    private fun arrow(density: Float): Bitmap {
+        val size = (12 * density).toInt()
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val chevron = Path().apply {
+            moveTo(3.5f * density, 2.5f * density)
+            lineTo(8.5f * density, 6f * density)
+            lineTo(3.5f * density, 9.5f * density)
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        paint.color = 0xFFFFFFFF.toInt()
+        paint.strokeWidth = 3.6f * density
+        canvas.drawPath(chevron, paint)
+        paint.color = 0xFF0369A1.toInt()
+        paint.strokeWidth = 1.8f * density
+        canvas.drawPath(chevron, paint)
+        return bitmap
+    }
+
     private fun halo(density: Float, color: Int, pointer: Boolean): Bitmap {
         val size = (44 * density).toInt()
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
