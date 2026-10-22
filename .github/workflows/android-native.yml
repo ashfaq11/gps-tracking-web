@@ -71,7 +71,7 @@ jobs:
             echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "Signing with the release key"
           else
-            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: signing with a throwaway debug key, so this APK will not update an earlier install."
+            echo "No ANDROID_KEYSTORE_BASE64 secret: signing with the repo key (android-native/app/signing), the same for every build."
           fi
 
       - name: Build release APK

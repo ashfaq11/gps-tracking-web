@@ -43,6 +43,16 @@ val appVersion: String = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"")
  */
 val releaseKeystore: File? = System.getenv("ANDROID_KEYSTORE_PATH")?.let(::File)?.takeIf { it.isFile }
 
+/**
+ * Without that secret, every build is signed with this one key, kept in the
+ * repo: a throwaway debug key differs on every CI runner, and Android
+ * refuses to update an app signed with a different key -- so each new APK
+ * meant uninstalling the last. Anyone who can read this repository can sign
+ * as this app; the CI secret, once set, takes over.
+ */
+val repoKeystore: File = file("signing/gps-tracking.jks")
+val REPO_KEYSTORE_PASSWORD = "k9zg2FkIb6RoNYGmfahyFZBt"
+
 android {
     namespace = "com.gpstracking.nativeapp"
     compileSdk = 35
@@ -69,12 +79,17 @@ android {
     }
 
     signingConfigs {
-        if (releaseKeystore != null) {
-            create("release") {
+        create("release") {
+            if (releaseKeystore != null) {
                 storeFile = releaseKeystore
                 storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "gps-tracking"
                 keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            } else {
+                storeFile = repoKeystore
+                storePassword = REPO_KEYSTORE_PASSWORD
+                keyAlias = "gps-tracking"
+                keyPassword = REPO_KEYSTORE_PASSWORD
             }
         }
     }
@@ -87,7 +102,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
