@@ -24,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -74,6 +75,9 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     // Focus: the camera on one vehicle, following it as it moves until the
     // map is dragged.
     var following by remember { mutableStateOf<String?>(null) }
+    // Bumped by every tap on a vehicle, so tapping the same one again still
+    // closes in on it and follows it (after a drag ended following).
+    var focusTaps by remember { mutableIntStateOf(0) }
     // Where the followed vehicle was when the camera last went to it, so the
     // camera moves only when the vehicle does.
     val followedAt = remember { arrayOfNulls<LatLng>(1) }
@@ -135,7 +139,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         }
     }
     // Close in on it once the map is there, then keep it in view as it moves.
-    LaunchedEffect(target, map) {
+    LaunchedEffect(target, map, focusTaps) {
         val m = map ?: return@LaunchedEffect
         val id = target ?: return@LaunchedEffect
         val fix = app.fleet.latest.value[id] ?: return@LaunchedEffect
@@ -169,7 +173,11 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             readyMap.addOnMapClickListener { point ->
                 val screen: PointF = readyMap.projection.toScreenLocation(point)
                 val hit = readyMap.queryRenderedFeatures(screen, MapLayers.VEHICLES).firstOrNull()
-                selectedId = hit?.getStringProperty("id")
+                hit?.getStringProperty("id")?.let { id ->
+                    selectedId = id
+                    focusTaps++
+                }
+                // A tap on empty map leaves the selection alone; the card's ✕ clears it.
                 hit != null
             }
             map = readyMap
