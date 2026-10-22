@@ -44,8 +44,6 @@ import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.relativeTime
 import com.gpstracking.core.statusOf
-import com.gpstracking.core.todayIst
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.filter
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
@@ -57,9 +55,10 @@ import org.maplibre.android.maps.Style
 
 /**
  * Every vehicle on one map, updating live; tap one for its card. The tapped
- * vehicle (or the only one) gets its trail -- today's route, then a line
- * from each position to the next as they arrive, with the history page's
- * direction arrows -- and the camera follows it.
+ * vehicle (or the only one) gets its live trail -- from where it was when
+ * watching began, a line to each position as it arrives, with the history
+ * page's direction arrows (the day's whole route is the History tab's) --
+ * and the camera follows its current position.
  */
 @Composable
 fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
@@ -126,14 +125,9 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         val id = target ?: return@LaunchedEffect
         following = id
         followedAt[0] = null
-        val today = try {
-            app.fleet.day(id, todayIst())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            emptyList()
-        }
-        trail = (today + listOfNotNull(app.fleet.latest.value[id])).distinctBy { it.id }.byFixTime()
+        // From where it is now, not the day's earlier route: that is the
+        // History tab's. Each position that arrives extends it.
+        trail = listOfNotNull(app.fleet.latest.value[id])
         app.fleet.liveFixes.filter { it.deviceId == id }.collect { fix ->
             if (trail.none { it.id == fix.id }) trail = (trail + fix).byFixTime().takeLast(5000)
         }

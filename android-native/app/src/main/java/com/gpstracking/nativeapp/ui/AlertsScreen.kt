@@ -12,10 +12,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -38,11 +44,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.AlertKind
+import com.gpstracking.core.IST
+import com.gpstracking.core.formatDate
 import com.gpstracking.core.formatDateTime
+import com.gpstracking.core.todayIst
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.alerts.AlertService
 import com.gpstracking.nativeapp.alerts.Notifier
 import java.time.Instant
+import java.time.LocalDate
 
 /** Speed limits offered for overspeed alerts, as in the driving report. */
 val SPEED_LIMITS = listOf(60, 80, 100, 120)
@@ -64,8 +74,9 @@ fun alertKinds(app: App): List<AlertKind> {
 }
 
 /**
- * The notifications screen: recent alerts on this phone, newest first,
- * filtered by kind; tap one to open the vehicle. Opening it marks every
+ * The notifications screen: the alerts on this phone, kept until deleted or
+ * cleared, newest first -- one day at a time (today unless another is
+ * picked) and by kind; tap one to open the vehicle, the bin deletes it. Opening it marks every
  * alert seen (the top bar's badge counts the unseen ones). The gear shows
  * the alert settings.
  */
@@ -75,6 +86,10 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
     val seenAt = remember { app.alerts.lastSeenAt.value }
     val kinds = alertKinds(app)
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    val today = remember { todayIst() }
+    var day by rememberSaveable { mutableStateOf(today.toString()) }
+    var picking by remember { mutableStateOf(false) }
+    val shownDay = LocalDate.parse(day)
     var showSettings by rememberSaveable { mutableStateOf(false) }
 
     // Seen once looked at -- including alerts arriving while it is open.
@@ -82,7 +97,9 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
         entries.firstOrNull()?.let { app.alerts.markSeen(it.at) }
     }
 
-    val shown = entries.filter { filter == null || it.kind == filter }
+    val shown = entries.filter {
+        (filter == null || it.kind == filter) && Instant.ofEpochMilli(it.at).atZone(IST).toLocalDate() == shownDay
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -92,6 +109,17 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
                         FilterChip(selected = filter == k.name, onClick = { filter = k.name }, label = { Text(kindLabel(k)) })
                     }
                 }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = shownDay == today, onClick = { day = today.toString() }, label = { Text(tr("report.period.today", "Today")) })
+                FilterChip(
+                    selected = shownDay != today,
+                    onClick = { picking = true },
+                    leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text(if (shownDay == today) tr("native.report.pickDate", "Date") else formatDate(shownDay)) },
+                )
             }
         }
         item {
@@ -109,7 +137,7 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
                     if (entries.isEmpty()) {
                         tr("native.alerts.empty", "No alerts yet. They appear here when a vehicle starts, stops, speeds, brakes hard or its ignition switches.")
                     } else {
-                        tr("native.alerts.noneOfKind", "No alerts of this kind.")
+                        tr("native.alerts.noneOnDay", "No alerts on {day} for this filter.", "day" to formatDate(shownDay))
                     },
                     Modifier.padding(vertical = 8.dp),
                 )
@@ -121,12 +149,20 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
                 Modifier.fillMaxWidth().clickable { onOpen(e.deviceId) },
                 colors = if (unread) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors(),
             ) {
-                Column(Modifier.padding(14.dp)) {
-                    Text(e.title, fontWeight = FontWeight.SemiBold)
-                    Muted("${e.text} · ${formatDateTime(Instant.ofEpochMilli(e.at))}")
+                Row(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(e.title, fontWeight = FontWeight.SemiBold)
+                        Muted("${e.text} · ${formatDateTime(Instant.ofEpochMilli(e.at))}")
+                    }
+                    IconButton(onClick = { app.history.remove(e) }) {
+                        Icon(Icons.Default.Delete, contentDescription = tr("native.alerts.delete", "Delete alert"))
+                    }
                 }
             }
         }
+    }
+    if (picking) {
+        DayPickerDialog(shownDay, today.minusDays(365), today, onPick = { day = it.toString() }) { picking = false }
     }
 }
 

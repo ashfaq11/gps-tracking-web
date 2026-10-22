@@ -37,6 +37,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -109,6 +111,13 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     var showDetails by remember { mutableStateOf(false) }
+    // Tapping the tab already open reloads that page: a fresh screen (new
+    // state, data fetched again) rather than nothing happening.
+    val reloads = remember { mutableStateMapOf<String, Int>() }
+    fun reload(tab: String) {
+        reloads[tab] = (reloads[tab] ?: 0) + 1
+        scope.launch { app.fleet.refresh() }
+    }
     val alertEntries by app.history.entries.collectAsStateWithLifecycle()
     val seenAt by app.alerts.lastSeenAt.collectAsStateWithLifecycle()
     val unread = alertEntries.count { it.at > seenAt }
@@ -209,7 +218,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
                     TABS.forEach { tab ->
                         NavigationBarItem(
                             selected = route == tab.route,
-                            onClick = { nav.openTab(tab.route) },
+                            onClick = { if (route == tab.route) reload(tab.route) else nav.openTab(tab.route) },
                             icon = { Icon(tab.icon, contentDescription = null) },
                             label = { Text(tr(tab.key, tab.fallback), maxLines = 1) },
                         )
@@ -220,11 +229,11 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
     ) { padding ->
         val open: (String) -> Unit = { nav.navigate("vehicle/$it") }
         NavHost(nav, startDestination = "dashboard", modifier = Modifier.padding(padding)) {
-            composable("dashboard") { DashboardScreen(app, open, onAllReports = { nav.openTab("reports") }, onOrder = { nav.navigate("shop") }) }
-            composable("vehicles") { VehiclesScreen(app, open) }
-            composable("map") { LiveMapScreen(app, open) }
-            composable("reports") { ReportsScreen(app) }
-            composable("more") { MoreScreen(app) { nav.navigate(it) } }
+            composable("dashboard") { key(reloads["dashboard"]) { DashboardScreen(app, open, onAllReports = { nav.openTab("reports") }, onOrder = { nav.navigate("shop") }) } }
+            composable("vehicles") { key(reloads["vehicles"]) { VehiclesScreen(app, open) } }
+            composable("map") { key(reloads["map"]) { LiveMapScreen(app, open) } }
+            composable("reports") { key(reloads["reports"]) { ReportsScreen(app) } }
+            composable("more") { key(reloads["more"]) { MoreScreen(app) { nav.navigate(it) } } }
             composable("geofences") { GeofencesScreen(app) { id -> nav.navigate(if (id == null) "geofence/new" else "geofence/$id") } }
             composable("geofence/new") { GeofenceEditScreen(app, null) { nav.popBackStack() } }
             composable("geofence/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->

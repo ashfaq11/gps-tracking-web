@@ -7,7 +7,7 @@ import { createPoller } from '../../core/polling';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { Language } from '../../core/language.service';
-import { IST_OFFSET_MINUTES, byFixTime, cleanRoute, trackSummary } from '../../core/format';
+import { byFixTime, cleanRoute, trackSummary } from '../../core/format';
 import { LiveSocket } from '../../core/live-socket.service';
 import { Fix, Geofence } from '../../core/models';
 import { TrackingStore } from '../../core/tracking-store';
@@ -63,9 +63,9 @@ export class LiveMap {
 
   /**
    * The vehicle whose trail is drawn: the one selected, or the only one.
-   * Its route today, then each live position as it arrives -- a line from
-   * where it was to where it is, with the history page's direction arrows
-   * -- and the camera follows it.
+   * From where it was when watching began, each live position as it
+   * arrives -- a line from where it was to where it is, with the history
+   * page's direction arrows -- and the camera follows it.
    */
   protected readonly trailId = computed(() => {
     const picked = this.selected();
@@ -109,7 +109,6 @@ export class LiveMap {
   constructor() {
     this.store.refreshIfStale();
     const live = inject(LiveSocket);
-    let loading = 0;
     effect(() => {
       const id = this.trailId();
       untracked(() => {
@@ -117,22 +116,11 @@ export class LiveMap {
         if (!id) {
           return;
         }
-        // Focus on the vehicle as its trail starts.
+        // Focus on the vehicle as its trail starts -- from its current
+        // position, not the day's earlier route (that is the History tab's).
         this.follow.set(true);
-        const request = ++loading;
-        const now = new Date();
-        const ist = new Date(now.getTime() + IST_OFFSET_MINUTES * 60_000);
-        const midnight = new Date(
-          Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - IST_OFFSET_MINUTES * 60_000,
-        );
-        this.api.history(id, 2000, midnight.toISOString()).subscribe({
-          next: (fixes) => {
-            if (request === loading) {
-              this.trailFixes.update((liveSoFar) => byFixTime([...fixes, ...liveSoFar]));
-            }
-          },
-          error: () => {},
-        });
+        const now = this.store.positioned().find((e) => e.device.device_id === id)?.latest;
+        this.trailFixes.set(now ? [now] : []);
       });
     });
     const positions = live.fixes$.subscribe((fix) => {
