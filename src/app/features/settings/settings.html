@@ -100,6 +100,7 @@
             [ngModel]="newPassword()"
             (ngModelChange)="newPassword.set($event)"
           />
+          <span class="hint faint">{{ 'signup.password.hint' | translate }}</span>
         </label>
         <label class="field">
           {{ 'settings.account.confirmPassword' | translate }}

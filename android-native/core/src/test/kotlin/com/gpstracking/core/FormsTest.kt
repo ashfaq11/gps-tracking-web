@@ -15,6 +15,10 @@ class FormsTest {
         assertEquals(FieldProblem.REQUIRED, Forms.password(""))
         assertNull(Forms.password("", required = false)) // an edit: unchanged
         assertEquals(FieldProblem.PASSWORD_SHORT, Forms.password("short"))
+        for (weak in listOf("all-lower-case-1", "ALL-UPPER-CASE-1", "No-digits-here", "NoSymbols123")) {
+            assertEquals(FieldProblem.PASSWORD_WEAK, Forms.password(weak), weak)
+        }
+        assertNull(Forms.password("Strong-pass1"))
         assertEquals(FieldProblem.MISMATCH, Forms.confirm("a-good-pass", "a-good-pas"))
         assertNull(Forms.confirm("a-good-pass", "a-good-pass"))
 

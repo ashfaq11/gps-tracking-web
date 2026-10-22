@@ -6,7 +6,7 @@ package com.gpstracking.core
  * to fix instead of failing as a whole. Each check returns null when the
  * value is fine.
  */
-enum class FieldProblem { REQUIRED, USERNAME, PASSWORD_SHORT, MISMATCH, EMAIL, MOBILE, ADDRESS_SHORT, PINCODE, IMEI, PRICE }
+enum class FieldProblem { REQUIRED, USERNAME, PASSWORD_SHORT, PASSWORD_WEAK, MISMATCH, EMAIL, MOBILE, ADDRESS_SHORT, PINCODE, IMEI, PRICE }
 
 object Forms {
     const val MIN_PASSWORD = 8
@@ -23,10 +23,17 @@ object Forms {
         else -> null
     }
 
-    /** `required = false` for an edit, where an empty password means "unchanged". */
+    /**
+     * A password being set: the API's rule (api/security.py password_problem)
+     * -- MIN_PASSWORD or more, with an upper-case letter, a lower-case letter,
+     * a digit and a symbol. `required = false` for an edit, where an empty
+     * password means "unchanged". Never applied at sign-in.
+     */
     fun password(value: String, required: Boolean = true): FieldProblem? = when {
         value.isEmpty() -> if (required) FieldProblem.REQUIRED else null
         value.length < MIN_PASSWORD -> FieldProblem.PASSWORD_SHORT
+        value.none(Char::isLowerCase) || value.none(Char::isUpperCase) || value.none(Char::isDigit) ||
+            value.all { it.isLetterOrDigit() || it.isWhitespace() } -> FieldProblem.PASSWORD_WEAK
         else -> null
     }
 

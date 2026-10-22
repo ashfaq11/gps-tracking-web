@@ -10,6 +10,7 @@ import { AuthService } from '../../core/auth.service';
 import { DeviceSubscription, User } from '../../core/models';
 import { DeviceNames } from '../../core/device-names.service';
 import { Lang } from '../../core/i18n';
+import { isStrongPassword } from '../../core/password-rule';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { LANGS, Language } from '../../core/language.service';
 import { MapEngine } from '../../core/map-engine.service';
@@ -261,6 +262,10 @@ export class Settings {
 
   protected changePassword(): void {
     if (this.changingPassword() || this.passwordMismatch()) {
+      return;
+    }
+    if (!isStrongPassword(this.newPassword())) {
+      this.passwordError.set(this.language.t('signup.password.hint'));
       return;
     }
     this.changingPassword.set(true);

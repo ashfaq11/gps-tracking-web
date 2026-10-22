@@ -71,7 +71,7 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
         Muted(tr("signup.deviceId.hintOptional", "Have a tracker? Enter the IMEI on its label. No tracker yet? Leave it empty and order one."))
         Field(required(tr("login.password", "Password")), password, KeyboardType.Password, secret = true, error = problemText(shown("password"))) { password = it }
         Field(required(tr("signup.confirmPassword", "Confirm password")), confirm, KeyboardType.Password, secret = true, error = problemText(shown("confirm"))) { confirm = it }
-        Muted(tr("signup.password.hint", "At least 8 characters."))
+        Muted(tr("signup.password.hint", "At least 8 characters, with an upper-case letter, a lower-case letter, a digit and a symbol."))
         ErrorText(error)
         Button(
             onClick = {
@@ -144,7 +144,8 @@ fun problemText(problem: FieldProblem?): String? = when (problem) {
     null -> null
     FieldProblem.REQUIRED -> tr("form.required", "Required")
     FieldProblem.USERNAME -> tr("form.username", "3–32 letters, digits, dot, dash or underscore")
-    FieldProblem.PASSWORD_SHORT -> tr("form.passwordShort", "At least {count} characters", "count" to Forms.MIN_PASSWORD)
+    FieldProblem.PASSWORD_SHORT, FieldProblem.PASSWORD_WEAK ->
+        tr("signup.password.hint", "At least 8 characters, with an upper-case letter, a lower-case letter, a digit and a symbol.")
     FieldProblem.MISMATCH -> tr("signup.passwordMismatch", "Passwords do not match.")
     FieldProblem.EMAIL -> tr("form.email", "Enter a valid email, e.g. name@example.com")
     FieldProblem.MOBILE -> tr("form.mobile", "Enter a valid mobile number")
