@@ -150,7 +150,7 @@ fun ReportsScreen(app: App) {
         val periodChips: @Composable () -> Unit = {
             SpanChips(periods, span, onPeriod = { period = it; day = null }, onPickDate = { picking = true })
         }
-        // Not scrollable: its map takes drag gestures, and its list scrolls itself.
+        // Not scrollable: its list scrolls itself.
         if (tab == 1) {
             Column(Modifier.fillMaxSize()) {
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
