@@ -170,7 +170,13 @@ const BASEMAPS = [
     labels: null,
     attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
     maxZoom: 19,
-    maxNativeZoom: 19,
+    /**
+     * Past the imagery an area has, Esri answers 200 with a "Map data not
+     * yet available" placeholder -- around many Indian towns that starts
+     * at 18. Level 17 is there almost everywhere; closer in, Leaflet
+     * enlarges it, softer but never a placeholder.
+     */
+    maxNativeZoom: 17,
     theme: null,
   },
   {
