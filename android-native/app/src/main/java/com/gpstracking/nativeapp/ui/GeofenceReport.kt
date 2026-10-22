@@ -42,6 +42,8 @@ import com.gpstracking.core.Geofence
 import com.gpstracking.core.GeofenceEvent
 import com.gpstracking.core.GeofenceReport
 import com.gpstracking.core.GeofenceReportRow
+import com.gpstracking.core.IST
+import com.gpstracking.core.formatDate
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.formatDurationMin
 import com.gpstracking.core.geofenceReportText
@@ -123,10 +125,7 @@ fun GeofenceReportView(app: App, span: ReportSpan, deviceId: String?) {
 
     SectionCard(tr("geo.page.timeline", "Crossings") + " · " + crossings.size) {
         if (crossings.isEmpty()) Muted(tr("geofence.reportEmpty", "No vehicle has crossed a geofence yet."))
-        crossings.forEach { e ->
-            HorizontalDivider()
-            CrossingRow(app, e, onOpen = { opened = e })
-        }
+        CrossingList(app, crossings) { opened = it }
         if (crossings.size >= CROSSINGS) {
             Muted(tr("native.geo.latestOnly", "Showing the latest {count}. Pick a vehicle to see the rest.", "count" to CROSSINGS))
         }
@@ -150,6 +149,29 @@ private fun GeofenceFigures(app: App, g: GeofenceReportRow) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(app.fleet.labelFor(v.deviceId), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Muted("${v.entries} ${tr("geo.col.in", "In").lowercase()} · ${v.exits} ${tr("geo.col.out", "Out").lowercase()} · ${formatDurationMin(v.timeInsideMinutes)}")
+        }
+    }
+}
+
+/**
+ * Crossings, newest first -- under a heading per IST day (its date and how
+ * many) once they span more than one, so a week reads date by date.
+ */
+@Composable
+internal fun CrossingList(app: App, crossings: List<GeofenceEvent>, onOpen: (GeofenceEvent) -> Unit) {
+    val byDay = crossings.groupBy { parseTime(it.occurredAt)?.atZone(IST)?.toLocalDate() }
+    byDay.forEach { (day, rows) ->
+        if (byDay.size > 1) {
+            Text(
+                "${day?.let { formatDate(it) } ?: "--"} · ${rows.size}",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        rows.forEach { e ->
+            HorizontalDivider()
+            CrossingRow(app, e, onOpen = { onOpen(e) })
         }
     }
 }
@@ -191,7 +213,7 @@ private fun crossingText(vehicle: String, verb: String, e: GeofenceEvent): Strin
 
 /** One crossing on the map: the geofence's outline and the spot the vehicle crossed it. */
 @Composable
-private fun CrossingDialog(app: App, e: GeofenceEvent, onDismiss: () -> Unit) {
+internal fun CrossingDialog(app: App, e: GeofenceEvent, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var fence by remember { mutableStateOf<Geofence?>(null) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }

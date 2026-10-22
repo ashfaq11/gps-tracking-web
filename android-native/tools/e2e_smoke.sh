@@ -155,6 +155,8 @@ show 00-login
 # Nothing filled in: the form says which fields it needs.
 tap "Sign in" "sign in with nothing filled in" 3
 expect "Required" "empty fields are marked Required"
+# The eye at the end of the password field: what is typed shows.
+tap "Show password" "show the password while typing it" 2
 # One field at a time, re-reading the screen in between: the keyboard
 # opening resizes the layout and moves everything below it.
 for field in "0 admin" "1 secret"; do
@@ -165,6 +167,7 @@ for field in "0 admin" "1 secret"; do
   adb shell input keyevent KEYCODE_BACK   # hide the keyboard
   sleep 2
 done
+expect "Hide password" "the eye now hides the password again"
 tap "Sign in" "sign in" 8
 
 # Geofence alerts: to a client polling for crossings newer than the newest it
@@ -212,6 +215,24 @@ expect "Alert settings" "the bell opens Notifications"
 back "notifications"
 tap "Devices" "devices screen" 4
 back "devices"
+# Geofence alerts by date: the period chips, then one crossing on the map.
+tap "Geofences" "geofences screen" 6
+tap "7 days" "geofence alerts over 7 days" 6
+scroll_to "Entered"
+scroll_to "Show on map"
+tap "Show on map" "a geofence alert on the map" 8
+expect "Close" "the alert's map opens"
+tap "Close" "close the alert's map" 4
+back "geofences"
+# A new user saved empty: each field says what it needs.
+tap "Users" "users screen" 5
+tap "+ New user" "the new-user form" 3
+# The form is taller than the screen; its password field (Required once
+# saved empty) sits a few rows above Save.
+scroll_to "Save"
+tap "Save" "save an empty user" 3
+expect "Required" "an empty user form marks what is required"
+back "users"
 
 notification_tap "vehicle alert" --es deviceId 862000000000001   # mock_api.DEVICE, "Truck 1"
 expect "Top speed" "an alert notification opens its vehicle"

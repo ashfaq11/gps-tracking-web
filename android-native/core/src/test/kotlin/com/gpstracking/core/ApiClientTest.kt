@@ -116,6 +116,28 @@ class ApiClientTest {
     }
 
     @Test
+    fun aRefusedFormSaysWhichFieldInWords() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(422).setBody(
+                """{"detail":[{"type":"string_pattern_mismatch","loc":["body","email"],"msg":"String should match pattern '^[^@\\\\s]+@'","input":"x"}]}""",
+            ),
+        )
+        assertEquals("Email is not valid.", assertFailsWith<ApiException> { api.devices() }.message)
+        server.enqueue(
+            MockResponse().setResponseCode(422).setBody(
+                """{"detail":[{"type":"value_error","loc":["body","password"],"msg":"Value error, Use at least 8 characters.","input":"x"}]}""",
+            ),
+        )
+        assertEquals("Use at least 8 characters.", assertFailsWith<ApiException> { api.devices() }.message)
+        server.enqueue(
+            MockResponse().setResponseCode(422).setBody(
+                """{"detail":[{"type":"string_too_long","loc":["body","full_name"],"msg":"String should have at most 120 characters"}]}""",
+            ),
+        )
+        assertEquals("Full name: string should have at most 120 characters", assertFailsWith<ApiException> { api.devices() }.message)
+    }
+
+    @Test
     fun surfacesTheApisOwnErrorMessage() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(401).setBody("""{"detail":"Invalid username or password","request_id":"x"}"""))
         val error = assertFailsWith<ApiException> { api.login("a", "b") }

@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.gpstracking.core.ApiException
 import com.gpstracking.nativeapp.App
@@ -39,6 +40,7 @@ import kotlinx.coroutines.launch
 fun LoginScreen(app: App, onSignUp: () -> Unit) {
     var username by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var reveal by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -92,7 +94,8 @@ fun LoginScreen(app: App, onSignUp: () -> Unit) {
                     singleLine = true,
                     isError = passwordError != null,
                     supportingText = passwordError?.let { { Text(it) } },
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = { RevealButton(reveal) { reveal = !reveal } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
                     modifier = Modifier.fillMaxWidth(),

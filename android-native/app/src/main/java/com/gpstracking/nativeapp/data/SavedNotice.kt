@@ -1,14 +1,16 @@
 package com.gpstracking.nativeapp.data
 
 import android.content.Context
+import com.gpstracking.core.apiErrorDetail
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import okhttp3.Interceptor
 import okhttp3.Response
-import org.json.JSONObject
 import java.io.IOException
 
 /** One banner: what happened, and whether it went wrong. `id` lets the same text show again. */
@@ -20,7 +22,9 @@ data class Notice(val text: String, val isError: Boolean, val id: Long = System.
  * placing an order...: green when it was saved, red with the reason when it
  * was not, so nobody is left wondering whether a tap worked. One place for
  * every screen: it watches the API's writes. Reads, sign-in/out and push
- * registration stay silent, and so does an expired session (that signs out).
+ * registration stay silent, and so does an expired session (that signs out);
+ * signing up only speaks up when it fails. Forms also post their own, for
+ * fields to fix before anything is sent ([show]).
  */
 class SavedNotice(private val context: Context) : Interceptor {
     private val state = MutableStateFlow<Notice?>(null)
@@ -33,10 +37,16 @@ class SavedNotice(private val context: Context) : Interceptor {
         state.compareAndSet(notice, null)
     }
 
+    /** A banner of the screen's own: a form with fields to fix, say. */
+    fun show(text: String, isError: Boolean) = post(text, isError)
+
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val path = request.url.encodedPath
-        val quiet = request.method == "GET" || "/auth/" in path || "/push/" in path || "/ingest/" in path
+        val signInOut = path.endsWith("/auth/login") || path.endsWith("/auth/logout")
+        val quiet = request.method == "GET" || signInOut || "/push/" in path || "/ingest/" in path
+        // A new account opens the app: only a refusal needs saying.
+        val failuresOnly = path.endsWith("/auth/signup")
         val response = try {
             chain.proceed(request)
         } catch (e: IOException) {
@@ -45,7 +55,7 @@ class SavedNotice(private val context: Context) : Interceptor {
         }
         if (!quiet) {
             when {
-                response.isSuccessful -> noticeFor(request.method, path).let { (key, fallback) -> post(t(key, fallback), isError = false) }
+                response.isSuccessful -> if (!failuresOnly) noticeFor(request.method, path).let { (key, fallback) -> post(t(key, fallback), isError = false) }
                 response.code != 401 -> post(reason(response) ?: t("native.notice.failed", "Not saved. Please try again."), isError = true)
             }
         }
@@ -56,10 +66,10 @@ class SavedNotice(private val context: Context) : Interceptor {
 
     private fun t(key: String, fallback: String) = (context.applicationContext as App).i18n.t(key, fallback)
 
-    /** The API's own explanation (`{"detail": "..."}`), when it gave one in words. */
+    /** The API's own explanation (`detail`), when it gave one -- a refused field's included. */
     private fun reason(response: Response): String? = runCatching {
-        JSONObject(response.peekBody(16_384).string()).opt("detail") as? String
-    }.getOrNull()?.takeIf { it.isNotBlank() }
+        apiErrorDetail(Json.parseToJsonElement(response.peekBody(16_384).string()).jsonObject["detail"])
+    }.getOrNull()
 
     private fun noticeFor(method: String, path: String): Pair<String, String> = when {
         path.endsWith("/relay") || "/tracker/" in path -> "native.notice.sent" to "Command sent"

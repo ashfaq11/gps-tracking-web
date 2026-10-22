@@ -10,7 +10,11 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -23,6 +27,29 @@ import okhttp3.WebSocketListener
 import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.TimeUnit
+
+/**
+ * The API's own words for a refusal, from its `detail`: the text itself, or
+ * -- for a request its validation turned down (422, a list) -- the first
+ * field it named, put so a person can act on it. Null if it gave nothing usable.
+ */
+fun apiErrorDetail(detail: JsonElement?): String? {
+    if (detail is JsonPrimitive) return detail.contentOrNull?.takeIf { it.isNotBlank() }
+    val first = (detail as? JsonArray)?.firstOrNull() as? JsonObject ?: return null
+    val msg = (first["msg"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+    val field = (first["loc"] as? JsonArray).orEmpty()
+        .mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+        .lastOrNull { it != "body" && it != "query" && it != "path" }
+        ?.replace('_', ' ')?.replaceFirstChar(Char::uppercase)
+    return when {
+        // The API's own rules (the password's, say) are already in words.
+        msg.startsWith("Value error, ") -> msg.removePrefix("Value error, ")
+        field == null -> msg
+        // Not the pattern itself: nobody can act on a regular expression.
+        msg.startsWith("String should match pattern") -> "$field is not valid."
+        else -> "$field: ${msg.replaceFirstChar(Char::lowercase)}"
+    }
+}
 
 /** A failed API call, with the message the API itself gave where there is one. */
 class ApiException(val status: Int, message: String) : IOException(message) {
@@ -335,7 +362,7 @@ class ApiClient(
 
     private fun errorMessage(status: Int, text: String): String {
         val detail = runCatching { json.decodeFromString(ErrorBody.serializer(), text).detail }.getOrNull()
-        val fromApi = (detail as? JsonPrimitive)?.content
+        val fromApi = apiErrorDetail(detail)
         return when {
             !fromApi.isNullOrBlank() -> fromApi
             status == 401 -> "Wrong username or password, or your session has ended."
