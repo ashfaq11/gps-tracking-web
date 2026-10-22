@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -313,7 +312,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             }
             when {
                 error != null -> Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(16.dp))
-                fixes == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                fixes == null -> Unit // the map shows the loading mark
                 all.isEmpty() -> Card(Modifier.align(Alignment.Center)) {
                     Text(tr("native.day.empty", "No positions on {date}.", "date" to formatDate(date)), modifier = Modifier.padding(16.dp))
                 }
