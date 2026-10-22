@@ -45,7 +45,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.Device
 import com.gpstracking.core.DrivingEvent
 import com.gpstracking.core.DrivingReport
-import com.gpstracking.core.GeofenceReport
 import com.gpstracking.core.ReportTotals
 import com.gpstracking.core.TripReport
 import com.gpstracking.core.dayWindow
@@ -116,7 +115,7 @@ fun ReportsScreen(app: App) {
         val choices = devices.map<Device, Pair<String?, String>> { it.deviceId to app.fleet.labelFor(it.deviceId) }
         if (tab == 1) {
             haltsVehicle?.let { VehicleDropdown(app.fleet.labelFor(it), choices, onPick = { id -> vehicle = id }) }
-        } else if (tab != 3 && devices.size > 1) {
+        } else if (devices.size > 1) {
             VehicleDropdown(picked?.let(app.fleet::labelFor) ?: allVehicles, listOf<Pair<String?, String>>(null to allVehicles) + choices, onPick = { vehicle = it })
         }
     }
@@ -161,7 +160,7 @@ fun ReportsScreen(app: App) {
                 vehiclePicker()
                 when (tab) {
                     0 -> TripReportView(app, span, picked)
-                    3 -> GeofenceReportView(app, span)
+                    3 -> GeofenceReportView(app, span, picked)
                     else -> DrivingView(app, span, picked)
                 }
             }
@@ -174,7 +173,7 @@ fun ReportsScreen(app: App) {
 
 /** Loads `load` for each span; null while loading, error text on failure. */
 @Composable
-private fun <T> rememberReport(span: ReportSpan, vararg keys: Any, load: suspend () -> T): Pair<T?, String?> {
+internal fun <T> rememberReport(span: ReportSpan, vararg keys: Any, load: suspend () -> T): Pair<T?, String?> {
     var data by remember { mutableStateOf<T?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(span.key, *keys) {
@@ -347,39 +346,4 @@ private fun TripReport.only(deviceId: String?): TripReport {
             noDataMinutes = rows.sumOf { it.noDataMinutes },
         ),
     )
-}
-
-/** Per geofence over the span: crossings, vehicles, time inside and alerts. */
-@Composable
-private fun GeofenceReportView(app: App, span: ReportSpan) {
-    val (report, error) = rememberReport<GeofenceReport>(span) {
-        val (since, until) = span.window()
-        app.api.geofenceReport(since, until)
-    }
-    ErrorText(error)
-    if (report == null) {
-        if (error == null) Loading()
-        return
-    }
-    val t = report.totals
-    SectionCard(null) {
-        KpiGrid(
-            listOf(
-                Triple(tr("native.geo.crossings", "Crossings"), (t.entries + t.exits).toString(), "${t.entries} in · ${t.exits} out"),
-                Triple(tr("native.geo.vehicles", "Vehicles"), t.vehicles.toString(), null),
-                Triple(tr("native.geo.inside", "Time inside"), formatDurationMin(t.timeInsideMinutes), null),
-                Triple(tr("native.geo.outside", "Time outside"), formatDurationMin(t.timeOutsideMinutes), null),
-                Triple(tr("native.geo.alerts", "Alerts sent"), t.alerts.toString(), null),
-            ),
-        )
-    }
-    if (report.geofences.isEmpty()) {
-        Muted(tr("geofence.reportEmpty", "No vehicle has crossed a geofence yet."))
-        return
-    }
-    report.geofences.forEach { g ->
-        SectionCard(g.name) {
-            Muted("${g.entries} in · ${g.exits} out · ${g.alerts} alerts · inside ${formatDurationMin(g.timeInsideMinutes)}")
-        }
-    }
 }

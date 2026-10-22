@@ -112,6 +112,40 @@ def driving_report(since, until, limit):
     }
 
 
+def geofence():
+    """One circle round the start of the day's route, for the geofence report."""
+    start = FIXES[0]
+    return {
+        "id": 7, "name": "Depot", "kind": "circle", "vertices": None,
+        "center": {"lat": start["latitude"], "lng": start["longitude"]}, "radius_m": 300.0,
+        "device_ids": [DEVICE], "alert_on_exit": True, "alert_on_enter": True, "owner_username": "admin",
+    }
+
+
+def geofence_events():
+    """A vehicle leaving the depot and coming back, newest first."""
+    out, back = FIXES[len(FIXES) // 3], FIXES[2 * len(FIXES) // 3]
+    return [
+        {"id": 2, "geofence_id": 7, "geofence_name": "Depot", "device_id": DEVICE, "kind": "enter",
+         "latitude": back["latitude"], "longitude": back["longitude"], "occurred_at": back["received_at"], "alerted": True},
+        {"id": 1, "geofence_id": 7, "geofence_name": "Depot", "device_id": DEVICE, "kind": "exit",
+         "latitude": out["latitude"], "longitude": out["longitude"], "occurred_at": out["received_at"], "alerted": True},
+    ]
+
+
+def geofence_report(since, until):
+    vehicle = {"device_id": DEVICE, "entries": 1, "exits": 1, "time_inside_minutes": 95.0,
+               "time_outside_minutes": 240.0, "last_event_at": geofence_events()[0]["occurred_at"]}
+    return {
+        "since": since, "until": until, "truncated": False,
+        "totals": {"geofences": 1, "entries": 1, "exits": 1, "alerts": 2, "vehicles": 1,
+                   "window_minutes": 335.0, "time_inside_minutes": 95.0, "time_outside_minutes": 240.0},
+        "geofences": [{"geofence_id": 7, "name": "Depot", "entries": 1, "exits": 1, "alerts": 2,
+                       "time_inside_minutes": 95.0, "time_outside_minutes": 240.0,
+                       "last_event_at": vehicle["last_event_at"], "vehicles": [vehicle]}],
+    }
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.command, self.path))
@@ -156,6 +190,12 @@ class Handler(BaseHTTPRequestHandler):
             limit = int(q.get("limit", "1000"))
             rows = [f for f in reversed(FIXES) if since <= parse(f["received_at"], NOW) <= until]
             return self.send(200, rows[:limit])
+        if path == "/api/v1/geofences":
+            return self.send(200, [geofence()])
+        if path == "/api/v1/geofences/report":
+            return self.send(200, geofence_report(q.get("since", ""), q.get("until", "")))
+        if path == "/api/v1/geofences/events":
+            return self.send(200, geofence_events())
         if path == "/api/v1/stats/report":
             return self.send(200, trip_report(q.get("since", ""), q.get("until", "")))
         if path == "/api/v1/stats/driving":

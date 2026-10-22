@@ -35,3 +35,38 @@ private fun StringBuilder.appendTrip(d: DeviceReport) {
     appendLine("Distance: ${formatDistanceKm(d.distanceKm)}$top")
     appendLine("Running: ${formatDurationMin(d.runningMinutes)} · Halts: ${d.haltCount} (${formatDurationMin(d.haltMinutes)})")
 }
+
+/**
+ * The geofence report as text to share: the period's totals, then each
+ * geofence with crossings -- entries, exits, time inside, and its vehicles
+ * -- then the crossings themselves, newest first.
+ */
+fun geofenceReportText(
+    period: String,
+    report: GeofenceReport,
+    crossings: List<GeofenceEvent>,
+    labelFor: (String) -> String,
+): String = buildString {
+    val t = report.totals
+    appendLine("Geofence report — $period")
+    appendLine(
+        "${t.entries + t.exits} crossing(s): ${t.entries} in · ${t.exits} out · ${t.vehicles} vehicle(s)" +
+            " · inside ${formatDurationMin(t.timeInsideMinutes)}",
+    )
+    report.geofences.filter { it.entries + it.exits > 0 }.forEach { g ->
+        appendLine()
+        appendLine(g.name)
+        appendLine("In: ${g.entries} · Out: ${g.exits} · Inside: ${formatDurationMin(g.timeInsideMinutes)}")
+        g.vehicles.forEach { v ->
+            appendLine("  ${labelFor(v.deviceId)}: ${v.entries} in · ${v.exits} out · inside ${formatDurationMin(v.timeInsideMinutes)}")
+        }
+    }
+    if (crossings.isNotEmpty()) {
+        appendLine()
+        appendLine("Crossings")
+        crossings.forEach { e ->
+            val time = parseTime(e.occurredAt)?.let { formatDateTime(it) }.orEmpty()
+            appendLine("$time · ${labelFor(e.deviceId)} ${if (e.kind == "enter") "entered" else "left"} ${e.geofenceName}")
+        }
+    }
+}.trimEnd()

@@ -311,12 +311,15 @@ object MapLayers {
     }
 
     /** The top-speed mark, or none when `fix` is null. */
-    fun setTopSpeed(style: Style, fix: Fix?, label: String) {
-        val features = if (fix == null) {
+    fun setTopSpeed(style: Style, fix: Fix?, label: String) = setMark(style, fix?.latitude, fix?.longitude, label)
+
+    /** One labelled point on a day's map -- the top speed, or a geofence crossing; none for nulls. */
+    fun setMark(style: Style, lat: Double?, lng: Double?, label: String) {
+        val features = if (lat == null || lng == null) {
             emptyList()
         } else {
             listOf(
-                Feature.fromGeometry(Point.fromLngLat(fix.longitude, fix.latitude)).apply {
+                Feature.fromGeometry(Point.fromLngLat(lng, lat)).apply {
                     addStringProperty("label", label)
                 },
             )
