@@ -101,9 +101,12 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
     val seenAt by app.alerts.lastSeenAt.collectAsStateWithLifecycle()
     val unread = alertEntries.count { it.at > seenAt }
 
-    // The account as the server has it now: an admin may have changed it
-    // (switched geofences on or off, say) since this phone signed in.
+    // Live positions (and the in-app alerts they bring) from signing in --
+    // otherwise they would wait for the app to next come to the front.
+    // And the account as the server has it now: an admin may have changed
+    // it (switched geofences on or off, say) since this phone signed in.
     LaunchedEffect(user?.id) {
+        app.fleet.startLive()
         runCatching { app.api.me() }.onSuccess { app.session.update(it) }
     }
 

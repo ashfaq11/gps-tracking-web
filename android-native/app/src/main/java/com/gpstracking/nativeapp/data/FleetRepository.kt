@@ -1,9 +1,13 @@
 package com.gpstracking.nativeapp.data
 
+import com.gpstracking.core.AlertKind
 import com.gpstracking.core.ApiClient
 import com.gpstracking.core.ApiException
 import com.gpstracking.core.Device
 import com.gpstracking.core.EventDetector
+import com.gpstracking.core.GEOFENCE_GAP_MS
+import com.gpstracking.core.GEOFENCE_POLL_MS
+import com.gpstracking.core.GeofenceAlerts
 import com.gpstracking.core.VehicleEvent
 import com.gpstracking.core.Fix
 import com.gpstracking.core.TripReport
@@ -15,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +31,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -68,14 +74,18 @@ class FleetRepository(
     val last24h: StateFlow<TripReport?> = last24hState.asStateFlow()
 
     private var liveJob: Job? = null
+    private var geofenceJob: Job? = null
     private val detector = EventDetector()
+
+    /** Poked by every live fix: a geofence crossing can only follow a new position. */
+    private val geofenceNudge = Channel<Unit>(Channel.CONFLATED)
 
     init {
         scope.launch { alerts.speedLimitKmh.collect { detector.speedLimitKmh = it } }
     }
     private val eventsFlow = MutableSharedFlow<VehicleEvent>(extraBufferCapacity = 16)
 
-    /** Start/stop, ignition, overspeed and harsh-driving alerts noticed while the app is open, for an in-app banner. */
+    /** Start/stop, ignition, overspeed, harsh-driving and geofence alerts noticed while the app is open, for an in-app banner. */
     val events: SharedFlow<VehicleEvent> = eventsFlow.asSharedFlow()
 
     private val liveFixesFlow = MutableSharedFlow<Fix>(extraBufferCapacity = 64)
@@ -155,6 +165,8 @@ class FleetRepository(
 
     fun startLive() {
         if (liveJob?.isActive == true || session.token == null) return
+        geofenceJob?.cancel()
+        geofenceJob = scope.launch { watchGeofences() }
         liveJob = scope.launch {
             var backoff = 2_000L
             while (isActive && session.token != null) {
@@ -164,6 +176,7 @@ class FleetRepository(
                         backoff = 2_000L
                         latestState.update { it + (fix.deviceId to placed(it[fix.deviceId], fix)) }
                         liveFixesFlow.tryEmit(fix)
+                        geofenceNudge.trySend(Unit)
                         detector.onFixAll(fix).forEach(eventsFlow::tryEmit)
                         devicesState.update { list ->
                             list.map { if (it.deviceId == fix.deviceId) it.copy(lastSeen = fix.receivedAt) else it }
@@ -188,6 +201,33 @@ class FleetRepository(
     fun stopLive() {
         liveJob?.cancel()
         liveJob = null
+        geofenceJob?.cancel()
+        geofenceJob = null
+    }
+
+    /**
+     * Geofence crossings while the app is open, for the banner: the alert
+     * service's looks (GeofenceAlerts), starting afresh each time the app
+     * comes to the front -- what happened while it was away is the
+     * service's to announce.
+     */
+    private suspend fun watchGeofences() {
+        val crossings = GeofenceAlerts { after, limit -> api.geofenceEvents(limit = limit, afterId = after) }
+        while (true) {
+            if (session.user.value?.canUseGeofences == true && alerts.wants(AlertKind.GEOFENCE)) {
+                try {
+                    crossings.check().forEach(eventsFlow::tryEmit)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Offline, or geofences just switched off: the next look tells.
+                }
+            } else {
+                crossings.cursor = null
+            }
+            delay(GEOFENCE_GAP_MS)
+            withTimeoutOrNull(GEOFENCE_POLL_MS) { geofenceNudge.receive() }
+        }
     }
 
     /** Forget everything -- on sign-out, so the next account starts empty. */

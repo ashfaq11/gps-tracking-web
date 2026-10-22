@@ -162,12 +162,16 @@ class ApiClient(
         send<Unit>("DELETE", "geofences/$id", null, null)
     }
 
-    /** Crossings, newest first; `deviceId` narrows to one vehicle. */
+    /**
+     * Crossings, newest first; `deviceId` narrows to one vehicle, and
+     * `afterId` to the ones newer than that event -- how alerts poll.
+     */
     suspend fun geofenceEvents(
         since: Instant? = null,
         until: Instant? = null,
         limit: Int = 100,
         deviceId: String? = null,
+        afterId: Long? = null,
     ): List<GeofenceEvent> =
         get(
             url("geofences/events") {
@@ -175,6 +179,7 @@ class ApiClient(
                 since?.let { addQueryParameter("since", it.toApi()) }
                 until?.let { addQueryParameter("until", it.toApi()) }
                 deviceId?.let { addQueryParameter("device_id", it) }
+                afterId?.let { addQueryParameter("after_id", it.toString()) }
             },
             ListSerializer(GeofenceEvent.serializer()),
         )

@@ -1,5 +1,6 @@
 package com.gpstracking.core
 
+import kotlinx.coroutines.runBlocking
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -88,5 +89,71 @@ class DrivingAlertsTest {
         // The same drop over a minute is ordinary slowing down.
         detector.onFixAll(fix(3, 20, 200.0, speed = 60), t0.plusSeconds(20))
         assertEquals(0, detector.onFixAll(fix(4, 80, 300.0, speed = 10), t0.plusSeconds(80)).filterIsInstance<VehicleEvent.Harsh>().size)
+    }
+}
+
+class GeofenceAlertsTest {
+    private fun crossing(id: Long, kind: String = "exit", alerted: Boolean = true) = GeofenceEvent(
+        id = id,
+        geofenceId = 7,
+        geofenceName = "Depot",
+        deviceId = "dev-a",
+        kind = kind,
+        latitude = 12.9,
+        longitude = 77.6,
+        occurredAt = Instant.parse("2026-10-11T00:00:00Z").plusSeconds(id * 60).toString(),
+        alerted = alerted,
+    )
+
+    /** A server holding `events`, answering as the API does: newest first, after_id and limit applied. */
+    private class Server(var events: List<GeofenceEvent>) {
+        val asked = mutableListOf<Pair<Long?, Int>>()
+
+        suspend fun fetch(afterId: Long?, limit: Int): List<GeofenceEvent> {
+            asked += afterId to limit
+            return events.filter { afterId == null || it.id > afterId }.sortedByDescending { it.id }.take(limit)
+        }
+    }
+
+    @Test
+    fun theFirstLookOnlyNotesTheNewestCrossing() = runBlocking {
+        val server = Server(listOf(crossing(1), crossing(2)))
+        val alerts = GeofenceAlerts(fetch = server::fetch)
+        assertEquals(emptyList(), alerts.check())
+        assertEquals(2L, alerts.cursor)
+        assertEquals(listOf<Pair<Long?, Int>>(null to 1), server.asked)
+
+        val empty = GeofenceAlerts(fetch = Server(emptyList())::fetch)
+        empty.check()
+        assertEquals(0L, empty.cursor)
+    }
+
+    @Test
+    fun announcesNewCrossingsTheGeofenceAlertsForOldestFirst() = runBlocking {
+        val server = Server(listOf(crossing(1)))
+        val alerts = GeofenceAlerts(fetch = server::fetch)
+        alerts.check()
+        server.events += listOf(crossing(2, "exit"), crossing(3, "enter", alerted = false), crossing(4, "enter"))
+
+        val announced = alerts.check()
+        assertEquals(listOf(crossing(2), crossing(4, "enter")).map { Instant.parse(it.occurredAt) to (it.kind == "enter") }, announced.map { it.at to it.entered })
+        assertEquals("Depot", announced[0].geofenceName)
+        assertEquals(AlertKind.GEOFENCE, announced[0].kind)
+        assertEquals(4L, alerts.cursor)
+        assertEquals(1L, server.asked.last().first)
+        // Nothing new: nothing announced, and the cursor stays.
+        assertEquals(emptyList(), alerts.check())
+        assertEquals(4L, alerts.cursor)
+    }
+
+    @Test
+    fun catchingUpAfterAGapAnnouncesOnlyTheNewestFew() = runBlocking {
+        val server = Server((1L..10L).map { crossing(it, if (it % 2 == 0L) "enter" else "exit") })
+        val alerts = GeofenceAlerts(cursor = 0, fetch = server::fetch)
+        val announced = alerts.check()
+        assertEquals(MAX_GEOFENCE_CATCH_UP, announced.size)
+        assertEquals((8L..10L).map { Instant.parse(crossing(it).occurredAt) }, announced.map { it.at })
+        assertEquals(listOf(true, false, true), announced.map { it.entered })
+        assertEquals(10L, alerts.cursor)
     }
 }
