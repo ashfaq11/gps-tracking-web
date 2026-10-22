@@ -27,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,7 +57,8 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 
 /**
- * Every vehicle on one map, updating live; tap one for its card. The tapped
+ * Every vehicle on one map, framed to show all their current positions and
+ * updating live; tap one for its card. The tapped
  * vehicle (or the only one) gets its live trail -- from where it was when
  * watching began, a line to each position as it arrives, with the history
  * page's direction arrows (the day's whole route is the History tab's) --
@@ -73,7 +73,8 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     val last24h by app.fleet.last24h.collectAsStateWithLifecycle()
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
-    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Not saved: coming back to the map shows every vehicle again.
+    var selectedId by remember { mutableStateOf<String?>(null) }
     var framed by remember { mutableStateOf(false) }
     // Focus: the camera on one vehicle, following it as it moves until the
     // map is dragged.
@@ -118,8 +119,8 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         while (!MapLayers.setVehicles(s, markers) && tries++ < 20) delay(250)
         val m = map
         if (!framed && m != null && markers.isNotEmpty()) {
-            // A followed vehicle gets the close-up (below) instead.
-            if (target == null) MapLayers.fit(m, markers.map { LatLng(it.lat, it.lng) }, padding)
+            // Every vehicle's current position in view; a tap closes in on one.
+            MapLayers.fit(m, markers.map { LatLng(it.lat, it.lng) }, padding)
             framed = true
         }
         val f = markers.firstOrNull { it.id == following }
@@ -148,8 +149,9 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             trail = next.takeLast(MAX_LIVE_TRAIL)
         }
     }
-    // Close in on it once the map is there, then keep it in view as it moves.
+    // Close in on a tapped vehicle, then keep it in view as it moves.
     LaunchedEffect(target, map, focusTaps) {
+        if (focusTaps == 0) return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
         val id = target ?: return@LaunchedEffect
         val fix = app.fleet.latest.value[id] ?: return@LaunchedEffect

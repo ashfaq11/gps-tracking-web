@@ -166,7 +166,16 @@ class FleetRepository(
     fun startLive() {
         if (liveJob?.isActive == true || session.token == null) return
         geofenceJob?.cancel()
-        geofenceJob = scope.launch { watchGeofences() }
+        geofenceJob = scope.launch {
+            launch { watchGeofences() }
+            // "Stopped" once a vehicle has stood still long enough (EventDetector).
+            launch {
+                while (true) {
+                    delay(30_000)
+                    detector.dueStops().forEach(eventsFlow::tryEmit)
+                }
+            }
+        }
         liveJob = scope.launch {
             var backoff = 2_000L
             while (isActive && session.token != null) {

@@ -47,11 +47,40 @@ class StopsAndAlertsTest {
         val detector = EventDetector()
         val t = Instant.parse("2026-10-11T00:00:00Z")
         assertNull(detector.onFix(fix(1, 0, speed = 0), t)) // first look: remembered only
-        assertIs<VehicleEvent.Motion>(detector.onFix(fix(2, 10, speed = 25), t.plusSeconds(10)))
-        assertNull(detector.onFix(fix(3, 20, speed = 30), t.plusSeconds(20))) // still moving
-        assertNull(detector.onFix(fix(4, 30, speed = 0), t.plusSeconds(30))) // a stop, but within the quiet minute
-        // Moving again minutes later is a fresh crossing, and announced.
-        assertIs<VehicleEvent.Motion>(detector.onFix(fix(5, 200, speed = 25), t.plusSeconds(200)))
+        assertIs<VehicleEvent.Motion>(detector.onFix(fix(2, 10, speed = 25), t.plusSeconds(10))) // parked -> moving
+        // Stopped for 3 minutes: announced once confirmed, not before.
+        assertNull(detector.onFix(fix(3, 30, speed = 0), t.plusSeconds(30)))
+        assertNull(detector.onFix(fix(4, 120, speed = 0), t.plusSeconds(120)))
+        val stopped = assertIs<VehicleEvent.Motion>(detector.onFix(fix(5, 220, speed = 0), t.plusSeconds(220)))
+        assertEquals(false, stopped.moving)
+        assertNull(detector.onFix(fix(6, 240, speed = 25), t.plusSeconds(240))) // within the quiet minute
+        assertNull(detector.onFix(fix(7, 300, speed = 0), t.plusSeconds(300)))
+        assertIs<VehicleEvent.Motion>(detector.onFix(fix(8, 500, speed = 0), t.plusSeconds(500)))
+        // Moving again later is a fresh crossing, and announced.
+        assertIs<VehicleEvent.Motion>(detector.onFix(fix(9, 700, speed = 25), t.plusSeconds(700)))
+    }
+
+    @Test
+    fun aShortPauseWhileRunningIsNotAStop() {
+        val detector = EventDetector()
+        val t = Instant.parse("2026-10-11T00:00:00Z")
+        detector.onFix(fix(1, 0, speed = 40), t)
+        assertNull(detector.onFix(fix(2, 30, speed = 0), t.plusSeconds(30))) // a traffic light
+        assertNull(detector.onFix(fix(3, 120, speed = 0), t.plusSeconds(120)))
+        assertNull(detector.onFix(fix(4, 150, speed = 30), t.plusSeconds(150))) // off again
+        assertEquals(0, detector.dueStops(t.plusSeconds(600)).size)
+    }
+
+    @Test
+    fun aStopWithNoFurtherFixIsConfirmedByTime() {
+        val detector = EventDetector()
+        val t = Instant.parse("2026-10-11T00:00:00Z")
+        detector.onFix(fix(1, 0, speed = 40), t)
+        assertNull(detector.onFix(fix(2, 30, speed = 0), t.plusSeconds(30))) // then the tracker goes quiet
+        assertEquals(0, detector.dueStops(t.plusSeconds(120)).size)
+        val due = detector.dueStops(t.plusSeconds(230))
+        assertEquals(false, (due.single() as VehicleEvent.Motion).moving)
+        assertEquals(0, detector.dueStops(t.plusSeconds(400)).size) // once
     }
 
     @Test
