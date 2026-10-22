@@ -62,7 +62,7 @@ import org.maplibre.android.maps.Style
  * vehicle (or the only one) gets its live trail -- from where it was when
  * watching began, a line to each position as it arrives, with the history
  * page's direction arrows (the day's whole route is the History tab's) --
- * and the camera follows its current position.
+ * and once tapped the camera follows it.
  */
 @Composable
 fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
@@ -76,6 +76,8 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     // Not saved: coming back to the map shows every vehicle again.
     var selectedId by remember { mutableStateOf<String?>(null) }
     var framed by remember { mutableStateOf(false) }
+    // Dragged or zoomed by hand: stop re-framing the fleet until "show all".
+    var userMoved by remember { mutableStateOf(false) }
     // Focus: the camera on one vehicle, following it as it moves until the
     // map is dragged.
     var following by remember { mutableStateOf<String?>(null) }
@@ -122,6 +124,12 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             // Every vehicle's current position in view; a tap closes in on one.
             MapLayers.fit(m, markers.map { LatLng(it.lat, it.lng) }, padding)
             framed = true
+        } else if (m != null && following == null && !userMoved) {
+            // Keep every vehicle in view as they move -- as the web's live map does.
+            val shown = runCatching { m.projection.visibleRegion.latLngBounds }.getOrNull()
+            if (shown != null && markers.any { !shown.contains(LatLng(it.lat, it.lng)) }) {
+                MapLayers.fit(m, markers.map { LatLng(it.lat, it.lng) }, padding, animate = true)
+            }
         }
         val f = markers.firstOrNull { it.id == following }
         val here = f?.let { LatLng(it.lat, it.lng) }
@@ -135,8 +143,6 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     LaunchedEffect(target) {
         trail = emptyList()
         val id = target ?: return@LaunchedEffect
-        following = id
-        followedAt[0] = null
         // From where it is now, not the day's earlier route: that is the
         // History tab's. Each position that arrives extends it.
         trail = listOfNotNull(app.fleet.latest.value[id])
@@ -167,6 +173,12 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         MapLayers.setRoute(s, route, emptyList())
     }
 
+    fun showAll() {
+        following = null
+        userMoved = false
+        map?.let { MapLayers.fit(it, markers.map { m -> LatLng(m.lat, m.lng) }, padding, animate = true) }
+    }
+
     fun focus(id: String) {
         val m = map ?: return
         val f = markers.firstOrNull { it.id == id } ?: return
@@ -189,7 +201,10 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             listening = readyMap
             // Dragging the map ends following a vehicle.
             readyMap.addOnCameraMoveStartedListener { reason ->
-                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) following = null
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
+                    following = null
+                    userMoved = true
+                }
             }
             readyMap.addOnMapClickListener { point ->
                 val screen: PointF = readyMap.projection.toScreenLocation(point)
@@ -205,10 +220,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
 
         Column(Modifier.align(Alignment.TopEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SmallFloatingActionButton(
-                onClick = {
-                    following = null
-                    map?.let { MapLayers.fit(it, markers.map { m -> LatLng(m.lat, m.lng) }, padding, animate = true) }
-                },
+                onClick = { showAll() },
             ) { Icon(Icons.Default.LocationOn, contentDescription = "Show all vehicles") }
             // Focus on the tapped vehicle (or the only one), and follow it.
             if (target != null) {
@@ -235,7 +247,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                         IconButton(onClick = { focus(selected.deviceId) }) {
                             Icon(FocusIcon, contentDescription = tr("native.map.focus", "Focus on vehicle"), tint = MaterialTheme.colorScheme.primary)
                         }
-                        TextButton(onClick = { selectedId = null; following = null }) { Text("✕") }
+                        TextButton(onClick = { selectedId = null; showAll() }) { Text("✕") }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(relativeTime(parseTime(selected.lastSeen)))

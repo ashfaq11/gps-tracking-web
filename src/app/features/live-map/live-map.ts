@@ -65,7 +65,7 @@ export class LiveMap {
    * The vehicle whose trail is drawn: the one selected, or the only one.
    * From where it was when watching began, each live position as it
    * arrives -- a line from where it was to where it is, with the history
-   * page's direction arrows -- and the camera follows it.
+   * page's direction arrows. The camera follows it once clicked.
    */
   protected readonly trailId = computed(() => {
     const picked = this.selected();
@@ -116,9 +116,9 @@ export class LiveMap {
         if (!id) {
           return;
         }
-        // Focus on the vehicle as its trail starts -- from its current
-        // position, not the day's earlier route (that is the History tab's).
-        this.follow.set(true);
+        // From its current position, not the day's earlier route (that is
+        // the History tab's). The camera closes in only on a click (select):
+        // until then the map frames every vehicle.
         const now = this.store.positioned().find((e) => e.device.device_id === id)?.latest;
         this.trailFixes.set(now ? [now] : []);
       });
@@ -145,7 +145,13 @@ export class LiveMap {
 
   /** A click on a vehicle selects it and follows it -- every click, the
    * same vehicle again included (it used to toggle the selection off,
-   * which read as the click not working). Clear deselects. */
+   * which read as the click not working). Clear deselects and frames
+   * every vehicle again. */
+  protected clearSelection(): void {
+    this.selected.set(null);
+    this.follow.set(false);
+  }
+
   protected select(deviceId: string): void {
     this.selected.set(deviceId);
     this.follow.set(true);

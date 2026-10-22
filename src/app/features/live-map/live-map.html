@@ -109,7 +109,6 @@
       [follow]="follow()"
       [rotateToHeading]="follow()"
       [autoFit]="!follow()"
-      [focusMoving]="true"
       [animateMoves]="true"
       [geofences]="showGeofences() ? geofences() : []"
       (markerClick)="select($event)"
@@ -119,7 +118,7 @@
       <div class="selection-chip">
         <span class="swatch"></span>
         <span class="mono">{{ names.labelFor(id) }}</span>
-        <button type="button" class="ghost" (click)="selected.set(null)">{{ 'dash.clear' | translate }}</button>
+        <button type="button" class="ghost" (click)="clearSelection()">{{ 'dash.clear' | translate }}</button>
       </div>
     }
   </div>
