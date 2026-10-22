@@ -144,14 +144,14 @@ object MapLayers {
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             ),
         )
-        // Which way the route went: a small chevron every so often along the
+        // Which way the route went: a small arrowhead every so often along the
         // line, turned with it -- as Google Maps draws a route. Spaced well
         // apart, dropped rather than crowded where the line bunches up, and
         // left out when zoomed far out, so the line stays clean.
         style.addLayer(
             SymbolLayer("$ROUTE-arrows", ROUTE).withProperties(
                 PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE),
-                PropertyFactory.symbolSpacing(110f),
+                PropertyFactory.symbolSpacing(120f),
                 PropertyFactory.iconImage(IMG_ARROW),
                 PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
                 PropertyFactory.iconAllowOverlap(false),
@@ -369,30 +369,31 @@ object MapLayers {
      * with the heading).
      */
     /**
-     * The route's direction chevron, pointing along the line (to the right,
-     * as line-placed symbols are drawn): route blue on a white edge, so it
-     * reads on the line and off it.
+     * The route's direction mark: a solid navigation arrowhead with a notched
+     * tail -- the shape Tesla (and most car navigation) gives the car --
+     * pointing along the line (to the right, as line-placed symbols are
+     * drawn). Route blue on a white edge, so it reads on the line and off it.
      */
     private fun arrow(density: Float): Bitmap {
-        val size = (12 * density).toInt()
+        val size = (14 * density).toInt()
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val chevron = Path().apply {
-            moveTo(3.5f * density, 2.5f * density)
-            lineTo(8.5f * density, 6f * density)
-            lineTo(3.5f * density, 9.5f * density)
+        val d = density
+        val head = Path().apply {
+            moveTo(12.5f * d, 7f * d) // tip
+            lineTo(2f * d, 2f * d)
+            lineTo(4.8f * d, 7f * d) // the notch
+            lineTo(2f * d, 12f * d)
+            close()
         }
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeJoin = Paint.Join.ROUND }
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2.4f * d
         paint.color = 0xFFFFFFFF.toInt()
-        paint.strokeWidth = 3.6f * density
-        canvas.drawPath(chevron, paint)
+        canvas.drawPath(head, paint)
+        paint.style = Paint.Style.FILL
         paint.color = 0xFF0369A1.toInt()
-        paint.strokeWidth = 1.8f * density
-        canvas.drawPath(chevron, paint)
+        canvas.drawPath(head, paint)
         return bitmap
     }
 
