@@ -77,7 +77,7 @@ class App : Application() {
 
     /**
      * Sign this phone out at once: stop background alerts and forget the
-     * account -- its vehicles and its alert history, so the next person to
+     * account -- its vehicles and its unread count, so the next person to
      * sign in does not see them. The server is told afterwards, in the
      * background, so a slow connection never holds up the sign-in screen.
      */
@@ -86,7 +86,6 @@ class App : Application() {
         alerts.set(false)
         AlertService.stop(this)
         fleet.clear()
-        history.clear()
         session.clear()
         scope.launch { api.logout(token) }
     }
