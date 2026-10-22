@@ -103,6 +103,10 @@
   border-left-color: var(--live);
 }
 
+.alert-row.tone-warn {
+  border-left-color: var(--danger);
+}
+
 .alert-row.kind-geofence {
   border-left-color: var(--idle);
 }

@@ -412,3 +412,42 @@ data class LogLevelState(val level: String, val saved: Boolean = false)
 
 @Serializable
 data class LogLevelIn(val level: String)
+
+/** One notification a vehicle raised -- a row of the server's alerts history (GET /alerts). */
+@Serializable
+data class ServerAlert(
+    val id: Long,
+    @SerialName("device_id") val deviceId: String,
+    /** moving, stopped, ignition_on/off, geofence_enter/exit, overspeed, harsh_braking/acceleration. */
+    val kind: String,
+    @SerialName("occurred_at") val occurredAt: String,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    @SerialName("speed_kmh") val speedKmh: Int? = null,
+    @SerialName("from_kmh") val fromKmh: Int? = null,
+    @SerialName("limit_kmh") val limitKmh: Int? = null,
+    @SerialName("geofence_id") val geofenceId: Long? = null,
+    @SerialName("geofence_name") val geofenceName: String? = null,
+)
+
+@Serializable
+data class AlertPage(
+    val page: Int,
+    val size: Int,
+    val total: Int,
+    val pages: Int,
+    val entries: List<ServerAlert>,
+)
+
+/** How many alerts the account has not read, and the read mark they count from. */
+@Serializable
+data class AlertUnread(val unread: Int, @SerialName("seen_id") val seenId: Long)
+
+@Serializable
+data class SpeedLimitEntry(@SerialName("device_id") val deviceId: String, @SerialName("limit_kmh") val limitKmh: Int)
+
+@Serializable
+data class SeenBody(@SerialName("seen_id") val seenId: Long)
+
+@Serializable
+data class SpeedLimitBody(@SerialName("limit_kmh") val limitKmh: Int)

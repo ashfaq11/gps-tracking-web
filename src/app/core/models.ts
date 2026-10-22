@@ -641,3 +641,47 @@ export interface LogPage {
 }
 
 export type ServerLogLevel = 'ERROR' | 'WARNING';
+
+/** One notification a vehicle raised -- a row of the server's alerts history (GET /alerts). */
+export type ServerAlertKind =
+  | 'moving'
+  | 'stopped'
+  | 'ignition_on'
+  | 'ignition_off'
+  | 'geofence_enter'
+  | 'geofence_exit'
+  | 'overspeed'
+  | 'harsh_braking'
+  | 'harsh_acceleration';
+
+export interface ServerAlert {
+  id: number;
+  device_id: string;
+  kind: ServerAlertKind;
+  occurred_at: string;
+  latitude: number | null;
+  longitude: number | null;
+  speed_kmh: number | null;
+  from_kmh: number | null;
+  limit_kmh: number | null;
+  geofence_id: number | null;
+  geofence_name: string | null;
+}
+
+export interface AlertPage {
+  page: number;
+  size: number;
+  total: number;
+  pages: number;
+  entries: ServerAlert[];
+}
+
+export interface AlertUnread {
+  unread: number;
+  seen_id: number;
+}
+
+export interface SpeedLimit {
+  device_id: string;
+  limit_kmh: number;
+}

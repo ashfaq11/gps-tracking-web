@@ -1,47 +1,41 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 
-const HISTORY_KEY = 'gps.alerts.history';
+import { AlertKind } from './alert-text';
+import { ApiService } from './api.service';
+import { ServerAlert } from './models';
+
 const KINDS_KEY = 'gps.alerts.kinds';
-/** Enough for a day of a small fleet; older ones belong to the reports. */
-const MAX_HISTORY = 50;
+/** The panel behind the bell shows this many; the history page has the rest. */
+const PANEL_SIZE = 30;
 
-export type AlertKind = 'motion' | 'ignition' | 'geofence';
-
-/** How an alert is tinted: something began, something ended. */
-export type AlertTone = 'on' | 'off';
-
-export interface AlertEntry {
-  id: number;
-  kind: AlertKind;
-  tone: AlertTone;
-  deviceId: string;
-  text: string;
-  /** When the event happened (epoch ms), not when it was announced. */
-  at: number;
-  read: boolean;
-}
+export type { AlertKind } from './alert-text';
 
 /**
- * The in-app notification panel's contents, and which kinds of alert the
- * user wants at all.
+ * The bell's contents, and which kinds of alert the user wants announced.
  *
- * A phone's notification tray forgets an alert the moment it is swiped
- * away, and a pop-up is gone in seconds; this is the list that is still
- * there afterwards. Per browser, like every other personal preference here
- * (theme, language) -- it is a record of what *this* app announced, not a
- * server-side event log, which the reports already are.
+ * The list is the server's alerts history (GET /alerts), not something this
+ * browser keeps for itself: it is the same on every device, it survives a
+ * restart and a reinstall, it holds what happened while the app was closed,
+ * and it cannot be cleared -- there is no "clear" and no delete. The unread
+ * count is the server's too, per account, so reading it here clears it in
+ * the app.
  *
- * The per-kind switches gate everything downstream of detection: a kind
- * that is off produces no pop-up, no tray notification and no entry here.
+ * The per-kind switches only gate what is *announced* (pop-up, sound, tray);
+ * the history keeps every alert whatever they say.
  */
 @Injectable({ providedIn: 'root' })
 export class AlertCenter {
-  private readonly entries = signal<AlertEntry[]>(restoreHistory());
+  private readonly api = inject(ApiService);
+  private readonly rows = signal<ServerAlert[]>([]);
+  private readonly seenId = signal(0);
+  private readonly unreadCount = signal(0);
   private readonly kinds = signal<Record<AlertKind, boolean>>(restoreKinds());
 
-  /** Newest first. */
-  readonly history = this.entries.asReadonly();
-  readonly unread = computed(() => this.entries().filter((entry) => !entry.read).length);
+  /** The newest alerts, newest first. */
+  readonly latest = this.rows.asReadonly();
+  /** The newest alert id this account has read. */
+  readonly seen = this.seenId.asReadonly();
+  readonly unread = this.unreadCount.asReadonly();
 
   wants(kind: AlertKind): boolean {
     return this.kinds()[kind];
@@ -52,41 +46,50 @@ export class AlertCenter {
     write(KINDS_KEY, this.kinds());
   }
 
-  add(alert: Omit<AlertEntry, 'id' | 'read'>): AlertEntry {
-    // Ids only need to be unique within the list, and must survive a
-    // restart without colliding with the ones restored from storage.
-    const id = this.entries().reduce((max, entry) => Math.max(max, entry.id), 0) + 1;
-    const entry: AlertEntry = { ...alert, id, read: false };
-    this.entries.update((list) => [entry, ...list].slice(0, MAX_HISTORY));
-    write(HISTORY_KEY, this.entries());
-    return entry;
+  /** Re-reads the newest alerts and the unread count. */
+  refresh(): void {
+    this.api.alerts({ size: PANEL_SIZE }).subscribe({
+      next: (page) => this.rows.set(page.entries),
+      error: () => {},
+    });
+    this.refreshUnread();
   }
 
+  refreshUnread(): void {
+    this.api.alertsUnread().subscribe({
+      next: (state) => {
+        this.unreadCount.set(state.unread);
+        this.seenId.set(state.seen_id);
+      },
+      error: () => {},
+    });
+  }
+
+  /** Read once looked at: everything up to the newest alert shown. */
   markAllRead(): void {
-    if (!this.unread()) {
+    const newest = this.rows()[0]?.id;
+    if (newest === undefined || (!this.unreadCount() && newest <= this.seenId())) {
       return;
     }
-    this.entries.update((list) => list.map((entry) => ({ ...entry, read: true })));
-    write(HISTORY_KEY, this.entries());
+    this.api.markAlertsSeen(newest).subscribe({
+      next: (state) => {
+        this.unreadCount.set(state.unread);
+        this.seenId.set(state.seen_id);
+      },
+      error: () => {},
+    });
   }
 
-  clear(): void {
-    this.entries.set([]);
-    write(HISTORY_KEY, []);
-  }
-}
-
-function restoreHistory(): AlertEntry[] {
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]');
-    return Array.isArray(parsed) ? (parsed as AlertEntry[]).slice(0, MAX_HISTORY) : [];
-  } catch {
-    return [];
+  /** Signing out: the next account must not see this one's alerts. */
+  reset(): void {
+    this.rows.set([]);
+    this.unreadCount.set(0);
+    this.seenId.set(0);
   }
 }
 
 function restoreKinds(): Record<AlertKind, boolean> {
-  const all = { motion: true, ignition: true, geofence: true };
+  const all = { motion: true, ignition: true, geofence: true, overspeed: true, harsh: true };
   try {
     const parsed = JSON.parse(localStorage.getItem(KINDS_KEY) ?? '{}') as Partial<
       Record<AlertKind, boolean>
@@ -95,6 +98,8 @@ function restoreKinds(): Record<AlertKind, boolean> {
       motion: parsed.motion ?? all.motion,
       ignition: parsed.ignition ?? all.ignition,
       geofence: parsed.geofence ?? all.geofence,
+      overspeed: parsed.overspeed ?? all.overspeed,
+      harsh: parsed.harsh ?? all.harsh,
     };
   } catch {
     return all;
@@ -105,6 +110,6 @@ function write(key: string, value: unknown): void {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    /* private browsing; the list lasts for this tab */
+    /* private browsing; the choice lasts for this tab */
   }
 }

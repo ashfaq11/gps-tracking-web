@@ -7,7 +7,6 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.gpstracking.core.ApiClient
 import com.gpstracking.nativeapp.alerts.AlertService
 import com.gpstracking.nativeapp.alerts.Notifier
-import com.gpstracking.nativeapp.data.AlertHistory
 import com.gpstracking.nativeapp.data.AlertsSettings
 import com.gpstracking.nativeapp.data.AppI18n
 import com.gpstracking.nativeapp.data.CrashLog
@@ -36,8 +35,6 @@ class App : Application() {
         private set
     lateinit var alerts: AlertsSettings
         private set
-    lateinit var history: AlertHistory
-        private set
     lateinit var i18n: AppI18n
         private set
     lateinit var map: MapPrefs
@@ -55,7 +52,6 @@ class App : Application() {
         MapLibre.getInstance(this)
         session = Session(this)
         alerts = AlertsSettings(this)
-        history = AlertHistory(this)
         i18n = AppI18n(this)
         map = MapPrefs(this)
         theme = ThemePrefs(this)
@@ -65,7 +61,7 @@ class App : Application() {
             { session.token },
             ApiClient.defaultHttp().newBuilder().addInterceptor(notices).build(),
         )
-        fleet = FleetRepository(api, session, alerts, scope)
+        fleet = FleetRepository(api, session, scope)
         Notifier.createChannels(this)
 
         // Live positions only while the app is on screen; with it closed,
@@ -81,7 +77,7 @@ class App : Application() {
 
     /**
      * Sign this phone out at once: stop background alerts and forget the
-     * account -- its vehicles and its alert history, so the next person to
+     * account -- its vehicles and its unread count, so the next person to
      * sign in does not see them. The server is told afterwards, in the
      * background, so a slow connection never holds up the sign-in screen.
      */
@@ -90,7 +86,6 @@ class App : Application() {
         alerts.set(false)
         AlertService.stop(this)
         fleet.clear()
-        history.clear()
         session.clear()
         scope.launch { api.logout(token) }
     }

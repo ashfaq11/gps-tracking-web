@@ -1,0 +1,91 @@
+:host {
+  display: block;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.kinds {
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.day-pick,
+.filters select {
+  width: auto;
+  padding: 4px 8px;
+  font-size: 0.8125rem;
+}
+
+.day-pick.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.count {
+  margin: 8px 0;
+}
+
+.note {
+  padding: 14px;
+}
+
+.entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.entry {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--text-faint);
+}
+
+.entry.tone-on {
+  border-left-color: var(--live);
+}
+
+.entry.tone-warn {
+  border-left-color: var(--danger);
+}
+
+.entry.unread {
+  background: var(--accent-soft);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.text:hover {
+  text-decoration: underline;
+}
+
+.when {
+  flex: none;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 14px 0;
+}

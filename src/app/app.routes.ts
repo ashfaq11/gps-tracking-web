@@ -56,6 +56,12 @@ export const routes: Routes = [
         title: 'Reports - GPS Tracking',
       },
       {
+        path: 'notifications',
+        title: 'Notifications - GPS Tracking',
+        loadComponent: () =>
+          import('./features/notifications/notifications').then((m) => m.Notifications),
+      },
+      {
         path: 'geofences',
         canActivate: [geofenceGuard],
         title: 'Geofence report - GPS Tracking',

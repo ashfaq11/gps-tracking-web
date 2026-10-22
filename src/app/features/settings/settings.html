@@ -365,6 +365,25 @@
                   <span class="saved-tag" role="status">✓ {{ 'settings.markers.saved' | translate }}</span>
                 }
               </span>
+              <label class="marker-pick" [title]="'speedLimit.hint' | translate">
+                <span class="faint">{{ 'speedLimit.label' | translate }}</span>
+                <select
+                  [name]="'limit-' + device.device_id"
+                  [attr.aria-label]="'speedLimit.label' | translate"
+                  (change)="setSpeedLimit(device.device_id, limitPick.value)"
+                  #limitPick
+                >
+                  @for (option of speedLimitChoices; track option) {
+                    <option [value]="option" [selected]="option === limitOf(device.device_id)">{{ option }}</option>
+                  }
+                  @if (!speedLimitChoices.includes(limitOf(device.device_id))) {
+                    <option [value]="limitOf(device.device_id)" selected>{{ limitOf(device.device_id) }}</option>
+                  }
+                </select>
+                @if (limitSaved() === device.device_id) {
+                  <span class="saved-tag" role="status">✓ {{ 'speedLimit.saved' | translate }}</span>
+                }
+              </label>
             </li>
           }
         </ul>

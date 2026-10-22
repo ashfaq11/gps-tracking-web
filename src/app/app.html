@@ -199,6 +199,7 @@
       <div
         class="toast"
         [class.moving]="toast.moving"
+        [class.warn]="toast.warn"
         [class.geofence-exit]="toast.geofence === 'exit'"
         [class.geofence-enter]="toast.geofence === 'enter'"
       >
@@ -212,7 +213,11 @@
 }
 
 @if (signedIn() && alertsOpen()) {
-  <app-alerts-panel (closed)="closeAlerts()" (opened)="openAlert($event)" />
+  <app-alerts-panel
+    (closed)="closeAlerts()"
+    (opened)="openAlert($event)"
+    (history)="openHistory()"
+  />
 }
 
 <!-- One nav row's icon and label, shared by both kinds of row above. -->
@@ -225,6 +230,11 @@
           <rect x="14" y="3" width="7" height="7" rx="1.5" />
           <rect x="3" y="14" width="7" height="7" rx="1.5" />
           <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+      }
+      @case ('bell') {
+        <svg viewBox="0 0 24 24">
+          <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4" />
         </svg>
       }
       @case ('pin') {

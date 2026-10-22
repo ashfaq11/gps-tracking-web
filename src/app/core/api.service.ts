@@ -50,6 +50,10 @@ import {
   UserCreate,
   UserUpdate,
   VapidKey,
+  AlertPage,
+  AlertUnread,
+  ServerAlertKind,
+  SpeedLimit,
 } from './models';
 
 /** Geofences change only when edited, and edits here clear the memory. */
@@ -505,6 +509,61 @@ export class ApiService {
       params = params.set('after_id', options.afterId);
     }
     return this.http.get<GeofenceEvent[]>(`${this.base}/geofences/events`, { params });
+  }
+
+  // --- Alerts history ---
+
+  /** The history, newest first, a page at a time. `afterId` returns only
+   * alerts newer than one already seen -- how new ones are picked up. */
+  alerts(
+    options: {
+      since?: string;
+      until?: string;
+      kinds?: readonly ServerAlertKind[];
+      deviceId?: string;
+      afterId?: number;
+      page?: number;
+      size?: number;
+    } = {},
+  ): Observable<AlertPage> {
+    let params = new HttpParams().set('page', options.page ?? 1).set('size', options.size ?? 50);
+    if (options.since) {
+      params = params.set('since', options.since);
+    }
+    if (options.until) {
+      params = params.set('until', options.until);
+    }
+    for (const kind of options.kinds ?? []) {
+      params = params.append('kind', kind);
+    }
+    if (options.deviceId) {
+      params = params.set('device_id', options.deviceId);
+    }
+    if (options.afterId != null) {
+      params = params.set('after_id', options.afterId);
+    }
+    return this.http.get<AlertPage>(`${this.base}/alerts`, { params });
+  }
+
+  alertsUnread(): Observable<AlertUnread> {
+    return this.http.get<AlertUnread>(`${this.base}/alerts/unread`);
+  }
+
+  /** Everything up to `seenId` counts as read -- on the web and in the app. */
+  markAlertsSeen(seenId: number): Observable<AlertUnread> {
+    return this.http.put<AlertUnread>(`${this.base}/alerts/seen`, { seen_id: seenId });
+  }
+
+  /** The overspeed limits that were set; a vehicle not listed has 80. */
+  speedLimits(): Observable<SpeedLimit[]> {
+    return this.http.get<SpeedLimit[]>(`${this.base}/alerts/speed-limits`);
+  }
+
+  setSpeedLimit(deviceId: string, limitKmh: number): Observable<SpeedLimit> {
+    return this.http.put<SpeedLimit>(
+      `${this.base}/alerts/speed-limits/${encodeURIComponent(deviceId)}`,
+      { limit_kmh: limitKmh },
+    );
   }
 
   // --- Device shop (cash on delivery) ---

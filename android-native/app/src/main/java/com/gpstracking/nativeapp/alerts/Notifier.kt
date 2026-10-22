@@ -19,7 +19,6 @@ import com.gpstracking.core.VehicleEvent
 import com.gpstracking.core.formatClock
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.MainActivity
-import com.gpstracking.nativeapp.data.AlertEntry
 import com.gpstracking.nativeapp.R
 
 /**
@@ -115,13 +114,15 @@ object Notifier {
         }
     }
 
-    /** Records the alert in the history, if its kind is switched on; false if it is not. */
+    /**
+     * The words for an alert (title, text) if its kind is switched on, else
+     * null. Nothing is kept here: the history is the server's, and holds
+     * every alert whatever is switched on.
+     */
     fun record(context: Context, event: VehicleEvent, label: String): Pair<String, String>? {
         val app = context.applicationContext as App
         if (!app.alerts.wants(event.kind)) return null
-        val described = describe(context, event, label)
-        app.history.add(AlertEntry(event.deviceId, described.first, described.second, event.at.toEpochMilli(), event.kind.name))
-        return described
+        return describe(context, event, label)
     }
 
     fun show(context: Context, event: VehicleEvent, label: String) {

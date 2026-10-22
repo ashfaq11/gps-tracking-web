@@ -218,6 +218,7 @@ tap "Close" "close the crossing map" 4
 tap "More" "more tab" 4
 tap "Notifications" "notifications screen" 4
 expect "Alert settings" "the bell opens Notifications"
+expect "notification(s)" "the notifications history lists the alerts"
 back "notifications"
 tap "Devices" "devices screen" 4
 back "devices"

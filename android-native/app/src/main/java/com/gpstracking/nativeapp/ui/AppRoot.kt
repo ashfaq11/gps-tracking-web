@@ -122,9 +122,8 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
         reloads[tab] = (reloads[tab] ?: 0) + 1
         scope.launch { app.fleet.refresh() }
     }
-    val alertEntries by app.history.entries.collectAsStateWithLifecycle()
-    val seenAt by app.alerts.lastSeenAt.collectAsStateWithLifecycle()
-    val unread = alertEntries.count { it.at > seenAt }
+    // The server's unread count, so reading on the web clears the badge here too.
+    val unread by app.fleet.unreadAlerts.collectAsStateWithLifecycle()
 
     // First start: ask for every permission the app uses -- notifications
     // (Android 13+), then staying exempt from battery saving -- and switch
