@@ -42,6 +42,9 @@ sealed class VehicleEvent {
     }
 }
 
+/** How long at 0 km/h before a moving vehicle counts as stopped (and is announced). */
+val STOP_CONFIRM: Duration = Duration.ofMinutes(3)
+
 /** The driving report's own thresholds (api/reports.py), so alerts and the score agree. */
 const val HARSH_DELTA_KMH = 40
 val HARSH_WINDOW: Duration = Duration.ofSeconds(15)
@@ -50,8 +53,11 @@ val HARSH_WINDOW: Duration = Duration.ofSeconds(15)
  * Turns successive looks at the fleet into alerts:
  *
  * - Motion: the latest fix crossing 0 km/h <-> moving. A vehicle seen for
- *   the first time is only remembered, never announced, and one vehicle is
- *   announced at most once per [quiet] (speed dithers around zero in traffic).
+ *   the first time is only remembered, never announced. "Stopped" waits for
+ *   [stopConfirm] at 0 km/h -- a traffic light or a jam is not a stop -- and
+ *   is confirmed by a later fix or by [dueStops]; moving again before then
+ *   cancels it, and no "started" follows a stop never announced. One vehicle
+ *   is announced at most once per [quiet].
  * - Ignition: a known on/off value switching. Unknown -> known is not a switch.
  * - Overspeed: crossing above [speedLimitKmh] (with a GPS lock), at most once
  *   per [overspeedQuiet] per vehicle.
@@ -63,11 +69,14 @@ val HARSH_WINDOW: Duration = Duration.ofSeconds(15)
 class EventDetector(
     private val quiet: Duration = Duration.ofSeconds(60),
     private val overspeedQuiet: Duration = Duration.ofMinutes(5),
+    private val stopConfirm: Duration = STOP_CONFIRM,
 ) {
     /** Changed from Settings at any time; the next fix uses the new value. */
     @Volatile var speedLimitKmh: Int = 80
 
     private val moving = mutableMapOf<String, Boolean>()
+    // Since when a vehicle known to be moving has read 0 km/h, not yet announced.
+    private val stoppedSince = mutableMapOf<String, Fix>()
     private val lastAnnounced = mutableMapOf<String, Instant>()
     private val ignition = mutableMapOf<String, Boolean>()
     private val lastFix = mutableMapOf<String, Fix>()
@@ -86,13 +95,44 @@ class EventDetector(
         onFixAll(fix, now).firstOrNull { it is VehicleEvent.Motion }
 
     private fun motion(fix: Fix, now: Instant): VehicleEvent? {
+        val id = fix.deviceId
         val isMoving = (fix.speedKmh ?: 0) > 0
-        val was = moving.put(fix.deviceId, isMoving) ?: return null
-        if (was == isMoving) return null
-        val last = lastAnnounced[fix.deviceId]
+        val was = moving[id]
+        if (was == null) {
+            moving[id] = isMoving // first look: remembered only
+            return null
+        }
+        if (isMoving) {
+            stoppedSince.remove(id) // a pause, not a stop
+            if (was) return null
+            moving[id] = true
+            return announce(VehicleEvent.Motion(id, true, fix.speedKmh, fix.time()), now)
+        }
+        if (!was) return null
+        val since = stoppedSince.getOrPut(id) { fix }
+        if (Duration.between(since.time(), fix.time()) < stopConfirm) return null
+        return confirmStop(id, now)
+    }
+
+    /**
+     * Stops that have now lasted [stopConfirm] with no newer fix to say so --
+     * a parked tracker may go quiet. Call every half minute or so.
+     */
+    fun dueStops(now: Instant = Instant.now()): List<VehicleEvent> =
+        stoppedSince.filterValues { Duration.between(it.time(), now) >= stopConfirm }.keys.toList()
+            .mapNotNull { confirmStop(it, now) }
+
+    private fun confirmStop(id: String, now: Instant): VehicleEvent? {
+        val since = stoppedSince.remove(id) ?: return null
+        moving[id] = false
+        return announce(VehicleEvent.Motion(id, false, 0, since.time()), now)
+    }
+
+    private fun announce(event: VehicleEvent.Motion, now: Instant): VehicleEvent? {
+        val last = lastAnnounced[event.deviceId]
         if (last != null && Duration.between(last, now) < quiet) return null
-        lastAnnounced[fix.deviceId] = now
-        return VehicleEvent.Motion(fix.deviceId, isMoving, fix.speedKmh, fix.time())
+        lastAnnounced[event.deviceId] = now
+        return event
     }
 
     private fun overspeed(fix: Fix, previous: Fix?, now: Instant): VehicleEvent? {
@@ -132,6 +172,7 @@ class EventDetector(
 
     fun reset() {
         moving.clear()
+        stoppedSince.clear()
         lastAnnounced.clear()
         ignition.clear()
         lastFix.clear()

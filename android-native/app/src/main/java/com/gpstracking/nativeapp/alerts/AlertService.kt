@@ -84,6 +84,15 @@ class AlertService : Service() {
         launch { pollDevices(app) }
         launch { followLive(app) }
         launch { watchGeofences(app) }
+        launch { confirmStops() }
+    }
+
+    /** "Stopped" once a vehicle has stood still long enough, even if its tracker then goes quiet. */
+    private suspend fun confirmStops() {
+        while (scope.isActive) {
+            delay(30_000)
+            lock.withLock { detector.dueStops() }.forEach(::announce)
+        }
     }
 
     private suspend fun pollDevices(app: App) {
