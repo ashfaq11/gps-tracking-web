@@ -8,12 +8,12 @@ import { LiveSocket } from './live-socket.service';
 import { ServerAlert } from './models';
 
 const CURSOR_KEY = 'gps.alerts.cursor';
-const POLL_MS = 60_000;
-/** While the live socket is up, an alert can only follow a new position, so a
- * check runs when one arrives (at most one per this) and the timer is only
- * the back-up. */
+const POLL_MS = 30_000;
+/** A check follows a live position (at most one per this). The timer is the
+ * rest: a stop is announced by the server's clock three minutes after the
+ * vehicle last moved, with no position to follow, so it must look on its own. */
 const LIVE_GAP_MS = 15_000;
-const LIVE_FALLBACK_MS = 5 * 60_000;
+const LIVE_FALLBACK_MS = 25_000;
 /** Catching up after the app was closed: announce at most this many, the
  * newest -- the rest are in the history. */
 const MAX_CATCH_UP = 3;

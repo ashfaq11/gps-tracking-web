@@ -79,11 +79,12 @@ const val MAX_ALERT_CATCH_UP = 3
 /**
  * The server finds every alert as it stores the position, so a look for new
  * ones follows a live fix -- at most one per ALERT_GAP_MS however many
- * vehicles move -- and ALERT_POLL_MS is the back-up, should the live socket
- * be down or miss one.
+ * vehicles move. ALERT_POLL_MS is the longest between looks otherwise: a
+ * stop is announced by the server's clock, with no fix to follow, three
+ * minutes after the vehicle last moved -- the look should find it soon after.
  */
 const val ALERT_GAP_MS = 15_000L
-const val ALERT_POLL_MS = 60_000L
+const val ALERT_POLL_MS = 30_000L
 
 /**
  * New alerts from the server's history (the same rows the History screen
