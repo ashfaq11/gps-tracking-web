@@ -21,8 +21,8 @@ data class Notice(val text: String, val isError: Boolean, val id: Long = System.
  * vehicle, picking an icon, renewing a subscription, approving a tracker,
  * placing an order...: green when it was saved, red with the reason when it
  * was not, so nobody is left wondering whether a tap worked. One place for
- * every screen: it watches the API's writes. Reads, sign-in/out and push
- * registration stay silent, and so does an expired session (that signs out);
+ * every screen: it watches the API's writes. Reads, sign-in/out, push
+ * registration and marking alerts read stay silent, and so does an expired session (that signs out);
  * signing up only speaks up when it fails. Forms also post their own, for
  * fields to fix before anything is sent ([show]).
  */
@@ -44,7 +44,8 @@ class SavedNotice(private val context: Context) : Interceptor {
         val request = chain.request()
         val path = request.url.encodedPath
         val signInOut = path.endsWith("/auth/login") || path.endsWith("/auth/logout")
-        val quiet = request.method == "GET" || signInOut || "/push/" in path || "/ingest/" in path
+        // Marking alerts read happens by itself whenever the notifications are looked at.
+        val quiet = request.method == "GET" || signInOut || "/push/" in path || "/ingest/" in path || path.endsWith("/alerts/seen")
         // A new account opens the app: only a refusal needs saying.
         val failuresOnly = path.endsWith("/auth/signup")
         val response = try {
