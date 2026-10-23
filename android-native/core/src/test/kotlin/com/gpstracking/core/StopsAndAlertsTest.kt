@@ -25,6 +25,35 @@ class StopsAndAlertsTest {
     }
 
     @Test
+    fun aStopFromTheNightBeforeStartsAtMidnightAndOneRunningOnEndsAt1159() {
+        // IST day of 12 Oct: 00:00 to 24:00 IST is 18:30Z on the 11th to 18:30Z on the 12th.
+        val day = dayWindow(java.time.LocalDate.parse("2026-10-12"), now = Instant.parse("2026-10-20T00:00:00Z"))
+        val midnight = day.since
+        fun at(seconds: Long, speed: Int, id: Long) = fix(id, 0, speed = speed).copy(
+            fixedAt = midnight.plusSeconds(seconds).toString(), receivedAt = midnight.plusSeconds(seconds).toString(),
+        )
+        // Parked overnight: the first fix of the day is 06:00 and stationary; it drives off at 07:00,
+        // and the last stop of the day goes on past the last fix at 22:00.
+        val fixes = listOf(
+            at(6 * 3600, 0, 1), at(6 * 3600 + 600, 0, 2), at(7 * 3600, 30, 3),
+            at(22 * 3600, 0, 4), at(22 * 3600 + 600, 0, 5),
+        )
+        val stops = findStops(fixes, now = Instant.parse("2026-10-20T00:00:00Z"), since = day.since, until = day.until)
+        assertEquals(2, stops.size)
+        val first = stops[0]
+        assertEquals(midnight, first.from) // 12:00 am, not 06:00
+        assertEquals(370.0, first.minutes, 0.01) // 12:00 am to its last stationary fix, 06:10
+        assertEquals(false, first.atDayEnd)
+        val last = stops[1]
+        assertEquals(midnight.plusSeconds(22 * 3600), last.from)
+        assertEquals(day.until, last.to) // runs to the end of the day
+        assertEquals(true, last.atDayEnd)
+        assertEquals(day.until.minusSeconds(1), last.shownEnd) // said as 11:59 pm
+        // Mid-day stops are untouched, and without a day nothing is clipped.
+        assertEquals(fixes[0].time(), findStops(fixes, now = Instant.parse("2026-10-20T00:00:00Z"))[0].from)
+    }
+
+    @Test
     fun noStopIsMeasuredOutsideTheDayShown() {
         val since = Instant.parse("2026-10-11T00:00:00Z")
         val until = Instant.parse("2026-10-12T00:00:00Z")

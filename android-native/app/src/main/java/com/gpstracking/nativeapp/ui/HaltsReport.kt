@@ -120,8 +120,8 @@ fun HaltsReportView(app: App, deviceId: String?, day: LocalDate, modifier: Modif
 @Composable
 private fun HaltRow(vehicle: String, number: Int, stop: Stop, onOpen: () -> Unit) {
     val context = LocalContext.current
-    val from = stop.fixes.first().time()
-    val to = from.plusSeconds((stop.minutes * 60).toLong())
+    val from = stop.from
+    val to = stop.shownEnd
     Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
         Row(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -143,8 +143,8 @@ private fun HaltRow(vehicle: String, number: Int, stop: Stop, onOpen: () -> Unit
 private fun HaltDialog(vehicle: String, stop: Stop, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val place = stop.midpoint
-    val from = stop.fixes.first().time()
-    val to = from.plusSeconds((stop.minutes * 60).toLong())
+    val from = stop.from
+    val to = stop.shownEnd
     val title = tr("native.halt.title", "Halted {duration}", "duration" to formatDurationMin(stop.minutes))
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -177,8 +177,8 @@ private fun HaltDialog(vehicle: String, stop: Stop, onDismiss: () -> Unit) {
 fun haltSubject(vehicle: String, stop: Stop): String = "$vehicle · Halted ${formatDurationMin(stop.minutes)}"
 
 fun haltText(vehicle: String, stop: Stop): String {
-    val from = stop.fixes.first().time()
-    val to = from.plusSeconds((stop.minutes * 60).toLong())
+    val from = stop.from
+    val to = stop.shownEnd
     val place = stop.midpoint
     val coords = String.format(java.util.Locale.ENGLISH, "%.5f, %.5f", place.latitude, place.longitude)
     val link = mapsLink(place.latitude, place.longitude)
