@@ -340,3 +340,34 @@ tr.pinned td:first-child {
 .window-hint {
   font-size: 0.8125rem;
 }
+
+/* --- maximized map ------------------------------------------------------- */
+
+/* A thin row above the map (and the replay bar): the map's own controls sit
+   in its corners, and a button floating on the bar would cover its buttons. */
+.map-tools {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 8px 0;
+}
+
+.maximize {
+  padding: 3px 8px;
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.maximize-text {
+  margin-inline-start: 4px;
+}
+
+/* The map and its replay bar over the whole window. The z-index clears the
+   page header but not a pop-up or the notification panel (2000). */
+.map-card.maximized {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  height: auto;
+  border-radius: 0;
+  border: 0;
+}

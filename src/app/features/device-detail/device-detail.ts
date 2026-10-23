@@ -67,7 +67,14 @@ import { Loading } from '../../shared/ui/loading';
 const CURRENT_ONLY = -2;
 
 /** Stat cards that summarise a loaded window, hidden when there is none. */
-const WINDOW_STATS = new Set(['detail.stat.pointsShown', 'detail.stat.distance', 'detail.stat.topSpeed']);
+const WINDOW_STATS = new Set([
+  'detail.stat.pointsShown',
+  'detail.stat.distance',
+  'detail.stat.topSpeed',
+  'detail.stat.avgSpeed',
+  'detail.stat.moving',
+  'detail.stat.halts',
+]);
 
 /**
  * Two ways to look at a vehicle: where it is now, or one whole day (the
@@ -160,6 +167,8 @@ function todayRangeIso(): { since: string; until: string } {
   ],
   templateUrl: './device-detail.html',
   styleUrl: './device-detail.css',
+  // Escape comes back from a maximized map.
+  host: { '(document:keydown.escape)': 'maximized.set(false)' },
 })
 export class DeviceDetail {
   /** Bound from the :deviceId route param by withComponentInputBinding. */
@@ -228,6 +237,11 @@ export class DeviceDetail {
       { label: 'detail.stat.pointsShown', value: `${this.history().length}` },
       { label: 'detail.stat.distance', value: this.distance() },
       { label: 'detail.stat.topSpeed', value: this.topSpeed() },
+      // What else the day's fixes give: how fast it went when it went, when it
+      // was on the move, and how long it sat in halts.
+      { label: 'detail.stat.avgSpeed', value: this.dayFigures().avgSpeed },
+      { label: 'detail.stat.moving', value: this.dayFigures().moving },
+      { label: 'detail.stat.halts', value: this.dayFigures().halts },
       { label: 'detail.stat.gpsSignal', value: this.fixQuality() },
       ...(this.auth.isAdmin()
         ? [
@@ -241,6 +255,30 @@ export class DeviceDetail {
     // With no window loaded these describe nothing -- 0 points, no distance.
     return this.isCurrent() ? cards.filter((card) => !WINDOW_STATS.has(card.label)) : cards;
   });
+
+  /** The window's figures that are not one fix's: average speed while moving,
+   * the first and last move, and the halts (10 minutes or more) with their total. */
+  private readonly dayFigures = computed(() => {
+    const fixes = this.chronological();
+    const moving = fixes.filter((fix) => (fix.speed_kmh ?? 0) > 0);
+    const avg = moving.length
+      ? Math.round(moving.reduce((sum, fix) => sum + (fix.speed_kmh ?? 0), 0) / moving.length)
+      : null;
+    const first = moving[0];
+    const last = moving[moving.length - 1];
+    const halts = this.stops().filter((stop) => stop.minutes >= HALTED_THRESHOLD_MIN);
+    return {
+      avgSpeed: avg === null ? '--' : formatSpeed(avg),
+      moving: first && last ? `${formatClock(fixTime(first))} – ${formatClock(fixTime(last))}` : '--',
+      halts: halts.length
+        ? `${halts.length} · ${formatDurationMin(halts.reduce((sum, stop) => sum + stop.minutes, 0))}`
+        : '0',
+    };
+  });
+
+  /** The map and its replay bar filling the window -- the map alone can go
+   * fullscreen from its own control, but that leaves the replay behind. */
+  protected readonly maximized = signal(false);
 
   /** WINDOWS filtered to what this account is allowed to pick -- 7d hides
    * itself for a scoped account rather than showing and then refusing it. */
