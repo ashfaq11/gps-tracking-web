@@ -1,8 +1,11 @@
 package com.gpstracking.core
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
@@ -25,6 +28,7 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import java.io.IOException
+import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
@@ -344,9 +348,31 @@ class ApiClient(
      * Every fix in [since, until], newest first, walking back page by page
      * (the API clamps one request to its own page size) -- each page's
      * oldest fix is the next page's `until`; the one-row overlap that
-     * creates is removed by id.
+     * creates is removed by id. A long window (a day)
+     * is cut into [slice]-long pieces fetched at the same time, each paged
+     * as usual: pages of one window can only be walked one after another
+     * (each starts where the last ended), so a busy day used to cost a round
+     * trip per thousand fixes in a row. `slice = null` walks it as one.
      */
-    suspend fun history(deviceId: String, since: Instant, until: Instant, pageSize: Int = 1000, maxPages: Int = 50): List<Fix> {
+    suspend fun history(
+        deviceId: String,
+        since: Instant,
+        until: Instant,
+        pageSize: Int = 1000,
+        maxPages: Int = 50,
+        slice: Duration? = HISTORY_SLICE,
+    ): List<Fix> {
+        val pieces = historyPieces(since, until, slice)
+        if (pieces.size == 1) return historyPaged(deviceId, since, until, pageSize, maxPages)
+        val all = coroutineScope {
+            pieces.map { (from, to) -> async { historyPaged(deviceId, from, to, pageSize, maxPages) } }.awaitAll()
+        }
+        // The pieces share their boundary instant (both ends are inclusive): once, by id.
+        return all.flatten().distinctBy { it.id }.sortedWith(compareByDescending<Fix> { it.receivedAt }.thenByDescending { it.id })
+    }
+
+    /** One window, walked back a page at a time: each page's oldest fix is where the next ends. */
+    private suspend fun historyPaged(deviceId: String, since: Instant, until: Instant, pageSize: Int, maxPages: Int): List<Fix> {
         val all = LinkedHashMap<Long, Fix>()
         var upper = until.toApi()
         repeat(maxPages) {
@@ -438,7 +464,32 @@ class ApiClient(
     companion object {
         private val JSON = "application/json".toMediaType()
 
+        /**
+         * How long a piece of a history window is, when a window is fetched in
+         * pieces: about a page of fixes for a tracker reporting every 10 s.
+         */
+        val HISTORY_SLICE: Duration = Duration.ofHours(2)
+
+        /** A window no longer than this is not worth splitting. */
+        private val HISTORY_SPLIT_OVER: Duration = Duration.ofHours(3)
+
+        /** The pieces of [since, until]: the window itself when it is short (or `slice` is null). */
+        internal fun historyPieces(since: Instant, until: Instant, slice: Duration?): List<Pair<Instant, Instant>> {
+            if (slice == null || Duration.between(since, until) <= HISTORY_SPLIT_OVER) return listOf(since to until)
+            val pieces = mutableListOf<Pair<Instant, Instant>>()
+            var from = since
+            while (from.isBefore(until)) {
+                val to = minOf(from.plus(slice), until)
+                pieces += from to to
+                from = to
+            }
+            return pieces
+        }
+
         fun defaultHttp(): OkHttpClient = OkHttpClient.Builder()
+            // A day's history is fetched in pieces at once; OkHttp's default
+            // is 5 at a time to one host.
+            .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 8 })
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             // Keeps the live socket from being dropped silently by NAT.

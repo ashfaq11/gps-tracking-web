@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { EMPTY, Observable, Subscription, expand, reduce } from 'rxjs';
+import { EMPTY, Observable, Subscription, expand, forkJoin, map, reduce } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -1133,6 +1133,34 @@ export class DeviceDetail {
     since: string | undefined,
     until: string | undefined,
   ): Observable<Fix[]> {
+    const pieces = historyPieces(since, until);
+    if (pieces.length === 1) {
+      return this.fetchPaged(deviceId, since, until);
+    }
+    // Pages of one window can only be walked one after another (each starts
+    // where the last ended), so a busy day cost a round trip per thousand
+    // fixes in a row. Cut into pieces fetched together, each paged as usual.
+    return forkJoin(pieces.map(([from, to]) => this.fetchPaged(deviceId, from, to))).pipe(
+      map((parts) => {
+        const seen = new Set<number>();
+        // The pieces share a boundary instant (both ends are inclusive): once, by id.
+        return parts
+          .flat()
+          .filter((fix) => !seen.has(fix.id) && !!seen.add(fix.id))
+          .sort(
+            (a, b) =>
+              (parseTime(b.received_at) ?? 0) - (parseTime(a.received_at) ?? 0) || b.id - a.id,
+          );
+      }),
+    );
+  }
+
+  /** One window, newest page first, walked back a page at a time. */
+  private fetchPaged(
+    deviceId: string,
+    since: string | undefined,
+    until: string | undefined,
+  ): Observable<Fix[]> {
     return this.api.history(deviceId, this.pageSize, since, until).pipe(
       expand((page, pageIndex) => {
         const mayHaveMore = page.length === this.pageSize;
@@ -1305,3 +1333,30 @@ function gapIndices(fixes: readonly Fix[]): number[] {
   return gaps;
 }
 
+/** A history window longer than this is fetched in pieces. */
+const HISTORY_SPLIT_OVER_MS = 3 * 3_600_000;
+/** How long each piece is: about a page of fixes for a tracker reporting every 10 s. */
+const HISTORY_PIECE_MS = 2 * 3_600_000;
+
+/**
+ * The pieces of a closed history window ([from, to] ISO pairs), or the window
+ * itself when it is short or open-ended -- see fetchAllHistory.
+ */
+export function historyPieces(
+  since: string | undefined,
+  until: string | undefined,
+): [string | undefined, string | undefined][] {
+  const from = parseTime(since);
+  const to = parseTime(until);
+  if (from === null || to === null || to - from <= HISTORY_SPLIT_OVER_MS) {
+    return [[since, until]];
+  }
+  const pieces: [string, string][] = [];
+  for (let start = from; start < to; start += HISTORY_PIECE_MS) {
+    pieces.push([
+      new Date(start).toISOString(),
+      new Date(Math.min(start + HISTORY_PIECE_MS, to)).toISOString(),
+    ]);
+  }
+  return pieces;
+}
