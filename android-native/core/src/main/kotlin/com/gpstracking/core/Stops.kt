@@ -3,10 +3,19 @@ package com.gpstracking.core
 import java.time.Duration
 import java.time.Instant
 
-/** A run of consecutive 0 km/h fixes. */
-data class Stop(val fixes: List<Fix>, val minutes: Double) {
+/**
+ * A run of consecutive 0 km/h fixes, from [from] to [to]. In a day's view a
+ * stop is clipped to the day: one that runs on from the night before starts
+ * at 12:00 am (not at the day's first fix), and one that runs on past the end
+ * of a finished day ends there ([atDayEnd]) -- shown as 11:59 pm.
+ */
+data class Stop(val fixes: List<Fix>, val from: Instant, val to: Instant, val atDayEnd: Boolean = false) {
+    val minutes: Double get() = maxOf(0L, Duration.between(from, to).toMillis()) / 60_000.0
     val midpoint: Fix get() = fixes[fixes.size / 2]
     val isHalt: Boolean get() = minutes >= HALTED_THRESHOLD_MIN
+
+    /** When to say it ended: a stop to the end of the day ends at 11:59 pm, not at the next 12:00 am. */
+    val shownEnd: Instant get() = if (atDayEnd) to.minusSeconds(1) else to
 }
 
 /**
@@ -15,10 +24,11 @@ data class Stop(val fixes: List<Fix>, val minutes: Double) {
  * to `now`). `fixes` oldest first.
  *
  * `since`/`until` are the day shown (see dayWindow), and no stop is measured
- * outside them. Without that, the day's last stop on a past day counted on to
- * this very minute, and a tracker parked without a GPS lock -- which keeps
- * stamping its fixes with the last lock's time, days old -- started a halt
- * weeks back: "halted 18 days".
+ * outside them -- a stop there from the first fix starts at `since`, and one
+ * still going at the last fix of a finished day runs to `until`. Without that,
+ * the day's last stop on a past day counted on to this very minute, and a
+ * tracker parked without a GPS lock -- which keeps stamping its fixes with the
+ * last lock's time, days old -- started a halt weeks back: "halted 18 days".
  */
 fun findStops(
     fixes: List<Fix>,
@@ -33,9 +43,13 @@ fun findStops(
     fun flush(trailing: Boolean) {
         val ongoing = trailing && run.isNotEmpty() && run.last().id == latestId
         if (run.size >= 2 || (ongoing && run.isNotEmpty())) {
-            val first = run.first().time().let { if (since != null && it.isBefore(since)) since else it }
+            // A stop that is there from the day's first fix began before it:
+            // the day shows it from 12:00 am.
+            val leading = since != null && run.first().id == fixes.first().id
+            val first = if (leading && since != null) since else run.first().time().let { if (since != null && it.isBefore(since)) since else it }
             val last = (if (ongoing) end else run.last().time()).let { if (it.isAfter(end)) end else it }
-            stops += Stop(run, maxOf(0L, Duration.between(first, last).toMillis()) / 60_000.0)
+            val atDayEnd = ongoing && until != null && until.isBefore(now)
+            stops += Stop(run, first, maxOf(first, last), atDayEnd)
         }
         run = mutableListOf()
     }

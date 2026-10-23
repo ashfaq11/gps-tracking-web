@@ -4,6 +4,7 @@ import { EMPTY, Observable, Subscription, expand, reduce } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import {
   HALTED_THRESHOLD_MIN,
+  IST_OFFSET_MINUTES,
   byFixTime,
   fixTime,
   formatClock,
@@ -29,6 +30,8 @@ const MAX_PAGES = 50;
 export interface Halt {
   from: number;
   to: number;
+  /** When to say it ended: a halt to the end of the day ends at 11:59 pm, not at the next 12:00 am. */
+  shownTo: number;
   minutes: number;
   lat: number;
   lng: number;
@@ -38,7 +41,9 @@ export interface Halt {
  * Every stop of HALTED_THRESHOLD_MIN or more in `fixes` (oldest first): two
  * or more 0 km/h fixes in a row, or one if it is the newest (still going,
  * measured to `end`) -- the app's findStops, so both list the same halts.
- * No halt is measured outside [since, end].
+ * No halt is measured outside [since, end] -- a halt there from the day's
+ * first fix began before it and starts at `since` (12:00 am), and one still
+ * going at the last fix of a finished day runs to `end` (said as 11:59 pm).
  */
 export function findHalts(fixes: readonly Fix[], since: number, end: number): Halt[] {
   const halts: Halt[] = [];
@@ -47,12 +52,17 @@ export function findHalts(fixes: readonly Fix[], since: number, end: number): Ha
   const flush = (trailing: boolean) => {
     const ongoing = trailing && run.length > 0 && run[run.length - 1].id === latestId;
     if (run.length >= 2 || ongoing) {
-      const first = Math.max(since, parseTime(fixTime(run[0])) ?? since);
+      // There from the day's first fix: it began before the day, so the day shows it from 12:00 am.
+      const leading = run[0].id === fixes[0].id;
+      const first = leading ? since : Math.max(since, parseTime(fixTime(run[0])) ?? since);
       const last = Math.min(end, ongoing ? end : (parseTime(fixTime(run[run.length - 1])) ?? end));
       const minutes = Math.max(0, last - first) / 60_000;
       const mid = run[Math.floor(run.length / 2)];
       if (minutes >= HALTED_THRESHOLD_MIN) {
-        halts.push({ from: first, to: first + minutes * 60_000, minutes, lat: mid.latitude, lng: mid.longitude });
+        const to = first + minutes * 60_000;
+        // A finished day ends at an IST midnight; today's window ends at "now".
+        const atDayEnd = ongoing && (end + IST_OFFSET_MINUTES * 60_000) % 86_400_000 === 0;
+        halts.push({ from: first, to, shownTo: atDayEnd ? to - 1000 : to, minutes, lat: mid.latitude, lng: mid.longitude });
       }
     }
     run = [];
@@ -171,7 +181,7 @@ export class HaltsReportCard {
     return [
       vehicle,
       `Halted ${formatDurationMin(h.minutes)}`,
-      `${this.when(h.from)} – ${this.clock(h.to)}`,
+      `${this.when(h.from)} – ${this.clock(h.shownTo)}`,
       `${h.lat.toFixed(5)}, ${h.lng.toFixed(5)}`,
       `https://www.google.com/maps?q=${h.lat.toFixed(6)},${h.lng.toFixed(6)}`,
     ].join('\n');

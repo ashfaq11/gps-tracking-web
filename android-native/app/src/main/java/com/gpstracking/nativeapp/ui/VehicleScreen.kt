@@ -424,8 +424,8 @@ private fun DayPicker(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> 
 @Composable
 internal fun HaltCard(vehicle: String, stop: Stop, modifier: Modifier = Modifier, onClose: () -> Unit) {
     val context = LocalContext.current
-    val from = stop.fixes.first().time()
-    val to = from.plusSeconds((stop.minutes * 60).toLong())
+    val from = stop.from
+    val to = stop.shownEnd
     val place = stop.midpoint
     val coords = String.format(java.util.Locale.ENGLISH, "%.5f, %.5f", place.latitude, place.longitude)
     val link = mapsLink(place.latitude, place.longitude)
