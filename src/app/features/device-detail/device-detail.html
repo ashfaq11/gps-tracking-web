@@ -69,7 +69,20 @@
   }
 
   <div class="split">
-    <section class="card map-card">
+    <section class="card map-card" [class.maximized]="maximized()">
+      <div class="map-tools">
+        <button
+          type="button"
+          class="ghost maximize"
+          (click)="maximized.set(!maximized())"
+          [attr.aria-pressed]="maximized()"
+          [title]="(maximized() ? 'detail.map.restore' : 'detail.map.maximize') | translate"
+          [attr.aria-label]="(maximized() ? 'detail.map.restore' : 'detail.map.maximize') | translate"
+        >
+          {{ maximized() ? '🗗' : '⛶' }}
+          <span class="maximize-text">{{ (maximized() ? 'detail.map.restore' : 'detail.map.maximize') | translate }}</span>
+        </button>
+      </div>
       <!-- Nothing to replay until a window's history is loaded. -->
       @if (!isCurrent()) {
         <div class="replay">

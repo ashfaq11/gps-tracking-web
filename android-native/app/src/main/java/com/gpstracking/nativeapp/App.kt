@@ -41,6 +41,9 @@ class App : Application() {
         private set
     lateinit var theme: ThemePrefs
         private set
+
+    /** A screen showing itself edge to edge (the maximized history map): the app's top bar steps aside. */
+    val immersive = kotlinx.coroutines.flow.MutableStateFlow(false)
     lateinit var crashes: CrashLog
         private set
     lateinit var notices: SavedNotice
