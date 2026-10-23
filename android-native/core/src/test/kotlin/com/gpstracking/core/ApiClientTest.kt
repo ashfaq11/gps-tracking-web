@@ -91,12 +91,38 @@ class ApiClientTest {
         server.enqueue(MockResponse().setBody(page(5, 4)))
         server.enqueue(MockResponse().setBody(page(4, 3)))
         server.enqueue(MockResponse().setBody(page(2)))
-        val fixes = api.history("1", Instant.parse("2026-10-11T00:00:00Z"), Instant.parse("2026-10-11T18:00:00Z"), pageSize = 2)
+        val fixes = api.history("1", Instant.parse("2026-10-11T00:00:00Z"), Instant.parse("2026-10-11T18:00:00Z"), pageSize = 2, slice = null)
         assertEquals(listOf(5L, 4L, 3L, 2L), fixes.map { it.id })
         server.takeRequest()
         val second = server.takeRequest().requestUrl!!
         assertEquals("2026-10-11T04:00:00Z", second.queryParameter("until"))
         assertEquals("2026-10-11T00:00:00Z", second.queryParameter("since"))
+    }
+
+    @Test
+    fun aLongWindowIsFetchedInPiecesAndComesBackWholeNewestFirst() = runBlocking {
+        val base = Instant.parse("2026-10-11T00:00:00Z")
+        // One fix an hour, id = the hour; both ends of a window are inclusive, as on the server.
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                val url = request.requestUrl!!
+                val since = Instant.parse(url.queryParameter("since")!!)
+                val until = Instant.parse(url.queryParameter("until")!!)
+                val hours = (9 downTo 0).filter { val at = base.plusSeconds(it * 3600L); !at.isBefore(since) && !at.isAfter(until) }
+                return MockResponse().setBody(
+                    hours.joinToString(",", "[", "]") {
+                        """{"id":$it,"device_id":"1","latitude":1,"longitude":2,"received_at":"${base.plusSeconds(it * 3600L)}"}"""
+                    },
+                )
+            }
+        }
+        val fixes = api.history("1", base, base.plusSeconds(9 * 3600L))
+        // The boundary hours belong to two pieces and appear once.
+        assertEquals((9L downTo 0L).toList(), fixes.map { it.id })
+        // 9 h in 2 h pieces: five requests, not one walk of pages.
+        assertEquals(5, server.requestCount)
+        // A short window is not split.
+        assertEquals(1, ApiClient.historyPieces(base, base.plusSeconds(3 * 3600L), ApiClient.HISTORY_SLICE).size)
     }
 
     @Test
