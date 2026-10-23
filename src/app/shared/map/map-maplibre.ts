@@ -900,8 +900,8 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       style: style.style as string | StyleSpecification,
       center: [77.59, 12.97],
       zoom: this.zoom(),
-      // The compass in NavigationControl below is the way back to north, and
-      // it only appears once the map can actually be turned.
+      // The map can be turned (right-drag or two fingers); the compass in
+      // NavigationControl below is the way back to north.
       attributionControl: { compact: true },
     });
     this.map = map;
@@ -913,7 +913,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     map.on('error', (e) => console.error('[map] failed to load:', e.error?.message ?? e));
 
     map.addControl(
-      new gl.NavigationControl({ visualizePitch: false, showZoom: true, showCompass: false }),
+      new gl.NavigationControl({ visualizePitch: false, showZoom: true, showCompass: true }),
       'top-left',
     );
     map.addControl(new gl.ScaleControl({ unit: 'metric' }), 'bottom-left');

@@ -1,5 +1,6 @@
 package com.gpstracking.nativeapp.ui.map
 
+import android.view.Gravity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -124,6 +126,7 @@ fun MapLibreView(
     val mapView = remember { MapView(context).apply { onCreate(null) } }
     val ready by rememberUpdatedState(onReady)
     var styleReady by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
 
     DisposableEffect(lifecycle, mapView) {
         var state = Lifecycle.State.CREATED
@@ -148,8 +151,15 @@ fun MapLibreView(
     LaunchedEffect(styleUrl) {
         styleReady = false
         mapView.getMapAsync { map ->
-            map.uiSettings.isRotateGesturesEnabled = false
+            // Two fingers turn the map; the compass (shown only while it is
+            // turned) is the way back to north. Tilting stays off: a flat map
+            // is what every screen's overlays are drawn for. The compass sits
+            // below the buttons some screens float at the top right.
+            map.uiSettings.isRotateGesturesEnabled = true
             map.uiSettings.isTiltGesturesEnabled = false
+            map.uiSettings.isCompassEnabled = true
+            map.uiSettings.compassGravity = Gravity.TOP or Gravity.END
+            with(density) { map.uiSettings.setCompassMargins(0, 112.dp.roundToPx(), 12.dp.roundToPx(), 0) }
             val leaflet = styleUrl.startsWith("{")
             // A Leaflet basemap is classic tiles: no MapLibre logo, and no
             // (i) opening MapLibre's own dialog -- the tile providers are
