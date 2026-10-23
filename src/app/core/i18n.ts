@@ -516,7 +516,7 @@ export const EN: Record<string, string> = {
   'halts.title': 'Halts',
   'halts.vehicle': 'Vehicle',
   'halts.count': '{count} halt(s) · {duration} halted',
-  'halts.empty': 'No halts of 10 min or more on this day.',
+  'halts.empty': 'No halts on this day.',
   'halts.halted': 'Halted {duration}',
   'halts.showOnMap': 'Show on map',
   'halts.shareOne': 'Share halt',

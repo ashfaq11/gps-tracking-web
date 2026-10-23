@@ -38,14 +38,19 @@ export interface Halt {
 }
 
 /**
- * Every stop of HALTED_THRESHOLD_MIN or more in `fixes` (oldest first): two
+ * Every stop of `minMinutes` or more (10 by default) in `fixes` (oldest first): two
  * or more 0 km/h fixes in a row, or one if it is the newest (still going,
  * measured to `end`) -- the app's findStops, so both list the same halts.
  * No halt is measured outside [since, end] -- a halt there from the day's
  * first fix began before it and starts at `since` (12:00 am), and one still
  * going at the last fix of a finished day runs to `end` (said as 11:59 pm).
  */
-export function findHalts(fixes: readonly Fix[], since: number, end: number): Halt[] {
+export function findHalts(
+  fixes: readonly Fix[],
+  since: number,
+  end: number,
+  minMinutes = HALTED_THRESHOLD_MIN,
+): Halt[] {
   const halts: Halt[] = [];
   const latestId = fixes.at(-1)?.id;
   let run: Fix[] = [];
@@ -58,7 +63,7 @@ export function findHalts(fixes: readonly Fix[], since: number, end: number): Ha
       const last = Math.min(end, ongoing ? end : (parseTime(fixTime(run[run.length - 1])) ?? end));
       const minutes = Math.max(0, last - first) / 60_000;
       const mid = run[Math.floor(run.length / 2)];
-      if (minutes >= HALTED_THRESHOLD_MIN) {
+      if (minutes > 0 && minutes >= minMinutes) {
         const to = first + minutes * 60_000;
         // A finished day ends at an IST midnight; today's window ends at "now".
         const atDayEnd = ongoing && (end + IST_OFFSET_MINUTES * 60_000) % 86_400_000 === 0;
@@ -150,7 +155,7 @@ export class HaltsReportCard {
     const since = window.since.toISOString();
     this.request = this.allHistory(id, since, window.until.toISOString()).subscribe({
       next: (fixes) => {
-        this.halts.set(findHalts(byFixTime(fixes), window.since.getTime(), window.until.getTime()));
+        this.halts.set(findHalts(byFixTime(fixes), window.since.getTime(), window.until.getTime(), 0));
         this.loading.set(false);
       },
       error: (err: unknown) => {
