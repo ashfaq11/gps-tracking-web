@@ -86,7 +86,8 @@ class App : Application() {
      */
     fun signOut() {
         val token = session.token
-        alerts.set(false)
+        // The switch stays on for the next sign-in; only this account's place in the history goes.
+        alerts.alertCursor = null
         AlertService.stop(this)
         fleet.clear()
         session.clear()
