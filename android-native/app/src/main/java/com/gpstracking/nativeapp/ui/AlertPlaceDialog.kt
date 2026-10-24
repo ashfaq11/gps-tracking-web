@@ -87,7 +87,7 @@ fun AlertPlaceDialog(app: App, alert: ServerAlert, onOpenVehicle: (String) -> Un
             }
         }.orEmpty()
         MapLayers.setFence(s, ring, emptyList())
-        MapLayers.setMark(s, lat, lng, vehicle)
+        MapLayers.setVehicleHere(s, vehicle, app.fleet.iconFor(alert.deviceId), lat, lng, parked = alert.kind == "stopped")
         val m = map ?: return@LaunchedEffect
         if (ring.isEmpty()) {
             m.moveCamera(CameraUpdateFactory.newLatLngZoom(here, 16.0))
@@ -107,7 +107,7 @@ fun AlertPlaceDialog(app: App, alert: ServerAlert, onOpenVehicle: (String) -> Un
                     MapLibreView(Modifier.fillMaxWidth().height(260.dp)) { readyMap, readyStyle ->
                         MapLayers.addImages(context, readyStyle)
                         MapLayers.addFence(readyStyle)
-                        MapLayers.addDay(readyStyle)
+                        MapLayers.addVehicles(readyStyle)
                         map = readyMap
                         style = readyStyle
                     }

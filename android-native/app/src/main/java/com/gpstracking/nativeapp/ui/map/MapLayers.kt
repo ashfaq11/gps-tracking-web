@@ -301,6 +301,29 @@ object MapLayers {
         return true
     }
 
+    /**
+     * One vehicle where an event happened, drawn as the vehicle itself over
+     * its status halo -- the popups for a halt, a geofence crossing and a
+     * notification (needs addVehicles). `parked` uses the amber halo.
+     */
+    fun setVehicleHere(style: Style, label: String, vehicleType: String, lat: Double, lng: Double, parked: Boolean) {
+        setVehicles(
+            style,
+            listOf(
+                VehicleMarker(
+                    id = "here",
+                    label = label,
+                    lat = lat,
+                    lng = lng,
+                    bearing = null,
+                    moving = !parked,
+                    status = DeviceStatus.LIVE,
+                    vehicleType = vehicleType,
+                ),
+            ),
+        )
+    }
+
     fun setRoute(style: Style, route: List<Fix>, stops: List<Stop>) {
         val line = if (route.size >= 2) {
             listOf(Feature.fromGeometry(LineString.fromLngLats(route.map { Point.fromLngLat(it.longitude, it.latitude) })))
