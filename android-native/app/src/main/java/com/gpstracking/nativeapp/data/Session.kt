@@ -63,9 +63,20 @@ class Session(context: Context) {
  */
 class AlertsSettings(context: Context) {
     private val prefs = context.getSharedPreferences("alerts", Context.MODE_PRIVATE)
-    private val state = MutableStateFlow(prefs.getBoolean(KEY, false))
-    private val kindsState = MutableStateFlow(loadKinds())
+    private val state: MutableStateFlow<Boolean>
+    private val kindsState: MutableStateFlow<Set<AlertKind>>
     private val limitState = MutableStateFlow(prefs.getInt(KEY_LIMIT, 80))
+
+    init {
+        // Everything on by default. Once, on this version: alerts that an expired
+        // session had switched off (it did, until now) and kinds left off come
+        // back on; Settings can still switch any of them off afterwards.
+        if (!prefs.getBoolean(KEY_DEFAULT_ON, false)) {
+            prefs.edit().putBoolean(KEY, true).remove(KEY_KINDS_OFF).remove(KEY_KINDS).putBoolean(KEY_DEFAULT_ON, true).apply()
+        }
+        state = MutableStateFlow(prefs.getBoolean(KEY, true))
+        kindsState = MutableStateFlow(loadKinds())
+    }
 
     val enabled: StateFlow<Boolean> = state.asStateFlow()
     val kinds: StateFlow<Set<AlertKind>> = kindsState.asStateFlow()
@@ -126,6 +137,7 @@ class AlertsSettings(context: Context) {
         const val KEY_LIMIT = "speed_limit_kmh"
         const val KEY_ALERT_CURSOR = "alert_cursor"
         const val KEY_ASKED = "permissions_asked"
+        const val KEY_DEFAULT_ON = "default_on_v1"
 
         /** The kinds there were when [KEY_KINDS] was saved. */
         val OLD_KINDS = setOf("MOTION", "IGNITION", "OVERSPEED", "HARSH")

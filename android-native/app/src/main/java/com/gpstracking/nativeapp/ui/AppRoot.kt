@@ -150,6 +150,8 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
     // it (switched geofences on or off, say) since this phone signed in.
     LaunchedEffect(user?.id) {
         app.fleet.startLive()
+        // Alerts are still switched on but the service stopped with the last session.
+        if (app.alerts.enabled.value && app.session.token != null) runCatching { AlertService.start(context) }
         runCatching { app.api.me() }.onSuccess { app.session.update(it) }
     }
 
