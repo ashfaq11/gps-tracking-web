@@ -127,6 +127,10 @@ class FleetRepository(
         return if (usable) fix else fix.copy(latitude = known.latitude, longitude = known.longitude, courseDeg = known.courseDeg)
     }
 
+    /** The vehicle type the owner picked for the map (car if none). */
+    fun iconFor(deviceId: String): String =
+        devicesState.value.firstOrNull { it.deviceId == deviceId }?.icon ?: "car"
+
     fun labelFor(deviceId: String): String =
         devicesState.value.firstOrNull { it.deviceId == deviceId }?.label ?: deviceId
 

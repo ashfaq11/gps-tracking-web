@@ -71,7 +71,7 @@
     <div class="dialog card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
       <h3>{{ names.labelFor(deviceId() ?? '') }} · {{ 'halts.halted' | translate: { duration: formatDurationMin(h.minutes) } }}</h3>
       <div class="dialog-map">
-        <app-map [pin]="openedPin()" [zoom]="16" />
+        <app-map [markers]="openedMarkers()" [zoom]="16" />
       </div>
       <p class="faint">{{ when(h.from) }} – {{ clock(h.shownTo) }}</p>
       <p class="faint mono">{{ formatCoords(h.lat, h.lng) }}</p>

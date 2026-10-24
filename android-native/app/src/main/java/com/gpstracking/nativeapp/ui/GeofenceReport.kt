@@ -240,7 +240,7 @@ internal fun CrossingDialog(app: App, e: GeofenceEvent, onDismiss: () -> Unit) {
             }
         }.orEmpty()
         MapLayers.setFence(s, ring, emptyList())
-        MapLayers.setMark(s, e.latitude, e.longitude, verb)
+        MapLayers.setVehicleHere(s, verb, app.fleet.iconFor(e.deviceId), e.latitude, e.longitude, parked = false)
         map?.let { m -> MapLayers.fit(m, ring + here, 60) }
     }
 
@@ -252,7 +252,7 @@ internal fun CrossingDialog(app: App, e: GeofenceEvent, onDismiss: () -> Unit) {
                     MapLibreView(Modifier.fillMaxWidth().height(260.dp)) { readyMap, readyStyle ->
                         MapLayers.addImages(context, readyStyle)
                         MapLayers.addFence(readyStyle)
-                        MapLayers.addDay(readyStyle)
+                        MapLayers.addVehicles(readyStyle)
                         map = readyMap
                         style = readyStyle
                     }

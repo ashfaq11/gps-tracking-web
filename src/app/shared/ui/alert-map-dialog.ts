@@ -4,12 +4,13 @@ import { Router } from '@angular/router';
 import { describeAlert } from '../../core/alert-text';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
+import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { formatCoords, formatTimestamp } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { Geofence, ServerAlert } from '../../core/models';
 import { MapView } from '../map/map';
-import { MapPin } from '../map/map.types';
+import { MapMarker } from '../map/map.types';
 import { TranslatePipe } from '../pipes/translate.pipe';
 
 /** Whether an alert says where it happened -- only those can open on a map. */
@@ -31,7 +32,7 @@ export function alertHasPlace(alert: ServerAlert): boolean {
       <div class="dialog card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
         <h3>{{ view().text }}</h3>
         <div class="dialog-map">
-          <app-map [pin]="pin()" [geofences]="fences()" [zoom]="16" />
+          <app-map [markers]="markers()" [geofences]="fences()" [zoom]="16" />
         </div>
         <p class="faint">{{ when() }}</p>
         <p class="faint mono">{{ coords() }}</p>
@@ -81,6 +82,7 @@ export class AlertMapDialog {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly names = inject(DeviceNames);
+  private readonly icons = inject(DeviceIcons);
   private readonly language = inject(Language);
   private readonly router = inject(Router);
 
@@ -97,11 +99,22 @@ export class AlertMapDialog {
   );
   protected readonly when = computed(() => formatTimestamp(this.alert().occurred_at));
   protected readonly coords = computed(() => formatCoords(this.alert().latitude ?? 0, this.alert().longitude ?? 0));
-  protected readonly pin = computed<MapPin | null>(() => {
+  /** The vehicle itself where it happened, not a dot. */
+  protected readonly markers = computed<MapMarker[]>(() => {
     const a = this.alert();
     return alertHasPlace(a)
-      ? { id: a.id, lat: a.latitude!, lng: a.longitude!, label: this.names.labelFor(a.device_id) }
-      : null;
+      ? [
+          {
+            id: a.device_id,
+            lat: a.latitude!,
+            lng: a.longitude!,
+            label: this.names.labelFor(a.device_id),
+            status: 'live',
+            icon: this.icons.iconFor(a.device_id),
+            halted: a.kind === 'stopped',
+          },
+        ]
+      : [];
   });
   protected readonly fences = computed(() => {
     const fence = this.outline();

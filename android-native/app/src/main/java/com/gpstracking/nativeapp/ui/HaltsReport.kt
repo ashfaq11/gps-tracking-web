@@ -114,7 +114,7 @@ fun HaltsReportView(app: App, deviceId: String?, day: LocalDate, modifier: Modif
             }
         }
     }
-    opened?.let { stop -> HaltDialog(vehicle, stop) { opened = null } }
+    opened?.let { stop -> HaltDialog(vehicle, app.fleet.iconFor(deviceId.orEmpty()), stop) { opened = null } }
 }
 
 @Composable
@@ -140,7 +140,7 @@ private fun HaltRow(vehicle: String, number: Int, stop: Stop, onOpen: () -> Unit
 
 /** One halt on a small map: where the vehicle stood, when and how long -- as a geofence crossing opens. */
 @Composable
-private fun HaltDialog(vehicle: String, stop: Stop, onDismiss: () -> Unit) {
+private fun HaltDialog(vehicle: String, vehicleType: String, stop: Stop, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val place = stop.midpoint
     val from = stop.from
@@ -154,8 +154,8 @@ private fun HaltDialog(vehicle: String, stop: Stop, onDismiss: () -> Unit) {
                 Box(Modifier.fillMaxWidth().height(260.dp)) {
                     MapLibreView(Modifier.fillMaxWidth().height(260.dp)) { readyMap, readyStyle ->
                         MapLayers.addImages(context, readyStyle)
-                        MapLayers.addDay(readyStyle)
-                        MapLayers.setMark(readyStyle, place.latitude, place.longitude, formatDurationMin(stop.minutes))
+                        MapLayers.addVehicles(readyStyle)
+                        MapLayers.setVehicleHere(readyStyle, formatDurationMin(stop.minutes), vehicleType, place.latitude, place.longitude, parked = true)
                         readyMap.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(place.latitude, place.longitude), 16.0))
                     }
                 }

@@ -14,10 +14,11 @@ import {
   parseTime,
 } from '../../core/format';
 import { Fix } from '../../core/models';
+import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { MapView } from '../../shared/map/map';
-import { MapPin } from '../../shared/map/map.types';
+import { MapMarker } from '../../shared/map/map.types';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
 import { shiftDate } from '../geofence-report/day-window';
@@ -98,6 +99,7 @@ export class HaltsReportCard {
   private readonly api = inject(ApiService);
   protected readonly store = inject(TrackingStore);
   protected readonly names = inject(DeviceNames);
+  private readonly icons = inject(DeviceIcons);
 
   protected readonly days = pickableDays(new Date());
   protected readonly yesterday = shiftDate(this.days.today, -1);
@@ -110,9 +112,24 @@ export class HaltsReportCard {
   protected readonly error = signal<string | null>(null);
   protected readonly opened = signal<Halt | null>(null);
   protected readonly totalMinutes = computed(() => (this.halts() ?? []).reduce((sum, h) => sum + h.minutes, 0));
-  protected readonly openedPin = computed<MapPin | null>(() => {
+  /** The vehicle itself where it stood, with how long it halted written beside it. */
+  protected readonly openedMarkers = computed<MapMarker[]>(() => {
     const h = this.opened();
-    return h ? { id: 1, lat: h.lat, lng: h.lng, label: formatDurationMin(h.minutes) } : null;
+    const id = this.deviceId();
+    return h && id
+      ? [
+          {
+            id,
+            lat: h.lat,
+            lng: h.lng,
+            label: this.names.labelFor(id),
+            status: 'idle',
+            icon: this.icons.iconFor(id),
+            halted: true,
+            haltedMinutes: h.minutes,
+          },
+        ]
+      : [];
   });
 
   protected readonly formatDurationMin = formatDurationMin;
