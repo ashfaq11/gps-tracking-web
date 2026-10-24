@@ -136,7 +136,8 @@ class AlertService : Service() {
 
     private fun signedOut(e: Exception, app: App): Boolean {
         if (e is ApiException && e.isUnauthorized) {
-            app.alerts.set(false)
+            // The session ran out, not the user's choice: the switch stays on, so
+            // signing in again (AppRoot) starts the alerts again.
             stopSelf()
             return true
         }
