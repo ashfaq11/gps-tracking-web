@@ -156,9 +156,9 @@
                   <td>{{ event.geofence_name }}</td>
                   <td class="center">{{ event.alerted ? '✓' : '' }}</td>
                   <td>
-                    <a [href]="mapLink(event)" target="_blank" rel="noopener">{{
+                    <button type="button" class="ghost" (click)="open(event)">{{
                       'geo.page.map' | translate
-                    }}</a>
+                    }}</button>
                   </td>
                 </tr>
               }
@@ -176,3 +176,7 @@
     </section>
   }
 </div>
+
+@if (shown(); as alert) {
+  <app-alert-map-dialog [alert]="alert" (closed)="shown.set(null)" />
+}
