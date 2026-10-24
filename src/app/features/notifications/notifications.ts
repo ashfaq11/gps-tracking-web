@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import { AlertCenter } from '../../core/alert-center.service';
 import { AlertKind, GROUP_KINDS, describeAlert } from '../../core/alert-text';
@@ -8,9 +8,10 @@ import { AuthService } from '../../core/auth.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { formatTimestamp } from '../../core/format';
 import { Language } from '../../core/language.service';
-import { AlertPage } from '../../core/models';
+import { AlertPage, ServerAlert } from '../../core/models';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { AlertMapDialog, alertHasPlace } from '../../shared/ui/alert-map-dialog';
 import { Loading } from '../../shared/ui/loading';
 import { shiftDate } from '../geofence-report/day-window';
 import { pickableDays, pickedDayWindow } from '../reports/report-window';
@@ -26,7 +27,7 @@ const GROUPS: readonly AlertKind[] = ['motion', 'ignition', 'overspeed', 'harsh'
  */
 @Component({
   selector: 'app-notifications',
-  imports: [Loading, RouterLink, TranslatePipe],
+  imports: [AlertMapDialog, Loading, TranslatePipe],
   templateUrl: './notifications.html',
   styleUrl: './notifications.css',
 })
@@ -37,6 +38,8 @@ export class Notifications {
   private readonly language = inject(Language);
   private readonly center = inject(AlertCenter);
   protected readonly store = inject(TrackingStore);
+  private readonly router = inject(Router);
+  protected readonly shown = signal<ServerAlert | null>(null);
 
   protected readonly days = pickableDays(new Date());
   protected readonly yesterday = shiftDate(this.days.today, -1);
@@ -68,6 +71,15 @@ export class Notifications {
   constructor() {
     this.store.refreshIfStale();
     this.load(1);
+  }
+
+  /** An alert with a place opens on a map; one without goes to its vehicle. */
+  protected open(alert: ServerAlert): void {
+    if (alertHasPlace(alert)) {
+      this.shown.set(alert);
+    } else {
+      void this.router.navigate(['/devices', alert.device_id]);
+    }
   }
 
   protected setDay(day: string): void {

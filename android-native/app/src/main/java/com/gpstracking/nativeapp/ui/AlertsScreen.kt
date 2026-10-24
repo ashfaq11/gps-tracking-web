@@ -98,6 +98,7 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
     val today = remember { todayIst() }
     var day by rememberSaveable { mutableStateOf(today.toString()) }
     var picking by remember { mutableStateOf(false) }
+    var shown by remember { mutableStateOf<ServerAlert?>(null) }
     val shownDay = LocalDate.parse(day)
     var showSettings by rememberSaveable { mutableStateOf(false) }
 
@@ -198,7 +199,7 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
             val (title, text) = event?.let { Notifier.describe(context, it, app.fleet.labelFor(e.deviceId)) } ?: (e.kind to "")
             val unread = e.id > (seenOnOpen ?: Long.MAX_VALUE)
             Card(
-                Modifier.fillMaxWidth().clickable { onOpen(e.deviceId) },
+                Modifier.fillMaxWidth().clickable { if (e.hasPlace()) shown = e else onOpen(e.deviceId) },
                 colors = if (unread) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors(),
             ) {
                 Column(Modifier.padding(14.dp)) {
@@ -231,6 +232,7 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
             }
         }
     }
+    shown?.let { a -> AlertPlaceDialog(app, a, onOpen) { shown = null } }
     if (picking) {
         DayPickerDialog(shownDay, today.minusDays(90), today, onPick = { day = it.toString() }) { picking = false }
     }

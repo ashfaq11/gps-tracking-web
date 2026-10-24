@@ -66,6 +66,7 @@ export const EN: Record<string, string> = {
   'alerts.off': 'Phone notifications are switched off. Alerts will only show inside the app.',
   'alerts.turnOn': 'Turn on',
   'alerts.viewAll': 'View all',
+  'alerts.openVehicle': 'Open vehicle',
   'alert.overspeed.title': 'Overspeed',
   'alert.overspeed.text': '{vehicle} is at {speed} km/h (limit {limit})',
   'alert.harsh.brakingTitle': 'Harsh braking',
