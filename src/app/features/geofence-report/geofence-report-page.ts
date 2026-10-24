@@ -10,9 +10,10 @@ import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { formatClock } from '../../core/format';
 import { Language } from '../../core/language.service';
-import { Geofence, GeofenceEvent, GeofenceReport } from '../../core/models';
+import { Geofence, GeofenceEvent, GeofenceReport, ServerAlert } from '../../core/models';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { AlertMapDialog } from '../../shared/ui/alert-map-dialog';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
 import { MAX_DAYS_BACK } from '../reports/report-window';
 import { dayWindow, shiftDate, toDateInput } from './day-window';
@@ -44,7 +45,7 @@ export type GeofenceTab = 'manage' | 'crossings';
  */
 @Component({
   selector: 'app-geofence-report-page',
-  imports: [Loading, FormsModule, RouterLink, TranslatePipe, MarkerPreview, GeofenceSummary, GeofencesPanel],
+  imports: [AlertMapDialog, Loading, FormsModule, RouterLink, TranslatePipe, MarkerPreview, GeofenceSummary, GeofencesPanel],
   templateUrl: './geofence-report-page.html',
   styleUrl: './geofence-report-page.css',
 })
@@ -147,8 +148,23 @@ export class GeofenceReportPage {
     this.setDate(shiftDate(this.date(), days));
   }
 
-  protected mapLink(event: GeofenceEvent): string {
-    return `https://www.google.com/maps?q=${event.latitude.toFixed(6)},${event.longitude.toFixed(6)}`;
+  /** The crossing opened on a map, as the app opens it: the vehicle, the geofence's outline, Share. */
+  protected readonly shown = signal<ServerAlert | null>(null);
+
+  protected open(event: GeofenceEvent): void {
+    this.shown.set({
+      id: event.id,
+      device_id: event.device_id,
+      kind: event.kind === 'enter' ? 'geofence_enter' : 'geofence_exit',
+      occurred_at: event.occurred_at,
+      latitude: event.latitude,
+      longitude: event.longitude,
+      speed_kmh: null,
+      from_kmh: null,
+      limit_kmh: null,
+      geofence_id: event.geofence_id,
+      geofence_name: event.geofence_name,
+    });
   }
 
   private initialTab(): GeofenceTab {
