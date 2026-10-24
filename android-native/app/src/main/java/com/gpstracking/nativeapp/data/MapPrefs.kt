@@ -32,10 +32,10 @@ enum class MapStyle(val key: String, val fallback: String, val engine: MapEngine
 class MapPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("map", Context.MODE_PRIVATE)
     private val state = MutableStateFlow(
-        // OpenFreeMap by default: free with no key and no limits, meant for
+        // OpenFreeMap Streets by default, as on the web: free with no key and no limits, meant for
         // apps. OpenStreetMap's own tiles stay a choice, but their usage
         // policy asks a widely installed app not to make them its default.
-        prefs.getString(KEY, null)?.let { name -> MapStyle.entries.firstOrNull { it.name == name } } ?: MapStyle.AUTO,
+        prefs.getString(KEY, null)?.let { name -> MapStyle.entries.firstOrNull { it.name == name } } ?: MapStyle.STREETS,
     )
     val style: StateFlow<MapStyle> = state.asStateFlow()
 
@@ -43,7 +43,7 @@ class MapPrefs(context: Context) {
 
     /** Switch engine, landing on that engine's default basemap. */
     fun setEngine(engine: MapEngine) {
-        if (engine != state.value.engine) set(if (engine == MapEngine.LEAFLET) MapStyle.OSM else MapStyle.AUTO)
+        if (engine != state.value.engine) set(if (engine == MapEngine.LEAFLET) MapStyle.OSM else MapStyle.STREETS)
     }
 
     fun set(style: MapStyle) {
