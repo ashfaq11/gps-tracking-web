@@ -220,6 +220,10 @@
   />
 }
 
+@if (shownAlert(); as alert) {
+  <app-alert-map-dialog [alert]="alert" (closed)="shownAlert.set(null)" />
+}
+
 <!-- One nav row's icon and label, shared by both kinds of row above. -->
 <ng-template #itemBody let-item>
   <span class="icon" aria-hidden="true">

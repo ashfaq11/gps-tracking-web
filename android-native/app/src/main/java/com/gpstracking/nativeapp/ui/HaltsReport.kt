@@ -88,14 +88,14 @@ fun HaltsReportView(app: App, deviceId: String?, day: LocalDate, modifier: Modif
         }
     }
 
-    val halts = stops.orEmpty().filter { it.isHalt }
+    val halts = stops.orEmpty().filter { it.minutes > 0 }
     val vehicle = deviceId?.let(app.fleet::labelFor).orEmpty()
     Column(modifier.fillMaxSize()) {
         when {
             deviceId == null -> Muted(tr("native.vehicles.empty", "No vehicles yet."), Modifier.padding(16.dp))
             error != null -> ErrorText(error)
             stops == null -> Loading()
-            halts.isEmpty() -> Muted(tr("native.halts.empty", "No halts of 10 min or more on this day."), Modifier.padding(16.dp))
+            halts.isEmpty() -> Muted(tr("native.halts.empty", "No halts on this day."), Modifier.padding(16.dp))
             else -> LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),

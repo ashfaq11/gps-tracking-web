@@ -69,7 +69,7 @@
           [class.tone-on]="row.view.tone === 'on'"
           [class.tone-warn]="row.view.tone === 'warn'"
         >
-          <a class="text" [routerLink]="['/devices', row.alert.device_id]">{{ row.view.text }}</a>
+          <button type="button" class="text" (click)="open(row.alert)">{{ row.view.text }}</button>
           <span class="when faint">{{ formatTimestamp(row.alert.occurred_at) }}</span>
         </li>
       }
@@ -85,3 +85,7 @@
     <app-loading>{{ 'notifications.loading' | translate }}</app-loading>
   }
 </div>
+
+@if (shown(); as alert) {
+  <app-alert-map-dialog [alert]="alert" (closed)="shown.set(null)" />
+}
