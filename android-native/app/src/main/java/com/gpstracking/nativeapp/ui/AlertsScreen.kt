@@ -199,7 +199,7 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
             val (title, text) = event?.let { Notifier.describe(context, it, app.fleet.labelFor(e.deviceId)) } ?: (e.kind to "")
             val unread = e.id > (seenOnOpen ?: Long.MAX_VALUE)
             Card(
-                Modifier.fillMaxWidth().clickable { if (e.hasPlace()) shown = e else onOpen(e.deviceId) },
+                Modifier.fillMaxWidth().clickable { shown = e },
                 colors = if (unread) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors(),
             ) {
                 Column(Modifier.padding(14.dp)) {

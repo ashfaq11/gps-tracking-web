@@ -30,6 +30,15 @@ fun headingAround(fixes: List<Fix>, at: Instant): Double? {
 }
 
 /**
+ * Where a vehicle was around [at], for an alert that carries no position of its
+ * own (an ignition switch): the fix nearest in time with a GPS lock and not
+ * 0,0. Null if there is none.
+ */
+fun fixNear(fixes: List<Fix>, at: Instant): Fix? =
+    fixes.filter { it.hasGpsLock() && !(it.latitude == 0.0 && it.longitude == 0.0) }
+        .minByOrNull { Math.abs(Duration.between(it.time(), at).toMillis()) }
+
+/**
  * Every stop in a day, the vehicle page's rule: two or more stationary fixes
  * in a row, or one if it is the newest fix (a stop still going on, measured
  * to `now`). `fixes` oldest first.

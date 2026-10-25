@@ -39,7 +39,7 @@ import { TrackingStore } from './core/tracking-store';
 import { VehicleNotifications } from './core/vehicle-notifications.service';
 import { TranslatePipe } from './shared/pipes/translate.pipe';
 import { AlertsBell } from './shared/ui/alerts-bell';
-import { AlertMapDialog, alertHasPlace } from './shared/ui/alert-map-dialog';
+import { AlertMapDialog } from './shared/ui/alert-map-dialog';
 import { AlertsPanel } from './shared/ui/alerts-panel';
 
 /** How often the shell checks whether the fleet it holds has gone stale. */
@@ -523,16 +523,12 @@ export class App {
     void this.router.navigate(['/notifications']);
   }
 
-  /** The alert opened from the bell's panel, on a map; one with no place goes to its vehicle. */
+  /** The alert opened from the bell's panel, on a map (an ignition switch has its position looked up). */
   protected readonly shownAlert = signal<ServerAlert | null>(null);
 
   protected openAlert(alert: ServerAlert): void {
     this.closeAlerts();
-    if (alertHasPlace(alert)) {
-      this.shownAlert.set(alert);
-    } else {
-      void this.router.navigate(['/devices', alert.device_id]);
-    }
+    this.shownAlert.set(alert);
   }
 
   protected dismissToast(id: number): void {
