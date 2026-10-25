@@ -36,7 +36,7 @@ sealed class VehicleEvent {
         override val kind get() = AlertKind.OVERSPEED
     }
 
-    /** Speed changed by 40 km/h or more within 15 s -- a sudden stop or start. */
+    /** Speed changed by 50 km/h or more within 10 s -- a sudden stop or start. */
     data class Harsh(override val deviceId: String, val braking: Boolean, val fromKmh: Int, val toKmh: Int, override val at: Instant) : VehicleEvent() {
         override val kind get() = AlertKind.HARSH
     }

@@ -293,7 +293,7 @@ fun AlertSettingsCard(app: App) {
                                 AlertKind.MOTION -> tr("native.kind.motionHint", "A vehicle starts moving or stops")
                                 AlertKind.IGNITION -> tr("native.kind.ignitionHint", "Ignition switches on or off")
                                 AlertKind.OVERSPEED -> tr("native.kind.overspeedHint2", "Goes over the vehicle's speed limit (set per vehicle in Devices)")
-                                AlertKind.HARSH -> tr("native.kind.harshHint", "Speed changes by 40 km/h within 15 s")
+                                AlertKind.HARSH -> tr("native.kind.harshHint", "Speed changes by 50 km/h within 10 s")
                                 AlertKind.GEOFENCE -> tr("native.kind.geofenceHint", "A vehicle leaves or enters a geofence set to alert")
                             },
                         )
