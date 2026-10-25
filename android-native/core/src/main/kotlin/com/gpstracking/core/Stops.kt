@@ -12,7 +12,7 @@ import java.time.Instant
 data class Stop(val fixes: List<Fix>, val from: Instant, val to: Instant, val atDayEnd: Boolean = false) {
     val minutes: Double get() = maxOf(0L, Duration.between(from, to).toMillis()) / 60_000.0
     val midpoint: Fix get() = fixes[fixes.size / 2]
-    val isHalt: Boolean get() = minutes >= HALTED_THRESHOLD_MIN
+    val isHalt: Boolean get() = minutes >= HISTORY_HALT_MIN
 
     /** When to say it ended: a stop to the end of the day ends at 11:59 pm, not at the next 12:00 am. */
     val shownEnd: Instant get() = if (atDayEnd) to.minusSeconds(1) else to

@@ -54,7 +54,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -529,12 +533,24 @@ private fun SummaryStrip(figures: List<Figure>, onReport: () -> Unit) {
 private fun SpeedMenu(speed: Int, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { open = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-            Text("${speed}×", fontWeight = FontWeight.SemiBold)
+        // A pill with the value and a chevron, so it reads as a dropdown and not as plain text.
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable { open = true }
+                .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("${speed}×", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+            Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(20.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             REPLAY_SPEEDS.forEach { s ->
-                DropdownMenuItem(text = { Text("${s}×") }, onClick = { onPick(s); open = false })
+                DropdownMenuItem(
+                    text = { Text("${s}×", fontWeight = if (s == speed) FontWeight.Bold else FontWeight.Normal) },
+                    onClick = { onPick(s); open = false },
+                )
             }
         }
     }

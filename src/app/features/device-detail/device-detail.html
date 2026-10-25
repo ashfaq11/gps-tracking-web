@@ -109,18 +109,17 @@
 
           <span class="clock mono">{{ replayClock() }}</span>
 
-          <div class="segmented">
-            @for (option of speeds; track option) {
-              <button
-                type="button"
-                [class.active]="speed() === option"
-                (click)="speed.set(option)"
-                [title]="'detail.realTime' | translate: { speed: option }"
-              >
-                {{ option }}×
-              </button>
-            }
-          </div>
+          <!-- Replay speed: one dropdown pill (value and arrow), not a row of buttons. -->
+          <label class="speed-pick" [title]="'detail.realTime' | translate: { speed: speed() }">
+            <select
+              [attr.aria-label]="'detail.realTime' | translate: { speed: speed() }"
+              (change)="speed.set(+$any($event.target).value)"
+            >
+              @for (option of speeds; track option) {
+                <option [value]="option" [selected]="speed() === option">{{ option }}×</option>
+              }
+            </select>
+          </label>
 
           <span class="clock faint">{{ replayDuration() }}</span>
 

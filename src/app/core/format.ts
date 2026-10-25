@@ -84,6 +84,13 @@ export const STATUS_THRESHOLDS_MIN = { live: 5, idle: 60, stale: 24 * 60 } as co
  */
 export const HALTED_THRESHOLD_MIN = 10;
 
+/**
+ * A stop of at least this many minutes is a halt on a day's history: marked on
+ * the map, counted and listed -- the app's `isHalt`. (A vehicle's live "Halted"
+ * badge still waits for HALTED_THRESHOLD_MIN.)
+ */
+export const HISTORY_HALT_MIN = 1;
+
 export function minutesSince(iso: string | null | undefined, now = Date.now()): number | null {
   const ms = parseTime(iso);
   return ms === null ? null : (now - ms) / 60000;
