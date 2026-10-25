@@ -60,7 +60,7 @@ import org.maplibre.android.geometry.LatLng
 import java.time.LocalDate
 
 /**
- * One vehicle's halts (stops of 10+ minutes) on one day, listed as the
+ * One vehicle's halts (every stop of a minute or more) on one day, listed as the
  * geofence report lists crossings: each one showable on a small map and
  * shareable. Found from the day's positions by the vehicle page's own rule.
  */
@@ -88,7 +88,7 @@ fun HaltsReportView(app: App, deviceId: String?, day: LocalDate, modifier: Modif
         }
     }
 
-    val halts = stops.orEmpty().filter { it.minutes > 0 }
+    val halts = stops.orEmpty().filter { it.isHalt }
     val vehicle = deviceId?.let(app.fleet::labelFor).orEmpty()
     Column(modifier.fillMaxSize()) {
         when {

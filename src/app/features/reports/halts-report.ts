@@ -4,6 +4,7 @@ import { EMPTY, Observable, Subscription, expand, reduce } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import {
   HALTED_THRESHOLD_MIN,
+  HISTORY_HALT_MIN,
   IST_OFFSET_MINUTES,
   byFixTime,
   fixTime,
@@ -172,7 +173,7 @@ export class HaltsReportCard {
     const since = window.since.toISOString();
     this.request = this.allHistory(id, since, window.until.toISOString()).subscribe({
       next: (fixes) => {
-        this.halts.set(findHalts(byFixTime(fixes), window.since.getTime(), window.until.getTime(), 0));
+        this.halts.set(findHalts(byFixTime(fixes), window.since.getTime(), window.until.getTime(), HISTORY_HALT_MIN));
         this.loading.set(false);
       },
       error: (err: unknown) => {

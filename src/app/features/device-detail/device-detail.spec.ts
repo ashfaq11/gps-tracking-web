@@ -22,6 +22,7 @@ class StubMap {
   readonly track = input<unknown>(null);
   readonly points = input<unknown>([]);
   readonly pin = input<unknown>(null);
+  readonly loading = input(false);
   readonly autoFit = input(false);
   readonly followId = input<string | null>(null);
   readonly follow = input(false);
@@ -364,7 +365,7 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
     const history = [
       fix({ id: 1, received_at: '2026-09-10T09:59:00Z', speed_kmh: 40 }),
       fix({ id: 2, received_at: '2026-09-10T10:00:00Z', speed_kmh: 0 }),
-      fix({ id: 3, received_at: '2026-09-10T10:03:00Z', speed_kmh: 0 }), // 3 min stop
+      fix({ id: 3, received_at: '2026-09-10T10:00:30Z', speed_kmh: 0 }), // 30 s stop
       fix({ id: 4, received_at: '2026-09-10T10:04:00Z', speed_kmh: 35 }),
     ].reverse();
 
@@ -373,6 +374,19 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
 
     expect(points.find((p) => p.id === 2)?.halted).toBe(true);
     expect(points.every((p) => !p.haltedMinutes)).toBe(true);
+  });
+
+  it('labels a stop of a minute or more on the trail, a 3-minute one included', async () => {
+    const history = [
+      fix({ id: 1, received_at: '2026-09-10T09:59:00Z', speed_kmh: 40 }),
+      fix({ id: 2, received_at: '2026-09-10T10:00:00Z', speed_kmh: 0 }),
+      fix({ id: 3, received_at: '2026-09-10T10:03:00Z', speed_kmh: 0 }),
+      fix({ id: 4, received_at: '2026-09-10T10:04:00Z', speed_kmh: 35 }),
+    ].reverse();
+
+    const component = await setupWithHistory(history);
+
+    expect(component.points().some((p) => p.haltedMinutes === 3)).toBe(true);
   });
 
   it('labels the last known fix as halted when the device has stopped pinging entirely, even with only one stationary fix', async () => {
@@ -730,7 +744,7 @@ describe('DeviceDetail — halted note in the history table', () => {
     const history = [
       fix({ id: 1, received_at: '2026-09-10T09:59:00Z', speed_kmh: 40 }),
       fix({ id: 2, received_at: '2026-09-10T10:00:00Z', speed_kmh: 0 }),
-      fix({ id: 3, received_at: '2026-09-10T10:03:00Z', speed_kmh: 0 }),
+      fix({ id: 3, received_at: '2026-09-10T10:00:30Z', speed_kmh: 0 }),
       fix({ id: 4, received_at: '2026-09-10T10:04:00Z', speed_kmh: 35 }),
     ].reverse();
 

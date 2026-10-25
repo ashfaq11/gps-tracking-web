@@ -15,6 +15,7 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import {
   HALTED_THRESHOLD_MIN,
+  HISTORY_HALT_MIN,
   IST_OFFSET_MINUTES,
   byFixTime,
   cleanRoute,
@@ -266,7 +267,7 @@ export class DeviceDetail {
       : null;
     const first = moving[0];
     const last = moving[moving.length - 1];
-    const halts = this.stops().filter((stop) => stop.minutes >= HALTED_THRESHOLD_MIN);
+    const halts = this.stops().filter((stop) => stop.minutes >= HISTORY_HALT_MIN);
     return {
       avgSpeed: avg === null ? '--' : formatSpeed(avg),
       moving: first && last ? `${formatClock(fixTime(first))} – ${formatClock(fixTime(last))}` : '--',
@@ -660,7 +661,7 @@ export class DeviceDetail {
     const now = this.halfMinute() * 30_000;
     const haltedById = new Map<number, string>();
     for (const stop of this.stops()) {
-      if (stop.minutes >= HALTED_THRESHOLD_MIN && stop.fixes.length) {
+      if (stop.minutes >= HISTORY_HALT_MIN && stop.fixes.length) {
         haltedById.set(
           stop.fixes[0].id,
           this.language.t('map.haltedFor', { duration: formatDurationMin(stop.minutes) }),
@@ -709,7 +710,7 @@ export class DeviceDetail {
         halted.add(fix.id);
       }
       const isOngoing = stop.fixes[stop.fixes.length - 1]?.id === latestId && markerShowsHalt;
-      if (stop.minutes >= HALTED_THRESHOLD_MIN && !isOngoing) {
+      if (stop.minutes >= HISTORY_HALT_MIN && !isOngoing) {
         const key = `${stop.midpoint.latitude.toFixed(5)},${stop.midpoint.longitude.toFixed(5)}`;
         const receivedAt = Date.parse(stop.midpoint.received_at);
         if (recentHaltCutoff !== null && receivedAt < recentHaltCutoff) {
@@ -770,7 +771,7 @@ export class DeviceDetail {
     // know how long it sat there -- this was previously the one place on
     // the page that showed a stationary fix without saying so.
     const stop = this.stops().find((s) => s.fixes.some((f) => f.id === fix.id));
-    const haltedMinutes = stop && stop.minutes >= HALTED_THRESHOLD_MIN ? stop.minutes : null;
+    const haltedMinutes = stop && stop.minutes >= HISTORY_HALT_MIN ? stop.minutes : null;
     return {
       id: fix.id,
       lat: fix.latitude,
@@ -1131,7 +1132,7 @@ export class DeviceDetail {
    */
   protected haltedNoteFor(fixId: number): string | null {
     const stop = this.stops().find((s) => s.fixes.some((f) => f.id === fixId));
-    if (!stop || stop.minutes < HALTED_THRESHOLD_MIN) {
+    if (!stop || stop.minutes < HISTORY_HALT_MIN) {
       return null;
     }
     return this.language.t('map.haltedFor', { duration: formatDurationMin(stop.minutes) });

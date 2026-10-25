@@ -29,6 +29,12 @@ describe('findHalts', () => {
     expect(halts.map((h) => h.minutes)).toEqual([3, 15]);
   });
 
+  it('leaves out a stop shorter than the minimum', () => {
+    const fixes = [at(0, 40), at(5, 0), at(5.5, 0), at(10, 30)];
+    expect(findHalts(fixes, t0, t0 + 3_600_000, 1).length).toBe(0);
+    expect(findHalts(fixes, t0, t0 + 3_600_000, 0).length).toBe(1);
+  });
+
   it('measures a stop still going on to the end of the window', () => {
     const fixes = [at(0, 40), at(10, 0)];
     const halts = findHalts(fixes, t0, t0 + 30 * 60_000);
