@@ -177,7 +177,7 @@
  "driving.how.night": "Night driving: time driven between 11 pm and 5 am. Up to 15 points.",
  "driving.how.overspeed": "Overspeed: time driven above {limit} km/h. Up to 40 points.",
  "driving.how.score": "Every vehicle starts at 100 and loses points for the items below. It needs at least 5 minutes of driving to be scored.",
- "driving.how.sudden": "Sudden stops and starts: speed changing by 40 km/h or more within 15 seconds, counted per 100 km. Up to 30 points.",
+ "driving.how.sudden": "Sudden stops and starts: speed changing by 50 km/h or more within 10 seconds, counted per 100 km. Up to 20 points.",
  "driving.idle": "Idling",
  "driving.limit": "Speed limit",
  "driving.more": "{count} more",
