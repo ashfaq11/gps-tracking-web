@@ -31,11 +31,19 @@ export function alertHasPlace(alert: ServerAlert): boolean {
     <div class="backdrop" (click)="closed.emit()" (keydown.escape)="closed.emit()">
       <div class="dialog card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
         <h3>{{ view().text }}</h3>
-        <div class="dialog-map">
-          <app-map [markers]="markers()" [geofences]="fences()" [zoom]="16" />
-        </div>
+        @if (place()) {
+          <div class="dialog-map">
+            <app-map [markers]="markers()" [geofences]="fences()" [zoom]="16" />
+          </div>
+        } @else if (looked()) {
+          <p class="faint">{{ 'alerts.noPlace' | translate }}</p>
+        } @else {
+          <div class="dialog-map"></div>
+        }
         <p class="faint">{{ when() }}</p>
-        <p class="faint mono">{{ coords() }}</p>
+        @if (place()) {
+          <p class="faint mono">{{ coords() }}</p>
+        }
         <div class="actions">
           <button type="button" (click)="share()">
             {{ (copied() ? 'halts.copied' : 'halts.share') | translate }}
@@ -98,16 +106,29 @@ export class AlertMapDialog {
     ),
   );
   protected readonly when = computed(() => formatTimestamp(this.alert().occurred_at));
-  protected readonly coords = computed(() => formatCoords(this.alert().latitude ?? 0, this.alert().longitude ?? 0));
+  /** Where an alert with no position of its own (an ignition switch, say) was found from the vehicle's fixes. */
+  private readonly found = signal<{ lat: number; lng: number } | null>(null);
+  /** Whether that look has finished, so "no position" is not said while it is still on its way. */
+  protected readonly looked = signal(false);
+  /** Where it happened: the alert's own position, or failing that the nearest fix in time. */
+  protected readonly place = computed(() => {
+    const a = this.alert();
+    return alertHasPlace(a) ? { lat: a.latitude!, lng: a.longitude! } : this.found();
+  });
+  protected readonly coords = computed(() => {
+    const p = this.place();
+    return p ? formatCoords(p.lat, p.lng) : '';
+  });
   /** The vehicle itself where it happened, not a dot. */
   protected readonly markers = computed<MapMarker[]>(() => {
     const a = this.alert();
-    return alertHasPlace(a)
+    const p = this.place();
+    return p
       ? [
           {
             id: a.device_id,
-            lat: a.latitude!,
-            lng: a.longitude!,
+            lat: p.lat,
+            lng: p.lng,
             label: this.names.labelFor(a.device_id),
             // 'current' turns the icon to the way it was heading (see loadHeading).
             kind: 'current',
@@ -142,6 +163,7 @@ export class AlertMapDialog {
     const a = this.alert();
     const at = parseTime(a.occurred_at);
     if (at === null) {
+      this.looked.set(true);
       return;
     }
     const since = new Date(at - 10 * 60_000).toISOString();
@@ -150,12 +172,19 @@ export class AlertMapDialog {
       next: (fixes) => {
         const withCourse = fixes.filter((f) => f.course_deg !== null && f.course_deg !== undefined);
         const gap = (f: Fix) => Math.abs((parseTime(fixTime(f)) ?? at) - at);
+        const nearest = (pool: Fix[]) =>
+          pool.reduce<Fix | null>((best, f) => (!best || gap(f) < gap(best) ? f : best), null);
         const moving = withCourse.filter((f) => (f.speed_kmh ?? 0) > 0);
-        const pool = moving.length ? moving : withCourse;
-        const best = pool.reduce<Fix | null>((nearest, f) => (!nearest || gap(f) < gap(nearest) ? f : nearest), null);
-        this.course.set(best?.course_deg ?? null);
+        this.course.set(nearest(moving.length ? moving : withCourse)?.course_deg ?? null);
+        if (!alertHasPlace(a)) {
+          // No position of its own: the nearest usable fix in time (not 0,0, and with a lock).
+          const usable = fixes.filter((f) => f.gps_fixed !== false && !(f.latitude === 0 && f.longitude === 0));
+          const near = nearest(usable);
+          this.found.set(near ? { lat: near.latitude, lng: near.longitude } : null);
+        }
+        this.looked.set(true);
       },
-      error: () => undefined,
+      error: () => this.looked.set(true),
     });
   }
 
@@ -177,14 +206,13 @@ export class AlertMapDialog {
   }
 
   private shareText(): string {
-    const a = this.alert();
-    const lat = a.latitude ?? 0;
-    const lng = a.longitude ?? 0;
+    const p = this.place();
     return [
       this.view().text,
       this.when(),
-      `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
-      `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`,
+      ...(p
+        ? [`${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`, `https://www.google.com/maps?q=${p.lat.toFixed(6)},${p.lng.toFixed(6)}`]
+        : []),
     ].join('\n');
   }
 

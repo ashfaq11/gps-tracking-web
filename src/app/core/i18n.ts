@@ -67,6 +67,7 @@ export const EN: Record<string, string> = {
   'alerts.turnOn': 'Turn on',
   'alerts.viewAll': 'View all',
   'alerts.openVehicle': 'Open vehicle',
+  'alerts.noPlace': 'No position was recorded around this time.',
   'alert.overspeed.title': 'Overspeed',
   'alert.overspeed.text': '{vehicle} is at {speed} km/h (limit {limit})',
   'alert.harsh.brakingTitle': 'Harsh braking',

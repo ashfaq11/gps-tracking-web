@@ -1,5 +1,4 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
 
 import { AlertCenter } from '../../core/alert-center.service';
 import { AlertKind, GROUP_KINDS, describeAlert } from '../../core/alert-text';
@@ -11,7 +10,7 @@ import { Language } from '../../core/language.service';
 import { AlertPage, ServerAlert } from '../../core/models';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
-import { AlertMapDialog, alertHasPlace } from '../../shared/ui/alert-map-dialog';
+import { AlertMapDialog } from '../../shared/ui/alert-map-dialog';
 import { Loading } from '../../shared/ui/loading';
 import { shiftDate } from '../geofence-report/day-window';
 import { pickableDays, pickedDayWindow } from '../reports/report-window';
@@ -38,7 +37,6 @@ export class Notifications {
   private readonly language = inject(Language);
   private readonly center = inject(AlertCenter);
   protected readonly store = inject(TrackingStore);
-  private readonly router = inject(Router);
   protected readonly shown = signal<ServerAlert | null>(null);
 
   protected readonly days = pickableDays(new Date());
@@ -73,13 +71,9 @@ export class Notifications {
     this.load(1);
   }
 
-  /** An alert with a place opens on a map; one without goes to its vehicle. */
+  /** Every alert opens on a map; one with no position of its own has it looked up. */
   protected open(alert: ServerAlert): void {
-    if (alertHasPlace(alert)) {
-      this.shown.set(alert);
-    } else {
-      void this.router.navigate(['/devices', alert.device_id]);
-    }
+    this.shown.set(alert);
   }
 
   protected setDay(day: string): void {

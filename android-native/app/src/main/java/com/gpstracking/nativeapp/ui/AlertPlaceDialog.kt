@@ -32,6 +32,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.gpstracking.core.Geofence
 import com.gpstracking.core.ServerAlert
+import com.gpstracking.core.fixNear
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.headingAround
 import com.gpstracking.core.parseTime
@@ -58,8 +59,6 @@ fun ServerAlert.hasPlace(): Boolean = latitude != null && longitude != null
 @Composable
 fun AlertPlaceDialog(app: App, alert: ServerAlert, onOpenVehicle: (String) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val lat = alert.latitude ?: return
-    val lng = alert.longitude ?: return
     val vehicle = app.fleet.labelFor(alert.deviceId)
     val (title, text) = alert.toEvent()?.let { Notifier.describe(context, it, vehicle) } ?: (alert.kind to "")
     val whenText = parseTime(alert.occurredAt)?.let { formatDateTime(it) }.orEmpty()
@@ -67,17 +66,29 @@ fun AlertPlaceDialog(app: App, alert: ServerAlert, onOpenVehicle: (String) -> Un
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     var bearing by remember { mutableStateOf<Double?>(null) }
+    var found by remember { mutableStateOf<LatLng?>(null) }
+    var looked by remember { mutableStateOf(false) }
+    // Where it happened: the alert's own position, or failing that (an ignition switch) the nearest fix in time.
+    val own = alert.latitude?.let { la -> alert.longitude?.let { lo -> LatLng(la, lo) } }
+    val place = own ?: found
 
-    // An alert carries no heading: read the positions around it (the icon turns once they arrive).
+    // An alert carries no heading, and an ignition switch no position: read the positions around it.
     LaunchedEffect(alert.id) {
-        val at = parseTime(alert.occurredAt) ?: return@LaunchedEffect
-        bearing = try {
-            headingAround(app.api.history(alert.deviceId, at.minusSeconds(600), at.plusSeconds(60)), at)
+        val at = parseTime(alert.occurredAt)
+        if (at == null) {
+            looked = true
+            return@LaunchedEffect
+        }
+        try {
+            val fixes = app.api.history(alert.deviceId, at.minusSeconds(600), at.plusSeconds(60))
+            bearing = headingAround(fixes, at)
+            if (own == null) found = fixNear(fixes, at)?.let { LatLng(it.latitude, it.longitude) }
         } catch (c: CancellationException) {
             throw c
         } catch (_: Exception) {
-            null // the vehicle still shows, pointing north
+            // the vehicle still shows where it is known, pointing north
         }
+        looked = true
     }
     LaunchedEffect(alert.geofenceId) {
         val id = alert.geofenceId ?: return@LaunchedEffect
@@ -89,9 +100,9 @@ fun AlertPlaceDialog(app: App, alert: ServerAlert, onOpenVehicle: (String) -> Un
             null // the spot still shows, without the outline
         }
     }
-    LaunchedEffect(style, fence, bearing) {
+    LaunchedEffect(style, fence, bearing, place) {
         val s = style ?: return@LaunchedEffect
-        val here = LatLng(lat, lng)
+        val here = place ?: return@LaunchedEffect
         val ring = fence?.let { f ->
             if (f.kind == "circle") {
                 f.center?.let { c -> MapLayers.circleRing(LatLng(c.lat, c.lng), f.radiusM ?: 0.0) }.orEmpty()
@@ -100,7 +111,7 @@ fun AlertPlaceDialog(app: App, alert: ServerAlert, onOpenVehicle: (String) -> Un
             }
         }.orEmpty()
         MapLayers.setFence(s, ring, emptyList())
-        MapLayers.setVehicleHere(s, vehicle, app.fleet.iconFor(alert.deviceId), lat, lng, parked = alert.kind == "stopped", bearing = bearing)
+        MapLayers.setVehicleHere(s, vehicle, app.fleet.iconFor(alert.deviceId), here.latitude, here.longitude, parked = alert.kind == "stopped", bearing = bearing)
         val m = map ?: return@LaunchedEffect
         if (ring.isEmpty()) {
             m.moveCamera(CameraUpdateFactory.newLatLngZoom(here, 16.0))
@@ -109,25 +120,31 @@ fun AlertPlaceDialog(app: App, alert: ServerAlert, onOpenVehicle: (String) -> Un
         }
     }
 
-    val coords = String.format(java.util.Locale.ENGLISH, "%.5f, %.5f", lat, lng)
-    val shareBody = listOf(title, text, whenText, coords, mapsLink(lat, lng)).filter { it.isNotBlank() }.joinToString("\n")
+    val coords = place?.let { String.format(java.util.Locale.ENGLISH, "%.5f, %.5f", it.latitude, it.longitude) }.orEmpty()
+    val shareBody = listOf(title, text, whenText, coords, place?.let { mapsLink(it.latitude, it.longitude) }.orEmpty())
+        .filter { it.isNotBlank() }
+        .joinToString("\n")
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Card(Modifier.fillMaxWidth().padding(16.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Box(Modifier.fillMaxWidth().height(260.dp)) {
-                    MapLibreView(Modifier.fillMaxWidth().height(260.dp)) { readyMap, readyStyle ->
-                        MapLayers.addImages(context, readyStyle)
-                        MapLayers.addFence(readyStyle)
-                        MapLayers.addVehicles(readyStyle)
-                        map = readyMap
-                        style = readyStyle
+                if (place == null && looked) {
+                    Muted(tr("native.alert.noPlace", "No position was recorded around this time."))
+                } else {
+                    Box(Modifier.fillMaxWidth().height(260.dp)) {
+                        MapLibreView(Modifier.fillMaxWidth().height(260.dp)) { readyMap, readyStyle ->
+                            MapLayers.addImages(context, readyStyle)
+                            MapLayers.addFence(readyStyle)
+                            MapLayers.addVehicles(readyStyle)
+                            map = readyMap
+                            style = readyStyle
+                        }
                     }
                 }
                 if (text.isNotBlank()) Muted(text)
                 Muted(whenText)
-                Muted(coords)
+                if (coords.isNotBlank()) Muted(coords)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button(onClick = { shareText(context, title, shareBody) }) {
                         Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
