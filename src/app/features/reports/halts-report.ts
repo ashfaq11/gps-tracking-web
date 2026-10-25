@@ -37,6 +37,8 @@ export interface Halt {
   minutes: number;
   lat: number;
   lng: number;
+  /** The way the vehicle was heading as it stopped (its last moving fix), for the icon on the map. */
+  course: number | null;
 }
 
 /**
@@ -56,6 +58,9 @@ export function findHalts(
   const halts: Halt[] = [];
   const latestId = fixes.at(-1)?.id;
   let run: Fix[] = [];
+  // The heading of the last fix that was moving: a stopped vehicle faces the way it arrived.
+  let heading: number | null = null;
+  let runHeading: number | null = null;
   const flush = (trailing: boolean) => {
     const ongoing = trailing && run.length > 0 && run[run.length - 1].id === latestId;
     if (run.length >= 2 || ongoing) {
@@ -69,16 +74,30 @@ export function findHalts(
         const to = first + minutes * 60_000;
         // A finished day ends at an IST midnight; today's window ends at "now".
         const atDayEnd = ongoing && (end + IST_OFFSET_MINUTES * 60_000) % 86_400_000 === 0;
-        halts.push({ from: first, to, shownTo: atDayEnd ? to - 1000 : to, minutes, lat: mid.latitude, lng: mid.longitude });
+        halts.push({
+          from: first,
+          to,
+          shownTo: atDayEnd ? to - 1000 : to,
+          minutes,
+          lat: mid.latitude,
+          lng: mid.longitude,
+          course: runHeading ?? mid.course_deg ?? null,
+        });
       }
     }
     run = [];
   };
   for (const fix of fixes) {
     if ((fix.speed_kmh ?? 0) === 0) {
+      if (run.length === 0) {
+        runHeading = heading;
+      }
       run.push(fix);
     } else {
       flush(false);
+      if (fix.course_deg !== null && fix.course_deg !== undefined) {
+        heading = fix.course_deg;
+      }
     }
   }
   flush(true);
@@ -124,10 +143,11 @@ export class HaltsReportCard {
             lat: h.lat,
             lng: h.lng,
             label: this.names.labelFor(id),
+            // 'current' turns the icon to its heading; the duration is in the dialog's title.
+            kind: 'current',
             status: 'idle',
             icon: this.icons.iconFor(id),
-            halted: true,
-            haltedMinutes: h.minutes,
+            courseDeg: h.course,
           },
         ]
       : [];

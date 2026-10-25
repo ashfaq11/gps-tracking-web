@@ -19,6 +19,17 @@ data class Stop(val fixes: List<Fix>, val from: Instant, val to: Instant, val at
 }
 
 /**
+ * The way a vehicle was heading around [at], for the icon in a popup: the
+ * moving fix nearest in time (a vehicle that stopped faces the way it arrived),
+ * or failing that the nearest fix with any heading. Null if none has one.
+ */
+fun headingAround(fixes: List<Fix>, at: Instant): Double? {
+    val withCourse = fixes.filter { it.courseDeg != null }
+    val pool = withCourse.filter { (it.speedKmh ?: 0) > 0 }.ifEmpty { withCourse }
+    return pool.minByOrNull { Math.abs(Duration.between(it.time(), at).toMillis()) }?.courseDeg?.toDouble()
+}
+
+/**
  * Every stop in a day, the vehicle page's rule: two or more stationary fixes
  * in a row, or one if it is the newest fix (a stop still going on, measured
  * to `now`). `fixes` oldest first.

@@ -6,9 +6,9 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
-import { formatCoords, formatTimestamp } from '../../core/format';
+import { fixTime, formatCoords, formatTimestamp, parseTime } from '../../core/format';
 import { Language } from '../../core/language.service';
-import { Geofence, ServerAlert } from '../../core/models';
+import { Fix, Geofence, ServerAlert } from '../../core/models';
 import { MapView } from '../map/map';
 import { MapMarker } from '../map/map.types';
 import { TranslatePipe } from '../pipes/translate.pipe';
@@ -109,9 +109,11 @@ export class AlertMapDialog {
             lat: a.latitude!,
             lng: a.longitude!,
             label: this.names.labelFor(a.device_id),
+            // 'current' turns the icon to the way it was heading (see loadHeading).
+            kind: 'current',
             status: 'live',
             icon: this.icons.iconFor(a.device_id),
-            halted: a.kind === 'stopped',
+            courseDeg: this.course(),
           },
         ]
       : [];
@@ -121,8 +123,40 @@ export class AlertMapDialog {
     return fence ? [fence] : [];
   });
 
+  /** The heading at the time of the alert, from the vehicle's own positions around it; null until known. */
+  private readonly course = signal<number | null>(null);
+
   constructor() {
-    queueMicrotask(() => this.loadOutline());
+    queueMicrotask(() => {
+      this.loadOutline();
+      this.loadHeading();
+    });
+  }
+
+  /**
+   * An alert does not carry a heading, so read the positions around it: the
+   * moving fix nearest in time (a vehicle that stopped faces the way it
+   * arrived), or failing that the nearest one with any heading.
+   */
+  private loadHeading(): void {
+    const a = this.alert();
+    const at = parseTime(a.occurred_at);
+    if (at === null) {
+      return;
+    }
+    const since = new Date(at - 10 * 60_000).toISOString();
+    const until = new Date(at + 60_000).toISOString();
+    this.api.history(a.device_id, 100, since, until).subscribe({
+      next: (fixes) => {
+        const withCourse = fixes.filter((f) => f.course_deg !== null && f.course_deg !== undefined);
+        const gap = (f: Fix) => Math.abs((parseTime(fixTime(f)) ?? at) - at);
+        const moving = withCourse.filter((f) => (f.speed_kmh ?? 0) > 0);
+        const pool = moving.length ? moving : withCourse;
+        const best = pool.reduce<Fix | null>((nearest, f) => (!nearest || gap(f) < gap(nearest) ? f : nearest), null);
+        this.course.set(best?.course_deg ?? null);
+      },
+      error: () => undefined,
+    });
   }
 
   /** A crossing shows the geofence's outline; the spot still shows without it. */

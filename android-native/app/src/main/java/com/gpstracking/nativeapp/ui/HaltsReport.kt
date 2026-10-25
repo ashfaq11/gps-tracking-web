@@ -42,8 +42,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.gpstracking.core.Fix
 import com.gpstracking.core.Stop
 import com.gpstracking.core.dayWindow
+import com.gpstracking.core.headingAround
 import com.gpstracking.core.findStops
 import com.gpstracking.core.formatClock
 import com.gpstracking.core.formatDateTime
@@ -69,6 +71,7 @@ fun HaltsReportView(app: App, deviceId: String?, day: LocalDate, modifier: Modif
     var stops by remember { mutableStateOf<List<Stop>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var opened by remember { mutableStateOf<Stop?>(null) }
+    var dayFixes by remember { mutableStateOf<List<Fix>>(emptyList()) }
 
     LaunchedEffect(deviceId, day) {
         stops = null
@@ -77,6 +80,7 @@ fun HaltsReportView(app: App, deviceId: String?, day: LocalDate, modifier: Modif
         val id = deviceId ?: return@LaunchedEffect
         try {
             val loaded = app.fleet.day(id, day)
+            dayFixes = loaded
             stops = withContext(Dispatchers.Default) {
                 val w = dayWindow(day)
                 findStops(loaded, since = w.since, until = w.until)
@@ -114,7 +118,12 @@ fun HaltsReportView(app: App, deviceId: String?, day: LocalDate, modifier: Modif
             }
         }
     }
-    opened?.let { stop -> HaltDialog(vehicle, app.fleet.iconFor(deviceId.orEmpty()), stop) { opened = null } }
+    opened?.let { stop ->
+        // The way it was heading as it stopped: the moving fixes just before the stop.
+        val bearing = headingAround(dayFixes.filter { it.time() <= stop.from }.takeLast(20), stop.from)
+            ?: stop.midpoint.courseDeg?.toDouble()
+        HaltDialog(vehicle, app.fleet.iconFor(deviceId.orEmpty()), bearing, stop) { opened = null }
+    }
 }
 
 @Composable
@@ -140,7 +149,7 @@ private fun HaltRow(vehicle: String, number: Int, stop: Stop, onOpen: () -> Unit
 
 /** One halt on a small map: where the vehicle stood, when and how long -- as a geofence crossing opens. */
 @Composable
-private fun HaltDialog(vehicle: String, vehicleType: String, stop: Stop, onDismiss: () -> Unit) {
+private fun HaltDialog(vehicle: String, vehicleType: String, bearing: Double?, stop: Stop, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val place = stop.midpoint
     val from = stop.from
@@ -155,7 +164,7 @@ private fun HaltDialog(vehicle: String, vehicleType: String, stop: Stop, onDismi
                     MapLibreView(Modifier.fillMaxWidth().height(260.dp)) { readyMap, readyStyle ->
                         MapLayers.addImages(context, readyStyle)
                         MapLayers.addVehicles(readyStyle)
-                        MapLayers.setVehicleHere(readyStyle, formatDurationMin(stop.minutes), vehicleType, place.latitude, place.longitude, parked = true)
+                        MapLayers.setVehicleHere(readyStyle, formatDurationMin(stop.minutes), vehicleType, place.latitude, place.longitude, parked = true, bearing = bearing)
                         readyMap.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(place.latitude, place.longitude), 16.0))
                     }
                 }
