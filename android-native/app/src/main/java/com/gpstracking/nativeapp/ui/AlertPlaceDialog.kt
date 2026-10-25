@@ -33,6 +33,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.gpstracking.core.Geofence
 import com.gpstracking.core.ServerAlert
 import com.gpstracking.core.formatDateTime
+import com.gpstracking.core.headingAround
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.toEvent
 import com.gpstracking.nativeapp.App
@@ -65,7 +66,19 @@ fun AlertPlaceDialog(app: App, alert: ServerAlert, onOpenVehicle: (String) -> Un
     var fence by remember { mutableStateOf<Geofence?>(null) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
+    var bearing by remember { mutableStateOf<Double?>(null) }
 
+    // An alert carries no heading: read the positions around it (the icon turns once they arrive).
+    LaunchedEffect(alert.id) {
+        val at = parseTime(alert.occurredAt) ?: return@LaunchedEffect
+        bearing = try {
+            headingAround(app.api.history(alert.deviceId, at.minusSeconds(600), at.plusSeconds(60)), at)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Exception) {
+            null // the vehicle still shows, pointing north
+        }
+    }
     LaunchedEffect(alert.geofenceId) {
         val id = alert.geofenceId ?: return@LaunchedEffect
         fence = try {
@@ -76,7 +89,7 @@ fun AlertPlaceDialog(app: App, alert: ServerAlert, onOpenVehicle: (String) -> Un
             null // the spot still shows, without the outline
         }
     }
-    LaunchedEffect(style, fence) {
+    LaunchedEffect(style, fence, bearing) {
         val s = style ?: return@LaunchedEffect
         val here = LatLng(lat, lng)
         val ring = fence?.let { f ->
@@ -87,7 +100,7 @@ fun AlertPlaceDialog(app: App, alert: ServerAlert, onOpenVehicle: (String) -> Un
             }
         }.orEmpty()
         MapLayers.setFence(s, ring, emptyList())
-        MapLayers.setVehicleHere(s, vehicle, app.fleet.iconFor(alert.deviceId), lat, lng, parked = alert.kind == "stopped")
+        MapLayers.setVehicleHere(s, vehicle, app.fleet.iconFor(alert.deviceId), lat, lng, parked = alert.kind == "stopped", bearing = bearing)
         val m = map ?: return@LaunchedEffect
         if (ring.isEmpty()) {
             m.moveCamera(CameraUpdateFactory.newLatLngZoom(here, 16.0))

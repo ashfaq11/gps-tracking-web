@@ -306,7 +306,15 @@ object MapLayers {
      * its status halo -- the popups for a halt, a geofence crossing and a
      * notification (needs addVehicles). `parked` uses the amber halo.
      */
-    fun setVehicleHere(style: Style, label: String, vehicleType: String, lat: Double, lng: Double, parked: Boolean) {
+    fun setVehicleHere(
+        style: Style,
+        label: String,
+        vehicleType: String,
+        lat: Double,
+        lng: Double,
+        parked: Boolean,
+        bearing: Double? = null,
+    ) {
         setVehicles(
             style,
             listOf(
@@ -315,7 +323,7 @@ object MapLayers {
                     label = label,
                     lat = lat,
                     lng = lng,
-                    bearing = null,
+                    bearing = bearing,
                     moving = !parked,
                     status = DeviceStatus.LIVE,
                     vehicleType = vehicleType,

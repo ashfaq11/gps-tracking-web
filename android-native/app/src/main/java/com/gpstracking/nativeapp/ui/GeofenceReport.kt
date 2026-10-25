@@ -44,6 +44,7 @@ import com.gpstracking.core.GeofenceReportRow
 import com.gpstracking.core.IST
 import com.gpstracking.core.formatDate
 import com.gpstracking.core.formatDateTime
+import com.gpstracking.core.headingAround
 import com.gpstracking.core.formatDurationMin
 import com.gpstracking.core.geofenceReportText
 import com.gpstracking.core.parseTime
@@ -220,6 +221,19 @@ internal fun CrossingDialog(app: App, e: GeofenceEvent, onDismiss: () -> Unit) {
     val vehicle = app.fleet.labelFor(e.deviceId)
     val verb = if (e.kind == "enter") tr("geo.entered", "Entered") else tr("geo.left", "Left")
 
+    var bearing by remember { mutableStateOf<Double?>(null) }
+
+    // The way it was heading as it crossed: the positions around the crossing.
+    LaunchedEffect(e.id) {
+        val at = parseTime(e.occurredAt) ?: return@LaunchedEffect
+        bearing = try {
+            headingAround(app.api.history(e.deviceId, at.minusSeconds(600), at.plusSeconds(60)), at)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Exception) {
+            null // the vehicle still shows, pointing north
+        }
+    }
     LaunchedEffect(e.geofenceId) {
         fence = try {
             app.api.geofences().firstOrNull { it.id == e.geofenceId }
@@ -229,7 +243,7 @@ internal fun CrossingDialog(app: App, e: GeofenceEvent, onDismiss: () -> Unit) {
             null // the crossing still shows, without the outline
         }
     }
-    LaunchedEffect(style, fence) {
+    LaunchedEffect(style, fence, bearing) {
         val s = style ?: return@LaunchedEffect
         val here = LatLng(e.latitude, e.longitude)
         val ring = fence?.let { f ->
@@ -240,7 +254,7 @@ internal fun CrossingDialog(app: App, e: GeofenceEvent, onDismiss: () -> Unit) {
             }
         }.orEmpty()
         MapLayers.setFence(s, ring, emptyList())
-        MapLayers.setVehicleHere(s, verb, app.fleet.iconFor(e.deviceId), e.latitude, e.longitude, parked = false)
+        MapLayers.setVehicleHere(s, verb, app.fleet.iconFor(e.deviceId), e.latitude, e.longitude, parked = false, bearing = bearing)
         map?.let { m -> MapLayers.fit(m, ring + here, 60) }
     }
 
