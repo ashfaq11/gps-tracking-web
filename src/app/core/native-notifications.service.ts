@@ -11,16 +11,17 @@ const NotificationSettings = registerPlugin<{ open(): Promise<void> }>('Notifica
  * default channel is created at default importance, which only puts an
  * icon in the status bar; an alert about a vehicle is meant to be seen.
  */
-const CHANNEL_ID = 'vehicle-alerts-v3';
+const CHANNEL_ID = 'vehicle-alerts-v4';
 /** Channels earlier builds created -- the quiet one, then the first loud
  * one with the old beep -- removed so the app's notification settings list
  * one channel. A channel's sound is fixed once created, so the new alarm
  * tone needed a new channel id. */
-const OLD_CHANNEL_IDS = ['vehicle-alerts', 'vehicle-alerts-loud', 'vehicle-alerts-v2'];
-/** Android res/raw/vehicle_alert.wav and iOS ios/App/App/vehicle_alert.wav
- * -- the same alarm the website plays (public/sounds/alert.wav). On iOS a
- * notification without a sound is silent. An Android channel's sound is
- * fixed once created, hence the new channel id rather than the old one. */
+const OLD_CHANNEL_IDS = ['vehicle-alerts', 'vehicle-alerts-loud', 'vehicle-alerts-v2', 'vehicle-alerts-v3'];
+/** iOS ios/App/App/vehicle_alert.wav -- the same tone the website plays
+ * (public/sounds/alert.wav); on iOS a notification without a sound is silent.
+ * The Android channel is created with no sound of its own, so it plays the
+ * phone's default notification tone; its sound is fixed once created, hence
+ * the new channel id rather than the old one. */
 const ALERT_SOUND = 'vehicle_alert.wav';
 
 /**
@@ -132,12 +133,12 @@ export class NativeNotifications {
         await LocalNotifications.createChannel({
           id: CHANNEL_ID,
           name: 'Vehicle alerts',
-          description: 'Ignition, movement and geofence alerts, with a single alert tone',
-          // Max: sounds and pops up over whatever is on screen.
+          description: 'Ignition, movement and geofence alerts, with the default notification tone',
+          // Max: sounds and pops up over whatever is on screen. No `sound`: the
+          // channel plays the phone's default notification tone.
           importance: 5,
           visibility: 1,
           vibration: true,
-          sound: ALERT_SOUND,
         });
         for (const id of OLD_CHANNEL_IDS) {
           await LocalNotifications.deleteChannel({ id }).catch(() => undefined);
