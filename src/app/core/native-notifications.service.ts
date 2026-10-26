@@ -11,12 +11,12 @@ const NotificationSettings = registerPlugin<{ open(): Promise<void> }>('Notifica
  * default channel is created at default importance, which only puts an
  * icon in the status bar; an alert about a vehicle is meant to be seen.
  */
-const CHANNEL_ID = 'vehicle-alerts-v2';
+const CHANNEL_ID = 'vehicle-alerts-v3';
 /** Channels earlier builds created -- the quiet one, then the first loud
  * one with the old beep -- removed so the app's notification settings list
  * one channel. A channel's sound is fixed once created, so the new alarm
  * tone needed a new channel id. */
-const OLD_CHANNEL_IDS = ['vehicle-alerts', 'vehicle-alerts-loud'];
+const OLD_CHANNEL_IDS = ['vehicle-alerts', 'vehicle-alerts-loud', 'vehicle-alerts-v2'];
 /** Android res/raw/vehicle_alert.wav and iOS ios/App/App/vehicle_alert.wav
  * -- the same alarm the website plays (public/sounds/alert.wav). On iOS a
  * notification without a sound is silent. An Android channel's sound is
@@ -132,7 +132,7 @@ export class NativeNotifications {
         await LocalNotifications.createChannel({
           id: CHANNEL_ID,
           name: 'Vehicle alerts',
-          description: 'Ignition, movement and geofence alerts, with a loud alarm sound',
+          description: 'Ignition, movement and geofence alerts, with a single alert tone',
           // Max: sounds and pops up over whatever is on screen.
           importance: 5,
           visibility: 1,

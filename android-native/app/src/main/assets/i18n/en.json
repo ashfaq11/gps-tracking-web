@@ -486,7 +486,7 @@
  "settings.notifications.rowHint": "Alerts when a vehicle starts or stops, even with this tab closed.",
  "settings.notifications.rowTitle": "Vehicle started / stopped",
  "settings.notifications.title": "Notifications",
- "settings.sound.hint": "Plays a loud alarm with every alert, at full volume. Turn up the phone's or computer's volume so everyone nearby hears it.",
+ "settings.sound.hint": "Plays a short alert tone with every alert, at full volume. Turn up the phone's or computer's volume so everyone nearby hears it.",
  "settings.sound.test": "Play test sound",
  "settings.sound.title": "Loud alert sound",
  "settings.title": "Settings",

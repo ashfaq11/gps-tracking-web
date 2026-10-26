@@ -265,7 +265,7 @@ fun AlertSettingsCard(app: App) {
                 Column(Modifier.weight(1f)) {
                     Text(tr("native.alerts.title", "Vehicle alerts"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        tr("native.alerts.hint2", "A loud alarm for the alerts below — even with the app closed."),
+                        tr("native.alerts.hint2", "An alert tone for the alerts below — even with the app closed."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

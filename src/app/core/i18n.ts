@@ -855,7 +855,7 @@ export const EN: Record<string, string> = {
   'shop.admin.show': 'Put on sale',
   'shop.admin.noProducts': 'No products yet. Add the trackers you sell above.',
   'settings.sound.title': 'Loud alert sound',
-  'settings.sound.hint': "Plays a loud alarm with every alert, at full volume. Turn up the phone's or computer's volume so everyone nearby hears it.",
+  'settings.sound.hint': "Plays a short alert tone with every alert, at full volume. Turn up the phone's or computer's volume so everyone nearby hears it.",
   'settings.sound.test': 'Play test sound',
 };
 

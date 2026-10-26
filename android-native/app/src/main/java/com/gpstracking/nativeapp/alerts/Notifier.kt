@@ -22,16 +22,16 @@ import com.gpstracking.nativeapp.MainActivity
 import com.gpstracking.nativeapp.R
 
 /**
- * Vehicle alert notifications. The alert channel plays the same sharp
- * two-tone alarm as the existing app (res/raw/vehicle_alert.wav), on the
- * *alarm* audio stream, so it is heard at alarm volume rather than the
- * often-muted notification volume.
+ * Vehicle alert notifications. The alert channel plays one short, clean tone
+ * (res/raw/vehicle_alert.wav -- the last tone of the old siren, without the
+ * siren), on the *alarm* audio stream, so it is heard at alarm volume rather
+ * than the often-muted notification volume.
  */
 object Notifier {
-    const val CHANNEL_ALERTS = "vehicle-alerts-v2"
+    const val CHANNEL_ALERTS = "vehicle-alerts-v3"
 
     /** Channels earlier builds created; a channel's sound cannot change. */
-    private val OLD_CHANNELS = listOf("vehicle-alerts-loud")
+    private val OLD_CHANNELS = listOf("vehicle-alerts-loud", "vehicle-alerts-v2")
     const val CHANNEL_SERVICE = "alert-service"
     const val SERVICE_NOTIFICATION_ID = 1
     const val EXTRA_DEVICE_ID = "deviceId"

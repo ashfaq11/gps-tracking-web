@@ -6,12 +6,12 @@ const SOUND_URL = '/sounds/alert.wav';
 const MIN_GAP_MS = 2500;
 
 /**
- * The loud alarm played inside the app whenever an alert pops up --
+ * The short alert tone played inside the app whenever an alert pops up --
  * ignition, start/stop or geofence -- on the website and in the Android
  * and iOS apps alike. On by default; switched off in Settings.
  *
- * The sound (public/sounds/alert.wav) is this app's own alarm -- two
- * rising sweeps, a C-E-G chime and a bright pulsing chord, made by
+ * The sound (public/sounds/alert.wav) is this app's own tone -- the closing
+ * chord of the old alarm, on its own (no siren), made by
  * scripts/make-alert-tone.py -- limited to near full scale and played at
  * full volume, so it is as loud as the device's media volume allows. The Android app's tray notifications use the same
  * file (res/raw/vehicle_alert.wav) through their own channel.
