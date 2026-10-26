@@ -5,12 +5,11 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
-import android.net.Uri
+import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -22,16 +21,15 @@ import com.gpstracking.nativeapp.MainActivity
 import com.gpstracking.nativeapp.R
 
 /**
- * Vehicle alert notifications. The alert channel plays one short, clean tone
- * (res/raw/vehicle_alert.wav -- the last tone of the old siren, without the
- * siren), on the *alarm* audio stream, so it is heard at alarm volume rather
- * than the often-muted notification volume.
+ * Vehicle alert notifications. The alert channel plays the phone's default
+ * notification tone on the *alarm* audio stream, so it is heard at alarm
+ * volume rather than the often-muted notification volume.
  */
 object Notifier {
-    const val CHANNEL_ALERTS = "vehicle-alerts-v3"
+    const val CHANNEL_ALERTS = "vehicle-alerts-v4"
 
     /** Channels earlier builds created; a channel's sound cannot change. */
-    private val OLD_CHANNELS = listOf("vehicle-alerts-loud", "vehicle-alerts-v2")
+    private val OLD_CHANNELS = listOf("vehicle-alerts-loud", "vehicle-alerts-v2", "vehicle-alerts-v3")
     const val CHANNEL_SERVICE = "alert-service"
     const val SERVICE_NOTIFICATION_ID = 1
     const val EXTRA_DEVICE_ID = "deviceId"
@@ -40,9 +38,9 @@ object Notifier {
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        // By name, not by R.raw id: the channel stores this URI for good,
-        // and a resource id can change from one build to the next.
-        val sound = Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/raw/vehicle_alert")
+        // The phone's own default notification tone (whatever the owner chose in
+        // Android's sound settings), played on the alarm stream below for volume.
+        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val alerts = NotificationChannel(CHANNEL_ALERTS, "Vehicle alerts", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "A vehicle starting, stopping, speeding, braking hard, crossing a geofence, or its ignition switching"
             setSound(
