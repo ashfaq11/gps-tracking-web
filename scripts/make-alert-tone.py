@@ -1,4 +1,4 @@
-"""A signature vehicle alarm, synthesised from scratch (no licensing).
+"""The vehicle alert tone, synthesised from scratch (no licensing).
 
 Run: python3 scripts/make-alert-tone.py out.wav -- then copy the file to
 public/sounds/alert.wav, android/app/src/main/res/raw/vehicle_alert.wav,
@@ -7,13 +7,11 @@ android-native/app/src/main/res/raw/vehicle_alert.wav (all the same tone).
 Changing the tone again means a new Android channel id in both apps -- a
 channel's sound is fixed once created.
 
-Shape, 2.5 s:
-  1. Two rising "whoop" sweeps, 650 -> 1700 Hz, square-ish timbre (odd
-     harmonics) so they cut through traffic noise on a phone speaker.
-  2. A three-note ascending bell motif, C6 E6 G6 -- the memorable part:
-     nobody else's phone makes it.
-  3. A short bright two-note chord with a fast tremolo, to end on urgency.
-Peak-normalised close to full scale with a soft limiter, 44.1 kHz mono 16-bit.
+One short tone, 0.85 s: the closing chord (G6 + B6, a gentle fast tremolo) of
+the earlier alarm, on its own. The two rising "whoop" sweeps (the siren) and
+the C-E-G bell motif that came before it are gone -- whoop() and bell() stay
+here only for reference.
+Soft-limited a little below full scale, 44.1 kHz mono 16-bit.
 """
 import math, struct, sys, wave
 
@@ -63,15 +61,11 @@ def chord(dur, freqs, trem_hz=14):
         s.append(0.75 * v * trem * env(i, n, 0.01, 0.12))
     return s
 
-add(whoop(0.38, 650, 1700), 0.00)
-add(whoop(0.38, 650, 1700), 0.42)
-for k, f in enumerate([1046.5, 1318.5, 1568.0]):   # C6 E6 G6
-    add(bell(0.42, f), 0.92 + k * 0.19)
-add(chord(0.85, [1568.0, 1975.5]), 1.62)           # G6 + B6
+add(chord(0.85, [1568.0, 1975.5]), 0.0)            # G6 + B6, the last tone of the old alarm
 
 peak = max(abs(v) for v in out)
 gain = 3.2 / peak                                   # drive into the limiter
-data = [math.tanh(v * gain) / math.tanh(3.2) * 0.97 for v in out]
+data = [math.tanh(v * gain) / math.tanh(3.2) * 0.85 for v in out]
 
 with wave.open(sys.argv[1], 'wb') as w:
     w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE)
