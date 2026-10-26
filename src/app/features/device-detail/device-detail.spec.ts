@@ -355,8 +355,9 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
     expect(p5.halted).toBeFalsy();
 
     // Exactly the middle fix of the stop carries the label, at the full
-    // 40-minute duration -- not the newest fix, and not every point.
-    expect(p3.haltedMinutes).toBe(40);
+    // duration -- 10:00 until it was seen driving off at 10:50 -- not the
+    // newest fix, and not every point.
+    expect(p3.haltedMinutes).toBe(50);
     expect(p2.haltedMinutes).toBeFalsy();
     expect(p4.haltedMinutes).toBeFalsy();
   });
@@ -365,8 +366,8 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
     const history = [
       fix({ id: 1, received_at: '2026-09-10T09:59:00Z', speed_kmh: 40 }),
       fix({ id: 2, received_at: '2026-09-10T10:00:00Z', speed_kmh: 0 }),
-      fix({ id: 3, received_at: '2026-09-10T10:00:30Z', speed_kmh: 0 }), // 30 s stop
-      fix({ id: 4, received_at: '2026-09-10T10:04:00Z', speed_kmh: 35 }),
+      fix({ id: 3, received_at: '2026-09-10T10:00:30Z', speed_kmh: 0 }),
+      fix({ id: 4, received_at: '2026-09-10T10:00:50Z', speed_kmh: 35 }), // stood 50 s
     ].reverse();
 
     const component = await setupWithHistory(history);
@@ -376,7 +377,7 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
     expect(points.every((p) => !p.haltedMinutes)).toBe(true);
   });
 
-  it('labels a stop of a minute or more on the trail, a 3-minute one included', async () => {
+  it('labels a stop of a minute or more on the trail, a 4-minute one included', async () => {
     const history = [
       fix({ id: 1, received_at: '2026-09-10T09:59:00Z', speed_kmh: 40 }),
       fix({ id: 2, received_at: '2026-09-10T10:00:00Z', speed_kmh: 0 }),
@@ -386,7 +387,20 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
 
     const component = await setupWithHistory(history);
 
-    expect(component.points().some((p) => p.haltedMinutes === 3)).toBe(true);
+    // 10:00 until it was seen driving off at 10:04.
+    expect(component.points().some((p) => p.haltedMinutes === 4)).toBe(true);
+  });
+
+  it('counts a parked tracker that reported once as a stop, until it was seen leaving', async () => {
+    const history = [
+      fix({ id: 1, received_at: '2026-09-10T09:59:00Z', speed_kmh: 40 }),
+      fix({ id: 2, received_at: '2026-09-10T10:00:00Z', speed_kmh: 0 }),
+      fix({ id: 3, received_at: '2026-09-10T10:10:00Z', speed_kmh: 30 }),
+    ].reverse();
+
+    const component = await setupWithHistory(history);
+
+    expect(component.points().some((p) => p.haltedMinutes === 10)).toBe(true);
   });
 
   it('labels the last known fix as halted when the device has stopped pinging entirely, even with only one stationary fix', async () => {
@@ -734,9 +748,10 @@ describe('DeviceDetail — halted note in the history table', () => {
 
     const component = await setupWithHistory(history);
 
+    // 10:00 until it was seen driving off at 10:40.
     expect(component.haltedNoteFor(1)).toBeNull();
-    expect(component.haltedNoteFor(2)).toContain('34');
-    expect(component.haltedNoteFor(3)).toContain('34');
+    expect(component.haltedNoteFor(2)).toContain('40');
+    expect(component.haltedNoteFor(3)).toContain('40');
     expect(component.haltedNoteFor(4)).toBeNull();
   });
 
@@ -745,7 +760,7 @@ describe('DeviceDetail — halted note in the history table', () => {
       fix({ id: 1, received_at: '2026-09-10T09:59:00Z', speed_kmh: 40 }),
       fix({ id: 2, received_at: '2026-09-10T10:00:00Z', speed_kmh: 0 }),
       fix({ id: 3, received_at: '2026-09-10T10:00:30Z', speed_kmh: 0 }),
-      fix({ id: 4, received_at: '2026-09-10T10:04:00Z', speed_kmh: 35 }),
+      fix({ id: 4, received_at: '2026-09-10T10:00:50Z', speed_kmh: 35 }),
     ].reverse();
 
     const component = await setupWithHistory(history);

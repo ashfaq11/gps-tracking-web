@@ -11,15 +11,16 @@ class StopsAndAlertsTest {
     fun findsEachStopWithItsLength() {
         val fixes = listOf(
             fix(1, 0, speed = 30),
-            fix(2, 60, speed = 0), fix(3, 960, speed = 0), // 15 min halt
+            fix(2, 60, speed = 0), fix(3, 960, speed = 0), // 15 min halt, until it was seen leaving at 1000
             fix(4, 1000, speed = 20),
-            fix(5, 1100, speed = 0), // single stationary fix mid-day: not a stop
+            fix(5, 1100, speed = 0), // one stationary fix, seen standing until the next at 1200: 100 s
             fix(6, 1200, speed = 10),
         )
         val stops = findStops(fixes, now = Instant.parse("2026-10-12T00:00:00Z"))
-        assertEquals(1, stops.size)
-        assertEquals(15.0, stops[0].minutes, 0.01)
+        assertEquals(2, stops.size)
+        assertEquals(940.0 / 60, stops[0].minutes, 0.01)
         assertEquals(true, stops[0].isHalt)
+        assertEquals(100.0 / 60, stops[1].minutes, 0.01)
         assertEquals(15.0, haltedMinutesAt(fixes, 2)!!, 0.01)
         assertNull(haltedMinutesAt(fixes, 0))
     }
@@ -42,7 +43,7 @@ class StopsAndAlertsTest {
         assertEquals(2, stops.size)
         val first = stops[0]
         assertEquals(midnight, first.from) // 12:00 am, not 06:00
-        assertEquals(370.0, first.minutes, 0.01) // 12:00 am to its last stationary fix, 06:10
+        assertEquals(420.0, first.minutes, 0.01) // 12:00 am until it was seen driving off, 07:00
         assertEquals(false, first.atDayEnd)
         val last = stops[1]
         assertEquals(midnight.plusSeconds(22 * 3600), last.from)
@@ -68,6 +69,32 @@ class StopsAndAlertsTest {
         val stop = findStops(run, now = now, since = since, until = until).single()
         assertEquals(true, stop.minutes <= 24 * 60, "halted ${stop.minutes} min")
         assertEquals(true, haltedMinutesAt(run, 1, since)!! <= 24 * 60)
+    }
+}
+
+class SparseReporterStopTest {
+    private val now = Instant.parse("2026-10-12T00:00:00Z")
+
+    @Test
+    fun aParkedTrackerThatReportsOnceIsStillAStop() {
+        // Drives, sends one stationary fix as the engine goes off, silence, then drives off ten minutes later.
+        val fixes = listOf(fix(1, 0, speed = 30), fix(2, 60, speed = 0), fix(3, 660, speed = 25))
+        val stop = findStops(fixes, now = now).single()
+        assertEquals(10.0, stop.minutes, 0.01)
+        assertEquals(true, stop.isHalt)
+    }
+
+    @Test
+    fun aBriefPauseIsNotAStop() {
+        val fixes = listOf(fix(1, 0, speed = 30), fix(2, 10, speed = 0), fix(3, 20, speed = 25))
+        assertEquals(0, findStops(fixes, now = now).size)
+    }
+
+    @Test
+    fun aStationaryFixFollowedByAFarFixIsNotMeasuredAcrossTheGap() {
+        // Stationary, then seen 5 km away ten minutes later: it moved in between, so nothing says how long it stood.
+        val fixes = listOf(fix(1, 0, speed = 30), fix(2, 60, speed = 0), fix(3, 660, metresNorth = 5000.0, speed = 25))
+        assertEquals(0, findStops(fixes, now = now).size)
     }
 }
 
