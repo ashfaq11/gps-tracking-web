@@ -38,10 +38,14 @@ fun fixNear(fixes: List<Fix>, at: Instant): Fix? =
     fixes.filter { it.hasGpsLock() && !(it.latitude == 0.0 && it.longitude == 0.0) }
         .minByOrNull { Math.abs(Duration.between(it.time(), at).toMillis()) }
 
+/** How close the fix after a stop must be for the vehicle to count as having stood until then (as the trip report's parked radius). */
+const val STOP_ENDS_WITHIN_M = 200.0
+
 /**
  * Every stop in a day, the vehicle page's rule: two or more stationary fixes
  * in a row, or one if it is the newest fix (a stop still going on, measured
- * to `now`). `fixes` oldest first.
+ * to `now`) or if the vehicle was seen leaving it a minute or more later. A
+ * stop lasts until that next fix. `fixes` oldest first.
  *
  * `since`/`until` are the day shown (see dayWindow), and no stop is measured
  * outside them -- a stop there from the first fix starts at `since`, and one
@@ -60,21 +64,30 @@ fun findStops(
     val stops = mutableListOf<Stop>()
     var run = mutableListOf<Fix>()
     val end = if (until != null && until.isBefore(now)) until else now
-    fun flush(trailing: Boolean) {
+    // `next` is the fix that ended the run (the vehicle moving again), if any.
+    fun flush(trailing: Boolean, next: Fix? = null) {
         val ongoing = trailing && run.isNotEmpty() && run.last().id == latestId
-        if (run.size >= 2 || (ongoing && run.isNotEmpty())) {
+        if (run.isNotEmpty()) {
+            // The stop lasts until the vehicle was seen leaving, not just to its last
+            // stationary fix: a parked tracker reports every few minutes (or once as
+            // the engine goes off), so a stop of ten minutes can hold a single fix.
+            // Only when the next fix is still close by -- if it is far, the vehicle
+            // moved during the gap and nothing says how long it stood.
+            val departure = next?.takeIf { haversineMetres(run.last(), it) <= STOP_ENDS_WITHIN_M }
             // A stop that is there from the day's first fix began before it:
             // the day shows it from 12:00 am.
             val leading = since != null && run.first().id == fixes.first().id
             val first = if (leading && since != null) since else run.first().time().let { if (since != null && it.isBefore(since)) since else it }
-            val last = (if (ongoing) end else run.last().time()).let { if (it.isAfter(end)) end else it }
+            val last = (if (ongoing) end else (departure ?: run.last()).time()).let { if (it.isAfter(end)) end else it }
             val atDayEnd = ongoing && until != null && until.isBefore(now)
-            stops += Stop(run, first, maxOf(first, last), atDayEnd)
+            val stop = Stop(run, first, maxOf(first, last), atDayEnd)
+            // One stationary fix is a stop only if it was seen standing for a minute or more.
+            if (run.size >= 2 || ongoing || (departure != null && stop.minutes >= HISTORY_HALT_MIN)) stops += stop
         }
         run = mutableListOf()
     }
     for (fix in fixes) {
-        if ((fix.speedKmh ?: 0) == 0) run += fix else flush(false)
+        if ((fix.speedKmh ?: 0) == 0) run += fix else flush(false, fix)
     }
     flush(true)
     return stops

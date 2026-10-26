@@ -17,6 +17,7 @@ import {
   HALTED_THRESHOLD_MIN,
   HISTORY_HALT_MIN,
   IST_OFFSET_MINUTES,
+  STOP_ENDS_WITHIN_M,
   byFixTime,
   cleanRoute,
   hasGpsLock,
@@ -598,16 +599,23 @@ export class DeviceDetail {
     const stops: { fixes: Fix[]; minutes: number; midpoint: Fix }[] = [];
     const latestId = this.latest()?.id;
     let run: Fix[] = [];
-    const flush = (trailing: boolean) => {
+    // `next` is the fix that ended the run (the vehicle moving again), if any.
+    const flush = (trailing: boolean, next?: Fix) => {
       const ongoing = trailing && run.length > 0 && run[run.length - 1].id === latestId;
-      if (run.length >= 2 || ongoing) {
+      if (run.length > 0) {
+        // The stop lasts until the vehicle was seen leaving, not just to its last
+        // stationary fix: a parked tracker reports every few minutes (or once as
+        // the engine goes off), so a long stop can hold a single fix. Only when
+        // that next fix is still close by (the same rule as the app's findStops).
+        const departure =
+          next && haversineMetres(run[run.length - 1], next) <= STOP_ENDS_WITHIN_M ? next : undefined;
         const first = parseTime(fixTime(run[0]));
-        const last = ongoing ? Date.now() : parseTime(fixTime(run[run.length - 1]));
-        stops.push({
-          fixes: run,
-          minutes: first !== null && last !== null ? (last - first) / 60_000 : 0,
-          midpoint: run[Math.floor(run.length / 2)],
-        });
+        const last = ongoing ? Date.now() : parseTime(fixTime(departure ?? run[run.length - 1]));
+        const minutes = first !== null && last !== null ? (last - first) / 60_000 : 0;
+        // One stationary fix is a stop only if it was seen standing for a minute or more.
+        if (run.length >= 2 || ongoing || (departure !== undefined && minutes >= HISTORY_HALT_MIN)) {
+          stops.push({ fixes: run, minutes, midpoint: run[Math.floor(run.length / 2)] });
+        }
       }
       run = [];
     };
@@ -615,7 +623,7 @@ export class DeviceDetail {
       if ((fix.speed_kmh ?? 0) === 0) {
         run.push(fix);
       } else {
-        flush(false);
+        flush(false, fix);
       }
     }
     flush(true); // a still-ongoing stop, if the most recent fix is also stationary

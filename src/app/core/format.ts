@@ -91,6 +91,14 @@ export const HALTED_THRESHOLD_MIN = 10;
  */
 export const HISTORY_HALT_MIN = 1;
 
+/**
+ * How close the fix after a stop must be for the vehicle to count as having
+ * stood until then -- the trip report's parked radius. A tracker parked on
+ * sparse reporting sends one fix as the engine goes off and then nothing, so
+ * the stop lasts until it was next seen, not just to its last stationary fix.
+ */
+export const STOP_ENDS_WITHIN_M = 200;
+
 export function minutesSince(iso: string | null | undefined, now = Date.now()): number | null {
   const ms = parseTime(iso);
   return ms === null ? null : (now - ms) / 60000;
