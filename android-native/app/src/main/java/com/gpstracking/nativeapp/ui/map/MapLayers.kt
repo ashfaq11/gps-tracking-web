@@ -43,6 +43,9 @@ object MapLayers {
     const val STOPS = "stops"
     const val TOP = "top-speed"
     const val ENDS = "trip-ends"
+    private const val PULSE = "vehicles-pulse"
+    private const val RING = "vehicles-ring"
+    private const val GOOGLE_BLUE = "#4285F4"
     const val FENCE = "fence"
     const val FENCE_POINTS = "fence-points"
 
@@ -71,7 +74,7 @@ object MapLayers {
         val size = (30 * density).toInt()
         VEHICLE_ART.forEach { (type, res) ->
             val art = BitmapFactory.decodeResource(context.resources, res) ?: return@forEach
-            style.addImage("veh-$type", Bitmap.createScaledBitmap(art, size, size, true))
+            style.addImage("veh-$type", outlined(Bitmap.createScaledBitmap(art, size, size, true), density))
         }
     }
 
@@ -105,6 +108,27 @@ object MapLayers {
     /** All vehicles, labelled -- the live map. */
     fun addVehicles(style: Style) {
         style.addSource(GeoJsonSource(VEHICLES, FeatureCollection.fromFeatures(emptyList())))
+        // Google-style moving look, under the vehicles: a steady translucent
+        // blue ring plus a blue pulse that [pulse] keeps blinking outward.
+        val moving = Expression.eq(Expression.get("icon"), Expression.literal(IMG_MOVING))
+        style.addLayer(
+            CircleLayer(PULSE, VEHICLES).withProperties(
+                PropertyFactory.circleColor(GOOGLE_BLUE),
+                PropertyFactory.circleRadius(12f),
+                PropertyFactory.circleOpacity(0f),
+                PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP),
+            ).withFilter(moving),
+        )
+        style.addLayer(
+            CircleLayer(RING, VEHICLES).withProperties(
+                PropertyFactory.circleColor(GOOGLE_BLUE),
+                PropertyFactory.circleRadius(20f),
+                PropertyFactory.circleOpacity(0.18f),
+                PropertyFactory.circleStrokeColor(GOOGLE_BLUE),
+                PropertyFactory.circleStrokeWidth(1.5f),
+                PropertyFactory.circleStrokeOpacity(0.5f),
+            ).withFilter(moving),
+        )
         style.addLayer(
             SymbolLayer(VEHICLES, VEHICLES).withProperties(
                 PropertyFactory.iconImage(Expression.get("icon")),
@@ -300,6 +324,15 @@ object MapLayers {
         val vehicleType: String = "car",
     )
 
+    /** One frame of the moving vehicles' blue pulse; `phase` runs 0..1 and repeats. */
+    fun pulse(style: Style, phase: Float) {
+        val layer = runCatching { style.getLayerAs<CircleLayer>(PULSE) }.getOrNull() ?: return
+        layer.setProperties(
+            PropertyFactory.circleRadius(12f + 24f * phase),
+            PropertyFactory.circleOpacity(0.45f * (1f - phase)),
+        )
+    }
+
     /** False when the style is not ready for it (yet): the caller tries again. */
     fun setVehicles(style: Style, markers: List<VehicleMarker>): Boolean {
         val features = markers.map { m ->
@@ -488,30 +521,49 @@ object MapLayers {
         return bitmap
     }
 
+    /**
+     * The web marker's look: no disc, just the heading caret above the
+     * vehicle in its status colour with a white rim -- and nothing at all
+     * (a transparent image) when there is no heading to show.
+     */
     private fun halo(density: Float, color: Int, pointer: Boolean): Bitmap {
         val size = (44 * density).toInt()
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        if (!pointer) return bitmap
         val canvas = Canvas(bitmap)
         val c = size / 2f
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.color = (color and 0x00FFFFFF) or 0x40000000
-        canvas.drawCircle(c, c, 17f * density, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 2.5f * density
-        paint.color = color
-        canvas.drawCircle(c, c, 16f * density, paint)
-        if (pointer) {
-            paint.style = Paint.Style.FILL
-            canvas.drawPath(
-                Path().apply {
-                    moveTo(c, 0f)
-                    lineTo(c + 6 * density, 7 * density)
-                    lineTo(c - 6 * density, 7 * density)
-                    close()
-                },
-                paint,
-            )
+        val caret = Path().apply {
+            moveTo(c, 1f * density)
+            lineTo(c + 6 * density, 10 * density)
+            lineTo(c - 6 * density, 10 * density)
+            close()
         }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2.4f * density
+        paint.strokeJoin = Paint.Join.ROUND
+        paint.color = 0xFFFFFFFF.toInt()
+        canvas.drawPath(caret, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = color
+        canvas.drawPath(caret, paint)
         return bitmap
+    }
+
+    /** The vehicle with a thin white outline, as on the web map. */
+    private fun outlined(art: Bitmap, density: Float): Bitmap {
+        val pad = (2 * density).toInt()
+        val out = Bitmap.createBitmap(art.width + 2 * pad, art.height + 2 * pad, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val white = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            colorFilter = android.graphics.PorterDuffColorFilter(0xFFFFFFFF.toInt(), android.graphics.PorterDuff.Mode.SRC_IN)
+        }
+        val r = 1.2f * density
+        for (k in 0 until 12) {
+            val a = k * Math.PI / 6
+            canvas.drawBitmap(art, pad + (r * Math.cos(a)).toFloat(), pad + (r * Math.sin(a)).toFloat(), white)
+        }
+        canvas.drawBitmap(art, pad.toFloat(), pad.toFloat(), null)
+        return out
     }
 }
