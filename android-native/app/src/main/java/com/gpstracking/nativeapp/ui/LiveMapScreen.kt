@@ -95,6 +95,16 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     LaunchedEffect(Unit) { if (app.fleet.loadedAt.value == null) app.fleet.refresh() }
     // A tapped vehicle's card shows its last 24 hours; make sure they are recent.
     LaunchedEffect(selectedId) { if (selectedId != null) app.fleet.refreshLast24h() }
+    // The blue pulse around moving vehicles, blinking outward like Google's.
+    LaunchedEffect(style) {
+        val st = style ?: return@LaunchedEffect
+        val start = System.nanoTime()
+        while (true) {
+            val phase = ((System.nanoTime() - start) / 1_000_000L % 1300L) / 1300f
+            runCatching { MapLayers.pulse(st, phase) }
+            delay(50)
+        }
+    }
 
     val markers = devices.mapNotNull { device ->
         val fix = latest[device.deviceId] ?: return@mapNotNull null

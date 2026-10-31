@@ -299,6 +299,27 @@ const FOCUS_ZOOM = 16;
       animation: device-pin-pulse 1.6s ease-out infinite;
     }
 
+    /* Google-style moving look: a steady translucent blue ring around the
+       vehicle and a blue pulse that keeps blinking outward, while it moves. */
+    :host ::ng-deep .device-pin.moving::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: calc(40px * var(--marker-scale, 1));
+      height: calc(40px * var(--marker-scale, 1));
+      border-radius: 50%;
+      background: rgba(66, 133, 244, 0.18);
+      border: 1.5px solid rgba(66, 133, 244, 0.5);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    :host ::ng-deep .device-pin.moving .pulse {
+      background: #4285f4;
+      animation-duration: 1.3s;
+    }
+
     @keyframes device-pin-pulse {
       0% {
         transform: scale(0.6);
@@ -2121,7 +2142,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
 
     const scale = this.scale();
     return (
-      `<div class="device-pin${current ? ' current' : ''}${selected ? ' selected' : ''}${scale <= COMPACT_SCALE ? ' compact' : ''}" ` +
+      `<div class="device-pin${current ? ' current' : ''}${selected ? ' selected' : ''}${showHeading ? ' moving' : ''}${scale <= COMPACT_SCALE ? ' compact' : ''}" ` +
       `style="--pin-color:${pinColor};--marker-scale:${scale};width:${65 * scale}px;height:${65 * scale}px">` +
       `${pulse}${arrow}` +
       `<span class="disc">${vehicleSvg(marker.icon ?? DEFAULT_VEHICLE_ICON, 0, false)}</span>${haltedBadge}` +

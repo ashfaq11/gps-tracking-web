@@ -43,6 +43,9 @@ object MapLayers {
     const val STOPS = "stops"
     const val TOP = "top-speed"
     const val ENDS = "trip-ends"
+    private const val PULSE = "vehicles-pulse"
+    private const val RING = "vehicles-ring"
+    private const val GOOGLE_BLUE = "#4285F4"
     const val FENCE = "fence"
     const val FENCE_POINTS = "fence-points"
 
@@ -105,6 +108,27 @@ object MapLayers {
     /** All vehicles, labelled -- the live map. */
     fun addVehicles(style: Style) {
         style.addSource(GeoJsonSource(VEHICLES, FeatureCollection.fromFeatures(emptyList())))
+        // Google-style moving look, under the vehicles: a steady translucent
+        // blue ring plus a blue pulse that [pulse] keeps blinking outward.
+        val moving = Expression.eq(Expression.get("icon"), Expression.literal(IMG_MOVING))
+        style.addLayer(
+            CircleLayer(PULSE, VEHICLES).withProperties(
+                PropertyFactory.circleColor(GOOGLE_BLUE),
+                PropertyFactory.circleRadius(12f),
+                PropertyFactory.circleOpacity(0f),
+                PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP),
+            ).withFilter(moving),
+        )
+        style.addLayer(
+            CircleLayer(RING, VEHICLES).withProperties(
+                PropertyFactory.circleColor(GOOGLE_BLUE),
+                PropertyFactory.circleRadius(20f),
+                PropertyFactory.circleOpacity(0.18f),
+                PropertyFactory.circleStrokeColor(GOOGLE_BLUE),
+                PropertyFactory.circleStrokeWidth(1.5f),
+                PropertyFactory.circleStrokeOpacity(0.5f),
+            ).withFilter(moving),
+        )
         style.addLayer(
             SymbolLayer(VEHICLES, VEHICLES).withProperties(
                 PropertyFactory.iconImage(Expression.get("icon")),
@@ -299,6 +323,15 @@ object MapLayers {
         val status: DeviceStatus,
         val vehicleType: String = "car",
     )
+
+    /** One frame of the moving vehicles' blue pulse; `phase` runs 0..1 and repeats. */
+    fun pulse(style: Style, phase: Float) {
+        val layer = runCatching { style.getLayerAs<CircleLayer>(PULSE) }.getOrNull() ?: return
+        layer.setProperties(
+            PropertyFactory.circleRadius(12f + 24f * phase),
+            PropertyFactory.circleOpacity(0.45f * (1f - phase)),
+        )
+    }
 
     /** False when the style is not ready for it (yet): the caller tries again. */
     fun setVehicles(style: Style, markers: List<VehicleMarker>): Boolean {
