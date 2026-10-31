@@ -336,7 +336,7 @@ const FOCUS_ZOOM = 16;
       width: calc(32px * var(--marker-scale, 1));
       height: calc(32px * var(--marker-scale, 1));
       display: block;
-      filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.18));
+      filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
       transition: width 0.15s ease, height 0.15s ease, filter 0.15s ease;
     }
 
@@ -467,6 +467,40 @@ const FOCUS_ZOOM = 16;
       translate: -50% 0;
     }
 
+    /* Google-style teardrop pin for stops and trip ends: coloured head, white
+       rim and centre dot, tip on the spot (bottom of the box). */
+    :host ::ng-deep .stop-pin {
+      width: 22px;
+      height: 28px;
+      position: relative;
+      filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
+    }
+
+    :host ::ng-deep .stop-pin::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      width: 22px;
+      height: 22px;
+      background: var(--pin-fill, #ea4335);
+      border: 2px solid #fff;
+      border-radius: 50% 50% 50% 0;
+      rotate: -45deg;
+      box-sizing: border-box;
+    }
+
+    :host ::ng-deep .stop-pin::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 7px;
+      width: 7px;
+      height: 7px;
+      background: #fff;
+      border-radius: 50%;
+      translate: -50% 0;
+    }
+
     /* A compact card: the title and details each take a full row, and the
        two actions share the last one side by side rather than stacking --
        that stacked pair was most of the card's height. */
@@ -570,6 +604,8 @@ const FOCUS_ZOOM = 16;
 export class MapMaplibre implements AfterViewInit, OnDestroy {
   readonly markers = input<readonly MapMarker[]>([]);
   readonly track = input<MapTrack | null>(null);
+  /** Google-style green start / red end pins at the trail's two ends. */
+  readonly tripEnds = input(false);
   /** Historical fixes drawn as small dots along the trail, clickable. */
   readonly points = input<readonly MapPoint[]>([]);
   /** The dropped pin. Setting it pans the map to that spot. */
@@ -1451,6 +1487,13 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
 
     const points = track.points.map((p) => [p[0], p[1]] as [number, number]);
 
+    if (this.tripEnds()) {
+      const first = points[0];
+      const last = points[points.length - 1];
+      this.trailOverlays.push(this.teardrop(first[1], first[0], '#34a853'));
+      this.trailOverlays.push(this.teardrop(last[1], last[0], '#ea4335'));
+    }
+
     // One line per stretch the device actually reported through, rather than
     // one line through everything it ever sent. Where the data breaks --
     // signal lost, battery flat -- a solid line would assert a journey
@@ -1741,11 +1784,22 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       element.textContent = text;
       element.style.fontSize = `${haltLabelFontSize(map.getZoom(), text.length)}rem`;
       this.pointOverlays.push(
-        new this.gl!.Marker({ element, offset: [0, -12], rotationAlignment: 'viewport' })
+        new this.gl!.Marker({ element, offset: [0, -32], rotationAlignment: 'viewport' })
           .setLngLat([point.lng, point.lat])
           .addTo(map),
       );
+      this.pointOverlays.push(this.teardrop(point.lng, point.lat, '#ea4335'));
     }
+  }
+
+  /** A Google-style teardrop pin, tip on the spot. */
+  private teardrop(lng: number, lat: number, fill: string): GlMarker {
+    const element = document.createElement('div');
+    element.className = 'stop-pin';
+    element.style.setProperty('--pin-fill', fill);
+    return new this.gl!.Marker({ element, anchor: 'bottom', rotationAlignment: 'viewport' })
+      .setLngLat([lng, lat])
+      .addTo(this.map!);
   }
 
   /**

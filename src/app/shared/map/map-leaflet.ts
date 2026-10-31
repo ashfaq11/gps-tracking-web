@@ -345,7 +345,7 @@ const FOCUS_ZOOM = 16;
       width: calc(32px * var(--marker-scale, 1));
       height: calc(32px * var(--marker-scale, 1));
       display: block;
-      filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.18));
+      filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
       transition: width 0.15s ease, height 0.15s ease, filter 0.15s ease;
     }
 
@@ -580,25 +580,45 @@ const FOCUS_ZOOM = 16;
       filter: drop-shadow(0 0.5px 1px rgba(0, 0, 0, 0.35));
     }
 
-    /* A stop on the trail: the compact "P" badge navigation apps use for
-       where a vehicle parked, in the halted indigo the live marker uses. */
-    :host ::ng-deep .trail-stop {
-      display: grid;
-      place-items: center;
-      width: 18px;
-      height: 18px;
-      box-sizing: border-box;
-      border-radius: 50%;
-      background: #6366f1;
+    /* Google-style teardrop pin for stops and trip ends: coloured head, white
+       rim and centre dot, tip on the spot (bottom of the box). */
+    :host ::ng-deep .stop-pin {
+      width: 22px;
+      height: 28px;
+      position: relative;
+      filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
+    }
+
+    :host ::ng-deep .stop-pin::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      width: 22px;
+      height: 22px;
+      background: var(--pin-fill, #ea4335);
       border: 2px solid #fff;
-      color: #fff;
-      font: 800 10px/1 system-ui, sans-serif;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+      border-radius: 50% 50% 50% 0;
+      rotate: -45deg;
+      box-sizing: border-box;
+    }
+
+    :host ::ng-deep .stop-pin::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 7px;
+      width: 7px;
+      height: 7px;
+      background: #fff;
+      border-radius: 50%;
+      translate: -50% 0;
     }
   `,
 })
 export class MapLeaflet implements AfterViewInit, OnDestroy {
   readonly markers = input<readonly MapMarker[]>([]);
+  /** Google-style green start / red end pins at the trail's two ends. */
+  readonly tripEnds = input(false);
   readonly track = input<MapTrack | null>(null);
   /** Historical fixes drawn as small dots along the trail, clickable. */
   readonly points = input<readonly MapPoint[]>([]);
@@ -1325,6 +1345,23 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     const points = track.points.map((p) => [p[0], p[1]] as [number, number]);
     const palette = this.trailColors();
 
+    if (this.tripEnds()) {
+      const pin = (point: [number, number], fill: string) =>
+        L.marker(point, {
+          icon: L.divIcon({
+            className: '',
+            html: `<div class="stop-pin" style="--pin-fill:${fill}"></div>`,
+            iconSize: [22, 28],
+            iconAnchor: [11, 28],
+          }),
+          interactive: false,
+          keyboard: false,
+          zIndexOffset: 400,
+        }).addTo(this.trackLayer!);
+      pin(points[0], '#34a853');
+      pin(points[points.length - 1], '#ea4335');
+    }
+
     // One polyline per stretch the device actually reported through, rather
     // than one line through everything it ever sent. Where the data breaks
     // -- signal lost, battery flat -- a solid line would assert a journey
@@ -1474,10 +1511,10 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
         const stop = L.marker([point.lat, point.lng], {
           icon: L.divIcon({
             className: '',
-            html: '<span class="trail-stop">P</span>',
-            iconSize: [18, 18],
-            iconAnchor: [9, 9],
-            tooltipAnchor: [0, -9],
+            html: '<div class="stop-pin"></div>',
+            iconSize: [22, 28],
+            iconAnchor: [11, 28],
+            tooltipAnchor: [0, -28],
           }),
           interactive: false,
           keyboard: false,

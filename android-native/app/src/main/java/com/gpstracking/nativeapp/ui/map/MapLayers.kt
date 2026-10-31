@@ -42,6 +42,7 @@ object MapLayers {
     const val ROUTE = "route"
     const val STOPS = "stops"
     const val TOP = "top-speed"
+    const val ENDS = "trip-ends"
     const val FENCE = "fence"
     const val FENCE_POINTS = "fence-points"
 
@@ -49,6 +50,8 @@ object MapLayers {
     private const val IMG_PARKED = "veh-parked"
     private const val IMG_OFFLINE = "veh-offline"
     private const val IMG_ARROW = "route-arrow"
+    private const val IMG_PIN_RED = "pin-red"
+    private const val IMG_PIN_GREEN = "pin-green"
     private val FONT = arrayOf("Noto Sans Regular")
 
     /**
@@ -62,6 +65,8 @@ object MapLayers {
         style.addImage(IMG_PARKED, halo(density, PARKED_AMBER, pointer = false))
         style.addImage(IMG_OFFLINE, halo(density, OFFLINE_GREY, pointer = false))
         style.addImage(IMG_ARROW, arrow(density))
+        style.addImage(IMG_PIN_RED, pin(density, 0xFFEA4335.toInt()))
+        style.addImage(IMG_PIN_GREEN, pin(density, 0xFF34A853.toInt()))
         // The web dashboard's own top-down artwork (res/drawable-nodpi), nose up.
         val size = (30 * density).toInt()
         VEHICLE_ART.forEach { (type, res) ->
@@ -132,6 +137,7 @@ object MapLayers {
         style.addSource(GeoJsonSource(ROUTE, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(STOPS, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(TOP, FeatureCollection.fromFeatures(emptyList())))
+        style.addSource(GeoJsonSource(ENDS, FeatureCollection.fromFeatures(emptyList())))
         add(
             LineLayer("$ROUTE-casing", ROUTE).withProperties(
                 PropertyFactory.lineColor("#FFFFFF"),
@@ -163,12 +169,21 @@ object MapLayers {
                 PropertyFactory.iconPadding(4f),
             ).apply { minZoom = 11f },
         )
+        // Halts and the trip's two ends: Google-style teardrop pins, tip on the spot.
         add(
-            CircleLayer(STOPS, STOPS).withProperties(
-                PropertyFactory.circleRadius(6f),
-                PropertyFactory.circleColor("#4F46E5"),
-                PropertyFactory.circleStrokeColor("#FFFFFF"),
-                PropertyFactory.circleStrokeWidth(2f),
+            SymbolLayer(STOPS, STOPS).withProperties(
+                PropertyFactory.iconImage(IMG_PIN_RED),
+                PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
+            ),
+        )
+        add(
+            SymbolLayer(ENDS, ENDS).withProperties(
+                PropertyFactory.iconImage(Expression.get("pin")),
+                PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
             ),
         )
         add(
@@ -176,7 +191,7 @@ object MapLayers {
                 PropertyFactory.textField(Expression.get("label")),
                 PropertyFactory.textFont(FONT),
                 PropertyFactory.textSize(11f),
-                PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
+                PropertyFactory.textOffset(arrayOf(0f, 0.3f)),
                 PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
                 PropertyFactory.textColor("#3730A3"),
                 PropertyFactory.textHaloColor("#FFFFFF"),
@@ -346,6 +361,14 @@ object MapLayers {
             }
         }
         source(style, STOPS)?.setGeoJson(FeatureCollection.fromFeatures(halts))
+        val ends = if (route.size >= 2) {
+            listOf(route.first() to IMG_PIN_GREEN, route.last() to IMG_PIN_RED).map { (fix, pin) ->
+                Feature.fromGeometry(Point.fromLngLat(fix.longitude, fix.latitude)).apply { addStringProperty("pin", pin) }
+            }
+        } else {
+            emptyList()
+        }
+        source(style, ENDS)?.setGeoJson(FeatureCollection.fromFeatures(ends))
     }
 
     /** The top-speed mark, or none when `fix` is null. */
@@ -434,6 +457,34 @@ object MapLayers {
         paint.color = 0xFF0369A1.toInt()
         paint.strokeWidth = 1.8f * density
         canvas.drawPath(chevron, paint)
+        return bitmap
+    }
+
+    /** A Google-style teardrop pin: coloured head, white rim and centre dot, tip at the bottom. */
+    private fun pin(density: Float, color: Int): Bitmap {
+        val w = (24 * density).toInt()
+        val h = (32 * density).toInt()
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val cx = w / 2f
+        val r = 10f * density
+        val cy = r + 1.5f * density
+        val drop = Path().apply {
+            moveTo(cx, h - 1f * density)
+            lineTo(cx - r * 0.87f, cy + r * 0.5f)
+            arcTo(android.graphics.RectF(cx - r, cy - r, cx + r, cy + r), 150f, 240f)
+            close()
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = color
+        canvas.drawPath(drop, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1.6f * density
+        paint.strokeJoin = Paint.Join.ROUND
+        paint.color = 0xFFFFFFFF.toInt()
+        canvas.drawPath(drop, paint)
+        paint.style = Paint.Style.FILL
+        canvas.drawCircle(cx, cy, 3.6f * density, paint)
         return bitmap
     }
 
