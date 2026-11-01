@@ -1,5 +1,12 @@
 package com.gpstracking.nativeapp.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -15,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.platform.LocalDensity
@@ -43,6 +52,12 @@ private val WIDTH = 120.dp
 @Composable
 fun ReplayMarker(vehicleType: String, position: () -> Offset?, rotation: () -> Float, speed: () -> String) {
     val density = LocalDensity.current
+    val phase by rememberInfiniteTransition(label = "pulse").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart),
+        label = "pulse-phase",
+    )
     val halo = remember(density.density) { MapLayers.replayHalo(density.density).asImageBitmap() }
     val art = painterResource(MapLayers.vehicleArt(vehicleType))
     val half = with(density) { (WIDTH / 2).roundToPx() }
@@ -68,6 +83,16 @@ fun ReplayMarker(vehicleType: String, position: () -> Offset?, rotation: () -> F
             ),
         )
         Box(Modifier.size(MARKER), contentAlignment = Alignment.Center) {
+            // Google-style moving look, while a speed is shown: a steady blue
+            // ring and a blue pulse blinking outward. Read in the draw phase only.
+            Canvas(Modifier.size(MARKER)) {
+                if (speed().isEmpty()) return@Canvas
+                val blue = Color(0xFF4285F4)
+                val ring = 20.dp.toPx()
+                drawCircle(blue.copy(alpha = 0.18f), radius = ring)
+                drawCircle(blue.copy(alpha = 0.5f), radius = ring, style = Stroke(1.5.dp.toPx()))
+                drawCircle(blue.copy(alpha = 0.45f * (1f - phase)), radius = (12 + 24 * phase).dp.toPx())
+            }
             Image(halo, contentDescription = null, modifier = Modifier.size(MARKER).graphicsLayer { rotationZ = rotation() })
             Image(art, contentDescription = null, modifier = Modifier.size(30.dp).graphicsLayer { rotationZ = rotation() })
         }
