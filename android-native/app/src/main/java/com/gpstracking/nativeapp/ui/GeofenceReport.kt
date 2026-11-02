@@ -50,6 +50,7 @@ import com.gpstracking.core.geofenceReportText
 import com.gpstracking.core.parseTime
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
+import com.gpstracking.nativeapp.ui.map.VehiclePulse
 import com.gpstracking.nativeapp.ui.map.MapLibreView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -218,6 +219,7 @@ internal fun CrossingDialog(app: App, e: GeofenceEvent, onDismiss: () -> Unit) {
     var fence by remember { mutableStateOf<Geofence?>(null) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
+    VehiclePulse(style)
     val vehicle = app.fleet.labelFor(e.deviceId)
     val verb = if (e.kind == "enter") tr("geo.entered", "Entered") else tr("geo.left", "Left")
 
