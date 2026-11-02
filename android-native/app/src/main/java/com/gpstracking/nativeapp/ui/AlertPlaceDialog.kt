@@ -40,6 +40,7 @@ import com.gpstracking.core.toEvent
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.alerts.Notifier
 import com.gpstracking.nativeapp.ui.map.MapLayers
+import com.gpstracking.nativeapp.ui.map.VehiclePulse
 import com.gpstracking.nativeapp.ui.map.MapLibreView
 import kotlinx.coroutines.CancellationException
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -68,6 +69,7 @@ fun AlertPlaceDialog(app: App, alert: ServerAlert, onOpenVehicle: (String) -> Un
     var bearing by remember { mutableStateOf<Double?>(null) }
     var found by remember { mutableStateOf<LatLng?>(null) }
     var looked by remember { mutableStateOf(false) }
+    VehiclePulse(style)
     // Where it happened: the alert's own position, or failing that (an ignition switch) the nearest fix in time.
     val own = alert.latitude?.let { la -> alert.longitude?.let { lo -> LatLng(la, lo) } }
     val place = own ?: found
