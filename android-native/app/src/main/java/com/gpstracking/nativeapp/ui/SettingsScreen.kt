@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilterChip
@@ -153,11 +154,18 @@ fun VehicleIconsCard(app: App) {
 @Composable
 fun MapSettingsCard(app: App) {
     val style by app.map.style.collectAsStateWithLifecycle()
+    val extras by app.map.extras.collectAsStateWithLifecycle()
     SectionCard(tr("native.map.title", "Map")) {
-        MapEngine.entries.forEach { engine ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = style.engine == engine, onClick = { app.map.setEngine(engine) })
-                Text(tr(engine.key, engine.fallback))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("native.map.extras", "More maps: satellite and terrain"), Modifier.weight(1f))
+            Switch(checked = extras, onCheckedChange = { app.map.setExtras(it) })
+        }
+        if (extras) {
+            MapEngine.entries.forEach { engine ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = style.engine == engine, onClick = { app.map.setEngine(engine) })
+                    Text(tr(engine.key, engine.fallback))
+                }
             }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -165,6 +173,6 @@ fun MapSettingsCard(app: App) {
                 FilterChip(selected = style == s, onClick = { app.map.set(s) }, label = { Text(tr(s.key, s.fallback)) })
             }
         }
-        Muted(tr("native.map.hint", "MapLibre is smoother and sharper. Leaflet tiles offer satellite and terrain views."))
+        Muted(tr("native.map.hint", "Street maps are free and unlimited. Satellite and terrain come from fair-use providers, so they are off unless you switch them on."))
     }
 }
