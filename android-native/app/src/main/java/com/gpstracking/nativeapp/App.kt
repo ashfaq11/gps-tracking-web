@@ -20,11 +20,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.maplibre.android.MapLibre
+import org.maplibre.android.offline.OfflineManager
 
 /**
  * The app's few long-lived objects, built once. No DI framework: there are
  * five of them, and they are easier to follow written out here.
  */
+/** Map tiles kept on the phone for viewed areas: 200 MB, evicted oldest first. */
+private const val AMBIENT_TILE_CACHE_BYTES = 200L * 1024 * 1024
+
 class App : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     lateinit var session: Session
@@ -53,6 +57,17 @@ class App : Application() {
         super.onCreate()
         crashes = CrashLog(this).also { it.install() }
         MapLibre.getInstance(this)
+        // Tiles already viewed stay on the phone (the default cache is 50 MB),
+        // so the map keeps drawing known areas through a tile-server outage.
+        runCatching {
+            OfflineManager.getInstance(this).setMaximumAmbientCacheSize(
+                AMBIENT_TILE_CACHE_BYTES,
+                object : OfflineManager.FileSourceCallback {
+                    override fun onSuccess() = Unit
+                    override fun onError(message: String) = Unit
+                },
+            )
+        }
         session = Session(this)
         alerts = AlertsSettings(this)
         i18n = AppI18n(this)
