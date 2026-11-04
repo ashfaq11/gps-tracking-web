@@ -120,6 +120,7 @@ fun MapLibreView(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val prefs = (context.applicationContext as App).map
     val mapStyle by prefs.style.collectAsStateWithLifecycle()
+    val extras by prefs.extras.collectAsStateWithLifecycle()
     val styleUrl = mapStyle.url(LocalDarkTheme.current)
     val mapView = remember { MapView(context).apply { onCreate(null) } }
     val ready by rememberUpdatedState(onReady)
@@ -177,7 +178,7 @@ fun MapLibreView(
         if (loading || !styleReady) {
             AppLoadingMark(Modifier.align(Alignment.Center))
         }
-        StylePicker(mapStyle, prefs::set, Modifier.align(Alignment.TopStart).padding(8.dp))
+        StylePicker(mapStyle, extras, prefs::set, Modifier.align(Alignment.TopStart).padding(8.dp))
         // The Leaflet maps' mark, where the MapLibre logo sits on the others,
         // and their tile credit bottom-right, as Leaflet shows it on the web.
         if (mapStyle.engine == MapEngine.LEAFLET) {
@@ -217,7 +218,7 @@ private fun LeafletMark(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun StylePicker(current: MapStyle, onPick: (MapStyle) -> Unit, modifier: Modifier = Modifier) {
+private fun StylePicker(current: MapStyle, extras: Boolean, onPick: (MapStyle) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         Surface(
@@ -233,8 +234,8 @@ private fun StylePicker(current: MapStyle, onPick: (MapStyle) -> Unit, modifier:
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            // Both engines, grouped: MapLibre vector maps, then the Leaflet tiles.
-            MapEngine.entries.forEach { engine ->
+            // The MapLibre vector maps, then (when switched on in Settings) the Leaflet tiles.
+            MapEngine.entries.filter { extras || it == MapEngine.MAPLIBRE }.forEach { engine ->
                 DropdownMenuItem(
                     text = { Text(tr(engine.key, engine.fallback), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) },
                     onClick = {},

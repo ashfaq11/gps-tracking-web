@@ -30,13 +30,28 @@ enum class MapStyle(val key: String, val fallback: String, val engine: MapEngine
 
 class MapPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("map", Context.MODE_PRIVATE)
+    private val extrasState = MutableStateFlow(prefs.getBoolean(EXTRAS_KEY, false))
     private val state = MutableStateFlow(
         // OpenFreeMap Streets by default, as on the web: free with no key and no limits, meant for
         // apps. OpenStreetMap's own raster tiles are not offered: their usage
-        // policy asks a widely installed app not to use them.
-        prefs.getString(KEY, null)?.let { name -> MapStyle.entries.firstOrNull { it.name == name } } ?: MapStyle.STREETS,
+        // policy asks a widely installed app not to use them. The Leaflet
+        // maps (satellite, terrain, Esri) are fair-use tiles, so they are
+        // hidden until switched on in Settings.
+        prefs.getString(KEY, null)
+            ?.let { name -> MapStyle.entries.firstOrNull { it.name == name } }
+            ?.takeIf { extrasState.value || it.engine == MapEngine.MAPLIBRE }
+            ?: MapStyle.STREETS,
     )
     val style: StateFlow<MapStyle> = state.asStateFlow()
+
+    /** Whether the fair-use satellite, terrain and Esri maps are offered. Off by default. */
+    val extras: StateFlow<Boolean> = extrasState.asStateFlow()
+
+    fun setExtras(on: Boolean) {
+        prefs.edit().putBoolean(EXTRAS_KEY, on).apply()
+        extrasState.value = on
+        if (!on && state.value.engine == MapEngine.LEAFLET) set(MapStyle.STREETS)
+    }
 
     val engine: MapEngine get() = state.value.engine
 
@@ -52,5 +67,6 @@ class MapPrefs(context: Context) {
 
     private companion object {
         const val KEY = "style"
+        const val EXTRAS_KEY = "extras"
     }
 }
