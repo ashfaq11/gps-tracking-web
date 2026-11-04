@@ -14,6 +14,7 @@ import com.gpstracking.core.byFixTime
 import com.gpstracking.core.hasGpsLock
 import com.gpstracking.core.time
 import com.gpstracking.core.dayWindow
+import com.gpstracking.core.parseTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+
+/** Days of history kept in memory (vehicle and day each). */
+private const val DAY_CACHE_ENTRIES = 6
 
 /**
  * The fleet every screen shows: the vehicles this account can see and each
@@ -171,13 +175,34 @@ class FleetRepository(
         }
     }
 
+    /**
+     * The last few days opened, by vehicle and day. Reopening History used to
+     * download the whole day again every time; now only what arrived since the
+     * newest cached fix is asked for (received_at only moves forward, so the
+     * delta is exact) and merged in. Short: a few thousand fixes per entry.
+     */
+    private val dayCache = object : LinkedHashMap<String, List<Fix>>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Fix>>?) = size > DAY_CACHE_ENTRIES
+    }
+
     /** One IST day of a vehicle's positions, oldest first. */
     suspend fun day(deviceId: String, day: LocalDate): List<Fix> {
         val window = dayWindow(day)
+        val key = "$deviceId|$day"
+        val cached = dayCache[key]
         return try {
-            val fixes = api.history(deviceId, window.since, window.until)
-            // Thousands of fixes on a busy day: sort off the main thread.
-            withContext(Dispatchers.Default) { fixes.byFixTime() }
+            val sorted = withContext(Dispatchers.Default) {
+                val newest = cached?.maxOfOrNull { parseTime(it.receivedAt)?.toEpochMilli() ?: 0L } ?: 0L
+                val fresh = api.history(
+                    deviceId,
+                    if (newest > 0L) Instant.ofEpochMilli(newest) else window.since,
+                    window.until,
+                )
+                // Thousands of fixes on a busy day: merge and sort off the main thread.
+                (cached.orEmpty() + fresh).distinctBy { it.id }.byFixTime()
+            }
+            dayCache[key] = sorted
+            sorted
         } catch (e: ApiException) {
             if (e.isUnauthorized) session.clear()
             throw e
@@ -257,6 +282,7 @@ class FleetRepository(
         errorState.value = null
         last24hState.value = null
         last24hAt = null
+        dayCache.clear()
     }
 
     private fun handle(e: Exception) {
