@@ -22,13 +22,13 @@ import kotlinx.coroutines.launch
 import org.maplibre.android.MapLibre
 import org.maplibre.android.offline.OfflineManager
 
+/** Map tiles kept on the phone for viewed areas: 200 MB, evicted oldest first. */
+private const val AMBIENT_TILE_CACHE_BYTES = 200L * 1024 * 1024
+
 /**
  * The app's few long-lived objects, built once. No DI framework: there are
  * five of them, and they are easier to follow written out here.
  */
-/** Map tiles kept on the phone for viewed areas: 200 MB, evicted oldest first. */
-private const val AMBIENT_TILE_CACHE_BYTES = 200L * 1024 * 1024
-
 class App : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     lateinit var session: Session
