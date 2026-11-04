@@ -53,7 +53,6 @@ private const val ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services"
 
 /** Who a Leaflet basemap's tiles come from, as each provider asks to be credited; null for MapLibre's. */
 fun MapStyle.attribution(): String? = when (this) {
-    MapStyle.OSM -> "© OpenStreetMap contributors"
     MapStyle.ESRI_LIGHT, MapStyle.ESRI_DARK -> "Tiles © Esri, HERE, Garmin, © OpenStreetMap contributors"
     MapStyle.SATELLITE -> "Imagery © Esri, Maxar, Earthstar Geographics"
     MapStyle.TERRAIN -> "© OpenStreetMap contributors, SRTM © OpenTopoMap"
@@ -66,7 +65,6 @@ fun MapStyle.url(darkTheme: Boolean): String = when (this) {
     MapStyle.STREETS -> STYLE_STREETS
     MapStyle.LIGHT -> STYLE_POSITRON
     MapStyle.DARK -> STYLE_DARK
-    MapStyle.OSM -> rasterStyle("https://tile.openstreetmap.org/{z}/{x}/{y}.png", 19, attribution()!!)
     MapStyle.ESRI_LIGHT -> rasterStyle(
         "$ESRI/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", 16, attribution()!!,
         labels = "$ESRI/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",

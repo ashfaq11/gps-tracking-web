@@ -14,7 +14,7 @@ enum class MapEngine(val key: String, val fallback: String) {
 /**
  * The basemap. MapLibre ones are free OpenFreeMap vector styles (AUTO is
  * Liberty by day, Dark in dark mode). Leaflet ones are the web dashboard's
- * Leaflet basemaps, as raster tiles: OpenStreetMap, Esri light/dark and
+ * Leaflet basemaps, as raster tiles: Esri light/dark and
  * satellite imagery, OpenTopoMap -- all free, no key.
  */
 enum class MapStyle(val key: String, val fallback: String, val engine: MapEngine) {
@@ -22,7 +22,6 @@ enum class MapStyle(val key: String, val fallback: String, val engine: MapEngine
     STREETS("native.map.streets", "Streets", MapEngine.MAPLIBRE),
     LIGHT("native.map.light", "Light", MapEngine.MAPLIBRE),
     DARK("native.map.dark", "Dark", MapEngine.MAPLIBRE),
-    OSM("native.map.osm", "Streets", MapEngine.LEAFLET),
     ESRI_LIGHT("native.map.light", "Light", MapEngine.LEAFLET),
     ESRI_DARK("native.map.dark", "Dark", MapEngine.LEAFLET),
     SATELLITE("native.map.satellite", "Satellite", MapEngine.LEAFLET),
@@ -33,8 +32,8 @@ class MapPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("map", Context.MODE_PRIVATE)
     private val state = MutableStateFlow(
         // OpenFreeMap Streets by default, as on the web: free with no key and no limits, meant for
-        // apps. OpenStreetMap's own tiles stay a choice, but their usage
-        // policy asks a widely installed app not to make them its default.
+        // apps. OpenStreetMap's own raster tiles are not offered: their usage
+        // policy asks a widely installed app not to use them.
         prefs.getString(KEY, null)?.let { name -> MapStyle.entries.firstOrNull { it.name == name } } ?: MapStyle.STREETS,
     )
     val style: StateFlow<MapStyle> = state.asStateFlow()
@@ -43,7 +42,7 @@ class MapPrefs(context: Context) {
 
     /** Switch engine, landing on that engine's default basemap. */
     fun setEngine(engine: MapEngine) {
-        if (engine != state.value.engine) set(if (engine == MapEngine.LEAFLET) MapStyle.OSM else MapStyle.STREETS)
+        if (engine != state.value.engine) set(if (engine == MapEngine.LEAFLET) MapStyle.SATELLITE else MapStyle.STREETS)
     }
 
     fun set(style: MapStyle) {
