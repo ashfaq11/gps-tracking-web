@@ -3,6 +3,7 @@ import { Component, inject } from '@angular/core';
 import { AuthService } from '../../core/auth.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DrivingReportCard } from './driving-report';
+import { EngineHoursReportCard } from './engine-hours-report';
 import { GeofenceReportCard } from './geofence-report';
 import { HaltsReportCard } from './halts-report';
 import { TripReportCard } from './trip-report';
@@ -15,7 +16,14 @@ import { TripReportCard } from './trip-report';
  */
 @Component({
   selector: 'app-reports-page',
-  imports: [TranslatePipe, TripReportCard, DrivingReportCard, HaltsReportCard, GeofenceReportCard],
+  imports: [
+    TranslatePipe,
+    TripReportCard,
+    DrivingReportCard,
+    EngineHoursReportCard,
+    HaltsReportCard,
+    GeofenceReportCard,
+  ],
   template: `
     <div class="page">
       <div class="page-head">
@@ -26,6 +34,7 @@ import { TripReportCard } from './trip-report';
       </div>
       <app-trip-report [fleet]="isAdmin()" />
       <app-driving-report />
+      <app-engine-hours-report />
       <app-halts-report />
       @if (canUseGeofences()) {
         <app-geofence-report />

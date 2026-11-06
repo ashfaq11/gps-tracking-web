@@ -1,0 +1,71 @@
+<section class="card report">
+  <div class="card-head">
+    <h2>{{ 'enghrs.title' | translate }}</h2>
+    <div class="segmented" role="radiogroup" [attr.aria-label]="'report.period' | translate">
+      @for (option of periods; track option) {
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="day() === null && period() === option"
+          [class.active]="day() === null && period() === option"
+          (click)="setPeriod(option)"
+        >
+          {{ 'report.period.' + option | translate }}
+        </button>
+      }
+    </div>
+    <input
+      #dayPick
+      class="day-pick"
+      type="date"
+      [value]="day() ?? ''"
+      [class.active]="day() !== null"
+      [min]="days.earliest"
+      [max]="days.today"
+      (change)="setDay(dayPick.value)"
+      [attr.aria-label]="'report.day' | translate"
+    />
+  </div>
+
+  @if (error(); as message) {
+    <p class="alert" role="alert">{{ message }}</p>
+  }
+
+  @if (report()) {
+    @if (rows().length) {
+      <div class="total" [class.stale]="loading()">
+        <span class="label">{{ 'enghrs.total' | translate }}</span>
+        <span class="value">{{ total() }}</span>
+        <span class="hint">{{ 'enghrs.hint' | translate }}</span>
+      </div>
+      <ul class="vehicles" [class.stale]="loading()">
+        @for (row of rows(); track row.device_id) {
+          <li>
+            <div class="top">
+              <a class="vehicle" [routerLink]="['/devices', row.device_id]">
+                <app-marker-preview [icon]="icons.iconFor(row.device_id)" />
+                <span class="name">{{ names.labelFor(row.device_id) }}</span>
+              </a>
+              <span class="hours">{{ row.hours }}</span>
+            </div>
+            <div class="facts faint">
+              {{ 'enghrs.sessions' | translate }}: {{ row.sessions }} ·
+              {{ 'enghrs.longest' | translate }}: {{ row.longest }}
+            </div>
+            @if (row.perDay.length > 1) {
+              <ul class="per-day">
+                @for (entry of row.perDay; track entry.day) {
+                  <li><span>{{ entry.day }}</span><span>{{ entry.text }}</span></li>
+                }
+              </ul>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="empty faint" [class.stale]="loading()">{{ 'enghrs.empty' | translate }}</p>
+    }
+  } @else if (loading()) {
+    <p class="empty faint"><app-loading>{{ 'report.loading' | translate }}</app-loading></p>
+  }
+</section>

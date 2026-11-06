@@ -15,6 +15,7 @@ import {
   DeviceSubscriptionHistoryEntry,
   DeviceSubscriptionUpdate,
   DrivingReport,
+  EngineHoursReport,
   Fix,
   FixBucket,
   Geofence,
@@ -90,6 +91,12 @@ export class ApiService {
       .set('until', until)
       .set('speed_limit_kmh', speedLimitKmh);
     return this.http.get<DrivingReport>(`${this.base}/stats/driving`, { params });
+  }
+
+  /** Ignition-on time per vehicle over [since, until] -- at most 92 days. */
+  engineHours(since: string, until: string): Observable<EngineHoursReport> {
+    const params = new HttpParams().set('since', since).set('until', until);
+    return this.http.get<EngineHoursReport>(`${this.base}/stats/engine-hours`, { params });
   }
 
   fixesOverTime(hours = 24, bucketMinutes = 60): Observable<FixBucket[]> {
