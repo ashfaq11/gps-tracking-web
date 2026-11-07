@@ -399,6 +399,29 @@ export interface DrivingReport {
   devices: DeviceDriving[];
 }
 
+/** GET /stats/engine-hours -- ignition-on time per vehicle (api/engine_hours.py). */
+export interface EngineDay {
+  /** IST calendar day, YYYY-MM-DD. */
+  day: string;
+  hours: number;
+}
+
+export interface DeviceEngineHours {
+  device_id: string;
+  engine_hours: number;
+  sessions: number;
+  longest_session_hours: number;
+  days: EngineDay[];
+}
+
+export interface EngineHoursReport {
+  since: string;
+  until: string;
+  total_hours: number;
+  /** Most hours first. A vehicle that never reported its ignition is not listed. */
+  devices: DeviceEngineHours[];
+}
+
 export interface TripReport {
   since: string;
   until: string;

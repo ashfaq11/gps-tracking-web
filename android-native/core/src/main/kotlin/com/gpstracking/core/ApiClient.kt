@@ -179,6 +179,9 @@ class ApiClient(
             DrivingReport.serializer(),
         )
 
+    suspend fun engineHours(since: Instant, until: Instant): EngineHoursReport =
+        get(url("stats/engine-hours") { window(since, until) }, EngineHoursReport.serializer())
+
     // --- geofences ------------------------------------------------------
 
     suspend fun geofences(): List<Geofence> = get(url("geofences"), ListSerializer(Geofence.serializer()))

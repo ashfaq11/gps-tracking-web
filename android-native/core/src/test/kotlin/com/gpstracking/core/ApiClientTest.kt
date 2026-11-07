@@ -47,6 +47,20 @@ class ApiClientTest {
     }
 
     @Test
+    fun readsTheEngineHoursReport() = runBlocking {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"since":"2026-11-03T00:00:00Z","until":"2026-11-04T00:00:00Z","total_hours":5.5,"devices":[{"device_id":"jcb-1","engine_hours":5.5,"sessions":2,"longest_session_hours":4.0,"days":[{"day":"2026-11-03","hours":5.5}]}]}""",
+            ),
+        )
+        val report = api.engineHours(Instant.parse("2026-11-03T00:00:00Z"), Instant.parse("2026-11-04T00:00:00Z"))
+        assertEquals(5.5, report.totalHours)
+        assertEquals(2, report.devices.single().sessions)
+        assertEquals("2026-11-03", report.devices.single().days.single().day)
+        assertTrue(server.takeRequest().path!!.startsWith("/api/v1/stats/engine-hours?"))
+    }
+
+    @Test
     fun savingDatesKeepsTheSubscriptionAsItWas() = runBlocking {
         val sub = """{"device_id":"1","subscription_end_date":%s,"subscription_status":"active","installed_at":null,"sim_expiry_date":"2027-03-31T00:00:00Z"}"""
         // Metered: the end date goes back unchanged, nothing else is called.

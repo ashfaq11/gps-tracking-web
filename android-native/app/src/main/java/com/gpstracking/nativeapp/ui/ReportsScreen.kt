@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.Device
 import com.gpstracking.core.DrivingEvent
 import com.gpstracking.core.DrivingReport
+import com.gpstracking.core.EngineHoursReport
 import com.gpstracking.core.ReportTotals
 import com.gpstracking.core.TripReport
 import com.gpstracking.core.dayWindow
@@ -115,7 +116,7 @@ fun ReportsScreen(app: App) {
     // The geofence report is a fourth tab, for an account an admin switched
     // geofences on for (or an admin); switched off, its tab goes.
     val geofences = user?.canUseGeofences == true
-    LaunchedEffect(geofences) { if (!geofences && tab == 3) tab = 0 }
+    LaunchedEffect(geofences) { if (!geofences && tab == 4) tab = 0 }
     val periods = when {
         // Halts are found from one day's positions: a day at a time for everyone.
         !isAdmin || tab == 1 -> listOf(Period.TODAY, Period.YESTERDAY)
@@ -145,7 +146,8 @@ fun ReportsScreen(app: App) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(tr("report.title.mine", "Trip report")) })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(tr("native.halts.title", "Halts")) })
             Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(tr("driving.title", "Driving")) })
-            if (geofences) Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text(tr("nav.geofences", "Geofences")) })
+            Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text(tr("enghrs.title", "Engine hours")) })
+            if (geofences) Tab(selected = tab == 4, onClick = { tab = 4 }, text = { Text(tr("nav.geofences", "Geofences")) })
         }
         val periodChips: @Composable () -> Unit = {
             SpanChips(periods, span, onPeriod = { period = it; day = null }, onPickDate = { picking = true })
@@ -169,7 +171,8 @@ fun ReportsScreen(app: App) {
                 vehiclePicker()
                 when (tab) {
                     0 -> TripReportView(app, span, picked)
-                    3 -> GeofenceReportView(app, span, picked)
+                    3 -> EngineHoursView(app, span, picked)
+                    4 -> GeofenceReportView(app, span, picked)
                     else -> DrivingView(app, span, picked)
                 }
             }
@@ -247,6 +250,55 @@ private fun TripReportView(app: App, span: ReportSpan, deviceId: String?) {
                     d.maxSpeedKmh.shownSpeed()?.let { Triple(tr("report.col.topSpeed", "Top speed"), formatSpeed(it), null) },
                 ),
             )
+        }
+    }
+}
+
+/** Ignition-on time per vehicle, from the ignition log: a vehicle that never moves still counts. */
+@Composable
+private fun EngineHoursView(app: App, span: ReportSpan, deviceId: String?) {
+    val (report, error) = rememberReport<EngineHoursReport>(span) {
+        val (since, until) = span.window()
+        app.api.engineHours(since, until)
+    }
+    ErrorText(error)
+    if (report == null) {
+        if (error == null) Loading()
+        return
+    }
+    val shown = report.devices.filter { deviceId == null || it.deviceId == deviceId }
+    if (shown.isEmpty()) {
+        Muted(tr("enghrs.empty", "No engine time recorded in this period."))
+        return
+    }
+    SectionCard(null) {
+        KpiGrid(
+            listOf(
+                Triple(
+                    tr("enghrs.total", "Total engine time"),
+                    formatDurationMin(shown.sumOf { it.engineHours } * 60),
+                    tr("enghrs.hint", "Ignition on, even when the vehicle did not move."),
+                ),
+            ),
+        )
+    }
+    shown.forEach { d ->
+        SectionCard(app.fleet.labelFor(d.deviceId)) {
+            KpiGrid(
+                listOf(
+                    Triple(tr("enghrs.title", "Engine hours"), formatDurationMin(d.engineHours * 60), null),
+                    Triple(tr("enghrs.sessions", "Sessions"), d.sessions.toString(), null),
+                    Triple(tr("enghrs.longest", "Longest"), formatDurationMin(d.longestSessionHours * 60), null),
+                ),
+            )
+            if (d.days.size > 1) {
+                d.days.forEach { day ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Muted(day.day)
+                        Text(formatDurationMin(day.hours * 60), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
         }
     }
 }

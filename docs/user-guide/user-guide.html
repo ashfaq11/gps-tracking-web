@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>GPS Tracking: User Guide</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.45 system-ui, "Segoe UI", Arial, sans-serif; color: #1b2430; margin: 0; }
+  h1 { font-size: 26pt; margin: 0 0 2mm; color: #0b4a6f; }
+  .lead { color: #4a5868; font-size: 11.5pt; margin: 0 0 6mm; }
+  h2 { font-size: 13.5pt; color: #0b4a6f; border-bottom: 2px solid #38bdf8; padding-bottom: 1mm; margin: 7mm 0 3mm; break-after: avoid; }
+  h3 { font-size: 11pt; margin: 0 0 1mm; color: #0f172a; }
+  .screen { break-inside: avoid; border: 1px solid #d5dde6; border-radius: 6px; padding: 3mm 4mm; margin: 0 0 3mm; background: #fbfdff; }
+  .screen p { margin: 0 0 1.5mm; }
+  .where { font-size: 9pt; color: #5b6b7c; margin-bottom: 1.5mm; }
+  .admin { border-left: 4px solid #f59e0b; }
+  .tag { display: inline-block; font-size: 8pt; padding: 0 5px; border-radius: 8px; background: #fef3c7; color: #92400e; margin-left: 6px; vertical-align: middle; }
+  ul { margin: 0 0 1mm 4.5mm; padding: 0; }
+  li { margin: 0 0 .6mm; }
+  table { width: 100%; border-collapse: collapse; margin: 1mm 0 2mm; font-size: 9.5pt; }
+  td, th { border: 1px solid #d5dde6; padding: 1.2mm 2.5mm; text-align: left; vertical-align: top; }
+  th { background: #eef5fb; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+  footer { font-size: 8.5pt; color: #6b7a8a; margin-top: 6mm; }
+</style></head><body>
+
+<h1>GPS Tracking</h1>
+<p class="lead">User guide: what each screen does, in a few lines. The same screens exist in the Android app and on the web dashboard; the app names are used here.</p>
+
+<h2>Getting around</h2>
+<p>The bottom bar has five tabs: <b>Dashboard</b>, <b>Vehicles</b>, <b>Live map</b>, <b>Reports</b> and <b>More</b>. Everything else (Devices, Notifications, Geofences, Settings, your account, ordering a tracker) is under <b>More</b>. Tap the active tab again to refresh it.</p>
+<table>
+  <tr><th>Vehicle status</th><th>Means</th></tr>
+  <tr><td><span class="dot" style="background:#22c55e"></span>Live</td><td>reported within the last 5 minutes</td></tr>
+  <tr><td><span class="dot" style="background:#f59e0b"></span>Idle</td><td>last report 5 to 60 minutes ago</td></tr>
+  <tr><td><span class="dot" style="background:#f97316"></span>Stale</td><td>last report 1 to 24 hours ago</td></tr>
+  <tr><td><span class="dot" style="background:#94a3b8"></span>Offline</td><td>no report for over 24 hours</td></tr>
+</table>
+<p>On the maps, a vehicle that is <b>moving</b> has a blue ring around it that pulses outward, and a small arrow showing its heading. A <b>red pin</b> marks a halt with how long it lasted. On a day's route, the <b>green pin</b> is the start and the <b>red pin</b> the end.</p>
+
+<h2>Signing in</h2>
+<div class="screen"><h3>Sign in</h3><div class="where">Opens when you start the app</div>
+<p>Enter your username and password. Tap <b>Sign up</b> if you have no account yet.</p></div>
+<div class="screen"><h3>Sign up</h3><div class="where">From the sign-in screen</div>
+<p>Enter your name, email, mobile number and a password (8 or more characters with upper and lower case letters, a digit and a symbol). If you already have a tracker, enter the IMEI printed on it. If not, leave it empty and order one later.</p></div>
+
+<h2>The five tabs</h2>
+<div class="screen"><h3>Dashboard</h3><div class="where">Tab 1</div>
+<p>A summary of your vehicles: how many are reporting now, the last update, recently seen vehicles, and the last 24 hours of driving (distance, running time, halts, top speed). Tap <b>All reports</b> to open Reports. If you have no tracker yet, it offers <b>Order one</b>.</p></div>
+<div class="screen"><h3>Vehicles</h3><div class="where">Tab 2</div>
+<p>Every vehicle with its status, last position and the last 24 hours' distance and top speed. Search by name or device id. Tap a vehicle to open its page (History, below).</p></div>
+<div class="screen"><h3>Live map</h3><div class="where">Tab 3</div>
+<p>All vehicles on one map, labelled with their names. Tap a vehicle to see its card and its last 24 hours. <b>Focus</b> keeps it centred as it moves; dragging the map stops following. The corner button fits all vehicles on screen. The <b>Streets</b> menu in the top corner switches the map style.</p></div>
+<div class="screen"><h3>Reports</h3><div class="where">Tab 4</div>
+<p>Pick a date or period and a vehicle (or all vehicles).</p>
+<ul>
+<li><b>Trips:</b> distance, running time, halts, short stops and top speed per vehicle.</li>
+<li><b>Halts:</b> every stop with its duration; tap to see it on a small map, or share it.</li>
+<li><b>Driving:</b> a score plus overspeed, sudden starts and stops, idling and night driving. Tap an overspeed to see where.</li>
+<li><b>Geofences:</b> every entry and exit by day (if your account has geofences).</li>
+</ul>
+<p>Any report can be shared as text with the <b>Share</b> button.</p></div>
+<div class="screen"><h3>More</h3><div class="where">Tab 5</div>
+<p>The menu for everything else, grouped as Monitor and Preferences, plus <b>Sign out</b>. Signing out stops alerts on that phone until you sign in again.</p></div>
+
+<h2>A vehicle's page (History)</h2>
+<div class="screen"><h3>Day, route and replay</h3><div class="where">Vehicles tab, then tap a vehicle</div>
+<ul>
+<li><b>Date bar:</b> arrows or the calendar move between days. Today keeps updating as the vehicle moves.</li>
+<li><b>Figures:</b> distance, top speed (and when), halts and total halted time, running time, average speed, harsh events and the driving score.</li>
+<li><b>Map:</b> the route with direction arrows, halt pins with durations, start and end pins. Tap a halt pin for its time range and a share option.</li>
+<li><b>Replay:</b> press play to watch the day; the speed menu (for example 60x) sets how fast, with the estimated replay time shown. Drag the bar to jump to any moment; the time and speed are shown there.</li>
+<li><b>Buttons:</b> maximize the map, focus on the vehicle, share its location, open the day's <b>Report</b>.</li>
+<li>The <b>i</b> button opens the vehicle's details (next).</li>
+</ul></div>
+<div class="screen"><h3>Vehicle details</h3><div class="where">The i button on a vehicle's page</div>
+<ul>
+<li>Last seen, owner, device id, install date and SIM expiry.</li>
+<li><b>Subscription:</b> active with days left, or expired (positions stay hidden until it is renewed: contact your provider).</li>
+<li><b>Share live location:</b> create a link anyone can open to watch this vehicle live, no account needed.</li>
+</ul></div>
+
+<h2>More menu</h2>
+<div class="screen"><h3>Devices</h3><div class="where">More, Monitor</div>
+<p>Name each vehicle, choose its map icon (car, bike, auto, van, truck, bus), set its <b>speed limit</b> (default 80 km/h, used for overspeed alerts), open its details, or tap <b>Add vehicle</b> to claim another tracker by its IMEI.</p></div>
+<div class="screen"><h3>Notifications</h3><div class="where">More, Monitor</div>
+<p>Every alert kept for 3 months, the same here and on the web. Kinds: <b>start / stop</b>, <b>ignition</b>, <b>overspeed</b>, <b>harsh driving</b> (a speed change of 50 km/h within 10 seconds) and <b>geofence</b>. Filter by kind, day or vehicle. Tapping an alert opens a map showing where it happened. <b>Alert settings</b> turns each kind on or off and sets the alert sound, which plays even when the app is closed.</p></div>
+<div class="screen"><h3>Geofences</h3><div class="where">More, Monitor (shown only if your account has geofences)</div>
+<p>Draw a <b>circle</b> or an <b>area</b> on the map, name it, pick the vehicles, and choose whether to be alerted when a vehicle enters, leaves or both. Edit or delete from the list. The geofence report lists every crossing.</p></div>
+<div class="screen"><h3>Order a tracker</h3><div class="where">More, Monitor</div>
+<p>Choose a tracker, enter your delivery details and place the order. Payment is cash on delivery. <b>My orders</b> shows each order's progress (placed, confirmed, shipped, delivered) and the courier tracking number once shipped. You can cancel while it is still placed.</p></div>
+<div class="screen"><h3>My account</h3><div class="where">More, Preferences</div>
+<p>Your name, email and mobile number. <b>Change password</b> signs you out everywhere. <b>Add vehicle</b> claims another tracker by IMEI; it must already be switched on and reporting.</p></div>
+<div class="screen"><h3>Settings</h3><div class="where">More, Preferences</div>
+<p><b>Language</b> of the app, <b>vehicle icons</b>, and the <b>map</b>. The street maps are free and always available. Turn on <b>More maps</b> to add satellite and terrain views.</p></div>
+
+<h2>Shared live link</h2>
+<div class="screen"><h3>Live tracking page</h3><div class="where">The link created under Vehicle details, Share live location</div>
+<p>Opens in any browser with no sign-in: one vehicle on a live map. Whoever has the link can watch it, so share it only with people you trust, and ask your provider to change the code if it gets out.</p></div>
+
+<h2>Good to know</h2>
+<ul>
+<li>Times are shown in Indian Standard Time (IST).</li>
+<li>A stop alert comes after the vehicle has been still for 3 minutes; overspeed alerts repeat at most every 5 minutes per vehicle.</li>
+<li>Route history is kept for about 6 months; alerts for 3 months.</li>
+<li>If a vehicle shows no positions, check its subscription under Vehicle details first.</li>
+</ul>
+
+<footer>This guide describes the app as of November 2026. Geofences is switched on per account by your provider; if you cannot see it, ask them.</footer>
+</body></html>

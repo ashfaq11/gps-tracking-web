@@ -125,6 +125,27 @@ data class DeviceDriving(
 )
 
 @Serializable
+data class EngineDay(val day: String, val hours: Double)
+
+@Serializable
+data class DeviceEngineHours(
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("engine_hours") val engineHours: Double,
+    val sessions: Int,
+    @SerialName("longest_session_hours") val longestSessionHours: Double,
+    val days: List<EngineDay> = emptyList(),
+)
+
+/** `GET /stats/engine-hours`: ignition-on time per vehicle; a vehicle that never reported its ignition is absent. */
+@Serializable
+data class EngineHoursReport(
+    val since: String,
+    val until: String,
+    @SerialName("total_hours") val totalHours: Double,
+    val devices: List<DeviceEngineHours>,
+)
+
+@Serializable
 data class DrivingReport(
     val since: String,
     val until: String,
