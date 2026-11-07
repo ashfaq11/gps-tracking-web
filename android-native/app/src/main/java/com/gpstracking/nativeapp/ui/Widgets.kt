@@ -3,6 +3,7 @@ package com.gpstracking.nativeapp.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gpstracking.core.dayWindow
@@ -107,8 +109,32 @@ fun PeriodChips(selected: Period, onSelect: (Period) -> Unit, periods: List<Peri
 
 /** A user-facing message for any failure. */
 fun messageFor(e: Throwable): String = when (e) {
-    is com.gpstracking.core.ApiException -> e.message ?: "Request failed."
-    else -> "Cannot reach the server. Check your internet connection."
+    is com.gpstracking.core.ApiException -> e.message ?: UiText.t("native.err.request", "Request failed.")
+    else -> offlineMessage()
+}
+
+/**
+ * Pull down to reload a page. `onRefresh` starts the reload (it need not wait);
+ * the spinner shows for a moment so the pull is acknowledged. The content must
+ * scroll for the pull to register.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun PullRefresh(onRefresh: () -> Unit, content: @Composable () -> Unit) {
+    var refreshing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            refreshing = true
+            onRefresh()
+            scope.launch {
+                kotlinx.coroutines.delay(900)
+                refreshing = false
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) { content() }
 }
 
 /**

@@ -75,7 +75,7 @@ fun overspeedText(vehicle: String, event: DrivingEvent, fastest: Fix): String {
 /** Fetches the place, then opens the share sheet; `onError` gets a message if it cannot. */
 suspend fun shareOverspeed(context: Context, app: App, deviceId: String, event: DrivingEvent, onError: (String) -> Unit) {
     try {
-        val place = loadOverspeedPlace(app, deviceId, event) ?: return onError("No positions for this stretch.")
+        val place = loadOverspeedPlace(app, deviceId, event) ?: return onError(UiText.t("native.err.noPositions", "No positions for this stretch."))
         val vehicle = app.fleet.labelFor(deviceId)
         shareText(context, "$vehicle · Overspeed", overspeedText(vehicle, event, place.fastest))
     } catch (e: CancellationException) {

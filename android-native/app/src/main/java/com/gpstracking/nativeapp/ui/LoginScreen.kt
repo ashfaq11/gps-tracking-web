@@ -59,9 +59,9 @@ fun LoginScreen(app: App, onSignUp: () -> Unit) {
             try {
                 app.session.save(app.api.login(username, password))
             } catch (e: ApiException) {
-                error = if (e.isUnauthorized) "Wrong username or password." else e.message
+                error = if (e.isUnauthorized) UiText.t("native.err.login", "Wrong username or password.") else e.message
             } catch (e: Exception) {
-                error = "Cannot reach the server. Check your internet connection."
+                error = offlineMessage()
             } finally {
                 busy = false
             }

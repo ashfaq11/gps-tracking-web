@@ -181,7 +181,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
         } catch (e: ApiException) {
             error = e.message
         } catch (e: Exception) {
-            error = "Cannot reach the server. Check your internet connection."
+            error = offlineMessage()
         }
     }
 
@@ -453,7 +453,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                     Column(Modifier.padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             FilledIconButton(onClick = { playing = !playing }) {
-                                if (playing) Text("❚❚", fontWeight = FontWeight.Bold) else Icon(Icons.Default.PlayArrow, contentDescription = "Play")
+                                if (playing) Text("❚❚", fontWeight = FontWeight.Bold) else Icon(Icons.Default.PlayArrow, contentDescription = tr("native.a11y.play", "Play"))
                             }
                             Slider(
                                 value = sliderValue,
@@ -563,14 +563,14 @@ private fun DayPill(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> Un
     Surface(modifier, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), shadowElevation = 4.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { onPick(date.minusDays(1)) }, enabled = date > earliest, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Previous day")
+                Icon(Icons.Default.KeyboardArrowLeft, contentDescription = tr("native.a11y.prevDay", "Previous day"))
             }
             Text(
                 if (date == today) "${tr("report.period.today", "Today")} · ${formatDate(date)}" else formatDate(date),
                 style = MaterialTheme.typography.labelLarge,
             )
             IconButton(onClick = { onPick(date.plusDays(1)) }, enabled = date < today, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Next day")
+                Icon(Icons.Default.KeyboardArrowRight, contentDescription = tr("native.a11y.nextDay", "Next day"))
             }
         }
     }
@@ -591,14 +591,14 @@ private fun DayPicker(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> 
     val earliest = today.minusDays(MAX_DAYS_BACK)
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { onPick(date.minusDays(1)) }, enabled = date > earliest) {
-            Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Previous day")
+            Icon(Icons.Default.KeyboardArrowLeft, contentDescription = tr("native.a11y.prevDay", "Previous day"))
         }
         OutlinedButton(onClick = { open = true }, modifier = Modifier.weight(1f)) {
             Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(if (date == today) "  ${tr("report.period.today", "Today")} · ${formatDate(date)}" else "  ${formatDate(date)}")
         }
         IconButton(onClick = { onPick(date.plusDays(1)) }, enabled = date < today) {
-            Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Next day")
+            Icon(Icons.Default.KeyboardArrowRight, contentDescription = tr("native.a11y.nextDay", "Next day"))
         }
     }
     if (open) DayPickerDialog(date, earliest, today, onPick) { open = false }

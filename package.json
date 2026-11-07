@@ -1,6 +1,6 @@
 {
   "name": "gps-tracking-web",
-  "version": "1.2.28",
+  "version": "1.2.29",
   "scripts": {
     "ng": "ng",
     "config": "node scripts/generate-env.mjs",
