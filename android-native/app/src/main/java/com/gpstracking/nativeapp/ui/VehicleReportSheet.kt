@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gpstracking.core.DeviceDriving
+import com.gpstracking.core.DeviceEngineHours
 import com.gpstracking.core.DeviceReport
 import com.gpstracking.core.dayWindow
 import com.gpstracking.core.formatDate
@@ -49,6 +50,7 @@ fun VehicleReportSheet(app: App, deviceId: String, day: LocalDate, onDismiss: ()
     val context = LocalContext.current
     var trip by remember { mutableStateOf<DeviceReport?>(null) }
     var driving by remember { mutableStateOf<DeviceDriving?>(null) }
+    var engine by remember { mutableStateOf<DeviceEngineHours?>(null) }
     var loaded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val label = app.fleet.labelFor(deviceId)
@@ -62,8 +64,11 @@ fun VehicleReportSheet(app: App, deviceId: String, day: LocalDate, onDismiss: ()
             coroutineScope {
                 val t = async { app.api.tripReport(window.since, window.until) }
                 val d = async { app.api.drivingReport(window.since, window.until, app.alerts.speedLimitKmh.value) }
+                // Engine hours is the newest report: a server that predates it must not blank the rest.
+                val e = async { runCatching { app.api.engineHours(window.since, window.until) }.getOrNull() }
                 trip = t.await().devices.firstOrNull { it.deviceId == deviceId }
                 driving = d.await().devices.firstOrNull { it.deviceId == deviceId }
+                engine = e.await()?.devices?.firstOrNull { it.deviceId == deviceId }
             }
             loaded = true
         } catch (e: CancellationException) {
@@ -86,7 +91,8 @@ fun VehicleReportSheet(app: App, deviceId: String, day: LocalDate, onDismiss: ()
             }
             val t = trip
             val d = driving
-            if (t == null && d == null) {
+            val e = engine
+            if (t == null && d == null && e == null) {
                 Muted(tr("report.empty", "No trips in this period."))
                 return@Column
             }
@@ -112,7 +118,15 @@ fun VehicleReportSheet(app: App, deviceId: String, day: LocalDate, onDismiss: ()
                     ),
                 )
             }
-            Button(onClick = { shareText(context, "$label — $dayLabel", vehicleReportText(label, dayLabel, t, d)) }) {
+            if (e != null) {
+                KpiGrid(
+                    listOf(
+                        Triple(tr("enghrs.title", "Engine hours"), formatDurationMin(e.engineHours * 60), tr("enghrs.hint", "Ignition on, even when the vehicle did not move.")),
+                        Triple(tr("enghrs.sessions", "Sessions"), e.sessions.toString(), null),
+                    ),
+                )
+            }
+            Button(onClick = { shareText(context, "$label — $dayLabel", vehicleReportText(label, dayLabel, t, d, e)) }) {
                 Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text("  " + tr("native.report.share", "Share report"))
             }

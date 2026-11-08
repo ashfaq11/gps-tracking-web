@@ -4,13 +4,20 @@ package com.gpstracking.core
  * Plain-text reports for the share sheet (WhatsApp, SMS, email): one
  * vehicle's figures, or the whole fleet's for a period.
  */
-fun vehicleReportText(label: String, period: String, trip: DeviceReport?, driving: DeviceDriving?): String = buildString {
+fun vehicleReportText(
+    label: String,
+    period: String,
+    trip: DeviceReport?,
+    driving: DeviceDriving?,
+    engine: DeviceEngineHours? = null,
+): String = buildString {
     appendLine("$label — $period")
-    if (trip == null && driving == null) {
+    if (trip == null && driving == null && engine == null) {
         append("No trips in this period.")
         return@buildString
     }
     trip?.let { appendTrip(it) }
+    engine?.let { appendLine("Engine hours: ${formatDurationMin(it.engineHours * 60)} · Sessions: ${it.sessions}") }
     driving?.let { d ->
         appendLine("Driving score: ${d.score?.toString() ?: "not enough driving"}")
         appendLine("Overspeed: ${formatDurationMin(d.overspeedMinutes)} · Sudden stops: ${d.suddenStops} · Sudden starts: ${d.suddenStarts}")
