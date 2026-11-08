@@ -12,6 +12,7 @@ import com.gpstracking.core.Fix
 import com.gpstracking.core.TripReport
 import com.gpstracking.core.byFixTime
 import com.gpstracking.core.hasGpsLock
+import com.gpstracking.nativeapp.ui.offlineMessage
 import com.gpstracking.core.time
 import com.gpstracking.core.dayWindow
 import com.gpstracking.core.parseTime
@@ -54,6 +55,7 @@ class FleetRepository(
     private val loadingState = MutableStateFlow(false)
     private val errorState = MutableStateFlow<String?>(null)
     private val loadedAtState = MutableStateFlow<Instant?>(null)
+    private val unreachableState = MutableStateFlow(false)
     private val liveState = MutableStateFlow(false)
     private val last24hState = MutableStateFlow<TripReport?>(null)
     private var last24hAt: Instant? = null
@@ -63,6 +65,9 @@ class FleetRepository(
     val loading: StateFlow<Boolean> = loadingState.asStateFlow()
     val error: StateFlow<String?> = errorState.asStateFlow()
     val loadedAt: StateFlow<Instant?> = loadedAtState.asStateFlow()
+
+    /** True when the last refresh never reached the server (no network, server down); false once one does. */
+    val unreachable: StateFlow<Boolean> = unreachableState.asStateFlow()
 
     /** True while the live socket is connected. */
     val live: StateFlow<Boolean> = liveState.asStateFlow()
@@ -148,6 +153,7 @@ class FleetRepository(
             latestState.update { known -> latest.mapValues { (id, fix) -> placed(known[id], fix) } }
             loadedAtState.value = Instant.now()
             errorState.value = null
+            unreachableState.value = false
             refreshLast24h()
         } catch (e: CancellationException) {
             throw e
@@ -280,6 +286,7 @@ class FleetRepository(
         latestState.value = emptyMap()
         loadedAtState.value = null
         errorState.value = null
+        unreachableState.value = false
         last24hState.value = null
         last24hAt = null
         dayCache.clear()
@@ -291,9 +298,10 @@ class FleetRepository(
             clear()
             return
         }
+        unreachableState.value = e !is ApiException
         errorState.value = when (e) {
             is ApiException -> e.message
-            else -> "Cannot reach the server. Check your internet connection."
+            else -> offlineMessage()
         }
     }
 }

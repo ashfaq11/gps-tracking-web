@@ -58,4 +58,12 @@ class ReportTextTest {
         assertTrue("Truck entered Depot" in text, text)
         assertTrue("Quiet" !in text, text)
     }
+
+    @Test
+    fun aVehicleReportCarriesItsEngineHours() {
+        val engine = DeviceEngineHours("1", engineHours = 2.5, sessions = 2, longestSessionHours = 1.5)
+        val text = vehicleReportText("JCB", "Today", null, null, engine)
+        assertTrue(text.contains("Engine hours: 2h 30m · Sessions: 2"))
+        assertTrue(!text.contains("No trips"))
+    }
 }

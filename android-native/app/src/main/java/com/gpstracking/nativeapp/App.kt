@@ -12,6 +12,8 @@ import com.gpstracking.nativeapp.data.AppI18n
 import com.gpstracking.nativeapp.data.CrashLog
 import com.gpstracking.nativeapp.data.FleetRepository
 import com.gpstracking.nativeapp.data.MapPrefs
+import com.gpstracking.nativeapp.data.NetworkMonitor
+import com.gpstracking.nativeapp.ui.UiText
 import com.gpstracking.nativeapp.data.ThemePrefs
 import com.gpstracking.nativeapp.data.SavedNotice
 import com.gpstracking.nativeapp.data.Session
@@ -37,6 +39,8 @@ class App : Application() {
         private set
     lateinit var i18n: AppI18n
         private set
+    lateinit var network: NetworkMonitor
+        private set
     lateinit var map: MapPrefs
         private set
     lateinit var theme: ThemePrefs
@@ -56,6 +60,8 @@ class App : Application() {
         session = Session(this)
         alerts = AlertsSettings(this)
         i18n = AppI18n(this)
+        UiText.i18n = i18n
+        network = NetworkMonitor(this)
         map = MapPrefs(this)
         theme = ThemePrefs(this)
         notices = SavedNotice(this)

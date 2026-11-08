@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -193,7 +194,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
                 navigationIcon = {
                     if (!isTab) {
                         IconButton(onClick = { nav.popBackStack() }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("native.a11y.back", "Back"))
                         }
                     }
                 },
@@ -217,12 +218,12 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
                     }
                     if (route in setOf("dashboard", "vehicles", "map")) {
                         IconButton(onClick = { scope.launch { app.fleet.refresh() } }) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                            Icon(Icons.Default.Refresh, contentDescription = tr("native.a11y.refresh", "Refresh"))
                         }
                     }
                     if (onVehiclePage) {
                         IconButton(onClick = { showDetails = true }) {
-                            Icon(Icons.Default.Info, contentDescription = "Vehicle details")
+                            Icon(Icons.Default.Info, contentDescription = tr("native.a11y.vehicleDetails", "Vehicle details"))
                         }
                     }
                 },
@@ -244,11 +245,13 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
         },
     ) { padding ->
         val open: (String) -> Unit = { nav.navigate("vehicle/$it") }
-        NavHost(nav, startDestination = "dashboard", modifier = Modifier.padding(padding)) {
-            composable("dashboard") { key(reloads["dashboard"]) { DashboardScreen(app, open, onAllReports = { nav.openTab("reports") }, onOrder = { nav.navigate("shop") }) } }
-            composable("vehicles") { key(reloads["vehicles"]) { VehiclesScreen(app, open) } }
+        Column(Modifier.padding(padding)) {
+        OfflineBanner(app)
+        NavHost(nav, startDestination = "dashboard", modifier = Modifier.weight(1f)) {
+            composable("dashboard") { PullRefresh({ reload("dashboard") }) { key(reloads["dashboard"]) { DashboardScreen(app, open, onAllReports = { nav.openTab("reports") }, onOrder = { nav.navigate("shop") }) } } }
+            composable("vehicles") { PullRefresh({ reload("vehicles") }) { key(reloads["vehicles"]) { VehiclesScreen(app, open) } } }
             composable("map") { key(reloads["map"]) { LiveMapScreen(app, open) } }
-            composable("reports") { key(reloads["reports"]) { ReportsScreen(app) } }
+            composable("reports") { PullRefresh({ reload("reports") }) { key(reloads["reports"]) { ReportsScreen(app) } } }
             composable("more") { key(reloads["more"]) { MoreScreen(app) { nav.navigate(it) } } }
             composable("geofences") { GeofencesScreen(app) { id -> nav.navigate(if (id == null) "geofence/new" else "geofence/$id") } }
             composable("geofence/new") { GeofenceEditScreen(app, null) { nav.popBackStack() } }
@@ -275,6 +278,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
                 val day = entry.arguments?.getString("day")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                 VehicleScreen(app, id, day, showDetails = showDetails, onDetailsClosed = { showDetails = false })
             }
+        }
         }
     }
 }

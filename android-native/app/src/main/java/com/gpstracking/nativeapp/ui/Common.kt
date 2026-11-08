@@ -41,6 +41,6 @@ fun IgnitionPill(on: Boolean?) {
     ) {
         Box(Modifier.size(6.dp).background(fg, CircleShape))
         Spacer(Modifier.width(6.dp))
-        Text(if (on) "Ignition on" else "Ignition off", color = fg, style = MaterialTheme.typography.labelSmall)
+        Text(if (on) tr("native.ignition.on", "Ignition on") else tr("native.ignition.off", "Ignition off"), color = fg, style = MaterialTheme.typography.labelSmall)
     }
 }

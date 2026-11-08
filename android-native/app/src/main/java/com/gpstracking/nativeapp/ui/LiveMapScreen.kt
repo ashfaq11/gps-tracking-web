@@ -227,7 +227,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         Column(Modifier.align(Alignment.TopEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SmallFloatingActionButton(
                 onClick = { showAll() },
-            ) { Icon(Icons.Default.LocationOn, contentDescription = "Show all vehicles") }
+            ) { Icon(Icons.Default.LocationOn, contentDescription = tr("native.a11y.showAll", "Show all vehicles")) }
             // Focus on the tapped vehicle (or the only one), and follow it.
             if (target != null) {
                 SmallFloatingActionButton(
