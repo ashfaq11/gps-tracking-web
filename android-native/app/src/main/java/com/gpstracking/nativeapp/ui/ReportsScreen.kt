@@ -1,5 +1,6 @@
 package com.gpstracking.nativeapp.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,17 +15,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -97,30 +104,36 @@ fun SpanChips(periods: List<Period>, span: ReportSpan, onPeriod: (Period) -> Uni
     }
 }
 
+/** The reports a customer can open from the summary, in the order listed. */
+private enum class ReportKind { TRIPS, HALTS, DRIVING, ENGINE, GEOFENCE }
+
 /**
- * Trips, driving behaviour and halts, for a chosen period or day, each
- * shareable, and the geofence report for an account with geofences switched on.
+ * Summary first: the chosen vehicle's (or fleet's) headline figures for the
+ * period, then one row per report. Tapping a row opens that report full
+ * screen, with a back arrow (and the system back gesture) to the summary.
+ * Replaces a five-tab row that cramped and wrapped its labels on a phone.
+ * Period, day and vehicle are shared, so a report opens on what the summary
+ * showed.
  */
 @Composable
 fun ReportsScreen(app: App) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var openName by rememberSaveable { mutableStateOf<String?>(null) }
+    val open = openName?.let { name -> ReportKind.entries.firstOrNull { it.name == name } }
     var period by rememberSaveable { mutableStateOf(Period.TODAY) }
     var day by rememberSaveable { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
-    // The driving report covers at most 8 days (the API refuses more), so
-    // its tab offers no 30-day period and falls back to 7 days.
-    // Customers report a day at a time: Today, Yesterday or a date they
-    // pick. Admins also get 7 and 30 days (the driving report stops at 8).
     val user by app.session.user.collectAsStateWithLifecycle()
     val isAdmin = user?.isAdmin == true
-    // The geofence report is a fourth tab, for an account an admin switched
-    // geofences on for (or an admin); switched off, its tab goes.
+    // The geofence report only for an account an admin switched geofences on for.
     val geofences = user?.canUseGeofences == true
-    LaunchedEffect(geofences) { if (!geofences && tab == 4) tab = 0 }
+    LaunchedEffect(geofences) { if (!geofences && open == ReportKind.GEOFENCE) openName = null }
+    BackHandler(enabled = open != null) { openName = null }
     val periods = when {
         // Halts are found from one day's positions: a day at a time for everyone.
-        !isAdmin || tab == 1 -> listOf(Period.TODAY, Period.YESTERDAY)
-        tab == 2 -> Period.entries - Period.MONTH
+        // Customers report a day at a time; admins also get 7 and 30 days.
+        !isAdmin || open == ReportKind.HALTS -> listOf(Period.TODAY, Period.YESTERDAY)
+        // The driving report covers at most 8 days (the API refuses more).
+        open == ReportKind.DRIVING -> Period.entries - Period.MONTH
         else -> Period.entries
     }
     val shownPeriod = if (period in periods) period else periods.last()
@@ -135,51 +148,140 @@ fun ReportsScreen(app: App) {
     val allVehicles = tr("native.vehicle.all", "All vehicles")
     val vehiclePicker: @Composable () -> Unit = {
         val choices = devices.map<Device, Pair<String?, String>> { it.deviceId to app.fleet.labelFor(it.deviceId) }
-        if (tab == 1) {
+        if (open == ReportKind.HALTS) {
             haltsVehicle?.let { VehicleDropdown(app.fleet.labelFor(it), choices, onPick = { id -> vehicle = id }) }
         } else if (devices.size > 1) {
             VehicleDropdown(picked?.let(app.fleet::labelFor) ?: allVehicles, listOf<Pair<String?, String>>(null to allVehicles) + choices, onPick = { vehicle = it })
         }
     }
+    val periodChips: @Composable () -> Unit = {
+        SpanChips(periods, span, onPeriod = { period = it; day = null }, onPickDate = { picking = true })
+    }
     Column(Modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = tab) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(tr("report.title.mine", "Trip report")) })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(tr("native.halts.title", "Halts")) })
-            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(tr("driving.title", "Driving")) })
-            Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text(tr("enghrs.title", "Engine hours")) })
-            if (geofences) Tab(selected = tab == 4, onClick = { tab = 4 }, text = { Text(tr("nav.geofences", "Geofences")) })
+        if (open != null) {
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { openName = null }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("native.a11y.back", "Back"))
+                }
+                Text(open.title(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            }
         }
-        val periodChips: @Composable () -> Unit = {
-            SpanChips(periods, span, onPeriod = { period = it; day = null }, onPickDate = { picking = true })
-        }
-        // Not scrollable: its list scrolls itself.
-        if (tab == 1) {
-            Column(Modifier.fillMaxSize()) {
-                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (open) {
+            // Not scrollable: its list scrolls itself.
+            ReportKind.HALTS -> Column(Modifier.fillMaxSize()) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     periodChips()
                     vehiclePicker()
                 }
                 val haltDay = span.day ?: if (shownPeriod == Period.YESTERDAY) today.minusDays(1) else today
                 HaltsReportView(app, haltsVehicle, haltDay, Modifier.weight(1f))
             }
-        } else {
-            Column(
+            else -> Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 periodChips()
                 vehiclePicker()
-                when (tab) {
-                    0 -> TripReportView(app, span, picked)
-                    3 -> EngineHoursView(app, span, picked)
-                    4 -> GeofenceReportView(app, span, picked)
-                    else -> DrivingView(app, span, picked)
+                when (open) {
+                    null -> ReportsSummary(app, span, picked, geofences) { openName = it.name }
+                    ReportKind.TRIPS -> TripReportView(app, span, picked)
+                    ReportKind.ENGINE -> EngineHoursView(app, span, picked)
+                    ReportKind.GEOFENCE -> GeofenceReportView(app, span, picked)
+                    ReportKind.DRIVING -> DrivingView(app, span, picked)
+                    ReportKind.HALTS -> Unit
                 }
             }
         }
     }
     if (picking) {
         DayPickerDialog(span.day ?: today, today.minusDays(90), today, onPick = { day = it.toString() }) { picking = false }
+    }
+}
+
+@Composable
+private fun ReportKind.title(): String = when (this) {
+    ReportKind.TRIPS -> tr("native.reports.trips", "Trips")
+    ReportKind.HALTS -> tr("native.halts.title", "Halts")
+    ReportKind.DRIVING -> tr("driving.title", "Driving")
+    ReportKind.ENGINE -> tr("enghrs.title", "Engine hours")
+    ReportKind.GEOFENCE -> tr("nav.geofences", "Geofences")
+}
+
+/**
+ * The summary: one card of headline figures from the trip report and the
+ * engine-hours report (two requests, nothing else loads until a report is
+ * opened), a share button, then a row per report with its key figure.
+ */
+@Composable
+private fun ReportsSummary(app: App, span: ReportSpan, deviceId: String?, geofences: Boolean, onOpen: (ReportKind) -> Unit) {
+    val context = LocalContext.current
+    val spanLabel = span.label()
+    val (fleet, error) = rememberReport<TripReport>(span) {
+        val (since, until) = span.window()
+        app.api.tripReport(since, until)
+    }
+    // Engine time is extra: a failure here only blanks its figure.
+    val (engine, _) = rememberReport<EngineHoursReport>(span) {
+        val (since, until) = span.window()
+        app.api.engineHours(since, until)
+    }
+    val report = fleet?.only(deviceId)
+    val engineHours = engine?.devices?.filter { deviceId == null || it.deviceId == deviceId }?.sumOf { it.engineHours }
+    ErrorText(error)
+    SectionCard(spanLabel) {
+        if (report == null) {
+            if (error == null) Loading()
+        } else {
+            val t = report.totals
+            KpiGrid(
+                listOfNotNull(
+                    Triple(tr("report.kpi.distance", "Distance"), formatDistanceKm(t.distanceKm), null),
+                    Triple(tr("report.kpi.running", "Running time"), formatDurationMin(t.runningMinutes), null),
+                    Triple(tr("report.kpi.halts", "Halts"), t.haltCount.toString(), formatDurationMin(t.haltMinutes)),
+                    engineHours?.let { Triple(tr("enghrs.title", "Engine hours"), formatDurationMin(it * 60), null) },
+                    t.maxSpeedKmh.shownSpeed()?.let { Triple(tr("report.kpi.topSpeed", "Top speed"), formatSpeed(it), null) },
+                ),
+            )
+            if (report.devices.isEmpty()) {
+                Muted(tr("report.empty", "No trips in this period."))
+            } else {
+                OutlinedButton(onClick = {
+                    shareText(context, "Trip report — $spanLabel", fleetReportText(spanLabel, report, app.fleet::labelFor))
+                }) {
+                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("  " + tr("native.report.share", "Share report"))
+                }
+            }
+        }
+    }
+    Card(Modifier.fillMaxWidth()) {
+        ReportLink(ReportKind.TRIPS, Icons.Default.Place, report?.totals?.let { "${formatDistanceKm(it.distanceKm)} · ${formatDurationMin(it.runningMinutes)}" }, onOpen)
+        HorizontalDivider()
+        ReportLink(ReportKind.HALTS, Icons.Default.LocationOn, report?.totals?.let { tr("native.reports.haltsCount", "{count} halts", "count" to it.haltCount) }, onOpen)
+        HorizontalDivider()
+        ReportLink(ReportKind.DRIVING, Icons.Default.Star, tr("native.reports.drivingHint", "Score, overspeed, sudden stops"), onOpen)
+        HorizontalDivider()
+        ReportLink(ReportKind.ENGINE, Icons.Default.Build, engineHours?.let { formatDurationMin(it * 60) }, onOpen)
+        if (geofences) {
+            HorizontalDivider()
+            ReportLink(ReportKind.GEOFENCE, Icons.Default.Warning, tr("native.reports.geofenceHint", "Entries and exits"), onOpen)
+        }
+    }
+}
+
+/** One tappable row: icon, report name, its key figure, and an arrow. */
+@Composable
+private fun ReportLink(kind: ReportKind, icon: ImageVector, detail: String?, onOpen: (ReportKind) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onOpen(kind) }.padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+            Text(kind.title(), style = MaterialTheme.typography.titleMedium)
+            if (detail != null) Muted(detail)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
