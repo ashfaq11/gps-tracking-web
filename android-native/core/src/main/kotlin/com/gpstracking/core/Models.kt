@@ -50,6 +50,9 @@ data class User(
     val role: String = "user",
     @SerialName("is_active") val isActive: Boolean = true,
     @SerialName("geofence_enabled") val geofenceEnabled: Boolean = false,
+    @SerialName("driving_enabled") val drivingEnabled: Boolean = false,
+    @SerialName("engine_hours_enabled") val engineHoursEnabled: Boolean = false,
+    @SerialName("halts_enabled") val haltsEnabled: Boolean = false,
     val devices: List<String> = emptyList(),
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("last_login_at") val lastLoginAt: String? = null,
@@ -58,6 +61,13 @@ data class User(
 
     /** Geofences and their report: switched on per account by an admin; an admin always has them. */
     val canUseGeofences: Boolean get() = isAdmin || geofenceEnabled
+
+    /** The driving report and the engine-hours report: each switched on per account by an admin; an admin always has them. */
+    val canUseDriving: Boolean get() = isAdmin || drivingEnabled
+    val canUseEngineHours: Boolean get() = isAdmin || engineHoursEnabled
+
+    /** The halts report, switched on per account the same way. */
+    val canUseHalts: Boolean get() = isAdmin || haltsEnabled
     val displayName: String get() = fullName?.takeIf { it.isNotBlank() } ?: username
 }
 

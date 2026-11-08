@@ -32,6 +32,11 @@ interface Draft {
   role: Role;
   /** Geofences and their report for this account (an admin always has them). */
   geofences: boolean;
+  /** The driving report and the engine-hours report for this account (admins always have them). */
+  driving: boolean;
+  engineHours: boolean;
+  /** The halts report for this account (admins always have it). */
+  halts: boolean;
   devices: string[];
 }
 
@@ -43,6 +48,9 @@ const EMPTY: Draft = {
   mobile: '',
   role: 'user',
   geofences: false,
+  driving: false,
+  engineHours: false,
+  halts: false,
   devices: [],
 };
 
@@ -159,6 +167,9 @@ export class Users {
       mobile: user.mobile ?? '',
       role: user.role,
       geofences: user.geofence_enabled === true,
+      driving: user.driving_enabled === true,
+      engineHours: user.engine_hours_enabled === true,
+      halts: user.halts_enabled === true,
       devices: [...user.devices],
     });
     this.manualDeviceId.set('');
@@ -240,6 +251,9 @@ export class Users {
         mobile: draft.mobile.trim() || null,
         role: draft.role,
         geofence_enabled: draft.geofences,
+        driving_enabled: draft.driving,
+        engine_hours_enabled: draft.engineHours,
+        halts_enabled: draft.halts,
         devices: draft.devices,
       };
       this.api.createUser(body).subscribe({
@@ -255,6 +269,9 @@ export class Users {
       mobile: draft.mobile.trim() || null,
       role: draft.role,
       geofence_enabled: draft.geofences,
+      driving_enabled: draft.driving,
+      engine_hours_enabled: draft.engineHours,
+      halts_enabled: draft.halts,
       devices: draft.devices,
     };
     // Only send a password when one was typed, so saving an edit does not

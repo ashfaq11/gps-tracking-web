@@ -125,6 +125,9 @@ private fun UserForm(
     var admin by remember(user) { mutableStateOf(user?.isAdmin == true) }
     var active by remember(user) { mutableStateOf(user?.isActive != false) }
     var geofences by remember(user) { mutableStateOf(user?.geofenceEnabled == true) }
+    var driving by remember(user) { mutableStateOf(user?.drivingEnabled == true) }
+    var engineHours by remember(user) { mutableStateOf(user?.engineHoursEnabled == true) }
+    var halts by remember(user) { mutableStateOf(user?.haltsEnabled == true) }
     val chosen = remember(user) { mutableStateListOf<String>().apply { addAll(user?.devices.orEmpty()) } }
     // Problems show once Save has been tapped, not while typing.
     var tried by remember(user) { mutableStateOf(false) }
@@ -165,6 +168,27 @@ private fun UserForm(
                 }
                 Switch(checked = geofences, onCheckedChange = { geofences = it })
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("users.field.driving", "Driving report"))
+                    Muted(tr("users.field.driving.hint", "Let this account see the driving report: score, overspeed, harsh events."))
+                }
+                Switch(checked = driving, onCheckedChange = { driving = it })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("users.field.engineHours", "Engine hours"))
+                    Muted(tr("users.field.engineHours.hint", "Let this account see the engine-hours report."))
+                }
+                Switch(checked = engineHours, onCheckedChange = { engineHours = it })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("users.field.halts", "Halts report"))
+                    Muted(tr("users.field.halts.hint", "Let this account see the halts report: every stop of a day, on a map."))
+                }
+                Switch(checked = halts, onCheckedChange = { halts = it })
+            }
             Text(tr("geofence.vehicles", "Vehicles"), fontWeight = FontWeight.SemiBold)
             deviceIds.forEach { (id, label) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -190,7 +214,7 @@ private fun UserForm(
                         try {
                             if (user == null) {
                                 app.api.createUser(
-                                    UserCreate(username.trim(), password, fullName.trim().ifBlank { null }, email.trim().ifBlank { null }, mobile.trim().ifBlank { null }, role, chosen.toList(), geofenceEnabled = geofences),
+                                    UserCreate(username.trim(), password, fullName.trim().ifBlank { null }, email.trim().ifBlank { null }, mobile.trim().ifBlank { null }, role, chosen.toList(), geofenceEnabled = geofences, drivingEnabled = driving, engineHoursEnabled = engineHours, haltsEnabled = halts),
                                 )
                             } else {
                                 app.api.updateUser(
@@ -204,6 +228,9 @@ private fun UserForm(
                                         devices = chosen.toList(),
                                         password = password.ifBlank { null },
                                         geofenceEnabled = geofences,
+                                        drivingEnabled = driving,
+                                        engineHoursEnabled = engineHours,
+                                        haltsEnabled = halts,
                                     ),
                                 )
                             }

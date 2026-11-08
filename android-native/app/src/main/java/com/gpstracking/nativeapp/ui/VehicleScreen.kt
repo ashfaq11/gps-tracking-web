@@ -300,13 +300,15 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     // the ones the route gives at once.
     var tripFigures by remember { mutableStateOf<DeviceReport?>(null) }
     var drivingFigures by remember { mutableStateOf<DeviceDriving?>(null) }
-    LaunchedEffect(deviceId, day) {
+    // The driving figures only for an account an admin switched the report on for.
+    val canDriving = app.session.user.collectAsStateWithLifecycle().value?.canUseDriving == true
+    LaunchedEffect(deviceId, day, canDriving) {
         tripFigures = null
         drivingFigures = null
         val window = dayWindow(date)
         coroutineScope {
             val t = async { quietly { app.api.tripReport(window.since, window.until) } }
-            val d = async { quietly { app.api.drivingReport(window.since, window.until, app.alerts.speedLimitKmh.value) } }
+            val d = async { if (canDriving) quietly { app.api.drivingReport(window.since, window.until, app.alerts.speedLimitKmh.value) } else null }
             tripFigures = t.await()?.devices?.firstOrNull { it.deviceId == deviceId }
             drivingFigures = d.await()?.devices?.firstOrNull { it.deviceId == deviceId }
         }

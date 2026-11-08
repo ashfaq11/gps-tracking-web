@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.DeviceDriving
 import com.gpstracking.core.DeviceEngineHours
 import com.gpstracking.core.DeviceReport
@@ -55,19 +56,23 @@ fun VehicleReportSheet(app: App, deviceId: String, day: LocalDate, onDismiss: ()
     var error by remember { mutableStateOf<String?>(null) }
     val label = app.fleet.labelFor(deviceId)
     val dayLabel = formatDate(day)
+    // Driving and engine hours only where an admin switched them on for this account.
+    val account = app.session.user.collectAsStateWithLifecycle().value
+    val canDriving = account?.canUseDriving == true
+    val canEngineHours = account?.canUseEngineHours == true
 
-    LaunchedEffect(deviceId, day) {
+    LaunchedEffect(deviceId, day, canDriving, canEngineHours) {
         loaded = false
         error = null
         try {
             val window = dayWindow(day)
             coroutineScope {
                 val t = async { app.api.tripReport(window.since, window.until) }
-                val d = async { app.api.drivingReport(window.since, window.until, app.alerts.speedLimitKmh.value) }
+                val d = async { if (canDriving) app.api.drivingReport(window.since, window.until, app.alerts.speedLimitKmh.value) else null }
                 // Engine hours is the newest report: a server that predates it must not blank the rest.
-                val e = async { runCatching { app.api.engineHours(window.since, window.until) }.getOrNull() }
+                val e = async { if (canEngineHours) runCatching { app.api.engineHours(window.since, window.until) }.getOrNull() else null }
                 trip = t.await().devices.firstOrNull { it.deviceId == deviceId }
-                driving = d.await().devices.firstOrNull { it.deviceId == deviceId }
+                driving = d.await()?.devices?.firstOrNull { it.deviceId == deviceId }
                 engine = e.await()?.devices?.firstOrNull { it.deviceId == deviceId }
             }
             loaded = true

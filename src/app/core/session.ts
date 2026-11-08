@@ -27,6 +27,10 @@ export interface Session {
    * switched them on for. Missing from a session saved before the switch
    * existed -- read as off until the startup refresh (`verify`) fills it. */
   geofences?: boolean;
+  /** The same for the driving report and the engine-hours report. */
+  driving?: boolean;
+  engineHours?: boolean;
+  halts?: boolean;
   /** Epoch ms, from the API's own expiry. */
   expiresAt: number;
 }
@@ -46,6 +50,9 @@ export function sessionFrom(token: string, expiresAt: string, user: User): Sessi
     // An admin has no device rows precisely because it sees everything.
     scope: user.role === 'admin' ? 'all' : [...user.devices],
     geofences: canUseGeofences(user),
+    driving: canUseDriving(user),
+    engineHours: canUseEngineHours(user),
+    halts: canUseHalts(user),
     expiresAt: Date.parse(expiresAt),
   };
 }
@@ -53,4 +60,19 @@ export function sessionFrom(token: string, expiresAt: string, user: User): Sessi
 /** Geofences are switched on per account by an admin; an admin always has them. */
 export function canUseGeofences(user: User): boolean {
   return user.role === 'admin' || user.geofence_enabled === true;
+}
+
+/** The driving report is switched on per account by an admin; an admin always has it. */
+export function canUseDriving(user: User): boolean {
+  return user.role === 'admin' || user.driving_enabled === true;
+}
+
+/** The engine-hours report is switched on per account by an admin; an admin always has it. */
+export function canUseEngineHours(user: User): boolean {
+  return user.role === 'admin' || user.engine_hours_enabled === true;
+}
+
+/** The halts report is switched on per account by an admin; an admin always has it. */
+export function canUseHalts(user: User): boolean {
+  return user.role === 'admin' || user.halts_enabled === true;
 }

@@ -4,7 +4,17 @@ import { Observable, catchError, map, of, tap } from 'rxjs';
 import { ApiCache } from './api-cache';
 import { ApiService } from './api.service';
 import { clearFleetSnapshots } from './fleet-snapshot';
-import { DeviceScope, Role, Session, canUseGeofences, isExpired, sessionFrom } from './session';
+import {
+  DeviceScope,
+  Role,
+  Session,
+  canUseDriving,
+  canUseEngineHours,
+  canUseGeofences,
+  canUseHalts,
+  isExpired,
+  sessionFrom,
+} from './session';
 import { SignupRequest, User } from './models';
 import { clearTileCache } from './tile-cache';
 
@@ -46,6 +56,21 @@ export class AuthService {
   readonly canUseGeofences = computed(() => {
     const session = this.session();
     return session ? session.role === 'admin' || session.geofences === true : false;
+  });
+  /** The driving report: an admin, or an account an admin switched it on for. */
+  readonly canUseDriving = computed(() => {
+    const session = this.session();
+    return session ? session.role === 'admin' || session.driving === true : false;
+  });
+  /** The engine-hours report, the same way. */
+  readonly canUseEngineHours = computed(() => {
+    const session = this.session();
+    return session ? session.role === 'admin' || session.engineHours === true : false;
+  });
+  /** The halts report, the same way. */
+  readonly canUseHalts = computed(() => {
+    const session = this.session();
+    return session ? session.role === 'admin' || session.halts === true : false;
   });
   readonly token = computed(() => this.session()?.token ?? null);
 
@@ -153,6 +178,9 @@ export class AuthService {
       role: user.role,
       scope: user.role === 'admin' ? 'all' : [...user.devices],
       geofences: canUseGeofences(user),
+      driving: canUseDriving(user),
+      engineHours: canUseEngineHours(user),
+      halts: canUseHalts(user),
     });
   }
 

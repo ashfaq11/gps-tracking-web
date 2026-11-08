@@ -317,6 +317,9 @@ data class UserCreate(
     val role: String = "user",
     val devices: List<String> = emptyList(),
     @SerialName("geofence_enabled") val geofenceEnabled: Boolean = false,
+    @SerialName("driving_enabled") val drivingEnabled: Boolean = false,
+    @SerialName("engine_hours_enabled") val engineHoursEnabled: Boolean = false,
+    @SerialName("halts_enabled") val haltsEnabled: Boolean = false,
 )
 
 @Serializable
@@ -329,6 +332,9 @@ data class UserUpdate(
     val devices: List<String>? = null,
     val password: String? = null,
     @SerialName("geofence_enabled") val geofenceEnabled: Boolean? = null,
+    @SerialName("driving_enabled") val drivingEnabled: Boolean? = null,
+    @SerialName("engine_hours_enabled") val engineHoursEnabled: Boolean? = null,
+    @SerialName("halts_enabled") val haltsEnabled: Boolean? = null,
 )
 
 @Serializable

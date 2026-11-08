@@ -127,6 +127,13 @@ fun ReportsScreen(app: App) {
     // The geofence report only for an account an admin switched geofences on for.
     val geofences = user?.canUseGeofences == true
     LaunchedEffect(geofences) { if (!geofences && open == ReportKind.GEOFENCE) openName = null }
+    // Driving and engine hours, likewise: only where an admin switched them on.
+    val driving = user?.canUseDriving == true
+    val engineHours = user?.canUseEngineHours == true
+    val halts = user?.canUseHalts == true
+    LaunchedEffect(driving, engineHours, halts) {
+        if ((!driving && open == ReportKind.DRIVING) || (!engineHours && open == ReportKind.ENGINE) || (!halts && open == ReportKind.HALTS)) openName = null
+    }
     BackHandler(enabled = open != null) { openName = null }
     val periods = when {
         // Halts are found from one day's positions: a day at a time for everyone.
@@ -183,7 +190,7 @@ fun ReportsScreen(app: App) {
                 periodChips()
                 vehiclePicker()
                 when (open) {
-                    null -> ReportsSummary(app, span, picked, geofences) { openName = it.name }
+                    null -> ReportsSummary(app, span, picked, geofences, driving, engineHours, halts) { openName = it.name }
                     ReportKind.TRIPS -> TripReportView(app, span, picked)
                     ReportKind.ENGINE -> EngineHoursView(app, span, picked)
                     ReportKind.GEOFENCE -> GeofenceReportView(app, span, picked)
@@ -213,7 +220,16 @@ private fun ReportKind.title(): String = when (this) {
  * opened), a share button, then a row per report with its key figure.
  */
 @Composable
-private fun ReportsSummary(app: App, span: ReportSpan, deviceId: String?, geofences: Boolean, onOpen: (ReportKind) -> Unit) {
+private fun ReportsSummary(
+    app: App,
+    span: ReportSpan,
+    deviceId: String?,
+    geofences: Boolean,
+    driving: Boolean,
+    engineHoursOn: Boolean,
+    haltsOn: Boolean,
+    onOpen: (ReportKind) -> Unit,
+) {
     val context = LocalContext.current
     val spanLabel = span.label()
     val (fleet, error) = rememberReport<TripReport>(span) {
@@ -221,7 +237,8 @@ private fun ReportsSummary(app: App, span: ReportSpan, deviceId: String?, geofen
         app.api.tripReport(since, until)
     }
     // Engine time is extra: a failure here only blanks its figure.
-    val (engine, _) = rememberReport<EngineHoursReport>(span) {
+    val (engine, _) = rememberReport<EngineHoursReport?>(span, engineHoursOn) {
+        if (!engineHoursOn) return@rememberReport null
         val (since, until) = span.window()
         app.api.engineHours(since, until)
     }
@@ -256,12 +273,19 @@ private fun ReportsSummary(app: App, span: ReportSpan, deviceId: String?, geofen
     }
     Card(Modifier.fillMaxWidth()) {
         ReportLink(ReportKind.TRIPS, Icons.Default.Place, report?.totals?.let { "${formatDistanceKm(it.distanceKm)} · ${formatDurationMin(it.runningMinutes)}" }, onOpen)
+        if (haltsOn) {
+            HorizontalDivider()
+            ReportLink(ReportKind.HALTS, Icons.Default.LocationOn, report?.totals?.let { tr("native.reports.haltsCount", "{count} halts", "count" to it.haltCount) }, onOpen)
+        }
         HorizontalDivider()
-        ReportLink(ReportKind.HALTS, Icons.Default.LocationOn, report?.totals?.let { tr("native.reports.haltsCount", "{count} halts", "count" to it.haltCount) }, onOpen)
-        HorizontalDivider()
-        ReportLink(ReportKind.DRIVING, Icons.Default.Star, tr("native.reports.drivingHint", "Score, overspeed, sudden stops"), onOpen)
-        HorizontalDivider()
-        ReportLink(ReportKind.ENGINE, Icons.Default.Build, engineHours?.let { formatDurationMin(it * 60) }, onOpen)
+        if (driving) {
+            HorizontalDivider()
+            ReportLink(ReportKind.DRIVING, Icons.Default.Star, tr("native.reports.drivingHint", "Score, overspeed, sudden stops"), onOpen)
+        }
+        if (engineHoursOn) {
+            HorizontalDivider()
+            ReportLink(ReportKind.ENGINE, Icons.Default.Build, engineHours?.let { formatDurationMin(it * 60) }, onOpen)
+        }
         if (geofences) {
             HorizontalDivider()
             ReportLink(ReportKind.GEOFENCE, Icons.Default.Warning, tr("native.reports.geofenceHint", "Entries and exits"), onOpen)
