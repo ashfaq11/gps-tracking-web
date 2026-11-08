@@ -236,6 +236,10 @@ export const EN: Record<string, string> = {
   'device.positionRecorded': 'Time',
   // --- Users screen ---
   'users.title': 'Users',
+  'users.field.driving': 'Driving report',
+  'users.field.driving.hint': 'Let this account see the driving report: score, overspeed, harsh events.',
+  'users.field.engineHours': 'Engine hours',
+  'users.field.engineHours.hint': 'Let this account see the engine-hours report.',
   'users.subtitle': '{shown} of {total} shown · {admins} active administrator(s).',
   'users.refresh': 'Refresh',
   'users.loading': 'Loading…',
@@ -1038,6 +1042,10 @@ export const HI: Record<string, string> = {
   'device.positionRecorded': 'समय',
   // --- Users screen ---
   'users.title': 'उपयोगकर्ता',
+  'users.field.driving': 'ड्राइविंग रिपोर्ट',
+  'users.field.driving.hint': 'इस खाते को ड्राइविंग रिपोर्ट देखने दें: स्कोर, ओवरस्पीड, तेज़ ड्राइविंग।',
+  'users.field.engineHours': 'इंजन घंटे',
+  'users.field.engineHours.hint': 'इस खाते को इंजन घंटे की रिपोर्ट देखने दें।',
   'users.subtitle': '{total} में से {shown} दिखाए गए · {admins} सक्रिय व्यवस्थापक।',
   'users.refresh': 'ताज़ा करें',
   'users.loading': 'लोड हो रहा है…',
@@ -1768,6 +1776,10 @@ export const KN: Record<string, string> = {
   'device.positionRecorded': 'ಸಮಯ',
   // --- Users screen ---
   'users.title': 'ಬಳಕೆದಾರರು',
+  'users.field.driving': 'ಚಾಲನಾ ವರದಿ',
+  'users.field.driving.hint': 'ಈ ಖಾತೆಗೆ ಚಾಲನಾ ವರದಿ ನೋಡಲು ಅನುಮತಿಸಿ: ಸ್ಕೋರ್, ಓವರ್‌ಸ್ಪೀಡ್, ಕಠಿಣ ಚಾಲನೆ.',
+  'users.field.engineHours': 'ಎಂಜಿನ್ ಗಂಟೆಗಳು',
+  'users.field.engineHours.hint': 'ಈ ಖಾತೆಗೆ ಎಂಜಿನ್ ಗಂಟೆಗಳ ವರದಿ ನೋಡಲು ಅನುಮತಿಸಿ.',
   'users.subtitle': '{total} ರಲ್ಲಿ {shown} ತೋರಿಸಲಾಗಿದೆ · {admins} ಸಕ್ರಿಯ ನಿರ್ವಾಹಕರು.',
   'users.refresh': 'ರಿಫ್ರೆಶ್',
   'users.loading': 'ಲೋಡ್ ಆಗುತ್ತಿದೆ…',

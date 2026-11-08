@@ -189,6 +189,11 @@ export interface User {
   /** Geofences and their report, switched on per account by an admin (an
    * admin always has them). Absent from an older API: treated as off. */
   geofence_enabled?: boolean;
+  /** The driving report and the engine-hours report, each switched on per
+   * account by an admin (an admin always has them). Absent from an older
+   * API: treated as off. */
+  driving_enabled?: boolean;
+  engine_hours_enabled?: boolean;
   /** Devices this account may see. Empty for an admin, which sees all. */
   devices: string[];
   created_at: string;
@@ -204,6 +209,8 @@ export interface UserCreate {
   role: Role;
   devices: string[];
   geofence_enabled?: boolean;
+  driving_enabled?: boolean;
+  engine_hours_enabled?: boolean;
 }
 
 /** Only the fields present are changed. */
@@ -216,6 +223,8 @@ export interface UserUpdate {
   devices?: string[];
   password?: string;
   geofence_enabled?: boolean;
+  driving_enabled?: boolean;
+  engine_hours_enabled?: boolean;
 }
 
 /**
