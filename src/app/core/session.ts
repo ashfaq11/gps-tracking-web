@@ -30,6 +30,7 @@ export interface Session {
   /** The same for the driving report and the engine-hours report. */
   driving?: boolean;
   engineHours?: boolean;
+  halts?: boolean;
   /** Epoch ms, from the API's own expiry. */
   expiresAt: number;
 }
@@ -51,6 +52,7 @@ export function sessionFrom(token: string, expiresAt: string, user: User): Sessi
     geofences: canUseGeofences(user),
     driving: canUseDriving(user),
     engineHours: canUseEngineHours(user),
+    halts: canUseHalts(user),
     expiresAt: Date.parse(expiresAt),
   };
 }
@@ -68,4 +70,9 @@ export function canUseDriving(user: User): boolean {
 /** The engine-hours report is switched on per account by an admin; an admin always has it. */
 export function canUseEngineHours(user: User): boolean {
   return user.role === 'admin' || user.engine_hours_enabled === true;
+}
+
+/** The halts report is switched on per account by an admin; an admin always has it. */
+export function canUseHalts(user: User): boolean {
+  return user.role === 'admin' || user.halts_enabled === true;
 }

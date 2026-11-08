@@ -288,6 +288,18 @@
           </label>
           <span class="faint hint">{{ 'users.field.engineHours.hint' | translate }}</span>
         </div>
+        <div class="field">
+          <label class="check">
+            <input
+              type="checkbox"
+              name="halts"
+              [checked]="draft().halts"
+              (change)="patchDraft('halts', !draft().halts)"
+            />
+            <span class="name">{{ 'users.field.halts' | translate }}</span>
+          </label>
+          <span class="faint hint">{{ 'users.field.halts.hint' | translate }}</span>
+        </div>
         <fieldset class="field">
           <legend>{{ 'users.devicesLegend' | translate: { count: draft().devices.length } }}</legend>
 

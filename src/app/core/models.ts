@@ -194,6 +194,8 @@ export interface User {
    * API: treated as off. */
   driving_enabled?: boolean;
   engine_hours_enabled?: boolean;
+  /** The halts report, switched on per account the same way. */
+  halts_enabled?: boolean;
   /** Devices this account may see. Empty for an admin, which sees all. */
   devices: string[];
   created_at: string;
@@ -211,6 +213,7 @@ export interface UserCreate {
   geofence_enabled?: boolean;
   driving_enabled?: boolean;
   engine_hours_enabled?: boolean;
+  halts_enabled?: boolean;
 }
 
 /** Only the fields present are changed. */
@@ -225,6 +228,7 @@ export interface UserUpdate {
   geofence_enabled?: boolean;
   driving_enabled?: boolean;
   engine_hours_enabled?: boolean;
+  halts_enabled?: boolean;
 }
 
 /**

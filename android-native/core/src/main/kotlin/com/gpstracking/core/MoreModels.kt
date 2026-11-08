@@ -319,6 +319,7 @@ data class UserCreate(
     @SerialName("geofence_enabled") val geofenceEnabled: Boolean = false,
     @SerialName("driving_enabled") val drivingEnabled: Boolean = false,
     @SerialName("engine_hours_enabled") val engineHoursEnabled: Boolean = false,
+    @SerialName("halts_enabled") val haltsEnabled: Boolean = false,
 )
 
 @Serializable
@@ -333,6 +334,7 @@ data class UserUpdate(
     @SerialName("geofence_enabled") val geofenceEnabled: Boolean? = null,
     @SerialName("driving_enabled") val drivingEnabled: Boolean? = null,
     @SerialName("engine_hours_enabled") val engineHoursEnabled: Boolean? = null,
+    @SerialName("halts_enabled") val haltsEnabled: Boolean? = null,
 )
 
 @Serializable

@@ -676,6 +676,8 @@
  "users.field.engineHours": "इंजन घंटे",
  "users.field.engineHours.hint": "इस खाते को इंजन घंटे की रिपोर्ट देखने दें।",
  "users.field.fullName": "पूरा नाम",
+ "users.field.halts": "ठहराव रिपोर्ट",
+ "users.field.halts.hint": "इस खाते को ठहराव रिपोर्ट देखने दें: दिन का हर ठहराव, मानचित्र पर।",
  "users.field.newPassword": "नया पासवर्ड",
  "users.field.password": "पासवर्ड",
  "users.field.password.hintEdit": "वर्तमान पासवर्ड रखने के लिए खाली छोड़ें। इसे बदलने पर खाता साइन आउट हो जाएगा।",

@@ -130,8 +130,9 @@ fun ReportsScreen(app: App) {
     // Driving and engine hours, likewise: only where an admin switched them on.
     val driving = user?.canUseDriving == true
     val engineHours = user?.canUseEngineHours == true
-    LaunchedEffect(driving, engineHours) {
-        if ((!driving && open == ReportKind.DRIVING) || (!engineHours && open == ReportKind.ENGINE)) openName = null
+    val halts = user?.canUseHalts == true
+    LaunchedEffect(driving, engineHours, halts) {
+        if ((!driving && open == ReportKind.DRIVING) || (!engineHours && open == ReportKind.ENGINE) || (!halts && open == ReportKind.HALTS)) openName = null
     }
     BackHandler(enabled = open != null) { openName = null }
     val periods = when {
@@ -189,7 +190,7 @@ fun ReportsScreen(app: App) {
                 periodChips()
                 vehiclePicker()
                 when (open) {
-                    null -> ReportsSummary(app, span, picked, geofences, driving, engineHours) { openName = it.name }
+                    null -> ReportsSummary(app, span, picked, geofences, driving, engineHours, halts) { openName = it.name }
                     ReportKind.TRIPS -> TripReportView(app, span, picked)
                     ReportKind.ENGINE -> EngineHoursView(app, span, picked)
                     ReportKind.GEOFENCE -> GeofenceReportView(app, span, picked)
@@ -226,6 +227,7 @@ private fun ReportsSummary(
     geofences: Boolean,
     driving: Boolean,
     engineHoursOn: Boolean,
+    haltsOn: Boolean,
     onOpen: (ReportKind) -> Unit,
 ) {
     val context = LocalContext.current
@@ -271,8 +273,10 @@ private fun ReportsSummary(
     }
     Card(Modifier.fillMaxWidth()) {
         ReportLink(ReportKind.TRIPS, Icons.Default.Place, report?.totals?.let { "${formatDistanceKm(it.distanceKm)} · ${formatDurationMin(it.runningMinutes)}" }, onOpen)
-        HorizontalDivider()
-        ReportLink(ReportKind.HALTS, Icons.Default.LocationOn, report?.totals?.let { tr("native.reports.haltsCount", "{count} halts", "count" to it.haltCount) }, onOpen)
+        if (haltsOn) {
+            HorizontalDivider()
+            ReportLink(ReportKind.HALTS, Icons.Default.LocationOn, report?.totals?.let { tr("native.reports.haltsCount", "{count} halts", "count" to it.haltCount) }, onOpen)
+        }
         HorizontalDivider()
         if (driving) {
             HorizontalDivider()

@@ -39,7 +39,9 @@ import { TripReportCard } from './trip-report';
       @if (canUseEngineHours()) {
         <app-engine-hours-report />
       }
-      <app-halts-report />
+      @if (canUseHalts()) {
+        <app-halts-report />
+      }
       @if (canUseGeofences()) {
         <app-geofence-report />
       }
@@ -54,4 +56,5 @@ export class ReportsPage {
   /** The driving and engine-hours reports, each only where an admin switched it on. */
   protected readonly canUseDriving = this.auth.canUseDriving;
   protected readonly canUseEngineHours = this.auth.canUseEngineHours;
+  protected readonly canUseHalts = this.auth.canUseHalts;
 }

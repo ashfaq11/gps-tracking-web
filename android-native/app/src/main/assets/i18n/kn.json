@@ -660,6 +660,8 @@
  "users.field.engineHours": "ಎಂಜಿನ್ ಗಂಟೆಗಳು",
  "users.field.engineHours.hint": "ಈ ಖಾತೆಗೆ ಎಂಜಿನ್ ಗಂಟೆಗಳ ವರದಿ ನೋಡಲು ಅನುಮತಿಸಿ.",
  "users.field.fullName": "ಪೂರ್ಣ ಹೆಸರು",
+ "users.field.halts": "ನಿಲುಗಡೆ ವರದಿ",
+ "users.field.halts.hint": "ಈ ಖಾತೆಗೆ ನಿಲುಗಡೆ ವರದಿ ನೋಡಲು ಅನುಮತಿಸಿ: ದಿನದ ಪ್ರತಿ ನಿಲುಗಡೆ, ನಕ್ಷೆಯಲ್ಲಿ.",
  "users.field.newPassword": "ಹೊಸ ಪಾಸ್‌ವರ್ಡ್",
  "users.field.password": "ಪಾಸ್‌ವರ್ಡ್",
  "users.field.password.hintEdit": "ಪ್ರಸ್ತುತ ಪಾಸ್‌ವರ್ಡ್ ಉಳಿಸಿಕೊಳ್ಳಲು ಖಾಲಿ ಬಿಡಿ. ಬದಲಾಯಿಸಿದರೆ ಖಾತೆ ಸೈನ್ ಔಟ್ ಆಗುತ್ತದೆ.",

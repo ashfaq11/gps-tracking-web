@@ -11,6 +11,7 @@ import {
   canUseDriving,
   canUseEngineHours,
   canUseGeofences,
+  canUseHalts,
   isExpired,
   sessionFrom,
 } from './session';
@@ -65,6 +66,11 @@ export class AuthService {
   readonly canUseEngineHours = computed(() => {
     const session = this.session();
     return session ? session.role === 'admin' || session.engineHours === true : false;
+  });
+  /** The halts report, the same way. */
+  readonly canUseHalts = computed(() => {
+    const session = this.session();
+    return session ? session.role === 'admin' || session.halts === true : false;
   });
   readonly token = computed(() => this.session()?.token ?? null);
 
@@ -174,6 +180,7 @@ export class AuthService {
       geofences: canUseGeofences(user),
       driving: canUseDriving(user),
       engineHours: canUseEngineHours(user),
+      halts: canUseHalts(user),
     });
   }
 

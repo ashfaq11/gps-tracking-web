@@ -127,6 +127,7 @@ private fun UserForm(
     var geofences by remember(user) { mutableStateOf(user?.geofenceEnabled == true) }
     var driving by remember(user) { mutableStateOf(user?.drivingEnabled == true) }
     var engineHours by remember(user) { mutableStateOf(user?.engineHoursEnabled == true) }
+    var halts by remember(user) { mutableStateOf(user?.haltsEnabled == true) }
     val chosen = remember(user) { mutableStateListOf<String>().apply { addAll(user?.devices.orEmpty()) } }
     // Problems show once Save has been tapped, not while typing.
     var tried by remember(user) { mutableStateOf(false) }
@@ -181,6 +182,13 @@ private fun UserForm(
                 }
                 Switch(checked = engineHours, onCheckedChange = { engineHours = it })
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("users.field.halts", "Halts report"))
+                    Muted(tr("users.field.halts.hint", "Let this account see the halts report: every stop of a day, on a map."))
+                }
+                Switch(checked = halts, onCheckedChange = { halts = it })
+            }
             Text(tr("geofence.vehicles", "Vehicles"), fontWeight = FontWeight.SemiBold)
             deviceIds.forEach { (id, label) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -206,7 +214,7 @@ private fun UserForm(
                         try {
                             if (user == null) {
                                 app.api.createUser(
-                                    UserCreate(username.trim(), password, fullName.trim().ifBlank { null }, email.trim().ifBlank { null }, mobile.trim().ifBlank { null }, role, chosen.toList(), geofenceEnabled = geofences, drivingEnabled = driving, engineHoursEnabled = engineHours),
+                                    UserCreate(username.trim(), password, fullName.trim().ifBlank { null }, email.trim().ifBlank { null }, mobile.trim().ifBlank { null }, role, chosen.toList(), geofenceEnabled = geofences, drivingEnabled = driving, engineHoursEnabled = engineHours, haltsEnabled = halts),
                                 )
                             } else {
                                 app.api.updateUser(
@@ -222,6 +230,7 @@ private fun UserForm(
                                         geofenceEnabled = geofences,
                                         drivingEnabled = driving,
                                         engineHoursEnabled = engineHours,
+                                        haltsEnabled = halts,
                                     ),
                                 )
                             }
