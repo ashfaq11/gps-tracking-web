@@ -50,7 +50,7 @@ private val WIDTH = 120.dp
  * `speed` is the label above it, empty for none.
  */
 @Composable
-fun ReplayMarker(vehicleType: String, position: () -> Offset?, rotation: () -> Float, speed: () -> String) {
+fun ReplayMarker(vehicleType: String, position: () -> Offset?, rotation: () -> Float, speed: () -> String, live: Boolean = false) {
     val density = LocalDensity.current
     val phase by rememberInfiniteTransition(label = "pulse").animateFloat(
         initialValue = 0f,
@@ -86,12 +86,19 @@ fun ReplayMarker(vehicleType: String, position: () -> Offset?, rotation: () -> F
             // Google-style moving look, while a speed is shown: a steady blue
             // ring and a blue pulse blinking outward. Read in the draw phase only.
             Canvas(Modifier.size(MARKER)) {
-                if (speed().isEmpty()) return@Canvas
-                val blue = Color(0xFF4285F4)
-                val ring = 20.dp.toPx()
-                drawCircle(blue.copy(alpha = 0.18f), radius = ring)
-                drawCircle(blue.copy(alpha = 0.5f), radius = ring, style = Stroke(1.5.dp.toPx()))
-                drawCircle(blue.copy(alpha = 0.45f * (1f - phase)), radius = (12 + 24 * phase).dp.toPx())
+                val moving = speed().isNotEmpty()
+                // Moving: the blue ring and pulse. Standing still but live (a halt):
+                // the indigo pulse alone. Neither for a vehicle that is not active.
+                if (!moving && !live) return@Canvas
+                if (moving) {
+                    val blue = Color(0xFF4285F4)
+                    val ring = 20.dp.toPx()
+                    drawCircle(blue.copy(alpha = 0.18f), radius = ring)
+                    drawCircle(blue.copy(alpha = 0.5f), radius = ring, style = Stroke(1.5.dp.toPx()))
+                    drawCircle(blue.copy(alpha = 0.45f * (1f - phase)), radius = (12 + 24 * phase).dp.toPx())
+                } else {
+                    drawCircle(Color(0xFF6366F1).copy(alpha = 0.35f * (1f - phase)), radius = (10 + 18 * phase).dp.toPx())
+                }
             }
             Image(halo, contentDescription = null, modifier = Modifier.size(MARKER).graphicsLayer { rotationZ = rotation() })
             Image(art, contentDescription = null, modifier = Modifier.size(30.dp).graphicsLayer { rotationZ = rotation() })

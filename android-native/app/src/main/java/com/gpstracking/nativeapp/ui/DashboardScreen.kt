@@ -140,6 +140,8 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
                             ).joinToString(" · "),
                         )
                     }
+                    HaltedPill(device.haltedSince)
+                    Spacer(Modifier.width(6.dp))
                     IgnitionPill(device.ignition)
                 }
             }

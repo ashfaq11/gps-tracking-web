@@ -354,6 +354,7 @@
  "native.err.noPositions": "इस हिस्से के लिए कोई स्थिति नहीं।",
  "native.err.offline": "सर्वर तक नहीं पहुँच सके। अपना इंटरनेट कनेक्शन जाँचें।",
  "native.err.request": "अनुरोध विफल रहा।",
+ "native.halted.for": "ठहरा हुआ {duration}",
  "native.ignition.off": "इग्निशन बंद",
  "native.ignition.on": "इग्निशन चालू",
  "native.offline.banner": "कनेक्शन नहीं है। आख़िरी ज्ञात स्थितियाँ दिख रही हैं।",

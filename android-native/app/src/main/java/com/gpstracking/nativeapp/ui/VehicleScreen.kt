@@ -87,6 +87,8 @@ import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.haltedMinutesAt
 import com.gpstracking.core.time
 import com.gpstracking.core.todayIst
+import com.gpstracking.core.DeviceStatus
+import com.gpstracking.core.statusOf
 import com.gpstracking.core.topSpeedIndex
 import com.gpstracking.core.trackDistanceKm
 import com.gpstracking.nativeapp.App
@@ -242,6 +244,9 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     }
 
     val vehicleType = app.fleet.devices.collectAsStateWithLifecycle().value.firstOrNull { it.deviceId == deviceId }?.icon ?: "car"
+    // Today, on a vehicle that is reporting now: the marker blinks even when it is standing still.
+    val liveNow = date == today && app.fleet.devices.collectAsStateWithLifecycle().value
+        .firstOrNull { it.deviceId == deviceId }?.let { statusOf(it.lastSeen) == DeviceStatus.LIVE } == true
     // The replay marker is drawn over the map (ReplayMarker): where it sits
     // on screen and which way it faces, updated here as the replay advances
     // or the camera moves. Read only in layout and drawing, so a playing
@@ -408,7 +413,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 map = readyMap
                 style = readyStyle
             }
-            if (route.isNotEmpty()) ReplayMarker(vehicleType, { headPos }, { headTurn }, { speedLabel })
+            if (route.isNotEmpty()) ReplayMarker(vehicleType, { headPos }, { headTurn }, { speedLabel }, live = liveNow)
             // The map's buttons: focus on the vehicle (where the replay is, or where it is now), and maximize.
             Column(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (route.isNotEmpty()) {

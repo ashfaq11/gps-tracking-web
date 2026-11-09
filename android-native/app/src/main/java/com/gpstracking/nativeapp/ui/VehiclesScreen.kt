@@ -114,6 +114,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                             Text(relativeTime(parseTime(device.lastSeen)), style = MaterialTheme.typography.bodyMedium)
                             Text(formatSpeed(fix?.speedKmh), style = MaterialTheme.typography.bodyMedium)
                             IgnitionPill(device.ignition)
+                            HaltedPill(device.haltedSince)
                         }
                         // Subscription and SIM: when the service (or the SIM) runs out.
                         Text(

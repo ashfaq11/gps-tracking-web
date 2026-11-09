@@ -44,8 +44,10 @@ object MapLayers {
     const val TOP = "top-speed"
     const val ENDS = "trip-ends"
     private const val PULSE = "vehicles-pulse"
+    private const val PULSE_HALT = "vehicles-pulse-halt"
     private const val RING = "vehicles-ring"
     private const val GOOGLE_BLUE = "#4285F4"
+    private const val HALT_INDIGO = "#6366F1"
     const val FENCE = "fence"
     const val FENCE_POINTS = "fence-points"
 
@@ -55,6 +57,7 @@ object MapLayers {
     private const val IMG_ARROW = "route-arrow"
     private const val IMG_PIN_RED = "pin-red"
     private const val IMG_PIN_GREEN = "pin-green"
+    private const val IMG_PARK = "park-sign"
     private val FONT = arrayOf("Noto Sans Regular")
 
     /**
@@ -70,6 +73,7 @@ object MapLayers {
         style.addImage(IMG_ARROW, arrow(density))
         style.addImage(IMG_PIN_RED, pin(density, 0xFFEA4335.toInt()))
         style.addImage(IMG_PIN_GREEN, pin(density, 0xFF34A853.toInt()))
+        style.addImage(IMG_PARK, parkingPin(density))
         // The web dashboard's own top-down artwork (res/drawable-nodpi), nose up.
         val size = (30 * density).toInt()
         VEHICLE_ART.forEach { (type, res) ->
@@ -118,6 +122,21 @@ object MapLayers {
                 PropertyFactory.circleOpacity(0f),
                 PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP),
             ).withFilter(moving),
+        )
+        // A vehicle that is reporting but standing still (a halt) blinks too, in
+        // the halted indigo: live means "this one is active", moving or not.
+        style.addLayer(
+            CircleLayer(PULSE_HALT, VEHICLES).withProperties(
+                PropertyFactory.circleColor(HALT_INDIGO),
+                PropertyFactory.circleRadius(10f),
+                PropertyFactory.circleOpacity(0f),
+                PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP),
+            ).withFilter(
+                Expression.all(
+                    Expression.eq(Expression.get("live"), Expression.literal(true)),
+                    Expression.neq(Expression.get("icon"), Expression.literal(IMG_MOVING)),
+                ),
+            ),
         )
         style.addLayer(
             CircleLayer(RING, VEHICLES).withProperties(
@@ -193,10 +212,11 @@ object MapLayers {
                 PropertyFactory.iconPadding(4f),
             ).apply { minZoom = 11f },
         )
-        // Halts and the trip's two ends: Google-style teardrop pins, tip on the spot.
+        // A halt is the blue P pin, tip on the spot; the trip's two ends are Google-style
+        // teardrop pins (green start, red end), tip on the spot.
         add(
             SymbolLayer(STOPS, STOPS).withProperties(
-                PropertyFactory.iconImage(IMG_PIN_RED),
+                PropertyFactory.iconImage(IMG_PARK),
                 PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.iconIgnorePlacement(true),
@@ -326,10 +346,13 @@ object MapLayers {
 
     /** One frame of the moving vehicles' blue pulse; `phase` runs 0..1 and repeats. */
     fun pulse(style: Style, phase: Float) {
-        val layer = runCatching { style.getLayerAs<CircleLayer>(PULSE) }.getOrNull() ?: return
-        layer.setProperties(
+        runCatching { style.getLayerAs<CircleLayer>(PULSE) }.getOrNull()?.setProperties(
             PropertyFactory.circleRadius(12f + 24f * phase),
             PropertyFactory.circleOpacity(0.45f * (1f - phase)),
+        )
+        runCatching { style.getLayerAs<CircleLayer>(PULSE_HALT) }.getOrNull()?.setProperties(
+            PropertyFactory.circleRadius(10f + 18f * phase),
+            PropertyFactory.circleOpacity(0.35f * (1f - phase)),
         )
     }
 
@@ -342,6 +365,7 @@ object MapLayers {
                 addStringProperty("icon", iconFor(m.moving && m.bearing != null, m.status))
                 addNumberProperty("bearing", m.bearing ?: 0.0)
                 addStringProperty("vtype", m.vehicleType)
+                addBooleanProperty("live", m.status == DeviceStatus.LIVE)
             }
         }
         val vehicles = source(style, VEHICLES) ?: return false
@@ -490,6 +514,48 @@ object MapLayers {
         paint.color = 0xFF0369A1.toInt()
         paint.strokeWidth = 1.8f * density
         canvas.drawPath(chevron, paint)
+        return bitmap
+    }
+
+    /**
+     * The halt marker: a bright blue map pin (light at the top, deeper blue
+     * below) holding a white ring and a slate disc with a bold white P, the
+     * tip at the bottom on the spot.
+     */
+    private fun parkingPin(density: Float): Bitmap {
+        val w = (36 * density).toInt()
+        val h = (46 * density).toInt()
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val cx = w / 2f
+        val r = 16f * density
+        val cy = r + 1.5f * density
+        val drop = Path().apply {
+            moveTo(cx, h - 1f * density)
+            lineTo(cx - r * 0.87f, cy + r * 0.5f)
+            arcTo(android.graphics.RectF(cx - r, cy - r, cx + r, cy + r), 150f, 240f)
+            close()
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.shader = android.graphics.LinearGradient(
+            0f, 0f, 0f, h.toFloat(), 0xFF00C2FF.toInt(), 0xFF0A5CFF.toInt(), android.graphics.Shader.TileMode.CLAMP,
+        )
+        canvas.drawPath(drop, paint)
+        paint.shader = null
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1.2f * density
+        paint.color = 0xFFE5E7EB.toInt()
+        canvas.drawPath(drop, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = 0xFFFFFFFF.toInt()
+        canvas.drawCircle(cx, cy, 11f * density, paint)
+        paint.color = 0xFF34699A.toInt()
+        canvas.drawCircle(cx, cy, 8.6f * density, paint)
+        paint.color = 0xFFFFFFFF.toInt()
+        paint.textAlign = Paint.Align.CENTER
+        paint.typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+        paint.textSize = 14f * density
+        canvas.drawText("P", cx, cy - (paint.ascent() + paint.descent()) / 2f, paint)
         return bitmap
     }
 
