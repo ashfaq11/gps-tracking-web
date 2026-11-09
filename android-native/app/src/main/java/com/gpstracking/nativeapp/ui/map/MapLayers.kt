@@ -57,6 +57,7 @@ object MapLayers {
     private const val IMG_ARROW = "route-arrow"
     private const val IMG_PIN_RED = "pin-red"
     private const val IMG_PIN_GREEN = "pin-green"
+    private const val IMG_PARK = "park-sign"
     private val FONT = arrayOf("Noto Sans Regular")
 
     /**
@@ -72,6 +73,7 @@ object MapLayers {
         style.addImage(IMG_ARROW, arrow(density))
         style.addImage(IMG_PIN_RED, pin(density, 0xFFEA4335.toInt()))
         style.addImage(IMG_PIN_GREEN, pin(density, 0xFF34A853.toInt()))
+        style.addImage(IMG_PARK, parkingSign(density))
         // The web dashboard's own top-down artwork (res/drawable-nodpi), nose up.
         val size = (30 * density).toInt()
         VEHICLE_ART.forEach { (type, res) ->
@@ -210,11 +212,12 @@ object MapLayers {
                 PropertyFactory.iconPadding(4f),
             ).apply { minZoom = 11f },
         )
-        // Halts and the trip's two ends: Google-style teardrop pins, tip on the spot.
+        // A halt is the blue parking sign with its P, centred on the spot; the trip's
+        // two ends are Google-style teardrop pins, tip on the spot.
         add(
             SymbolLayer(STOPS, STOPS).withProperties(
-                PropertyFactory.iconImage(IMG_PIN_RED),
-                PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                PropertyFactory.iconImage(IMG_PARK),
+                PropertyFactory.iconAnchor(Property.ICON_ANCHOR_CENTER),
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.iconIgnorePlacement(true),
             ),
@@ -232,7 +235,7 @@ object MapLayers {
                 PropertyFactory.textField(Expression.get("label")),
                 PropertyFactory.textFont(FONT),
                 PropertyFactory.textSize(11f),
-                PropertyFactory.textOffset(arrayOf(0f, 0.3f)),
+                PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
                 PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
                 PropertyFactory.textColor("#3730A3"),
                 PropertyFactory.textHaloColor("#FFFFFF"),
@@ -511,6 +514,30 @@ object MapLayers {
         paint.color = 0xFF0369A1.toInt()
         paint.strokeWidth = 1.8f * density
         canvas.drawPath(chevron, paint)
+        return bitmap
+    }
+
+    /** The parking sign for a halt: a blue rounded square with a white rim and a bold white P. */
+    private fun parkingSign(density: Float): Bitmap {
+        val size = (28 * density).toInt()
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val inset = 1.5f * density
+        val box = android.graphics.RectF(inset, inset, size - inset, size - inset)
+        val corner = 6f * density
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = 0xFF1D4ED8.toInt()
+        canvas.drawRoundRect(box, corner, corner, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f * density
+        paint.color = 0xFFFFFFFF.toInt()
+        canvas.drawRoundRect(box, corner, corner, paint)
+        paint.style = Paint.Style.FILL
+        paint.textAlign = Paint.Align.CENTER
+        paint.typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+        paint.textSize = 19f * density
+        val baseline = size / 2f - (paint.ascent() + paint.descent()) / 2f
+        canvas.drawText("P", size / 2f, baseline, paint)
         return bitmap
     }
 
