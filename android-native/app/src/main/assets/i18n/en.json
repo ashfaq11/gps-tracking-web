@@ -410,6 +410,7 @@
  "native.err.noPositions": "No positions for this stretch.",
  "native.err.offline": "Cannot reach the server. Check your internet connection.",
  "native.err.request": "Request failed.",
+ "native.halted.for": "Halted {duration}",
  "native.ignition.off": "Ignition off",
  "native.ignition.on": "Ignition on",
  "native.offline.banner": "No connection. Showing the last known positions.",

@@ -354,6 +354,7 @@
  "native.err.noPositions": "ಈ ಭಾಗಕ್ಕೆ ಯಾವುದೇ ಸ್ಥಾನಗಳಿಲ್ಲ.",
  "native.err.offline": "ಸರ್ವರ್ ತಲುಪಲಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ.",
  "native.err.request": "ವಿನಂತಿ ವಿಫಲವಾಗಿದೆ.",
+ "native.halted.for": "ನಿಲುಗಡೆ {duration}",
  "native.ignition.off": "ಇಗ್ನಿಷನ್ ಆಫ್",
  "native.ignition.on": "ಇಗ್ನಿಷನ್ ಆನ್",
  "native.offline.banner": "ಸಂಪರ್ಕವಿಲ್ಲ. ಕೊನೆಯ ತಿಳಿದ ಸ್ಥಾನಗಳನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ.",

@@ -54,11 +54,13 @@ import com.gpstracking.core.time
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
+import com.gpstracking.nativeapp.ui.map.VehiclePulse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.Style
 import java.time.LocalDate
 
 /**
@@ -151,6 +153,8 @@ private fun HaltRow(vehicle: String, number: Int, stop: Stop, onOpen: () -> Unit
 @Composable
 private fun HaltDialog(vehicle: String, vehicleType: String, bearing: Double?, stop: Stop, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    var style by remember { mutableStateOf<Style?>(null) }
+    VehiclePulse(style)
     val place = stop.midpoint
     val from = stop.from
     val to = stop.shownEnd
@@ -165,6 +169,7 @@ private fun HaltDialog(vehicle: String, vehicleType: String, bearing: Double?, s
                         MapLayers.addImages(context, readyStyle)
                         MapLayers.addVehicles(readyStyle)
                         MapLayers.setVehicleHere(readyStyle, formatDurationMin(stop.minutes), vehicleType, place.latitude, place.longitude, parked = true, bearing = bearing)
+                        style = readyStyle
                         readyMap.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(place.latitude, place.longitude), 16.0))
                     }
                 }

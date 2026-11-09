@@ -44,8 +44,10 @@ object MapLayers {
     const val TOP = "top-speed"
     const val ENDS = "trip-ends"
     private const val PULSE = "vehicles-pulse"
+    private const val PULSE_HALT = "vehicles-pulse-halt"
     private const val RING = "vehicles-ring"
     private const val GOOGLE_BLUE = "#4285F4"
+    private const val HALT_INDIGO = "#6366F1"
     const val FENCE = "fence"
     const val FENCE_POINTS = "fence-points"
 
@@ -118,6 +120,21 @@ object MapLayers {
                 PropertyFactory.circleOpacity(0f),
                 PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP),
             ).withFilter(moving),
+        )
+        // A vehicle that is reporting but standing still (a halt) blinks too, in
+        // the halted indigo: live means "this one is active", moving or not.
+        style.addLayer(
+            CircleLayer(PULSE_HALT, VEHICLES).withProperties(
+                PropertyFactory.circleColor(HALT_INDIGO),
+                PropertyFactory.circleRadius(10f),
+                PropertyFactory.circleOpacity(0f),
+                PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP),
+            ).withFilter(
+                Expression.all(
+                    Expression.eq(Expression.get("live"), Expression.literal(true)),
+                    Expression.neq(Expression.get("icon"), Expression.literal(IMG_MOVING)),
+                ),
+            ),
         )
         style.addLayer(
             CircleLayer(RING, VEHICLES).withProperties(
@@ -326,10 +343,13 @@ object MapLayers {
 
     /** One frame of the moving vehicles' blue pulse; `phase` runs 0..1 and repeats. */
     fun pulse(style: Style, phase: Float) {
-        val layer = runCatching { style.getLayerAs<CircleLayer>(PULSE) }.getOrNull() ?: return
-        layer.setProperties(
+        runCatching { style.getLayerAs<CircleLayer>(PULSE) }.getOrNull()?.setProperties(
             PropertyFactory.circleRadius(12f + 24f * phase),
             PropertyFactory.circleOpacity(0.45f * (1f - phase)),
+        )
+        runCatching { style.getLayerAs<CircleLayer>(PULSE_HALT) }.getOrNull()?.setProperties(
+            PropertyFactory.circleRadius(10f + 18f * phase),
+            PropertyFactory.circleOpacity(0.35f * (1f - phase)),
         )
     }
 
@@ -342,6 +362,7 @@ object MapLayers {
                 addStringProperty("icon", iconFor(m.moving && m.bearing != null, m.status))
                 addNumberProperty("bearing", m.bearing ?: 0.0)
                 addStringProperty("vtype", m.vehicleType)
+                addBooleanProperty("live", m.status == DeviceStatus.LIVE)
             }
         }
         val vehicles = source(style, VEHICLES) ?: return false

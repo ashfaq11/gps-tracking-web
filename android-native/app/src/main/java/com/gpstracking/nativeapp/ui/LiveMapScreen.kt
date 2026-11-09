@@ -259,6 +259,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                         Text(relativeTime(parseTime(selected.lastSeen)))
                         Text(formatSpeed(fix?.speedKmh))
                         IgnitionPill(selected.ignition)
+                        HaltedPill(selected.haltedSince)
                     }
                     last24h?.devices?.firstOrNull { it.deviceId == selected.deviceId }?.let { d ->
                         Text(
