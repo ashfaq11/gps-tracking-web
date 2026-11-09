@@ -73,7 +73,7 @@ object MapLayers {
         style.addImage(IMG_ARROW, arrow(density))
         style.addImage(IMG_PIN_RED, pin(density, 0xFFEA4335.toInt()))
         style.addImage(IMG_PIN_GREEN, pin(density, 0xFF34A853.toInt()))
-        style.addImage(IMG_PARK, parkingSign(density))
+        style.addImage(IMG_PARK, parkingPin(density))
         // The web dashboard's own top-down artwork (res/drawable-nodpi), nose up.
         val size = (30 * density).toInt()
         VEHICLE_ART.forEach { (type, res) ->
@@ -212,12 +212,12 @@ object MapLayers {
                 PropertyFactory.iconPadding(4f),
             ).apply { minZoom = 11f },
         )
-        // A halt is the blue parking sign with its P, centred on the spot; the trip's
-        // two ends are Google-style teardrop pins, tip on the spot.
+        // A halt is the blue P pin, tip on the spot; the trip's two ends are Google-style
+        // teardrop pins (green start, red end), tip on the spot.
         add(
             SymbolLayer(STOPS, STOPS).withProperties(
                 PropertyFactory.iconImage(IMG_PARK),
-                PropertyFactory.iconAnchor(Property.ICON_ANCHOR_CENTER),
+                PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.iconIgnorePlacement(true),
             ),
@@ -235,7 +235,7 @@ object MapLayers {
                 PropertyFactory.textField(Expression.get("label")),
                 PropertyFactory.textFont(FONT),
                 PropertyFactory.textSize(11f),
-                PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
+                PropertyFactory.textOffset(arrayOf(0f, 0.3f)),
                 PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
                 PropertyFactory.textColor("#3730A3"),
                 PropertyFactory.textHaloColor("#FFFFFF"),
@@ -517,27 +517,45 @@ object MapLayers {
         return bitmap
     }
 
-    /** The parking sign for a halt: a blue rounded square with a white rim and a bold white P. */
-    private fun parkingSign(density: Float): Bitmap {
-        val size = (28 * density).toInt()
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    /**
+     * The halt marker: a bright blue map pin (light at the top, deeper blue
+     * below) holding a white ring and a slate disc with a bold white P, the
+     * tip at the bottom on the spot.
+     */
+    private fun parkingPin(density: Float): Bitmap {
+        val w = (36 * density).toInt()
+        val h = (46 * density).toInt()
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val inset = 1.5f * density
-        val box = android.graphics.RectF(inset, inset, size - inset, size - inset)
-        val corner = 6f * density
+        val cx = w / 2f
+        val r = 16f * density
+        val cy = r + 1.5f * density
+        val drop = Path().apply {
+            moveTo(cx, h - 1f * density)
+            lineTo(cx - r * 0.87f, cy + r * 0.5f)
+            arcTo(android.graphics.RectF(cx - r, cy - r, cx + r, cy + r), 150f, 240f)
+            close()
+        }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.color = 0xFF1D4ED8.toInt()
-        canvas.drawRoundRect(box, corner, corner, paint)
+        paint.shader = android.graphics.LinearGradient(
+            0f, 0f, 0f, h.toFloat(), 0xFF00C2FF.toInt(), 0xFF0A5CFF.toInt(), android.graphics.Shader.TileMode.CLAMP,
+        )
+        canvas.drawPath(drop, paint)
+        paint.shader = null
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 2f * density
-        paint.color = 0xFFFFFFFF.toInt()
-        canvas.drawRoundRect(box, corner, corner, paint)
+        paint.strokeWidth = 1.2f * density
+        paint.color = 0xFFE5E7EB.toInt()
+        canvas.drawPath(drop, paint)
         paint.style = Paint.Style.FILL
+        paint.color = 0xFFFFFFFF.toInt()
+        canvas.drawCircle(cx, cy, 11f * density, paint)
+        paint.color = 0xFF34699A.toInt()
+        canvas.drawCircle(cx, cy, 8.6f * density, paint)
+        paint.color = 0xFFFFFFFF.toInt()
         paint.textAlign = Paint.Align.CENTER
         paint.typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
-        paint.textSize = 19f * density
-        val baseline = size / 2f - (paint.ascent() + paint.descent()) / 2f
-        canvas.drawText("P", size / 2f, baseline, paint)
+        paint.textSize = 14f * density
+        canvas.drawText("P", cx, cy - (paint.ascent() + paint.descent()) / 2f, paint)
         return bitmap
     }
 
