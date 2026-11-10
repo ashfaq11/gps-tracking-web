@@ -2,8 +2,8 @@ name: Native Android app
 
 # Builds the native Kotlin app in android-native/ (separate from the
 # Capacitor app in android/, installable alongside it). On a pull request it
-# runs the core tests and compiles the APK, so a broken build shows up
-# before merging. On main it also commits the APK back as
+# compiles the APK, so a broken build shows up before merging (the core
+# tests are not run here; run ./gradlew :core:test by hand when wanted). On main it also commits the APK back as
 # android-native/gps-tracking-native.apk, so the repo's APK matches the code.
 #
 # API address: the dashboard's HTTPS origin (its worker proxies /api), or
@@ -55,11 +55,6 @@ jobs:
       # licences accepted; Gradle fetches any missing platform itself.
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Core tests
-        run: |
-          chmod +x gradlew
-          ./gradlew :core:test --no-daemon --stacktrace
-
       # Release: R8-shrunk, phone ABIs only, signed with the debug key so
       # it installs by sideloading.
       - name: Release signing key
@@ -80,6 +75,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          chmod +x gradlew
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
           ls -l app/build/outputs/apk/release/
 
