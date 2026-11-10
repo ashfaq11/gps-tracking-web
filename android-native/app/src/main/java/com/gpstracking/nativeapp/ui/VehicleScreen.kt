@@ -415,7 +415,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                     readyMap.addOnCameraIdleListener { if (!playing) cameraMoves++ }
                     readyMap.addOnMapClickListener { point ->
                         val screen = readyMap.projection.toScreenLocation(point)
-                        val hit = runCatching { readyMap.queryRenderedFeatures(screen, MapLayers.STOPS) }.getOrNull()?.firstOrNull()
+                        val hit = runCatching { readyMap.queryRenderedFeatures(screen, MapLayers.STOPS, MapLayers.STOPS_LONG) }.getOrNull()?.firstOrNull()
                         selectedStop = hit?.getNumberProperty("stop")?.toInt()
                         hit != null
                     }

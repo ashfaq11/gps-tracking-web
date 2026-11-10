@@ -15,6 +15,8 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.ImageContent
+import org.maplibre.android.maps.ImageStretches
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
@@ -59,6 +61,13 @@ object MapLayers {
     private const val IMG_PIN_RED = "pin-red"
     private const val IMG_PIN_GREEN = "pin-green"
     private const val IMG_PARK = "park-sign"
+    private const val IMG_CAPSULE = "park-capsule"
+
+    /** The layer of long halts' capsules; tapped like [STOPS]. */
+    const val STOPS_LONG = "stops-long"
+
+    /** A halt this long is drawn as a "P · 45m" capsule instead of a pin with a label. */
+    private const val LONG_HALT_MIN = 30.0
     private val FONT = arrayOf("Noto Sans Regular")
 
     /**
@@ -75,6 +84,17 @@ object MapLayers {
         style.addImage(IMG_PIN_RED, pin(density, 0xFFEA4335.toInt()))
         style.addImage(IMG_PIN_GREEN, pin(density, 0xFF34A853.toInt()))
         style.addImage(IMG_PARK, parkingPin(density))
+        // The capsule stretches with its text: only the flat middle grows, so the round ends keep their shape.
+        val capsule = parkingCapsule(density)
+        val end = capsule.height / 2f
+        style.addImage(
+            IMG_CAPSULE,
+            capsule,
+            false,
+            listOf(ImageStretches(end, capsule.width - end)),
+            listOf(ImageStretches(end - 1f, end + 1f)),
+            ImageContent(end * 0.8f, 3f * density, capsule.width - end * 0.8f, capsule.height - 3f * density),
+        )
         // The web dashboard's own top-down artwork (res/drawable-nodpi), nose up.
         val size = (30 * density).toInt()
         VEHICLE_ART.forEach { (type, res) ->
@@ -224,15 +244,37 @@ object MapLayers {
                 PropertyFactory.circleStrokeWidth(0.8f),
             ),
         )
-        // A halt is the blue P pin, tip on the spot; the trip's two ends are Google-style
-        // teardrop pins (green start, red end), tip on the spot.
+        // A halt is the blue P pin, tip on the spot, small when zoomed out and growing as
+        // the map zooms in; a long halt is a "P · 45m" capsule instead. The trip's two ends
+        // are Google-style teardrop pins (green start, red end), tip on the spot.
+        val longHalt = Expression.eq(Expression.get("long"), Expression.literal(true))
         add(
             SymbolLayer(STOPS, STOPS).withProperties(
                 PropertyFactory.iconImage(IMG_PARK),
+                PropertyFactory.iconSize(
+                    Expression.interpolate(
+                        Expression.linear(), Expression.zoom(),
+                        Expression.stop(10, 0.4f), Expression.stop(14, 0.55f), Expression.stop(17, 0.75f),
+                    ),
+                ),
                 PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.iconIgnorePlacement(true),
-            ),
+            ).withFilter(Expression.not(longHalt)),
+        )
+        add(
+            SymbolLayer(STOPS_LONG, STOPS).withProperties(
+                PropertyFactory.iconImage(IMG_CAPSULE),
+                PropertyFactory.iconTextFit(Property.ICON_TEXT_FIT_BOTH),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
+                PropertyFactory.textField(Expression.get("capsule")),
+                PropertyFactory.textFont(FONT),
+                PropertyFactory.textSize(11f),
+                PropertyFactory.textColor("#FFFFFF"),
+                PropertyFactory.textAllowOverlap(true),
+                PropertyFactory.textIgnorePlacement(true),
+            ).withFilter(longHalt),
         )
         add(
             SymbolLayer(ENDS, ENDS).withProperties(
@@ -247,14 +289,22 @@ object MapLayers {
                 PropertyFactory.textField(Expression.get("label")),
                 PropertyFactory.textFont(FONT),
                 PropertyFactory.textSize(11f),
-                // Above the pin (its tip is on the spot), where the vehicle marker does not cover it.
-                PropertyFactory.textOffset(arrayOf(0f, -3.1f)),
+                // Above the pin (its tip is on the spot), where the vehicle marker does not
+                // cover it; the gap follows the pin's size at each zoom.
+                PropertyFactory.textOffset(
+                    Expression.interpolate(
+                        Expression.linear(), Expression.zoom(),
+                        Expression.stop(10, Expression.literal(arrayOf<Any>(0f, -1.9f))),
+                        Expression.stop(14, Expression.literal(arrayOf<Any>(0f, -2.5f))),
+                        Expression.stop(17, Expression.literal(arrayOf<Any>(0f, -3.3f))),
+                    ),
+                ),
                 PropertyFactory.textAnchor(Property.TEXT_ANCHOR_BOTTOM),
                 PropertyFactory.textColor("#3730A3"),
                 PropertyFactory.textHaloColor("#FFFFFF"),
                 PropertyFactory.textHaloWidth(1.5f),
                 PropertyFactory.textOptional(true),
-            ),
+            ).withFilter(Expression.not(longHalt)),
         )
         // Where the day's top speed was reached: a red dot, captioned above
         // (halt captions sit below their dots, so the two never collide).
@@ -427,6 +477,8 @@ object MapLayers {
         val halts = stops.withIndex().filter { it.value.isHalt }.map { (index, stop) ->
             Feature.fromGeometry(Point.fromLngLat(stop.midpoint.longitude, stop.midpoint.latitude)).apply {
                 addStringProperty("label", formatDurationMin(stop.minutes))
+                addStringProperty("capsule", "P · " + formatDurationMin(stop.minutes))
+                addBooleanProperty("long", stop.minutes >= LONG_HALT_MIN)
                 addNumberProperty("stop", index)
             }
         }
@@ -540,14 +592,31 @@ object MapLayers {
         return bitmap
     }
 
+    /** The long halt's capsule: the pin's blue with a white rim; its text is drawn over it by the layer. */
+    private fun parkingCapsule(density: Float): Bitmap {
+        val w = (44 * density).toInt()
+        val h = (22 * density).toInt()
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val inset = 1f * density
+        val box = android.graphics.RectF(inset, inset, w - inset, h - inset)
+        val radius = (h - 2 * inset) / 2f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = 0xFF0A5CFF.toInt()
+        canvas.drawRoundRect(box, radius, radius, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1.5f * density
+        paint.color = 0xFFFFFFFF.toInt()
+        canvas.drawRoundRect(box, radius, radius, paint)
+        return bitmap
+    }
+
     /**
      * The halt marker: a bright blue map pin (light at the top, deeper blue
      * below) holding a white ring and a slate disc with a bold white P, the
      * tip at the bottom on the spot.
      */
-    private fun parkingPin(screenDensity: Float): Bitmap {
-        // 72% of the first size: the big pin hid too much of the map.
-        val density = screenDensity * 0.72f
+    private fun parkingPin(density: Float): Bitmap {
         val w = (36 * density).toInt()
         val h = (46 * density).toInt()
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
