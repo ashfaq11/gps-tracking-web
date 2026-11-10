@@ -247,8 +247,9 @@ object MapLayers {
                 PropertyFactory.textField(Expression.get("label")),
                 PropertyFactory.textFont(FONT),
                 PropertyFactory.textSize(11f),
-                PropertyFactory.textOffset(arrayOf(0f, 0.3f)),
-                PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
+                // Above the pin (its tip is on the spot), where the vehicle marker does not cover it.
+                PropertyFactory.textOffset(arrayOf(0f, -3.1f)),
+                PropertyFactory.textAnchor(Property.TEXT_ANCHOR_BOTTOM),
                 PropertyFactory.textColor("#3730A3"),
                 PropertyFactory.textHaloColor("#FFFFFF"),
                 PropertyFactory.textHaloWidth(1.5f),
@@ -544,7 +545,9 @@ object MapLayers {
      * below) holding a white ring and a slate disc with a bold white P, the
      * tip at the bottom on the spot.
      */
-    private fun parkingPin(density: Float): Bitmap {
+    private fun parkingPin(screenDensity: Float): Bitmap {
+        // 72% of the first size: the big pin hid too much of the map.
+        val density = screenDensity * 0.72f
         val w = (36 * density).toInt()
         val h = (46 * density).toInt()
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
