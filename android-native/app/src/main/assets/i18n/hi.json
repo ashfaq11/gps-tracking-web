@@ -357,6 +357,7 @@
  "native.halted.for": "ठहरा हुआ {duration}",
  "native.ignition.off": "इग्निशन बंद",
  "native.ignition.on": "इग्निशन चालू",
+ "native.map.allPoints": "सभी बिंदु दिखाएँ",
  "native.offline.banner": "कनेक्शन नहीं है। आख़िरी ज्ञात स्थितियाँ दिख रही हैं।",
  "native.offline.updated": "{time} पर अपडेट",
  "nav.dashboard": "डैशबोर्ड",

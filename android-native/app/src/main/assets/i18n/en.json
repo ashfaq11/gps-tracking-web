@@ -413,6 +413,7 @@
  "native.halted.for": "Halted {duration}",
  "native.ignition.off": "Ignition off",
  "native.ignition.on": "Ignition on",
+ "native.map.allPoints": "Show all points",
  "native.offline.banner": "No connection. Showing the last known positions.",
  "native.offline.updated": "updated {time}",
  "nav.dashboard": "Dashboard",
