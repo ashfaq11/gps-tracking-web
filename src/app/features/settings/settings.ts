@@ -51,7 +51,13 @@ export class Settings {
   ];
   /** Geofence alerts only for an account with geofences switched on (or an admin). */
   protected readonly alertKinds = computed(() =>
-    this.allAlertKinds.filter((kind) => kind.id !== 'geofence' || this.auth.canUseGeofences()),
+    this.allAlertKinds.filter((kind) =>
+      kind.id === 'geofence'
+        ? this.auth.canUseGeofences()
+        : kind.id === 'overspeed' || kind.id === 'harsh'
+          ? this.auth.canUseDriving()
+          : true,
+    ),
   );
   protected readonly store = inject(TrackingStore);
   protected readonly language = inject(Language);

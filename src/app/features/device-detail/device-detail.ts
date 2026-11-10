@@ -20,6 +20,7 @@ import {
   STOP_ENDS_WITHIN_M,
   byFixTime,
   cleanRoute,
+  drawingRoute,
   hasGpsLock,
   fixTime,
   formatClock,
@@ -427,6 +428,11 @@ export class DeviceDetail {
     cleanRoute(byFixTime(this.history())),
   );
 
+  /** The fixes the route *line* is drawn through: `chronological` without
+   * weak-satellite fixes, impossible jumps and the drift around a halt (see
+   * drawingRoute). Replay, stops and distance keep `chronological`. */
+  private readonly drawn = computed(() => drawingRoute(this.chronological()));
+
   /**
    * The trail: each fix connected to the next by a straight line, nothing
    * else. This page used to walk the result through OSRM's Route API to
@@ -441,7 +447,7 @@ export class DeviceDetail {
    * invented route can be wrong about the road itself.
    */
   private readonly rawTrackPoints = computed(() =>
-    this.chronological().map((fix) => [fix.latitude, fix.longitude] as const),
+    this.drawn().map((fix) => [fix.latitude, fix.longitude] as const),
   );
 
   /**
@@ -453,13 +459,13 @@ export class DeviceDetail {
    * stretches draw as a break rather than a straight line jumping between
    * two unrelated places.
    */
-  private readonly rawGaps = computed(() => gapIndices(this.chronological()));
+  private readonly rawGaps = computed(() => gapIndices(this.drawn()));
 
   /** Edges that cut straight across a turn the tracker never reported
    * (unrecorded-corners.ts): drawn dashed like a gap, so the map says "path
    * not recorded here" rather than claiming a road through the buildings. */
   private readonly cornerGaps = computed(() =>
-    unrecordedCorners(this.chronological(), this.rawGaps()),
+    unrecordedCorners(this.drawn(), this.rawGaps()),
   );
 
   protected readonly track = computed<MapTrack>(() => ({

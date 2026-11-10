@@ -368,6 +368,61 @@ export function cleanRoute(fixes: readonly Fix[]): Fix[] {
   return kept;
 }
 
+/** Drawing-only limits (see drawingRoute). The server's `?clean=true`
+ * (api/route_clean.py) uses the same satellite and speed numbers. */
+export const DRAW_MIN_SATELLITES = 5;
+export const DRAW_MAX_KMH = 150;
+/** A fix this slow, this close to the last one drawn, is GPS wander at a stop. */
+export const DRIFT_MAX_KMH = 3;
+export const DRIFT_RADIUS_M = 30;
+const DRAW_RESYNC_AFTER = 5;
+
+/**
+ * The route as it is *drawn*: `cleanRoute`'s result with three more things
+ * left out, so the line does not scribble.
+ *
+ * - Fixes from fewer than DRAW_MIN_SATELLITES satellites (an unreported
+ *   count passes).
+ * - A fix that would have needed more than DRAW_MAX_KMH to reach from the
+ *   last one drawn. After DRAW_RESYNC_AFTER such rejections in a row the
+ *   next fix is taken, so one bad anchor cannot erase the rest of the day.
+ * - Drift: a fix at walking pace or less within DRIFT_RADIUS_M of the last
+ *   one drawn -- the tangle a parked tracker draws around a halt.
+ *
+ * Only the line uses this. Distance, replay, stops and the report keep
+ * `cleanRoute`, which is the rule the server's trip report shares. The
+ * first and last fixes always stay. `route` oldest first; so is the result.
+ */
+export function drawingRoute(route: readonly Fix[]): Fix[] {
+  const kept: Fix[] = [];
+  let rejected = 0;
+  route.forEach((fix, index) => {
+    const last = kept[kept.length - 1];
+    const isEnd = index === route.length - 1;
+    if (last && !isEnd) {
+      if (fix.satellites != null && fix.satellites < DRAW_MIN_SATELLITES) {
+        return;
+      }
+      const metres = haversineMetres(last, fix);
+      const seconds = secondsBetween(last, fix);
+      if (
+        rejected < DRAW_RESYNC_AFTER &&
+        seconds > 0 &&
+        metres / 1000 / (seconds / 3600) > DRAW_MAX_KMH
+      ) {
+        rejected++;
+        return;
+      }
+      if ((fix.speed_kmh ?? 0) <= DRIFT_MAX_KMH && metres <= DRIFT_RADIUS_M) {
+        return;
+      }
+    }
+    kept.push(fix);
+    rejected = 0;
+  });
+  return kept;
+}
+
 function isRouteSpike(before: Fix, fix: Fix, after: Fix): boolean {
   const secondsOut = secondsBetween(before, fix);
   const secondsBack = secondsBetween(fix, after);
