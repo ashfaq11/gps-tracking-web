@@ -89,6 +89,7 @@ import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.haltedMinutesAt
 import com.gpstracking.core.time
 import com.gpstracking.core.todayIst
+import com.gpstracking.core.drawingRoute
 import com.gpstracking.core.DeviceStatus
 import com.gpstracking.core.statusOf
 import com.gpstracking.core.topSpeedIndex
@@ -221,11 +222,13 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     val allShown = showAll && isAdmin
     LaunchedEffect(style, all, route, allShown) {
         val s = style ?: return@LaunchedEffect
-        MapLayers.setAllPoints(s, if (allShown) all else emptyList(), route.mapTo(HashSet()) { it.id })
+        MapLayers.setAllPoints(s, if (allShown) all else emptyList(), drawingRoute(route).mapTo(HashSet()) { it.id })
     }
     LaunchedEffect(style, route, stops) {
         val s = style ?: return@LaunchedEffect
-        MapLayers.setRoute(s, route, stops)
+        // The line skips weak-satellite fixes, impossible jumps and the drift around a
+        // halt (drawingRoute); replay, distance and stops keep the full cleaned route.
+        MapLayers.setRoute(s, drawingRoute(route), stops)
         map?.let { m -> MapLayers.fit(m, route.map { LatLng(it.latitude, it.longitude) }, padding) }
     }
 

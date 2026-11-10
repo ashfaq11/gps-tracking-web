@@ -47,9 +47,16 @@ export class Notifications {
   protected readonly data = signal<AlertPage | null>(null);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
-  /** Geofence alerts only for an account that has the feature. */
+  /** Geofence alerts only for an account that has the feature; overspeed and
+   * harsh-driving ones only with the driving report. */
   protected readonly groups = computed(() =>
-    GROUPS.filter((g) => g !== 'geofence' || this.auth.canUseGeofences()),
+    GROUPS.filter((g) =>
+      g === 'geofence'
+        ? this.auth.canUseGeofences()
+        : g === 'overspeed' || g === 'harsh'
+          ? this.auth.canUseDriving()
+          : true,
+    ),
   );
   /** What was unread when the page opened, kept so those rows stay marked. */
   private readonly seenOnOpen = this.center.seen();

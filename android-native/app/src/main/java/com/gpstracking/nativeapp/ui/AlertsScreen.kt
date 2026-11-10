@@ -70,11 +70,20 @@ fun kindLabel(kind: AlertKind): String = when (kind) {
     AlertKind.GEOFENCE -> tr("nav.geofences", "Geofences")
 }
 
-/** The alert kinds this account has: geofence alerts only where an admin switched geofences on. */
+/**
+ * The alert kinds this account has: geofence alerts only where an admin switched
+ * geofences on, overspeed and harsh-driving ones only with the driving report.
+ */
 @Composable
 fun alertKinds(app: App): List<AlertKind> {
     val user by app.session.user.collectAsStateWithLifecycle()
-    return AlertKind.entries.filter { it != AlertKind.GEOFENCE || user?.canUseGeofences == true }
+    return AlertKind.entries.filter {
+        when (it) {
+            AlertKind.GEOFENCE -> user?.canUseGeofences == true
+            AlertKind.OVERSPEED, AlertKind.HARSH -> user?.canUseDriving == true
+            else -> true
+        }
+    }
 }
 
 /** Alerts fetched at a time; "Load more" reads the next page. */

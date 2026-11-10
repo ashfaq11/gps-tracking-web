@@ -55,6 +55,49 @@ fun cleanRoute(fixes: List<Fix>): List<Fix> {
     return kept
 }
 
+/** Drawing-only limits (see [drawingRoute]); the web's format.ts and the server's `?clean=true` use the same numbers. */
+const val DRAW_MIN_SATELLITES = 5
+const val DRAW_MAX_KMH = 150.0
+
+/** A fix this slow, this close to the last one drawn, is GPS wander at a stop. */
+const val DRIFT_MAX_KMH = 3
+const val DRIFT_RADIUS_M = 30.0
+private const val DRAW_RESYNC_AFTER = 5
+
+/**
+ * The route as it is *drawn*: [cleanRoute]'s result without fixes from fewer
+ * than [DRAW_MIN_SATELLITES] satellites (an unreported count passes), fixes
+ * that would have needed more than [DRAW_MAX_KMH] to reach from the last one
+ * drawn (after [DRAW_RESYNC_AFTER] such rejections in a row the next fix is
+ * taken), and drift -- a fix at walking pace or less within [DRIFT_RADIUS_M]
+ * of the last one drawn, the tangle a parked tracker draws around a halt.
+ *
+ * Only the line uses this: distance, replay, stops and the report keep
+ * [cleanRoute], the rule the server's trip report shares. The first and last
+ * fixes always stay. `route` oldest first; so is the result.
+ */
+fun drawingRoute(route: List<Fix>): List<Fix> {
+    val kept = ArrayList<Fix>(route.size)
+    var rejected = 0
+    route.forEachIndexed { index, fix ->
+        val last = kept.lastOrNull()
+        if (last != null && index != route.lastIndex) {
+            val satellites = fix.satellites
+            if (satellites != null && satellites < DRAW_MIN_SATELLITES) return@forEachIndexed
+            val metres = haversineMetres(last, fix)
+            val seconds = secondsBetween(last, fix)
+            if (rejected < DRAW_RESYNC_AFTER && seconds > 0 && metres / 1000 / (seconds / 3600) > DRAW_MAX_KMH) {
+                rejected++
+                return@forEachIndexed
+            }
+            if ((fix.speedKmh ?: 0) <= DRIFT_MAX_KMH && metres <= DRIFT_RADIUS_M) return@forEachIndexed
+        }
+        kept += fix
+        rejected = 0
+    }
+    return kept
+}
+
 private fun isRouteSpike(before: Fix, fix: Fix, after: Fix): Boolean {
     val out = secondsBetween(before, fix)
     val back = secondsBetween(fix, after)
