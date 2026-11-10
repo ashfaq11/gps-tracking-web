@@ -357,6 +357,7 @@
  "native.halted.for": "ನಿಲುಗಡೆ {duration}",
  "native.ignition.off": "ಇಗ್ನಿಷನ್ ಆಫ್",
  "native.ignition.on": "ಇಗ್ನಿಷನ್ ಆನ್",
+ "native.map.allPoints": "ಎಲ್ಲಾ ಬಿಂದುಗಳನ್ನು ತೋರಿಸಿ",
  "native.offline.banner": "ಸಂಪರ್ಕವಿಲ್ಲ. ಕೊನೆಯ ತಿಳಿದ ಸ್ಥಾನಗಳನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ.",
  "native.offline.updated": "{time} ಕ್ಕೆ ನವೀಕರಿಸಲಾಗಿದೆ",
  "nav.dashboard": "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",

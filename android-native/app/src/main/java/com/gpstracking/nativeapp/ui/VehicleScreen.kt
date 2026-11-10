@@ -63,6 +63,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -213,6 +215,14 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
         }
     }
 
+    // An admin's diagnostic: every fix as a dot, grey where the route filter dropped it.
+    val isAdmin = app.session.user.collectAsStateWithLifecycle().value?.isAdmin == true
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    val allShown = showAll && isAdmin
+    LaunchedEffect(style, all, route, allShown) {
+        val s = style ?: return@LaunchedEffect
+        MapLayers.setAllPoints(s, if (allShown) all else emptyList(), route.mapTo(HashSet()) { it.id })
+    }
     LaunchedEffect(style, route, stops) {
         val s = style ?: return@LaunchedEffect
         MapLayers.setRoute(s, route, stops)
@@ -415,6 +425,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             }
             if (route.isNotEmpty()) ReplayMarker(vehicleType, { headPos }, { headTurn }, { speedLabel }, live = liveNow)
             // The map's buttons: focus on the vehicle (where the replay is, or where it is now), and maximize.
+            val allPointsLabel = tr("native.map.allPoints", "Show all points")
             Column(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (route.isNotEmpty()) {
                     SmallFloatingActionButton(
@@ -423,6 +434,13 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                             map?.let { m -> m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lng), maxOf(m.cameraPosition.zoom, 16.0)), 600) }
                         },
                     ) { Icon(FocusIcon, contentDescription = tr("native.map.focus", "Focus on vehicle")) }
+                }
+                if (isAdmin && all.isNotEmpty()) {
+                    SmallFloatingActionButton(
+                        onClick = { showAll = !showAll },
+                        containerColor = if (showAll) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.semantics { contentDescription = allPointsLabel },
+                    ) { Text("•••", fontWeight = FontWeight.Bold) }
                 }
                 SmallFloatingActionButton(onClick = { maximized = !maximized }) {
                     Icon(

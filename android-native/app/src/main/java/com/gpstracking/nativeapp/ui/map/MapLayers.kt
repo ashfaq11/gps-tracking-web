@@ -42,6 +42,7 @@ object MapLayers {
     const val ROUTE = "route"
     const val STOPS = "stops"
     const val TOP = "top-speed"
+    const val POINTS = "all-points"
     const val ENDS = "trip-ends"
     private const val PULSE = "vehicles-pulse"
     private const val PULSE_HALT = "vehicles-pulse-halt"
@@ -180,6 +181,7 @@ object MapLayers {
         style.addSource(GeoJsonSource(ROUTE, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(STOPS, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(TOP, FeatureCollection.fromFeatures(emptyList())))
+        style.addSource(GeoJsonSource(POINTS, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(ENDS, FeatureCollection.fromFeatures(emptyList())))
         add(
             LineLayer("$ROUTE-casing", ROUTE).withProperties(
@@ -211,6 +213,16 @@ object MapLayers {
                 PropertyFactory.iconIgnorePlacement(true),
                 PropertyFactory.iconPadding(4f),
             ).apply { minZoom = 11f },
+        )
+        // Every fix the tracker sent (an admin's "show all points"): route blue where it was
+        // drawn, grey where it was filtered out as no-lock, 0,0 or a spike. Under the pins.
+        add(
+            CircleLayer(POINTS, POINTS).withProperties(
+                PropertyFactory.circleRadius(3f),
+                PropertyFactory.circleColor(Expression.switchCase(Expression.get("kept"), Expression.toColor(Expression.literal("#0369A1")), Expression.toColor(Expression.literal("#94A3B8")))),
+                PropertyFactory.circleStrokeColor("#FFFFFF"),
+                PropertyFactory.circleStrokeWidth(0.8f),
+            ),
         )
         // A halt is the blue P pin, tip on the spot; the trip's two ends are Google-style
         // teardrop pins (green start, red end), tip on the spot.
@@ -429,6 +441,16 @@ object MapLayers {
     }
 
     /** The top-speed mark, or none when `fix` is null. */
+    /** Every fix as a dot, `kept` marking the ones the route line was drawn through; empty hides them. */
+    fun setAllPoints(style: Style, fixes: List<Fix>, kept: Set<Long>) {
+        val features = fixes.map { fix ->
+            Feature.fromGeometry(Point.fromLngLat(fix.longitude, fix.latitude)).apply {
+                addBooleanProperty("kept", fix.id in kept)
+            }
+        }
+        source(style, POINTS)?.setGeoJson(FeatureCollection.fromFeatures(features))
+    }
+
     fun setTopSpeed(style: Style, fix: Fix?, label: String) = setMark(style, fix?.latitude, fix?.longitude, label)
 
     /** One labelled point on a day's map -- the top speed, or a geofence crossing; none for nulls. */
