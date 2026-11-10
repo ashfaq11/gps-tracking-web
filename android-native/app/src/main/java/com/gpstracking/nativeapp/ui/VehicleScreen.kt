@@ -425,6 +425,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             }
             if (route.isNotEmpty()) ReplayMarker(vehicleType, { headPos }, { headTurn }, { speedLabel }, live = liveNow)
             // The map's buttons: focus on the vehicle (where the replay is, or where it is now), and maximize.
+            val allPointsLabel = tr("native.map.allPoints", "Show all points")
             Column(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (route.isNotEmpty()) {
                     SmallFloatingActionButton(
@@ -438,7 +439,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                     SmallFloatingActionButton(
                         onClick = { showAll = !showAll },
                         containerColor = if (showAll) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.semantics { contentDescription = tr("native.map.allPoints", "Show all points") },
+                        modifier = Modifier.semantics { contentDescription = allPointsLabel },
                     ) { Text("•••", fontWeight = FontWeight.Bold) }
                 }
                 SmallFloatingActionButton(onClick = { maximized = !maximized }) {
