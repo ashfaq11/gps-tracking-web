@@ -79,7 +79,10 @@ jobs:
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
           ls -l app/build/outputs/apk/release/
 
+      # The APK is committed to the repo below, so a full artifact quota must not
+      # stop that: this upload is a convenience copy, allowed to fail.
       - name: Upload APK
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: gps-tracking-native-${{ github.sha }}
