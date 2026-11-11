@@ -54,6 +54,8 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
     LaunchedEffect(Unit) {
         while (true) {
             app.fleet.refresh()
+            // Today's History for the vehicles seen most recently, so it opens ready.
+            app.fleet.prefetchToday(devices.map { it.deviceId })
             delay(60_000)
         }
     }

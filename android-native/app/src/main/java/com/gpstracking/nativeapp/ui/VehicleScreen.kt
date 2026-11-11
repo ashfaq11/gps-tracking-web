@@ -147,17 +147,13 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
         stops = emptyList()
         error = null
         try {
-            val loaded = app.fleet.day(deviceId, date)
-            // A busy tracker sends thousands of fixes a day: clean the route
-            // and find the stops off the main thread, so the screen never
-            // freezes (or trips Android's "isn't responding") while loading.
-            val (cleaned, found) = withContext(Dispatchers.Default) {
-                val w = dayWindow(date)
-                cleanRoute(loaded) to findStops(loaded, since = w.since, until = w.until)
-            }
-            route = cleaned
-            stops = found
-            fixes = loaded
+            // The fixes, the cleaned route and the stops, off the main thread (a busy
+            // tracker sends thousands of fixes a day) -- and already computed when
+            // the day was prefetched or opened before.
+            val view = app.fleet.dayView(deviceId, date)
+            route = view.route
+            stops = view.stops
+            fixes = view.fixes
             // Today: keep following the vehicle. Each new fix from the live
             // socket joins the day, so the marker stays where the vehicle is
             // now instead of where it was when the page opened. Held back

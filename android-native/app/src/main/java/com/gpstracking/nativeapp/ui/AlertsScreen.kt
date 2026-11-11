@@ -47,6 +47,8 @@ import com.gpstracking.core.AlertKind
 import com.gpstracking.core.ServerAlert
 import com.gpstracking.core.dayWindow
 import com.gpstracking.core.parseTime
+import com.gpstracking.core.formatClock
+import com.gpstracking.core.LATE_ALERT_MIN
 import com.gpstracking.core.toEvent
 import com.gpstracking.core.formatDate
 import com.gpstracking.core.formatDateTime
@@ -54,6 +56,7 @@ import com.gpstracking.core.todayIst
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.alerts.AlertService
 import com.gpstracking.nativeapp.alerts.Notifier
+import java.time.Duration
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -214,6 +217,12 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
                 Column(Modifier.padding(14.dp)) {
                     Text(title, fontWeight = FontWeight.SemiBold)
                     Muted("$text · ${parseTime(e.occurredAt)?.let { formatDateTime(it) }.orEmpty()}")
+                    // The tracker was offline and uploaded this later: the alert is late, the event is not.
+                    val happened = parseTime(e.occurredAt)
+                    val learned = parseTime(e.recordedAt)
+                    if (happened != null && learned != null && Duration.between(happened, learned).toMinutes() >= LATE_ALERT_MIN) {
+                        Muted(tr("native.alert.late", "Received late, at {time}: the tracker was out of signal.", "time" to formatClock(learned)))
+                    }
                 }
             }
         }

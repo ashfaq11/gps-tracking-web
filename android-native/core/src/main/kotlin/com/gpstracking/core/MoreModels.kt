@@ -448,6 +448,8 @@ data class ServerAlert(
     /** moving, stopped, ignition_on/off, geofence_enter/exit, overspeed, harsh_braking/acceleration. */
     val kind: String,
     @SerialName("occurred_at") val occurredAt: String,
+    /** When the server learned of it; minutes after [occurredAt] means the tracker was offline and uploaded later. */
+    @SerialName("recorded_at") val recordedAt: String? = null,
     val latitude: Double? = null,
     val longitude: Double? = null,
     @SerialName("speed_kmh") val speedKmh: Int? = null,
@@ -456,6 +458,9 @@ data class ServerAlert(
     @SerialName("geofence_id") val geofenceId: Long? = null,
     @SerialName("geofence_name") val geofenceName: String? = null,
 )
+
+/** An alert this much later than the event is "received late" (the tracker was offline). */
+const val LATE_ALERT_MIN = 5L
 
 @Serializable
 data class AlertPage(

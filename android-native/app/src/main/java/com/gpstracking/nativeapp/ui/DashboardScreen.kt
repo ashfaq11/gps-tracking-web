@@ -47,6 +47,7 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
     LaunchedEffect(Unit) {
         while (true) {
             app.fleet.refresh()
+            app.fleet.prefetchToday(devices.map { it.deviceId })
             delay(60_000)
         }
     }

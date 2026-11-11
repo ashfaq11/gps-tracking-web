@@ -55,6 +55,31 @@ fun cleanRoute(fixes: List<Fix>): List<Fix> {
     return kept
 }
 
+/** A silence this long, with the vehicle somewhere else afterwards, is missing fixes, not a journey. */
+const val GAP_SILENCE_S = 15 * 60
+const val GAP_MIN_METRES = 500.0
+const val IMPLAUSIBLE_KMH = 150.0
+
+/**
+ * Indices where the line should break: the fix at that index is not known to
+ * follow on from the one before it -- the tracker was out of signal (a tunnel,
+ * no coverage) and its next fix is somewhere else. Needs real movement, so a
+ * parked tracker's long silences are not gaps: either it covered more ground
+ * than any road vehicle could, or it went quiet for [GAP_SILENCE_S] and turned
+ * up at least [GAP_MIN_METRES] away. Same rule as the web's `gapIndices`.
+ */
+fun gapIndices(fixes: List<Fix>): List<Int> {
+    val gaps = ArrayList<Int>()
+    for (i in 1 until fixes.size) {
+        val metres = haversineMetres(fixes[i - 1], fixes[i])
+        if (metres < GAP_MIN_METRES) continue
+        val seconds = secondsBetween(fixes[i - 1], fixes[i])
+        val impliedKmh = if (seconds > 0) metres / seconds * 3.6 else Double.POSITIVE_INFINITY
+        if (impliedKmh > IMPLAUSIBLE_KMH || seconds > GAP_SILENCE_S) gaps += i
+    }
+    return gaps
+}
+
 /** Drawing-only limits (see [drawingRoute]); the web's format.ts and the server's `?clean=true` use the same numbers. */
 const val DRAW_MIN_SATELLITES = 5
 const val DRAW_MAX_KMH = 150.0

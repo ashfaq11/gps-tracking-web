@@ -73,6 +73,13 @@ export class Notifications {
 
   protected readonly formatTimestamp = formatTimestamp;
 
+  /** The tracker was offline and uploaded this later: the alert is late, the event is not. */
+  protected isLate(alert: ServerAlert): boolean {
+    const happened = Date.parse(alert.occurred_at);
+    const learned = alert.recorded_at ? Date.parse(alert.recorded_at) : NaN;
+    return Number.isFinite(happened) && Number.isFinite(learned) && learned - happened >= 5 * 60_000;
+  }
+
   constructor() {
     this.store.refreshIfStale();
     this.load(1);
