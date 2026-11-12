@@ -38,6 +38,7 @@ import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.data.MapEngine
 import com.gpstracking.nativeapp.data.MapStyle
 import com.gpstracking.nativeapp.ui.tr
+import kotlinx.coroutines.delay
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
@@ -50,6 +51,14 @@ const val STYLE_STREETS = "$OFM/bright"
 const val STYLE_POSITRON = "$OFM/positron"
 
 private const val ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services"
+private const val ESRI_CREDIT = "Tiles © Esri, HERE, Garmin, © OpenStreetMap contributors"
+
+/** How long a vector map may take to load before the raster fallback replaces it. */
+private const val VECTOR_TIMEOUT_MS = 12_000L
+
+/** The raster map shown when the vector server cannot be reached. */
+private fun fallbackStyle(dark: Boolean): String =
+    if (dark) MapStyle.ESRI_DARK.url(true) else MapStyle.ESRI_LIGHT.url(false)
 
 /** Who a Leaflet basemap's tiles come from, as each provider asks to be credited; null for MapLibre's. */
 fun MapStyle.attribution(): String? = when (this) {
@@ -121,7 +130,13 @@ fun MapLibreView(
     val prefs = (context.applicationContext as App).map
     val mapStyle by prefs.style.collectAsStateWithLifecycle()
     val extras by prefs.extras.collectAsStateWithLifecycle()
-    val styleUrl = mapStyle.url(LocalDarkTheme.current)
+    val dark = LocalDarkTheme.current
+    val wanted = mapStyle.url(dark)
+    // The free vector server is down or unreachable: after VECTOR_TIMEOUT_MS
+    // without a style, fall back to Esri's gray raster map so the screen is
+    // never an empty grey box. Reset whenever the chosen map changes.
+    var fellBack by remember(wanted) { mutableStateOf(false) }
+    val styleUrl = if (fellBack) fallbackStyle(dark) else wanted
     val mapView = remember { MapView(context).apply { onCreate(null) } }
     val ready by rememberUpdatedState(onReady)
     var styleReady by remember { mutableStateOf(false) }
@@ -144,6 +159,13 @@ fun MapLibreView(
             if (state == Lifecycle.State.RESUMED) mapView.onPause()
             if (state != Lifecycle.State.CREATED) mapView.onStop()
             mapView.onDestroy()
+        }
+    }
+
+    LaunchedEffect(wanted) {
+        if (!wanted.startsWith("{")) {
+            delay(VECTOR_TIMEOUT_MS)
+            if (!styleReady) fellBack = true
         }
     }
 
@@ -183,7 +205,7 @@ fun MapLibreView(
         // and their tile credit bottom-right, as Leaflet shows it on the web.
         if (mapStyle.engine == MapEngine.LEAFLET) {
             LeafletMark(Modifier.align(Alignment.BottomStart).padding(4.dp))
-            mapStyle.attribution()?.let { TileCredit(it, Modifier.align(Alignment.BottomEnd)) }
+            (mapStyle.attribution() ?: if (fellBack) ESRI_CREDIT else null)?.let { TileCredit(it, Modifier.align(Alignment.BottomEnd)) }
         }
     }
 }
