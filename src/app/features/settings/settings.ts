@@ -190,6 +190,16 @@ export class Settings {
   protected readonly claimError = signal<string | null>(null);
   protected readonly claimNotice = signal<string | null>(null);
 
+  /** The summary pushes (evening and Monday): null until the notifications tab asks the server. */
+  protected readonly summaryOn = signal<boolean | null>(null);
+  private summaryAsked = false;
+
+  protected toggleSummary(): void {
+    const next = !this.summaryOn();
+    this.summaryOn.set(next);
+    this.api.setSummaryPush(next).subscribe({ error: () => this.summaryOn.set(!next) });
+  }
+
   protected claimDevice(): void {
     const deviceId = this.claimDeviceId().trim();
     if (!deviceId || this.claiming()) {
@@ -328,6 +338,13 @@ export class Settings {
   }
 
   constructor() {
+    // Asked once, the first time the notifications tab opens -- not on every visit to Settings.
+    effect(() => {
+      if (this.activeTab() === 'notifications' && !this.summaryAsked) {
+        this.summaryAsked = true;
+        this.api.summaryPush().subscribe({ next: (r) => this.summaryOn.set(r.enabled), error: () => undefined });
+      }
+    });
     this.api.speedLimits().subscribe({
       next: (list) =>
         this.speedLimits.set(Object.fromEntries(list.map((l) => [l.device_id, l.limit_kmh]))),

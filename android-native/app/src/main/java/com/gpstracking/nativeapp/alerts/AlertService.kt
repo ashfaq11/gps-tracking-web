@@ -8,7 +8,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.content.ContextCompat
 import com.gpstracking.core.ALERT_GAP_MS
-import com.gpstracking.core.ALERT_POLL_MS
+import com.gpstracking.core.alertPollMs
 import com.gpstracking.core.AlertFeed
 import com.gpstracking.core.ApiException
 import com.gpstracking.core.VehicleEvent
@@ -88,7 +88,8 @@ class AlertService : Service() {
             } catch (e: Exception) {
                 if (signedOut(e, app)) return
             }
-            delay(60_000)
+            // Names hardly ever change: every five minutes is plenty.
+            delay(300_000)
         }
     }
 
@@ -97,7 +98,9 @@ class AlertService : Service() {
         var backoff = 2_000L
         while (scope.isActive) {
             try {
-                app.api.live().collect {
+                // Nobody is looking at a vehicle: the server sends each one at most every
+                // 30 s, which is plenty to prompt a look at the alerts.
+                app.api.live(NO_FOCUS).collect {
                     backoff = 2_000L
                     alertNudge.trySend(Unit)
                 }
@@ -114,11 +117,14 @@ class AlertService : Service() {
     /** New alerts (AlertFeed); the cursor is saved so a restart still catches up. */
     private suspend fun watchAlerts(app: App) {
         val feed = AlertFeed(app.alerts.alertCursor) { after, limit -> app.api.alerts(afterId = after, size = limit).entries }
+        var quiet = 0
         while (scope.isActive) {
+            var found = false
             try {
                 val before = feed.cursor
                 val fresh = feed.check()
                 if (feed.cursor != before && app.alerts.enabled.value) app.alerts.alertCursor = feed.cursor
+                found = fresh.isNotEmpty()
                 fresh.mapNotNull { it.toEvent() }.forEach(::announce)
             } catch (e: CancellationException) {
                 throw e
@@ -126,7 +132,8 @@ class AlertService : Service() {
                 if (signedOut(e, app)) return
             }
             delay(ALERT_GAP_MS)
-            withTimeoutOrNull(ALERT_POLL_MS) { alertNudge.receive() }
+            val nudged = withTimeoutOrNull(alertPollMs(quiet)) { alertNudge.receive() } != null
+            quiet = if (nudged || found) 0 else quiet + 1
         }
     }
 
@@ -154,3 +161,6 @@ class AlertService : Service() {
         }
     }
 }
+
+/** A focus no vehicle has: every vehicle is "another one", so each arrives at most every 30 s. */
+private val NO_FOCUS = kotlinx.coroutines.flow.MutableStateFlow<String?>("-")

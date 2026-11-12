@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.gpstracking.core.DeviceStatus
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.formatDistanceKm
@@ -44,11 +45,16 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
 
     // The fleet and its last-24-hours figures, fresh on opening and then
     // every minute while on screen.
-    LaunchedEffect(Unit) {
-        while (true) {
-            app.fleet.refresh()
-            app.fleet.prefetchToday(devices.map { it.deviceId })
-            delay(60_000)
+    // Only while the app is in front: it stops in the background and refreshes at
+    // once on return. Every 30 s while a vehicle moves, every 3 minutes when all are parked.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                app.fleet.refresh()
+                app.fleet.prefetchToday(devices.map { it.deviceId })
+                delay(app.fleet.refreshDelayMs())
+            }
         }
     }
 

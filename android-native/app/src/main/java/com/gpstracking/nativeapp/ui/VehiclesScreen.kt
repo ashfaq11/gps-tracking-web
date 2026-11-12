@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.vehicleGlyph
 import com.gpstracking.core.formatSpeed
@@ -51,12 +52,17 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
 
     // Fresh on opening, then every minute while on screen; positions
     // arrive in between over the live socket.
-    LaunchedEffect(Unit) {
-        while (true) {
-            app.fleet.refresh()
-            // Today's History for the vehicles seen most recently, so it opens ready.
-            app.fleet.prefetchToday(devices.map { it.deviceId })
-            delay(60_000)
+    // Only while the app is in front: it stops in the background and refreshes at
+    // once on return. Every 30 s while a vehicle moves, every 3 minutes when all are parked.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                app.fleet.refresh()
+                // Today's History for the vehicles seen most recently, so it opens ready.
+                app.fleet.prefetchToday(devices.map { it.deviceId })
+                delay(app.fleet.refreshDelayMs())
+            }
         }
     }
 

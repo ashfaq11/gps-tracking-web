@@ -483,6 +483,15 @@ export class ApiService {
     return this.http.get<VapidKey>(`${this.base}/push/vapid-public-key`);
   }
 
+  /** Whether this account gets the evening and weekly summary pushes. */
+  summaryPush(): Observable<{ enabled: boolean }> {
+    return this.http.get<{ enabled: boolean }>(`${this.base}/push/summary`);
+  }
+
+  setSummaryPush(enabled: boolean): Observable<{ enabled: boolean }> {
+    return this.http.put<{ enabled: boolean }>(`${this.base}/push/summary`, { enabled });
+  }
+
   pushSubscribe(body: PushSubscribeBody): Observable<void> {
     return this.http.post<void>(`${this.base}/push/subscribe`, body);
   }

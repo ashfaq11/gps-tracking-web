@@ -140,6 +140,9 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
 
     // A new day replaces the load in flight (LaunchedEffect cancels it), so
     // an earlier day's answer can never land on top of the one picked.
+    // This vehicle in real time; the others come at most every 30 s.
+    LaunchedEffect(deviceId) { app.fleet.setFocus(deviceId) }
+    androidx.compose.runtime.DisposableEffect(deviceId) { onDispose { app.fleet.setFocus(null) } }
     LaunchedEffect(deviceId, day) {
         fixes = null
         selectedStop = null

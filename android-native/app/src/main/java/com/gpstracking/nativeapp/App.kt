@@ -68,7 +68,12 @@ class App : Application() {
         api = ApiClient(
             BuildConfig.API_BASE_URL,
             { session.token },
-            ApiClient.defaultHttp().newBuilder().addInterceptor(notices).build(),
+            ApiClient.defaultHttp().newBuilder()
+                .addInterceptor(notices)
+                // The vehicle list and summary come back with an ETag (private, no-cache): this
+                // cache turns "nothing changed" into a body-less 304 instead of the whole list.
+                .cache(okhttp3.Cache(java.io.File(cacheDir, "http"), 10L * 1024 * 1024))
+                .build(),
         )
         fleet = FleetRepository(api, session, scope)
         Notifier.createChannels(this)

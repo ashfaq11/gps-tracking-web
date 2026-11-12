@@ -226,6 +226,25 @@
         </button>
       </div>
 
+      @if (summaryOn() !== null) {
+        <div class="row">
+          <div class="row-text">
+            <p class="row-title">{{ 'settings.summary.title' | translate }}</p>
+            <p class="row-hint">{{ 'settings.summary.hint' | translate }}</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            class="switch"
+            [attr.aria-checked]="summaryOn()"
+            [class.on]="summaryOn()"
+            (click)="toggleSummary()"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+      }
+
       @if (!notifications.supported) {
         <p class="notice muted" role="status">
           This browser does not support push notifications, so the switch

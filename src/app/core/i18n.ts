@@ -23,6 +23,10 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
 
 export const EN: Record<string, string> = {
+  'native.drivers.show': 'Show',
+  'native.drivers.hide': 'Hide',
+  'settings.summary.title': 'Summary notifications',
+  'settings.summary.hint': 'An evening summary of the day, and one on Monday for the week.',
   'native.report.pickEnd': 'To (last day)',
   'native.trend.title': 'Weekly trend',
   'native.trend.hint': 'Distance, halts and score, week by week',
@@ -1139,6 +1143,10 @@ export const EN: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+  'native.drivers.show': 'दिखाएं',
+  'native.drivers.hide': 'छुपाएं',
+  'settings.summary.title': 'सारांश सूचनाएं',
+  'settings.summary.hint': 'शाम को दिन का सारांश, और सोमवार को सप्ताह का।',
   'native.report.pickEnd': 'तक (अंतिम दिन)',
   'native.trend.title': 'साप्ताहिक रुझान',
   'native.trend.hint': 'दूरी, ठहराव और स्कोर, सप्ताह दर सप्ताह',
@@ -2126,6 +2134,10 @@ export const HI: Record<string, string> = {
 };
 
 export const KN: Record<string, string> = {
+  'native.drivers.show': 'ತೋರಿಸಿ',
+  'native.drivers.hide': 'ಮರೆಮಾಡಿ',
+  'settings.summary.title': 'ಸಾರಾಂಶ ಅಧಿಸೂಚನೆಗಳು',
+  'settings.summary.hint': 'ಸಂಜೆ ದಿನದ ಸಾರಾಂಶ, ಸೋಮವಾರ ವಾರದ ಸಾರಾಂಶ.',
   'native.report.pickEnd': 'ವರೆಗೆ (ಕೊನೆಯ ದಿನ)',
   'native.trend.title': 'ವಾರದ ಪ್ರವೃತ್ತಿ',
   'native.trend.hint': 'ದೂರ, ನಿಲುಗಡೆ ಮತ್ತು ಸ್ಕೋರ್, ವಾರದಿಂದ ವಾರಕ್ಕೆ',
@@ -3098,6 +3110,10 @@ export const KN: Record<string, string> = {
 };
 
 export const MR: Record<string, string> = {
+  'native.drivers.show': 'दाखवा',
+  'native.drivers.hide': 'लपवा',
+  'settings.summary.title': 'सारांश सूचना',
+  'settings.summary.hint': 'संध्याकाळी दिवसाचा सारांश, आणि सोमवारी आठवड्याचा.',
   'native.report.pickEnd': 'पर्यंत (शेवटचा दिवस)',
   'native.trend.title': 'साप्ताहिक कल',
   'native.trend.hint': 'अंतर, थांबे आणि गुण, आठवड्यानुसार',
@@ -4218,6 +4234,10 @@ export const MR: Record<string, string> = {
 };
 
 export const TA: Record<string, string> = {
+  'native.drivers.show': 'காட்டு',
+  'native.drivers.hide': 'மறை',
+  'settings.summary.title': 'சுருக்க அறிவிப்புகள்',
+  'settings.summary.hint': 'மாலையில் அன்றைய சுருக்கம், திங்களன்று வாரத்தின் சுருக்கம்.',
   'native.report.pickEnd': 'வரை (கடைசி நாள்)',
   'native.trend.title': 'வாராந்திரப் போக்கு',
   'native.trend.hint': 'தூரம், நிறுத்தங்கள், மதிப்பெண், வாரவாரியாக',
@@ -5343,6 +5363,10 @@ export const TA: Record<string, string> = {
 };
 
 export const ML: Record<string, string> = {
+  'native.drivers.show': 'കാണിക്കുക',
+  'native.drivers.hide': 'മറയ്ക്കുക',
+  'settings.summary.title': 'സംഗ്രഹ അറിയിപ്പുകൾ',
+  'settings.summary.hint': 'വൈകുന്നേരം ദിവസത്തിന്റെ സംഗ്രഹം, തിങ്കളാഴ്ച ആഴ്ചയുടേത്.',
   'native.report.pickEnd': 'വരെ (അവസാന ദിവസം)',
   'native.trend.title': 'പ്രതിവാര പ്രവണത',
   'native.trend.hint': 'ദൂരം, ഹാൾട്ടുകൾ, സ്കോർ, ആഴ്ച തിരിച്ച്',
@@ -6466,6 +6490,10 @@ export const ML: Record<string, string> = {
 };
 
 export const UR: Record<string, string> = {
+  'native.drivers.show': 'دکھائیں',
+  'native.drivers.hide': 'چھپائیں',
+  'settings.summary.title': 'خلاصہ اطلاعات',
+  'settings.summary.hint': 'شام کو دن کا خلاصہ، اور پیر کو ہفتے کا۔',
   'native.report.pickEnd': 'تک (آخری دن)',
   'native.trend.title': 'ہفتہ وار رجحان',
   'native.trend.hint': 'فاصلہ، ٹھہراؤ اور اسکور، ہفتہ بہ ہفتہ',
