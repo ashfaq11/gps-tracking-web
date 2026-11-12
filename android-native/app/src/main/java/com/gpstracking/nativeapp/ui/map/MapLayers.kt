@@ -9,6 +9,7 @@ import android.graphics.Path
 import com.gpstracking.core.DeviceStatus
 import com.gpstracking.core.Fix
 import com.gpstracking.core.Stop
+import com.gpstracking.core.gapIndices
 import com.gpstracking.core.formatDurationMin
 import com.gpstracking.nativeapp.R
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -30,6 +31,7 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
+import org.maplibre.geojson.MultiLineString
 import org.maplibre.geojson.Point
 import org.maplibre.geojson.Polygon
 
@@ -45,6 +47,7 @@ object MapLayers {
     const val STOPS = "stops"
     const val TOP = "top-speed"
     const val POINTS = "all-points"
+    private const val GAPS = "route-gaps"
     const val ENDS = "trip-ends"
     private const val PULSE = "vehicles-pulse"
     private const val PULSE_HALT = "vehicles-pulse-halt"
@@ -202,6 +205,7 @@ object MapLayers {
         style.addSource(GeoJsonSource(STOPS, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(TOP, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(POINTS, FeatureCollection.fromFeatures(emptyList())))
+        style.addSource(GeoJsonSource(GAPS, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(ENDS, FeatureCollection.fromFeatures(emptyList())))
         add(
             LineLayer("$ROUTE-casing", ROUTE).withProperties(
@@ -217,6 +221,15 @@ object MapLayers {
                 PropertyFactory.lineWidth(4f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+            ),
+        )
+        // Where the tracker had no signal and turned up somewhere else: a dashed grey
+        // connector -- "it got from here to there somehow" -- not a road it did not report.
+        add(
+            LineLayer(GAPS, GAPS).withProperties(
+                PropertyFactory.lineColor("#64748B"),
+                PropertyFactory.lineWidth(3f),
+                PropertyFactory.lineDasharray(arrayOf(2f, 2f)),
             ),
         )
         // Which way the route went: a small chevron every so often along the
@@ -468,12 +481,28 @@ object MapLayers {
     }
 
     fun setRoute(style: Style, route: List<Fix>, stops: List<Stop>) {
-        val line = if (route.size >= 2) {
-            listOf(Feature.fromGeometry(LineString.fromLngLats(route.map { Point.fromLngLat(it.longitude, it.latitude) })))
-        } else {
-            emptyList()
+        // One solid line per stretch the tracker reported through; the breaks between
+        // them are the dashed gap connectors.
+        val breaks = gapIndices(route)
+        val segments = ArrayList<List<Point>>()
+        var from = 0
+        (breaks + route.size).forEach { end ->
+            if (end - from >= 2) segments += route.subList(from, end).map { Point.fromLngLat(it.longitude, it.latitude) }
+            from = end
         }
+        val line = if (segments.isEmpty()) emptyList() else listOf(Feature.fromGeometry(MultiLineString.fromLngLats(segments)))
         source(style, ROUTE)?.setGeoJson(FeatureCollection.fromFeatures(line))
+        val connectors = breaks.map { i ->
+            Feature.fromGeometry(
+                LineString.fromLngLats(
+                    listOf(
+                        Point.fromLngLat(route[i - 1].longitude, route[i - 1].latitude),
+                        Point.fromLngLat(route[i].longitude, route[i].latitude),
+                    ),
+                ),
+            )
+        }
+        source(style, GAPS)?.setGeoJson(FeatureCollection.fromFeatures(connectors))
         val halts = stops.withIndex().filter { it.value.isHalt }.map { (index, stop) ->
             Feature.fromGeometry(Point.fromLngLat(stop.midpoint.longitude, stop.midpoint.latitude)).apply {
                 addStringProperty("label", formatDurationMin(stop.minutes))

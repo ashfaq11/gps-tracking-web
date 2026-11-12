@@ -695,6 +695,8 @@ export interface ServerAlert {
   device_id: string;
   kind: ServerAlertKind;
   occurred_at: string;
+  /** When the server learned of it. Minutes after occurred_at: the tracker was offline and uploaded later. */
+  recorded_at?: string | null;
   latitude: number | null;
   longitude: number | null;
   speed_kmh: number | null;

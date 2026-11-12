@@ -95,7 +95,13 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
 
     LaunchedEffect(Unit) { if (app.fleet.loadedAt.value == null) app.fleet.refresh() }
     // A tapped vehicle's card shows its last 24 hours; make sure they are recent.
-    LaunchedEffect(selectedId) { if (selectedId != null) app.fleet.refreshLast24h() }
+    LaunchedEffect(selectedId) {
+        if (selectedId != null) {
+            app.fleet.refreshLast24h()
+            // The vehicle just tapped: its History for today, ready before the button is.
+            app.fleet.prefetchTodayOf(selectedId!!)
+        }
+    }
     VehiclePulse(style)
 
     val markers = devices.mapNotNull { device ->

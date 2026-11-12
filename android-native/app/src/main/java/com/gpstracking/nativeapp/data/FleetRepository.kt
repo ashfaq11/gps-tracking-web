@@ -14,7 +14,11 @@ import com.gpstracking.core.byFixTime
 import com.gpstracking.core.hasGpsLock
 import com.gpstracking.nativeapp.ui.offlineMessage
 import com.gpstracking.core.time
+import com.gpstracking.core.Stop
+import com.gpstracking.core.cleanRoute
 import com.gpstracking.core.dayWindow
+import com.gpstracking.core.findStops
+import com.gpstracking.core.todayIst
 import com.gpstracking.core.parseTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +43,9 @@ import java.time.LocalDate
 
 /** Days of history kept in memory (vehicle and day each). */
 private const val DAY_CACHE_ENTRIES = 6
+
+/** How many vehicles' today-history is prefetched at a time. */
+private const val PREFETCH_VEHICLES = 3
 
 /**
  * The fleet every screen shows: the vehicles this account can see and each
@@ -215,6 +222,62 @@ class FleetRepository(
         }
     }
 
+    /** A day ready to draw: its fixes, the cleaned route and the stops found in it. */
+    class DayView(val fixes: List<Fix>, val route: List<Fix>, val stops: List<Stop>)
+
+    private val viewCache = object : LinkedHashMap<String, Triple<Int, Long, DayView>>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Triple<Int, Long, DayView>>?) =
+            size > DAY_CACHE_ENTRIES
+    }
+
+    /**
+     * [day] plus the work History does with it -- cleaning the route and finding
+     * the stops -- kept while the day's fixes are unchanged, so a day that was
+     * prefetched (or opened before) is only drawn, not computed, when opened.
+     */
+    suspend fun dayView(deviceId: String, day: LocalDate): DayView {
+        val fixes = day(deviceId, day)
+        val key = "$deviceId|$day"
+        val last = fixes.lastOrNull()?.id ?: 0L
+        viewCache[key]?.let { (count, lastId, view) -> if (count == fixes.size && lastId == last) return view }
+        val view = withContext(Dispatchers.Default) {
+            val window = dayWindow(day)
+            DayView(fixes, cleanRoute(fixes), findStops(fixes, since = window.since, until = window.until))
+        }
+        viewCache[key] = Triple(fixes.size, last, view)
+        return view
+    }
+
+    private var prefetchJob: Job? = null
+
+    /**
+     * Loads *today's* history for the first few of `deviceIds` in the background, so
+     * History opens with it already there. Today only (yesterday and older are opened
+     * rarely), a few vehicles, one after another -- a little data for a quicker screen.
+     * A call while one is still running is ignored.
+     */
+    fun prefetchToday(deviceIds: List<String>) {
+        if (session.token == null || prefetchJob?.isActive == true) return
+        val today = todayIst()
+        prefetchJob = scope.launch {
+            for (id in deviceIds.take(PREFETCH_VEHICLES)) {
+                try {
+                    dayView(id, today)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Only a head start: the screen itself reports a real failure.
+                }
+            }
+        }
+    }
+
+    /** The one vehicle the user just picked, ahead of its History. */
+    fun prefetchTodayOf(deviceId: String) {
+        if (session.token == null) return
+        scope.launch { runCatching { dayView(deviceId, todayIst()) } }
+    }
+
     fun startLive() {
         if (liveJob?.isActive == true || session.token == null) return
         alertJob?.cancel()
@@ -290,6 +353,7 @@ class FleetRepository(
         last24hState.value = null
         last24hAt = null
         dayCache.clear()
+        viewCache.clear()
     }
 
     private fun handle(e: Exception) {
