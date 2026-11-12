@@ -23,6 +23,13 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
 
 export const EN: Record<string, string> = {
+  'native.alerts.blocked': 'Alerts can\'t reach you: notifications are blocked for this app.',
+  'native.alerts.blocked.open': 'Open settings',
+  'native.alerts.keep.title': 'Keep alerts running',
+  'native.alerts.keep.body': 'Some phones stop background apps to save battery. Allow this app to auto-start and set its battery use to unrestricted, or alerts may arrive late or not at all.',
+  'native.alerts.keep.autostart': 'Auto-start',
+  'native.alerts.keep.battery': 'Battery',
+  'native.alerts.keep.done': 'Got it',
   'report.exportPdf': 'Export PDF',
   'native.widget.title': 'Fleet',
   'native.widget.moving': 'Moving',
@@ -1155,6 +1162,13 @@ export const EN: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+  'native.alerts.blocked': 'अलर्ट आप तक नहीं पहुंच सकते: इस ऐप की सूचनाएं ब्लॉक हैं।',
+  'native.alerts.blocked.open': 'सेटिंग्स खोलें',
+  'native.alerts.keep.title': 'अलर्ट चालू रखें',
+  'native.alerts.keep.body': 'कुछ फ़ोन बैटरी बचाने के लिए बैकग्राउंड ऐप बंद कर देते हैं। इस ऐप को ऑटो-स्टार्ट की अनुमति दें और बैटरी उपयोग "अप्रतिबंधित" करें, वरना अलर्ट देर से या बिल्कुल नहीं आएंगे।',
+  'native.alerts.keep.autostart': 'ऑटो-स्टार्ट',
+  'native.alerts.keep.battery': 'बैटरी',
+  'native.alerts.keep.done': 'समझ गया',
   'report.exportPdf': 'PDF निर्यात करें',
   'native.widget.title': 'बेड़ा',
   'native.widget.moving': 'चल रहा',
@@ -2158,6 +2172,13 @@ export const HI: Record<string, string> = {
 };
 
 export const KN: Record<string, string> = {
+  'native.alerts.blocked': 'ಅಲರ್ಟ್‌ಗಳು ನಿಮ್ಮನ್ನು ತಲುಪುವುದಿಲ್ಲ: ಈ ಆ್ಯಪ್‌ಗೆ ಅಧಿಸೂಚನೆಗಳು ನಿರ್ಬಂಧಿತವಾಗಿವೆ.',
+  'native.alerts.blocked.open': 'ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ತೆರೆಯಿರಿ',
+  'native.alerts.keep.title': 'ಅಲರ್ಟ್‌ಗಳನ್ನು ಚಾಲನೆಯಲ್ಲಿಡಿ',
+  'native.alerts.keep.body': 'ಕೆಲವು ಫೋನ್‌ಗಳು ಬ್ಯಾಟರಿ ಉಳಿಸಲು ಹಿನ್ನೆಲೆ ಆ್ಯಪ್‌ಗಳನ್ನು ನಿಲ್ಲಿಸುತ್ತವೆ. ಈ ಆ್ಯಪ್‌ಗೆ ಆಟೋ-ಸ್ಟಾರ್ಟ್ ಅನುಮತಿಸಿ ಮತ್ತು ಬ್ಯಾಟರಿ ಬಳಕೆಯನ್ನು ನಿರ್ಬಂಧರಹಿತ ಮಾಡಿ, ಇಲ್ಲದಿದ್ದರೆ ಅಲರ್ಟ್‌ಗಳು ತಡವಾಗಬಹುದು ಅಥವಾ ಬರದಿರಬಹುದು.',
+  'native.alerts.keep.autostart': 'ಆಟೋ-ಸ್ಟಾರ್ಟ್',
+  'native.alerts.keep.battery': 'ಬ್ಯಾಟರಿ',
+  'native.alerts.keep.done': 'ಅರ್ಥವಾಯಿತು',
   'report.exportPdf': 'PDF ರಫ್ತು ಮಾಡಿ',
   'native.widget.title': 'ವಾಹನ ಸಮೂಹ',
   'native.widget.moving': 'ಚಲಿಸುತ್ತಿದೆ',
@@ -3146,6 +3167,13 @@ export const KN: Record<string, string> = {
 };
 
 export const MR: Record<string, string> = {
+  'native.alerts.blocked': 'अलर्ट तुमच्यापर्यंत पोहोचू शकत नाहीत: या अॅपच्या सूचना ब्लॉक आहेत.',
+  'native.alerts.blocked.open': 'सेटिंग्ज उघडा',
+  'native.alerts.keep.title': 'अलर्ट चालू ठेवा',
+  'native.alerts.keep.body': 'काही फोन बॅटरी वाचवण्यासाठी बॅकग्राउंड अॅप बंद करतात. या अॅपला ऑटो-स्टार्टची परवानगी द्या आणि बॅटरी वापर "अनिर्बंध" करा, नाहीतर अलर्ट उशिरा किंवा अजिबात येणार नाहीत.',
+  'native.alerts.keep.autostart': 'ऑटो-स्टार्ट',
+  'native.alerts.keep.battery': 'बॅटरी',
+  'native.alerts.keep.done': 'समजले',
   'report.exportPdf': 'PDF निर्यात करा',
   'native.widget.title': 'ताफा',
   'native.widget.moving': 'चालू',
@@ -4282,6 +4310,13 @@ export const MR: Record<string, string> = {
 };
 
 export const TA: Record<string, string> = {
+  'native.alerts.blocked': 'எச்சரிக்கைகள் உங்களை அடைய முடியாது: இந்தச் செயலிக்கான அறிவிப்புகள் தடுக்கப்பட்டுள்ளன.',
+  'native.alerts.blocked.open': 'அமைப்புகளைத் திற',
+  'native.alerts.keep.title': 'எச்சரிக்கைகளை இயக்கத்தில் வை',
+  'native.alerts.keep.body': 'சில ஃபோன்கள் பேட்டரியைச் சேமிக்க பின்னணிச் செயலிகளை நிறுத்துகின்றன. இந்தச் செயலிக்கு தானியங்கி தொடக்கத்தை அனுமதித்து, பேட்டரி பயன்பாட்டை "கட்டுப்பாடற்றது" என அமைக்கவும்; இல்லையெனில் எச்சரிக்கைகள் தாமதமாகலாம் அல்லது வராமல் போகலாம்.',
+  'native.alerts.keep.autostart': 'தானியங்கி தொடக்கம்',
+  'native.alerts.keep.battery': 'பேட்டரி',
+  'native.alerts.keep.done': 'புரிந்தது',
   'report.exportPdf': 'PDF ஏற்றுமதி',
   'native.widget.title': 'வாகனக் குழு',
   'native.widget.moving': 'நகர்கிறது',
@@ -5423,6 +5458,13 @@ export const TA: Record<string, string> = {
 };
 
 export const ML: Record<string, string> = {
+  'native.alerts.blocked': 'അലേർട്ടുകൾ നിങ്ങളിലേക്ക് എത്തില്ല: ഈ ആപ്പിനുള്ള അറിയിപ്പുകൾ തടഞ്ഞിരിക്കുന്നു.',
+  'native.alerts.blocked.open': 'ക്രമീകരണങ്ങൾ തുറക്കുക',
+  'native.alerts.keep.title': 'അലേർട്ടുകൾ പ്രവർത്തിപ്പിക്കുക',
+  'native.alerts.keep.body': 'ചില ഫോണുകൾ ബാറ്ററി ലാഭിക്കാൻ പശ്ചാത്തല ആപ്പുകൾ നിർത്തുന്നു. ഈ ആപ്പിന് ഓട്ടോ-സ്റ്റാർട്ട് അനുവദിക്കുകയും ബാറ്ററി ഉപയോഗം "നിയന്ത്രണമില്ലാത്തത്" ആക്കുകയും ചെയ്യുക; അല്ലെങ്കിൽ അലേർട്ടുകൾ വൈകുകയോ വരാതിരിക്കുകയോ ചെയ്യാം.',
+  'native.alerts.keep.autostart': 'ഓട്ടോ-സ്റ്റാർട്ട്',
+  'native.alerts.keep.battery': 'ബാറ്ററി',
+  'native.alerts.keep.done': 'മനസ്സിലായി',
   'report.exportPdf': 'PDF എക്സ്പോർട്ട്',
   'native.widget.title': 'വാഹന ഗണം',
   'native.widget.moving': 'ചലിക്കുന്നു',
@@ -6562,6 +6604,13 @@ export const ML: Record<string, string> = {
 };
 
 export const UR: Record<string, string> = {
+  'native.alerts.blocked': 'الرٹس آپ تک نہیں پہنچ سکتے: اس ایپ کی اطلاعات بلاک ہیں۔',
+  'native.alerts.blocked.open': 'سیٹنگز کھولیں',
+  'native.alerts.keep.title': 'الرٹس چلتے رکھیں',
+  'native.alerts.keep.body': 'کچھ فون بیٹری بچانے کے لیے بیک گراؤنڈ ایپس بند کر دیتے ہیں۔ اس ایپ کو آٹو اسٹارٹ کی اجازت دیں اور بیٹری کا استعمال "غیر محدود" کریں، ورنہ الرٹس دیر سے آ سکتے ہیں یا بالکل نہیں۔',
+  'native.alerts.keep.autostart': 'آٹو اسٹارٹ',
+  'native.alerts.keep.battery': 'بیٹری',
+  'native.alerts.keep.done': 'سمجھ گیا',
   'report.exportPdf': 'PDF برآمد کریں',
   'native.widget.title': 'بیڑا',
   'native.widget.moving': 'چل رہی',
