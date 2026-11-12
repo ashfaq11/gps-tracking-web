@@ -159,6 +159,20 @@ fun shareText(context: Context, subject: String, text: String) {
     context.startActivity(Intent.createChooser(send, subject))
 }
 
+/** Saves `bytes` as a file in the cache and opens the share sheet for it (email, Drive, WhatsApp...). */
+fun shareFile(context: Context, fileName: String, mime: String, bytes: ByteArray) {
+    val dir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
+    val file = java.io.File(dir, fileName).apply { writeBytes(bytes) }
+    val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = mime
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_SUBJECT, fileName)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(send, fileName))
+}
+
 /** A date picker limited to [earliest]..[latest]; the picker works in UTC midnights. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

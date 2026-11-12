@@ -18,6 +18,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Place
@@ -31,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +58,9 @@ import com.gpstracking.core.DrivingReport
 import com.gpstracking.core.EngineHoursReport
 import com.gpstracking.core.ReportTotals
 import com.gpstracking.core.TripReport
+import com.gpstracking.core.Driver
+import com.gpstracking.core.DriverReport
+import com.gpstracking.core.TrendReport
 import com.gpstracking.core.dayWindow
 import com.gpstracking.core.fleetReportText
 import com.gpstracking.core.formatDate
@@ -74,14 +80,18 @@ import java.time.LocalDate
  * A report's time span: one of the fixed periods, or one picked IST day.
  * [key] changes whenever the span does, so reports reload.
  */
-data class ReportSpan(val period: Period, val day: LocalDate?) {
-    val key: String get() = day?.toString() ?: period.name
+data class ReportSpan(val period: Period, val day: LocalDate?, val dayTo: LocalDate? = null) {
+    val key: String get() = day?.let { "$it..${dayTo ?: ""}" } ?: period.name
 
-    fun window(): Pair<Instant, Instant> = day?.let { dayWindow(it).let { w -> w.since to w.until } } ?: period.window()
+    /** A picked day, or a picked range of days (`day` to `dayTo`), or the period. */
+    fun window(): Pair<Instant, Instant> = day?.let { d ->
+        val first = dayWindow(d)
+        first.since to (dayTo?.let { dayWindow(it).until } ?: first.until)
+    } ?: period.window()
 }
 
 @Composable
-fun ReportSpan.label(): String = day?.let { formatDate(it) } ?: tr(period.key, period.fallback)
+fun ReportSpan.label(): String = day?.let { d -> dayTo?.let { "${formatDate(d)} – ${formatDate(it)}" } ?: formatDate(d) } ?: tr(period.key, period.fallback)
 
 /**
  * The period chips, then a date chip that opens a day picker -- the
@@ -90,7 +100,14 @@ fun ReportSpan.label(): String = day?.let { formatDate(it) } ?: tr(period.key, p
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SpanChips(periods: List<Period>, span: ReportSpan, onPeriod: (Period) -> Unit, onPickDate: () -> Unit) {
+fun SpanChips(
+    periods: List<Period>,
+    span: ReportSpan,
+    onPeriod: (Period) -> Unit,
+    onPickDate: () -> Unit,
+    // Reports that take a range show a second chip, once a first day is picked.
+    onPickEnd: (() -> Unit)? = null,
+) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         periods.forEach { p ->
             FilterChip(selected = span.day == null && p == span.period, onClick = { onPeriod(p) }, label = { Text(tr(p.key, p.fallback)) })
@@ -101,11 +118,18 @@ fun SpanChips(periods: List<Period>, span: ReportSpan, onPeriod: (Period) -> Uni
             leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp)) },
             label = { Text(span.day?.let { formatDate(it) } ?: tr("native.report.pickDate", "Date")) },
         )
+        if (onPickEnd != null && span.day != null) {
+            FilterChip(
+                selected = span.dayTo != null,
+                onClick = onPickEnd,
+                label = { Text(span.dayTo?.let { "→ " + formatDate(it) } ?: tr("native.report.pickEnd", "To (last day)")) },
+            )
+        }
     }
 }
 
 /** The reports a customer can open from the summary, in the order listed. */
-private enum class ReportKind { TRIPS, HALTS, DRIVING, ENGINE, GEOFENCE }
+private enum class ReportKind { TRIPS, HALTS, DRIVING, ENGINE, GEOFENCE, TREND, DRIVERS }
 
 /**
  * Summary first: the chosen vehicle's (or fleet's) headline figures for the
@@ -121,7 +145,9 @@ fun ReportsScreen(app: App) {
     val open = openName?.let { name -> ReportKind.entries.firstOrNull { it.name == name } }
     var period by rememberSaveable { mutableStateOf(Period.TODAY) }
     var day by rememberSaveable { mutableStateOf<String?>(null) }
+    var dayTo by rememberSaveable { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
+    var pickingEnd by remember { mutableStateOf(false) }
     val user by app.session.user.collectAsStateWithLifecycle()
     val isAdmin = user?.isAdmin == true
     // The geofence report only for an account an admin switched geofences on for.
@@ -138,13 +164,17 @@ fun ReportsScreen(app: App) {
     val periods = when {
         // Halts are found from one day's positions: a day at a time for everyone.
         // Customers report a day at a time; admins also get 7 and 30 days.
+        open == ReportKind.DRIVERS -> Period.entries
         !isAdmin || open == ReportKind.HALTS -> listOf(Period.TODAY, Period.YESTERDAY)
         // The driving report covers at most 8 days (the API refuses more).
         open == ReportKind.DRIVING -> Period.entries - Period.MONTH
+        open == ReportKind.DRIVERS -> Period.entries
         else -> Period.entries
     }
     val shownPeriod = if (period in periods) period else periods.last()
-    val span = ReportSpan(shownPeriod, day?.let(LocalDate::parse))
+    val span = ReportSpan(shownPeriod, day?.let(LocalDate::parse), dayTo?.let(LocalDate::parse))
+    // Only these take a range of days: the longest the API answers (31 and 92 days).
+    val rangeDays = when (open) { ReportKind.TRIPS, ReportKind.DRIVERS -> 31; ReportKind.ENGINE -> 92; else -> 0 }
     val today = remember { todayIst() }
     // One vehicle picker for every report. Trips and driving can also show
     // the whole fleet (null); halts are one vehicle's, the first by default.
@@ -162,7 +192,13 @@ fun ReportsScreen(app: App) {
         }
     }
     val periodChips: @Composable () -> Unit = {
-        SpanChips(periods, span, onPeriod = { period = it; day = null }, onPickDate = { picking = true })
+        SpanChips(
+            periods,
+            span,
+            onPeriod = { period = it; day = null; dayTo = null },
+            onPickDate = { picking = true },
+            onPickEnd = if (rangeDays > 0) ({ pickingEnd = true }) else null,
+        )
     }
     Column(Modifier.fillMaxSize()) {
         if (open != null) {
@@ -187,21 +223,28 @@ fun ReportsScreen(app: App) {
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                periodChips()
-                vehiclePicker()
+                if (open != ReportKind.TREND) periodChips()
+                if (open != ReportKind.TREND && open != ReportKind.DRIVERS) vehiclePicker()
                 when (open) {
                     null -> ReportsSummary(app, span, picked, geofences, driving, engineHours, halts) { openName = it.name }
                     ReportKind.TRIPS -> TripReportView(app, span, picked)
                     ReportKind.ENGINE -> EngineHoursView(app, span, picked)
                     ReportKind.GEOFENCE -> GeofenceReportView(app, span, picked)
                     ReportKind.DRIVING -> DrivingView(app, span, picked)
+                    ReportKind.TREND -> TrendView(app)
+                    ReportKind.DRIVERS -> DriversView(app, span)
                     ReportKind.HALTS -> Unit
                 }
             }
         }
     }
     if (picking) {
-        DayPickerDialog(span.day ?: today, today.minusDays(90), today, onPick = { day = it.toString() }) { picking = false }
+        DayPickerDialog(span.day ?: today, today.minusDays(90), today, onPick = { day = it.toString(); dayTo = null }) { picking = false }
+    }
+    val first = span.day
+    if (pickingEnd && first != null) {
+        val last = minOf(today, first.plusDays((rangeDays - 1).toLong()))
+        DayPickerDialog(span.dayTo ?: first, first, last, onPick = { dayTo = if (it == first) null else it.toString() }) { pickingEnd = false }
     }
 }
 
@@ -212,6 +255,8 @@ private fun ReportKind.title(): String = when (this) {
     ReportKind.DRIVING -> tr("driving.title", "Driving")
     ReportKind.ENGINE -> tr("enghrs.title", "Engine hours")
     ReportKind.GEOFENCE -> tr("nav.geofences", "Geofences")
+    ReportKind.TREND -> tr("native.trend.title", "Weekly trend")
+    ReportKind.DRIVERS -> tr("native.drivers.title", "Drivers")
 }
 
 /**
@@ -286,6 +331,10 @@ private fun ReportsSummary(
             HorizontalDivider()
             ReportLink(ReportKind.ENGINE, Icons.Default.Build, engineHours?.let { formatDurationMin(it * 60) }, onOpen)
         }
+        HorizontalDivider()
+        ReportLink(ReportKind.TREND, Icons.Default.DateRange, tr("native.trend.hint", "Distance, halts and score, week by week"), onOpen)
+        HorizontalDivider()
+        ReportLink(ReportKind.DRIVERS, Icons.Default.Person, tr("native.drivers.hint", "Who drove what, and how far"), onOpen)
         if (geofences) {
             HorizontalDivider()
             ReportLink(ReportKind.GEOFENCE, Icons.Default.Warning, tr("native.reports.geofenceHint", "Entries and exits"), onOpen)
@@ -336,6 +385,7 @@ private fun TripReportView(app: App, span: ReportSpan, deviceId: String?) {
         val (since, until) = span.window()
         app.api.tripReport(since, until)
     }
+    ExportCsvButton(app, "report", span)
     ErrorText(error)
     if (fleet == null) {
         if (error == null) Loading()
@@ -387,6 +437,7 @@ private fun EngineHoursView(app: App, span: ReportSpan, deviceId: String?) {
         val (since, until) = span.window()
         app.api.engineHours(since, until)
     }
+    ExportCsvButton(app, "engine-hours", span)
     ErrorText(error)
     if (report == null) {
         if (error == null) Loading()
@@ -437,10 +488,27 @@ private fun DrivingView(app: App, span: ReportSpan, deviceId: String?) {
     var shareError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val (report, error) = rememberReport<DrivingReport>(span, limit) {
+    val context0 = LocalContext.current
+    val prefs = remember { context0.getSharedPreferences("reports", android.content.Context.MODE_PRIVATE) }
+    // What an hour of idling costs, in rupees (0 = not shown); remembered on this phone.
+    var idleRate by rememberSaveable { mutableStateOf(prefs.getFloat("idle_rate", 0f).takeIf { it > 0f }?.let { it.toInt().toString() } ?: "") }
+    val rate = idleRate.toDoubleOrNull()?.coerceIn(0.0, 100000.0) ?: 0.0
+    val (report, error) = rememberReport<DrivingReport>(span, limit, rate) {
         val (since, until) = span.window()
-        app.api.drivingReport(since, until, limit)
+        app.api.drivingReport(since, until, limit, rate)
     }
+    OutlinedTextField(
+        value = idleRate,
+        onValueChange = { v ->
+            idleRate = v.filter { it.isDigit() }.take(6)
+            prefs.edit().putFloat("idle_rate", idleRate.toFloatOrNull() ?: 0f).apply()
+        },
+        label = { Text(tr("driving.idleRate", "Idle cost (₹/hour)")) },
+        singleLine = true,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    ExportCsvButton(app, "driving", span, buildMap { put("speed_limit_kmh", limit.toString()); if (rate > 0) put("idle_cost_per_hour", rate.toString()) })
     SpeedLimitPicker(limit, app.session.user.collectAsStateWithLifecycle().value?.isAdmin == true, 5..200) { limit = it }
     ErrorText(error)
     if (report == null) {
@@ -485,6 +553,7 @@ private fun DrivingView(app: App, span: ReportSpan, deviceId: String?) {
                     Triple(tr("driving.suddenStarts", "Sudden starts"), d.suddenStarts.toString(), null),
                     Triple(tr("driving.night", "Night driving"), formatDurationMin(d.nightMinutes), null),
                     Triple(tr("driving.idle", "Idling"), d.idleMinutes?.let { formatDurationMin(it) } ?: "--", null),
+                    d.idleCost?.let { Triple(tr("driving.idleCost", "Idle cost"), "₹" + Math.round(it), null) },
                     Triple(tr("report.col.distance", "Distance"), formatDistanceKm(d.distanceKm), null),
                 ),
             )
@@ -533,4 +602,148 @@ private fun TripReport.only(deviceId: String?): TripReport {
             noDataMinutes = rows.sumOf { it.noDataMinutes },
         ),
     )
+}
+
+/** "Export CSV" for a report: the API's file for the span on screen, handed to the share sheet. */
+@Composable
+internal fun ExportCsvButton(app: App, kind: String, span: ReportSpan, extra: Map<String, String> = emptyMap()) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf<String?>(null) }
+    OutlinedButton(
+        enabled = !busy,
+        onClick = {
+            busy = true
+            failed = null
+            scope.launch {
+                try {
+                    val (since, until) = span.window()
+                    val bytes = app.api.csv(kind, since, until, extra)
+                    shareFile(context, "${kind}_${span.key.replace("..", "_").replace(" ", "")}.csv", "text/csv", bytes)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failed = messageFor(e)
+                } finally {
+                    busy = false
+                }
+            }
+        },
+    ) {
+        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text("  " + tr("report.exportCsv", "Export CSV"))
+    }
+    ErrorText(failed)
+}
+
+/** Week by week: distance, halts and the mean driving score, with the distance as a bar. */
+@Composable
+private fun TrendView(app: App) {
+    val (report, error) = rememberReport<TrendReport>(ReportSpan(Period.TODAY, null)) { app.api.trend(8) }
+    ErrorText(error)
+    if (report == null) {
+        if (error == null) Loading()
+        return
+    }
+    val max = report.weeks.maxOfOrNull { it.distanceKm }?.takeIf { it > 0 } ?: 1.0
+    SectionCard(tr("native.trend.title", "Weekly trend")) {
+        report.weeks.reversed().forEach { w ->
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    val label = java.time.LocalDate.parse(w.weekStart).let { formatDate(it) }
+                    Text(label + if (w.partial) " · " + tr("native.trend.thisWeek", "this week") else "", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                    Text(formatDistanceKm(w.distanceKm))
+                }
+                androidx.compose.material3.LinearProgressIndicator(progress = { (w.distanceKm / max).toFloat() }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                Muted(
+                    tr("native.trend.line", "{halts} halts · {vehicles} vehicles", "halts" to w.haltCount, "vehicles" to w.vehicles) +
+                        (w.avgScore?.let { " · " + tr("native.report.score", "Driving score") + " $it" } ?: ""),
+                )
+            }
+        }
+    }
+}
+
+/** The drivers: a report per driver for the span, then who the account's drivers are and which vehicle each has. */
+@Composable
+private fun DriversView(app: App, span: ReportSpan) {
+    val scope = rememberCoroutineScope()
+    var reload by remember { mutableIntStateOf(0) }
+    var actionError by remember { mutableStateOf<String?>(null) }
+    val (report, error) = rememberReport<DriverReport>(span, reload) {
+        val (since, until) = span.window()
+        app.api.driverReport(since, until)
+    }
+    val (drivers, driversError) = rememberReport<List<Driver>>(span, reload) { app.api.drivers() }
+    val devices by app.fleet.devices.collectAsStateWithLifecycle()
+    ErrorText(error ?: driversError ?: actionError)
+    fun act(block: suspend () -> Unit) {
+        scope.launch {
+            try {
+                block()
+                actionError = null
+                reload++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                actionError = messageFor(e)
+            }
+        }
+    }
+    if (report != null) {
+        if (report.drivers.isEmpty()) Muted(tr("native.drivers.noneDriving", "No driver had a vehicle in this period."))
+        report.drivers.forEach { r ->
+            SectionCard(r.name) {
+                KpiGrid(
+                    listOfNotNull(
+                        Triple(tr("report.kpi.distance", "Distance"), formatDistanceKm(r.distanceKm), null),
+                        Triple(tr("report.kpi.running", "Running time"), formatDurationMin(r.runningMinutes), null),
+                        r.maxSpeedKmh.shownSpeed()?.let { Triple(tr("report.kpi.topSpeed", "Top speed"), formatSpeed(it), null) },
+                        Triple(tr("report.kpi.halts", "Halts"), r.haltCount.toString(), null),
+                        r.overspeedMinutes?.let { Triple(tr("driving.overspeed", "Overspeed"), formatDurationMin(it), null) },
+                        r.suddenEvents?.let { Triple(tr("native.drivers.sudden", "Sudden stops/starts"), it.toString(), null) },
+                    ),
+                )
+                r.vehicles.forEach { v -> Muted("${app.fleet.labelFor(v.deviceId)} · ${formatDistanceKm(v.distanceKm)} · ${formatDurationMin(v.minutes)}") }
+            }
+        }
+    } else if (error == null) {
+        Loading()
+    }
+    SectionCard(tr("native.drivers.manage", "Manage drivers")) {
+        var name by rememberSaveable { mutableStateOf("") }
+        var phone by rememberSaveable { mutableStateOf("") }
+        OutlinedTextField(value = name, onValueChange = { name = it.take(120) }, label = { Text(tr("native.drivers.name", "Driver name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = phone, onValueChange = { phone = it.take(32) }, label = { Text(tr("native.drivers.phone", "Phone (optional)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedButton(enabled = name.isNotBlank(), onClick = { val n = name; val p = phone; name = ""; phone = ""; act { app.api.createDriver(n, p) } }) {
+            Text(tr("native.drivers.add", "Add driver"))
+        }
+        drivers?.forEach { d ->
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(d.name, fontWeight = FontWeight.SemiBold)
+                    Muted(d.devices.takeIf { it.isNotEmpty() }?.joinToString { app.fleet.labelFor(it) } ?: tr("native.drivers.noVehicle", "No vehicle"))
+                }
+                IconButton(onClick = { act { app.api.deleteDriver(d.id) } }) {
+                    Icon(Icons.Default.Delete, contentDescription = tr("native.drivers.remove", "Remove driver"))
+                }
+            }
+            // Give a vehicle to this driver from now on (it leaves whoever had it).
+            VehicleDropdown(
+                tr("native.drivers.give", "Give a vehicle…"),
+                devices.map<Device, Pair<String?, String>> { it.deviceId to app.fleet.labelFor(it.deviceId) },
+                onPick = { id -> if (id != null) act { app.api.assignDriver(d.id, id) } },
+            )
+            d.devices.forEach { id ->
+                TextButtonLine(tr("native.drivers.free", "Free {vehicle}", "vehicle" to app.fleet.labelFor(id))) { act { app.api.freeVehicle(id) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TextButtonLine(text: String, onClick: () -> Unit) {
+    androidx.compose.material3.TextButton(onClick = onClick) { Text(text) }
 }

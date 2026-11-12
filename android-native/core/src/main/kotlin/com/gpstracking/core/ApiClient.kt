@@ -167,14 +167,51 @@ class ApiClient(
             StatsSummary.serializer(),
         )
 
+    /** A report as a CSV file: `kind` is "report", "driving" or "engine-hours". */
+    suspend fun csv(kind: String, since: Instant, until: Instant, extra: Map<String, String> = emptyMap()): ByteArray =
+        withContext(Dispatchers.IO) {
+            val request = Request.Builder().url(url("stats/$kind.csv") { window(since, until); extra.forEach { (k, v) -> addQueryParameter(k, v) } }).get()
+            token()?.let { request.header("Authorization", "Bearer $it") }
+            http.newCall(request.build()).execute().use { response ->
+                val bytes = response.body?.bytes() ?: ByteArray(0)
+                if (!response.isSuccessful) throw ApiException(response.code, errorMessage(response.code, String(bytes)))
+                bytes
+            }
+        }
+
+    suspend fun trend(weeks: Int = 8): TrendReport =
+        get(url("stats/trend") { addQueryParameter("weeks", weeks.toString()) }, TrendReport.serializer())
+
+    // --- drivers --------------------------------------------------------
+
+    suspend fun drivers(): List<Driver> = get(url("drivers"), ListSerializer(Driver.serializer()))
+
+    suspend fun createDriver(name: String, phone: String?): Driver =
+        send("POST", "drivers", body(DriverIn.serializer(), DriverIn(name.trim(), phone?.trim()?.ifBlank { null })), Driver.serializer())
+
+    suspend fun deleteDriver(id: Long) {
+        send<Unit>("DELETE", "drivers/$id", null, null)
+    }
+
+    suspend fun assignDriver(driverId: Long, deviceId: String): Driver =
+        send("PUT", "drivers/$driverId/vehicles", body(DriverAssignIn.serializer(), DriverAssignIn(deviceId)), Driver.serializer())
+
+    suspend fun freeVehicle(deviceId: String) {
+        send<Unit>("DELETE", "drivers/vehicles/$deviceId", null, null)
+    }
+
+    suspend fun driverReport(since: Instant, until: Instant): DriverReport =
+        get(url("drivers/report") { window(since, until) }, DriverReport.serializer())
+
     suspend fun tripReport(since: Instant, until: Instant): TripReport =
         get(url("stats/report") { window(since, until) }, TripReport.serializer())
 
-    suspend fun drivingReport(since: Instant, until: Instant, speedLimitKmh: Int): DrivingReport =
+    suspend fun drivingReport(since: Instant, until: Instant, speedLimitKmh: Int, idleCostPerHour: Double = 0.0): DrivingReport =
         get(
             url("stats/driving") {
                 window(since, until)
                 addQueryParameter("speed_limit_kmh", speedLimitKmh.toString())
+                if (idleCostPerHour > 0) addQueryParameter("idle_cost_per_hour", idleCostPerHour.toString())
             },
             DrivingReport.serializer(),
         )
