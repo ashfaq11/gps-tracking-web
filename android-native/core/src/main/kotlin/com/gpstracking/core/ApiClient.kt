@@ -7,6 +7,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
@@ -437,7 +438,7 @@ class ApiClient(
      * it there because a browser socket cannot send headers. Ends (normally
      * or with an error) when the socket closes; the caller reconnects.
      */
-    fun live(): Flow<Fix> = callbackFlow {
+    fun live(focus: kotlinx.coroutines.flow.StateFlow<String?>? = null): Flow<Fix> = callbackFlow {
         val wsUrl = url("ws/live") { addQueryParameter("token", token().orEmpty()) }
             .toString()
             .replaceFirst("http", "ws")
@@ -457,6 +458,16 @@ class ApiClient(
                 }
             },
         )
+        // Tell the server which vehicle is being watched: it sends that one in real
+        // time and the others at most every 30 s. No focus flow = every fix.
+        if (focus != null) {
+            launch {
+                focus.collect { id ->
+                    val message = if (id == null) """{"focus":null}""" else """{"focus":${JsonPrimitive(id)}}"""
+                    socket.send(message)
+                }
+            }
+        }
         awaitClose { socket.close(1000, null) }
     }
 

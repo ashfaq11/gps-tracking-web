@@ -87,6 +87,23 @@ const val ALERT_GAP_MS = 15_000L
 const val ALERT_POLL_MS = 30_000L
 
 /**
+ * How long to wait for a live fix before looking anyway, given how many looks in
+ * a row found nothing and no fix prompted: 30 s at first, a minute after one
+ * quiet look, two minutes after three -- and five minutes from midnight to 5 am
+ * IST, when almost nothing happens. A live fix (a vehicle moving) or a new alert
+ * starts it over, so a busy fleet is looked at as often as before. The cost is a
+ * stop being announced up to the wait late, not missed.
+ */
+fun alertPollMs(quietLooks: Int, now: java.time.Instant = java.time.Instant.now()): Long {
+    val base = when {
+        quietLooks >= 3 -> 120_000L
+        quietLooks >= 1 -> 60_000L
+        else -> ALERT_POLL_MS
+    }
+    return if (now.atZone(IST).hour < 5) maxOf(base, 300_000L) else base
+}
+
+/**
  * New alerts from the server's history (the same rows the History screen
  * lists, so what is announced and what is kept can never differ). Asks for
  * the alerts newer than the last one it has seen -- [cursor], an alert id,

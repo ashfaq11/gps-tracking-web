@@ -13,7 +13,13 @@ import { Loading } from '../../shared/ui/loading';
   imports: [Loading, TranslatePipe],
   template: `
     <section class="card report">
-      <div class="card-head"><h2>{{ 'native.trend.title' | translate }}</h2></div>
+      <div class="card-head">
+        <h2>{{ 'native.trend.title' | translate }}</h2>
+        <button type="button" (click)="toggle()" [attr.aria-expanded]="open()">
+          {{ (open() ? 'native.drivers.hide' : 'native.drivers.show') | translate }}
+        </button>
+      </div>
+      @if (open()) {
       @if (error(); as message) {
         <p class="alert" role="alert">{{ message }}</p>
       }
@@ -36,6 +42,7 @@ import { Loading } from '../../shared/ui/loading';
       } @else if (!error()) {
         <app-loading />
       }
+      }
     </section>
   `,
   styles: `
@@ -51,11 +58,18 @@ export class TrendReportCard {
   protected readonly error = signal<string | null>(null);
   protected readonly formatDistance = formatDistanceKm;
 
-  constructor() {
-    this.api.trend(8).subscribe({
-      next: (report) => this.weeks.set([...report.weeks].reverse()),
-      error: (error: unknown) => this.error.set(messageFor(error)),
-    });
+  /** Closed until opened: the figures are a database query nobody should pay for on every visit. */
+  protected readonly open = signal(false);
+
+  protected toggle(): void {
+    const next = !this.open();
+    this.open.set(next);
+    if (next && this.weeks() === null) {
+      this.api.trend(8).subscribe({
+        next: (report) => this.weeks.set([...report.weeks].reverse()),
+        error: (error: unknown) => this.error.set(messageFor(error)),
+      });
+    }
   }
 
   protected share(week: TrendWeek): number {

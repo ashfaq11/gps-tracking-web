@@ -21,6 +21,10 @@ import { REPORT_PERIODS, ReportPeriod, reportWindow } from './report-window';
     <section class="card report">
       <div class="card-head">
         <h2>{{ 'native.drivers.title' | translate }}</h2>
+        <button type="button" (click)="toggle()" [attr.aria-expanded]="open()">
+          {{ (open() ? 'native.drivers.hide' : 'native.drivers.show') | translate }}
+        </button>
+        @if (open()) {
         <div class="segmented" role="radiogroup">
           @for (option of periods; track option) {
             <button type="button" role="radio" [class.active]="period() === option" (click)="setPeriod(option)">
@@ -28,7 +32,9 @@ import { REPORT_PERIODS, ReportPeriod, reportWindow } from './report-window';
             </button>
           }
         </div>
+        }
       </div>
+      @if (open()) {
       @if (error(); as message) {
         <p class="alert" role="alert">{{ message }}</p>
       }
@@ -79,6 +85,7 @@ import { REPORT_PERIODS, ReportPeriod, reportWindow } from './report-window';
           </span>
         </div>
       }
+      }
     </section>
   `,
   styles: `
@@ -101,8 +108,15 @@ export class DriversReportCard {
   protected readonly formatDuration = formatDurationMin;
   protected readonly formatSpeed = formatSpeed;
 
-  constructor() {
-    this.reload();
+  /** Closed until opened: two queries nobody should pay for on every visit to Reports. */
+  protected readonly open = signal(false);
+
+  protected toggle(): void {
+    const next = !this.open();
+    this.open.set(next);
+    if (next && this.report() === null) {
+      this.reload();
+    }
   }
 
   protected setPeriod(period: ReportPeriod): void {

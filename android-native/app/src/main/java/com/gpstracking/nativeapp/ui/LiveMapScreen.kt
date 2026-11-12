@@ -94,6 +94,9 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     var listening by remember { mutableStateOf<MapLibreMap?>(null) }
 
     LaunchedEffect(Unit) { if (app.fleet.loadedAt.value == null) app.fleet.refresh() }
+    // The server sends the tapped vehicle in real time and the rest every 30 s.
+    LaunchedEffect(selectedId) { app.fleet.setFocus(selectedId) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { app.fleet.setFocus(null) } }
     // A tapped vehicle's card shows its last 24 hours; make sure they are recent.
     LaunchedEffect(selectedId) {
         if (selectedId != null) {

@@ -1,7 +1,7 @@
 package com.gpstracking.nativeapp.data
 
 import com.gpstracking.core.ALERT_GAP_MS
-import com.gpstracking.core.ALERT_POLL_MS
+import com.gpstracking.core.alertPollMs
 import com.gpstracking.core.AlertFeed
 import com.gpstracking.core.ApiClient
 import com.gpstracking.core.ApiException
@@ -121,6 +121,31 @@ class FleetRepository(
             throw e
         } catch (_: Exception) {
         }
+    }
+
+    /**
+     * The vehicle being watched (open on the map or its own page), or null. The server
+     * sends it in real time and every other vehicle at most every 30 s, which is
+     * all a list or an overview needs -- most of the live traffic is saved.
+     */
+    private val focusState = MutableStateFlow<String?>(null)
+
+    fun setFocus(deviceId: String?) {
+        focusState.value = deviceId
+    }
+
+    /**
+     * How long the vehicle lists wait before refreshing again: half a minute
+     * while something is moving, three minutes when everything is parked --
+     * positions arrive in between over the live socket either way.
+     */
+    fun refreshDelayMs(): Long {
+        val now = java.time.Instant.now()
+        val moving = latestState.value.values.any { fix ->
+            (fix.speedKmh ?: 0) > 0 &&
+                parseTime(fix.receivedAt)?.let { java.time.Duration.between(it, now).toMinutes() < 5 } == true
+        }
+        return if (moving) 30_000L else 180_000L
     }
 
     private val liveFixesFlow = MutableSharedFlow<Fix>(extraBufferCapacity = 64)
@@ -286,7 +311,7 @@ class FleetRepository(
             var backoff = 2_000L
             while (isActive && session.token != null) {
                 try {
-                    api.live().collect { fix ->
+                    api.live(focusState).collect { fix ->
                         liveState.value = true
                         backoff = 2_000L
                         latestState.update { it + (fix.deviceId to placed(it[fix.deviceId], fix)) }
@@ -327,9 +352,13 @@ class FleetRepository(
      */
     private suspend fun watchAlerts() {
         val feed = AlertFeed { after, limit -> api.alerts(afterId = after, size = limit).entries }
+        var quiet = 0
         while (true) {
+            var found = false
             try {
-                feed.check().mapNotNull { it.toEvent() }.forEach(eventsFlow::tryEmit)
+                val fresh = feed.check().mapNotNull { it.toEvent() }
+                found = fresh.isNotEmpty()
+                fresh.forEach(eventsFlow::tryEmit)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -337,7 +366,8 @@ class FleetRepository(
             }
             refreshUnread()
             delay(ALERT_GAP_MS)
-            withTimeoutOrNull(ALERT_POLL_MS) { alertNudge.receive() }
+            val nudged = withTimeoutOrNull(alertPollMs(quiet)) { alertNudge.receive() } != null
+            quiet = if (nudged || found) 0 else quiet + 1
         }
     }
 

@@ -59,7 +59,7 @@ self.addEventListener('push', (event) => {
       silent: false,
       vibrate: ALERT_VIBRATION,
       requireInteraction: true,
-      data: { deviceId },
+      data: { deviceId, url: payload.url },
     }),
   );
 });
@@ -67,7 +67,14 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const deviceId = event.notification.data && event.notification.data.deviceId;
-  const url = deviceId ? `/devices/${encodeURIComponent(deviceId)}` : '/dashboard';
+  const target = event.notification.data && event.notification.data.url;
+  // A push can name where it opens (the summaries open Reports); a path on this site only.
+  const url =
+    typeof target === 'string' && target.startsWith('/') && !target.startsWith('//')
+      ? target
+      : deviceId
+        ? `/devices/${encodeURIComponent(deviceId)}`
+        : '/dashboard';
 
   event.waitUntil(
     (async () => {
