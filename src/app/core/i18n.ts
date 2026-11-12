@@ -23,6 +23,11 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
 
 export const EN: Record<string, string> = {
+  'report.exportCsv': 'Export CSV',
+  'report.exportFailed': 'Could not export the report.',
+  'report.dayTo': 'To (last day)',
+  'driving.idleRate': 'Idle cost (₹/hour)',
+  'driving.idleCost': 'Idle cost',
   'alerts.late': 'Received late, at {time}: the tracker was out of signal.',
   'native.alert.late': 'Received late, at {time}: the tracker was out of signal.',
   'engine.error.vehicle_moving': 'Not sent: the vehicle was moving',
@@ -1117,6 +1122,11 @@ export const EN: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+  'report.exportCsv': 'CSV निर्यात करें',
+  'report.exportFailed': 'रिपोर्ट निर्यात नहीं हो सकी।',
+  'report.dayTo': 'तक (अंतिम दिन)',
+  'driving.idleRate': 'आइडलिंग खर्च (₹/घंटा)',
+  'driving.idleCost': 'आइडलिंग खर्च',
   'alerts.late': 'देर से मिला, {time} पर: ट्रैकर सिग्नल से बाहर था।',
   'native.alert.late': 'देर से मिला, {time} पर: ट्रैकर सिग्नल से बाहर था।',
   'engine.error.vehicle_moving': 'भेजा नहीं गया: वाहन चल रहा था',
@@ -2082,6 +2092,11 @@ export const HI: Record<string, string> = {
 };
 
 export const KN: Record<string, string> = {
+  'report.exportCsv': 'CSV ರಫ್ತು ಮಾಡಿ',
+  'report.exportFailed': 'ವರದಿಯನ್ನು ರಫ್ತು ಮಾಡಲಾಗಲಿಲ್ಲ.',
+  'report.dayTo': 'ವರೆಗೆ (ಕೊನೆಯ ದಿನ)',
+  'driving.idleRate': 'ಐಡಲಿಂಗ್ ವೆಚ್ಚ (₹/ಗಂಟೆ)',
+  'driving.idleCost': 'ಐಡಲಿಂಗ್ ವೆಚ್ಚ',
   'alerts.late': 'ತಡವಾಗಿ ಸಿಕ್ಕಿತು, {time} ಕ್ಕೆ: ಟ್ರ್ಯಾಕರ್ ಸಿಗ್ನಲ್ ಇಲ್ಲದ ಸ್ಥಳದಲ್ಲಿತ್ತು.',
   'native.alert.late': 'ತಡವಾಗಿ ಸಿಕ್ಕಿತು, {time} ಕ್ಕೆ: ಟ್ರ್ಯಾಕರ್ ಸಿಗ್ನಲ್ ಇಲ್ಲದ ಸ್ಥಳದಲ್ಲಿತ್ತು.',
   'engine.error.vehicle_moving': 'ಕಳುಹಿಸಲಿಲ್ಲ: ವಾಹನ ಚಲಿಸುತ್ತಿತ್ತು',
@@ -3032,6 +3047,11 @@ export const KN: Record<string, string> = {
 };
 
 export const MR: Record<string, string> = {
+  'report.exportCsv': 'CSV निर्यात करा',
+  'report.exportFailed': 'अहवाल निर्यात करता आला नाही.',
+  'report.dayTo': 'पर्यंत (शेवटचा दिवस)',
+  'driving.idleRate': 'आयडलिंग खर्च (₹/तास)',
+  'driving.idleCost': 'आयडलिंग खर्च',
   'alerts.late': 'उशिरा मिळाले, {time} वाजता: ट्रॅकर सिग्नलबाहेर होता.',
   'native.alert.late': 'उशिरा मिळाले, {time} वाजता: ट्रॅकर सिग्नलबाहेर होता.',
   'engine.error.vehicle_moving': 'पाठवले नाही: वाहन चालू होते',
@@ -4130,6 +4150,11 @@ export const MR: Record<string, string> = {
 };
 
 export const TA: Record<string, string> = {
+  'report.exportCsv': 'CSV ஏற்றுமதி',
+  'report.exportFailed': 'அறிக்கையை ஏற்றுமதி செய்ய முடியவில்லை.',
+  'report.dayTo': 'வரை (கடைசி நாள்)',
+  'driving.idleRate': 'ஐடில் செலவு (₹/மணி)',
+  'driving.idleCost': 'ஐடில் செலவு',
   'alerts.late': 'தாமதமாக கிடைத்தது, {time} மணிக்கு: டிராக்கர் சிக்னல் இல்லாமல் இருந்தது.',
   'native.alert.late': 'தாமதமாக கிடைத்தது, {time} மணிக்கு: டிராக்கர் சிக்னல் இல்லாமல் இருந்தது.',
   'engine.error.vehicle_moving': 'அனுப்பப்படவில்லை: வாகனம் ஓடிக்கொண்டிருந்தது',
@@ -5233,6 +5258,11 @@ export const TA: Record<string, string> = {
 };
 
 export const ML: Record<string, string> = {
+  'report.exportCsv': 'CSV എക്സ്പോർട്ട്',
+  'report.exportFailed': 'റിപ്പോർട്ട് എക്സ്പോർട്ട് ചെയ്യാനായില്ല.',
+  'report.dayTo': 'വരെ (അവസാന ദിവസം)',
+  'driving.idleRate': 'ഐഡിൽ ചെലവ് (₹/മണിക്കൂർ)',
+  'driving.idleCost': 'ഐഡിൽ ചെലവ്',
   'alerts.late': 'വൈകി ലഭിച്ചു, {time}-ന്: ട്രാക്കർ സിഗ്നലിന് പുറത്തായിരുന്നു.',
   'native.alert.late': 'വൈകി ലഭിച്ചു, {time}-ന്: ട്രാക്കർ സിഗ്നലിന് പുറത്തായിരുന്നു.',
   'engine.error.vehicle_moving': 'അയച്ചില്ല: വാഹനം ഓടുകയായിരുന്നു',
@@ -6334,6 +6364,11 @@ export const ML: Record<string, string> = {
 };
 
 export const UR: Record<string, string> = {
+  'report.exportCsv': 'CSV برآمد کریں',
+  'report.exportFailed': 'رپورٹ برآمد نہیں ہو سکی۔',
+  'report.dayTo': 'تک (آخری دن)',
+  'driving.idleRate': 'آئیڈلنگ لاگت (₹/گھنٹہ)',
+  'driving.idleCost': 'آئیڈلنگ لاگت',
   'alerts.late': 'دیر سے ملا، {time} پر: ٹریکر سگنل سے باہر تھا۔',
   'native.alert.late': 'دیر سے ملا، {time} پر: ٹریکر سگنل سے باہر تھا۔',
   'engine.error.vehicle_moving': 'بھیجا نہیں گیا: گاڑی چل رہی تھی',

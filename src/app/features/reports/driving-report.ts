@@ -20,9 +20,11 @@ import { messageFor } from '../../core/tracking-store';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
 import { ReportPeriod, pickableDays, pickedDayWindow, reportWindow } from './report-window';
+import { CsvExportButton } from '../../shared/ui/csv-export-button';
 import { Loading } from '../../shared/ui/loading';
 
 const LIMIT_KEY = 'gps.driving.speedLimit';
+const IDLE_RATE_KEY = 'gps.driving.idleRate';
 /** The API covers at most 8 days, so there is no 30-day option here. */
 const PERIODS: readonly ReportPeriod[] = ['today', 'yesterday', '7d'];
 const LIMITS = [60, 80, 100, 120] as const;
@@ -55,7 +57,7 @@ interface Factor {
  */
 @Component({
   selector: 'app-driving-report',
-  imports: [Loading, RouterLink, TranslatePipe, MarkerPreview],
+  imports: [Loading, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
   templateUrl: './driving-report.html',
   styleUrl: './driving-report.css',
   host: { '[class.absent]': 'absent()' },
@@ -75,6 +77,14 @@ export class DrivingReportCard {
   protected readonly day = signal<string | null>(null);
   protected readonly days = pickableDays(new Date());
   protected readonly limit = signal(restoreLimit());
+  /** What an hour of idling costs, in rupees (0 = not shown); remembered per browser. */
+  protected readonly idleRate = signal(restoreIdleRate());
+  /** The window on screen, for the export button. */
+  protected readonly window = signal<{ since: string; until: string } | null>(null);
+  protected readonly exportExtra = computed(() => ({
+    speed_limit_kmh: this.limit(),
+    ...(this.idleRate() > 0 ? { idle_cost_per_hour: this.idleRate() } : {}),
+  }));
   protected readonly report = signal<DrivingReport | null>(null);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -176,6 +186,9 @@ export class DrivingReportCard {
         value: device.idle_minutes === null ? '--' : duration(device.idle_minutes),
         hit: (device.idle_minutes ?? 0) >= 1,
       },
+      ...(device.idle_cost != null
+        ? [{ labelKey: 'driving.idleCost', value: `₹${Math.round(device.idle_cost)}`, hit: device.idle_cost > 0 }]
+        : []),
     ];
   }
 
@@ -186,20 +199,35 @@ export class DrivingReportCard {
     });
   }
 
+  protected setIdleRate(value: string): void {
+    const rate = Math.max(0, Math.min(100000, Number(value) || 0));
+    if (rate !== this.idleRate()) {
+      this.idleRate.set(rate);
+      try {
+        localStorage.setItem(IDLE_RATE_KEY, String(rate));
+      } catch {
+        // Private mode: it just is not remembered.
+      }
+      this.load();
+    }
+  }
+
   private load(): void {
     const period = this.period();
     const limit = this.limit();
+    const rate = this.idleRate();
     const day = this.day();
     const now = new Date();
     const { since, until } = (day && pickedDayWindow(day, now)) || reportWindow(period, now);
+    this.window.set({ since: since.toISOString(), until: until.toISOString() });
     const closed = day ? day < this.days.today : period === 'yesterday';
     const request = ++this.request;
     this.loading.set(true);
     this.cache
       .get(
-        `driving-report:${day ?? period}:${limit}`,
+        `driving-report:${day ?? period}:${limit}:${rate}`,
         closed ? CLOSED_TTL_MS : RECENT_TTL_MS,
-        () => this.api.drivingReport(since.toISOString(), until.toISOString(), limit),
+        () => this.api.drivingReport(since.toISOString(), until.toISOString(), limit, rate),
       )
       .subscribe({
         next: (report) => {
@@ -250,5 +278,14 @@ function persistLimit(limit: number): void {
     localStorage.setItem(LIMIT_KEY, String(limit));
   } catch {
     /* private browsing; the choice lasts for this visit */
+  }
+}
+
+function restoreIdleRate(): number {
+  try {
+    const stored = Number(localStorage.getItem(IDLE_RATE_KEY));
+    return Number.isFinite(stored) && stored > 0 ? Math.min(stored, 100000) : 0;
+  } catch {
+    return 0;
   }
 }

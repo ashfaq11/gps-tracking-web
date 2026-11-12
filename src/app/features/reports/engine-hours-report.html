@@ -25,6 +25,25 @@
       (change)="setDay(dayPick.value)"
       [attr.aria-label]="'report.day' | translate"
     />
+    @if (day() !== null) {
+      <!-- Optional end of a range (at most 92 days); empty = just that day. -->
+      <input
+        #dayToPick
+        class="day-pick"
+        type="date"
+        [value]="dayTo() ?? ''"
+        [class.active]="dayTo() !== null"
+        [min]="day() ?? days.earliest"
+        [max]="days.today"
+        (change)="setDayTo(dayToPick.value)"
+        [attr.aria-label]="'report.dayTo' | translate"
+      />
+    }
+    <app-csv-export-button
+      kind="engine-hours"
+      [since]="window()?.since ?? null"
+      [until]="window()?.until ?? null"
+    />
   </div>
 
   @if (error(); as message) {

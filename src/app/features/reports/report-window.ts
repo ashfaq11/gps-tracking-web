@@ -61,3 +61,22 @@ export function pickedDayWindow(
   }
   return { since: window.since, until: window.until > now ? now : window.until };
 }
+
+/** A picked range of days, `from` midnight to the end of `to` (or to now if
+ * `to` is today). Null unless both are real days in range, `to` is not before
+ * `from`, and the range is at most `maxDays` days. */
+export function pickedRangeWindow(
+  from: string,
+  to: string,
+  now: Date,
+  maxDays: number,
+  timeZone = DISPLAY_TIMEZONE,
+): { since: Date; until: Date } | null {
+  const first = pickedDayWindow(from, now, timeZone);
+  const last = pickedDayWindow(to, now, timeZone);
+  if (!first || !last || to < from) {
+    return null;
+  }
+  const days = Math.round((last.until.getTime() - first.since.getTime()) / 86_400_000);
+  return days <= maxDays ? { since: first.since, until: last.until } : null;
+}

@@ -401,6 +401,8 @@ export interface DeviceDriving {
   sudden_starts: number;
   /** Null when the vehicle has no ignition history yet: unknown, not zero. */
   idle_minutes: number | null;
+  /** idle_minutes x the hourly rate asked for; null without a rate. */
+  idle_cost?: number | null;
   events: DrivingEvent[];
 }
 
