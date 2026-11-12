@@ -15,6 +15,9 @@ import {
   DeviceSubscriptionHistoryEntry,
   DeviceSubscriptionUpdate,
   DrivingReport,
+  Driver,
+  DriverReport,
+  TrendReport,
   EngineHoursReport,
   Fix,
   FixBucket,
@@ -99,6 +102,36 @@ export class ApiService {
       params = params.set('idle_cost_per_hour', idleCostPerHour);
     }
     return this.http.get<DrivingReport>(`${this.base}/stats/driving`, { params });
+  }
+
+  /** Week-on-week distance, halts and driving score. */
+  trend(weeks = 8): Observable<TrendReport> {
+    return this.http.get<TrendReport>(`${this.base}/stats/trend`, { params: new HttpParams().set('weeks', weeks) });
+  }
+
+  drivers(): Observable<Driver[]> {
+    return this.http.get<Driver[]>(`${this.base}/drivers`);
+  }
+
+  createDriver(name: string, phone: string | null): Observable<Driver> {
+    return this.http.post<Driver>(`${this.base}/drivers`, { name, phone });
+  }
+
+  deleteDriver(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/drivers/${id}`);
+  }
+
+  assignDriver(id: number, deviceId: string): Observable<Driver> {
+    return this.http.put<Driver>(`${this.base}/drivers/${id}/vehicles`, { device_id: deviceId });
+  }
+
+  freeVehicle(deviceId: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/drivers/vehicles/${encodeURIComponent(deviceId)}`);
+  }
+
+  driverReport(since: string, until: string): Observable<DriverReport> {
+    const params = new HttpParams().set('since', since).set('until', until);
+    return this.http.get<DriverReport>(`${this.base}/drivers/report`, { params });
   }
 
   /** A report as a CSV file (the same figures, scoping and limits as the report itself). */
