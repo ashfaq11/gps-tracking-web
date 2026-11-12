@@ -6,6 +6,8 @@ import { DrivingReportCard } from './driving-report';
 import { EngineHoursReportCard } from './engine-hours-report';
 import { GeofenceReportCard } from './geofence-report';
 import { HaltsReportCard } from './halts-report';
+import { DriversReportCard } from './drivers-report';
+import { TrendReportCard } from './trend-report';
 import { TripReportCard } from './trip-report';
 
 /**
@@ -23,6 +25,8 @@ import { TripReportCard } from './trip-report';
     EngineHoursReportCard,
     HaltsReportCard,
     GeofenceReportCard,
+    TrendReportCard,
+    DriversReportCard,
   ],
   template: `
     <div class="page">
@@ -42,6 +46,8 @@ import { TripReportCard } from './trip-report';
       @if (canUseHalts()) {
         <app-halts-report />
       }
+      <app-trend-report />
+      <app-drivers-report />
       @if (canUseGeofences()) {
         <app-geofence-report />
       }

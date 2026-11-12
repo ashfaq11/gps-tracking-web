@@ -18,8 +18,10 @@ import {
   ReportPeriod,
   pickableDays,
   pickedDayWindow,
+  pickedRangeWindow,
   reportWindow,
 } from './report-window';
+import { CsvExportButton } from '../../shared/ui/csv-export-button';
 import { Loading } from '../../shared/ui/loading';
 
 /** A heavier query than the headline counts, so a fast dashboard poll does
@@ -38,7 +40,7 @@ const MIN_RELOAD_MS = 60_000;
  */
 @Component({
   selector: 'app-trip-report',
-  imports: [Loading, RouterLink, TranslatePipe, MarkerPreview],
+  imports: [Loading, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
   templateUrl: './trip-report.html',
   styleUrl: './trip-report.css',
 })
@@ -62,6 +64,10 @@ export class TripReportCard {
   /** A single picked day, which then replaces the period; null otherwise. */
   protected readonly day = signal<string | null>(null);
   protected readonly days = pickableDays(new Date());
+  /** The last day of a picked range, once a first day is picked; null = just that day. */
+  protected readonly dayTo = signal<string | null>(null);
+  /** The window on screen, for the export button. */
+  protected readonly window = signal<{ since: string; until: string } | null>(null);
   protected readonly report = signal<TripReport | null>(null);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -106,6 +112,23 @@ export class TripReportCard {
     if (period !== this.period() || this.day() !== null) {
       this.period.set(period);
       this.day.set(null);
+      this.dayTo.set(null);
+      this.report.set(null);
+      this.load();
+    }
+  }
+
+  /** The end of a range, or empty for just the first day; ignored if not a valid range. */
+  protected setDayTo(value: string): void {
+    const from = this.day();
+    if (from && value !== (this.dayTo() ?? '')) {
+      if (value === '') {
+        this.dayTo.set(null);
+      } else if (pickedRangeWindow(from, value, new Date(), 31)) {
+        this.dayTo.set(value);
+      } else {
+        return;
+      }
       this.report.set(null);
       this.load();
     }
@@ -114,6 +137,7 @@ export class TripReportCard {
   /** A date typed or picked; ignored unless it is a real day in range. */
   protected setDay(value: string): void {
     if (value !== this.day() && pickedDayWindow(value, new Date())) {
+      this.dayTo.set(null);
       this.day.set(value);
       this.report.set(null);
       this.load();
@@ -124,13 +148,18 @@ export class TripReportCard {
     const period = this.period();
     const day = this.day();
     const now = new Date();
-    const { since, until } = (day && pickedDayWindow(day, now)) || reportWindow(period, now);
+    const to = this.dayTo();
+    const { since, until } =
+      (day && to && pickedRangeWindow(day, to, now, 31)) ||
+      (day && pickedDayWindow(day, now)) ||
+      reportWindow(period, now);
+    this.window.set({ since: since.toISOString(), until: until.toISOString() });
     // A finished day cannot change; one still running can.
-    const closed = day ? day < this.days.today : period === 'yesterday';
+    const closed = day ? (to ?? day) < this.days.today : period === 'yesterday';
     const request = ++this.request;
     this.loading.set(true);
     this.cache
-      .get(`trip-report:${day ?? period}`, closed ? CLOSED_TTL_MS : RECENT_TTL_MS, () =>
+      .get(`trip-report:${day ?? period}:${to ?? ''}`, closed ? CLOSED_TTL_MS : RECENT_TTL_MS, () =>
         this.api.tripReport(since.toISOString(), until.toISOString()),
       )
       .subscribe({

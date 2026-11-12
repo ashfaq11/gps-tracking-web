@@ -401,6 +401,8 @@ export interface DeviceDriving {
   sudden_starts: number;
   /** Null when the vehicle has no ignition history yet: unknown, not zero. */
   idle_minutes: number | null;
+  /** idle_minutes x the hourly rate asked for; null without a rate. */
+  idle_cost?: number | null;
   events: DrivingEvent[];
 }
 
@@ -722,4 +724,45 @@ export interface AlertUnread {
 export interface SpeedLimit {
   device_id: string;
   limit_kmh: number;
+}
+
+export interface TrendWeek {
+  week_start: string;
+  distance_km: number;
+  halt_count: number;
+  halt_minutes: number;
+  vehicles: number;
+  avg_score: number | null;
+  partial: boolean;
+}
+
+export interface TrendReport {
+  weeks: TrendWeek[];
+}
+
+export interface Driver {
+  id: number;
+  name: string;
+  phone: string | null;
+  is_active: boolean;
+  devices: string[];
+}
+
+export interface DriverReportRow {
+  driver_id: number;
+  name: string;
+  distance_km: number;
+  max_speed_kmh: number | null;
+  running_minutes: number;
+  halt_count: number;
+  assigned_minutes: number;
+  vehicles: { device_id: string; distance_km: number; minutes: number }[];
+  overspeed_minutes: number | null;
+  sudden_events: number | null;
+}
+
+export interface DriverReport {
+  since: string;
+  until: string;
+  drivers: DriverReportRow[];
 }

@@ -33,6 +33,24 @@
         }
       </select>
     </label>
+    <label class="limit">
+      <span>{{ 'driving.idleRate' | translate }}</span>
+      <input
+        #rate
+        type="number"
+        min="0"
+        max="100000"
+        step="10"
+        [value]="idleRate() || ''"
+        (change)="setIdleRate(rate.value)"
+      />
+    </label>
+    <app-csv-export-button
+      kind="driving"
+      [since]="window()?.since ?? null"
+      [until]="window()?.until ?? null"
+      [extra]="exportExtra()"
+    />
   </div>
 
   @if (error(); as message) {
