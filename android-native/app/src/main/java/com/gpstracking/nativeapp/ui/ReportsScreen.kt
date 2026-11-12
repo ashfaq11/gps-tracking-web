@@ -604,35 +604,54 @@ private fun TripReport.only(deviceId: String?): TripReport {
     )
 }
 
-/** "Export CSV" for a report: the API's file for the span on screen, handed to the share sheet. */
+/** "Export CSV" and "Export PDF" for a report: the API's file for the span on screen, handed to the share sheet. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ExportCsvButton(app: App, kind: String, span: ReportSpan, extra: Map<String, String> = emptyMap()) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf<String?>(null) }
-    OutlinedButton(
-        enabled = !busy,
-        onClick = {
-            busy = true
-            failed = null
-            scope.launch {
-                try {
-                    val (since, until) = span.window()
-                    val bytes = app.api.csv(kind, since, until, extra)
-                    shareFile(context, "${kind}_${span.key.replace("..", "_").replace(" ", "")}.csv", "text/csv", bytes)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    failed = messageFor(e)
-                } finally {
-                    busy = false
+    val title = when (kind) {
+        "driving" -> tr("driving.title", "Driving")
+        "engine-hours" -> tr("enghrs.title", "Engine hours")
+        else -> tr("native.reports.trips", "Trips")
+    }
+    val spanLabel = span.label()
+    fun export(pdf: Boolean) {
+        busy = true
+        failed = null
+        scope.launch {
+            try {
+                val (since, until) = span.window()
+                val bytes = app.api.csv(kind, since, until, extra)
+                val name = "${kind}_${span.key.replace("..", "_").replace(" ", "")}"
+                if (pdf) {
+                    val rows = csvRows(bytes)
+                    // The IMEI in the first column becomes the vehicle's name, as on screen.
+                    val body = rows.drop(1).map { r -> listOf(r.firstOrNull()?.let(app.fleet::labelFor) ?: "") + r.drop(1) }
+                    shareFile(context, "$name.pdf", "application/pdf", buildPdf(title, spanLabel, rows.firstOrNull().orEmpty(), body))
+                } else {
+                    shareFile(context, "$name.csv", "text/csv", bytes)
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failed = messageFor(e)
+            } finally {
+                busy = false
             }
-        },
-    ) {
-        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-        Text("  " + tr("report.exportCsv", "Export CSV"))
+        }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(enabled = !busy, onClick = { export(false) }) {
+            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text("  " + tr("report.exportCsv", "Export CSV"))
+        }
+        OutlinedButton(enabled = !busy, onClick = { export(true) }) {
+            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text("  " + tr("report.exportPdf", "Export PDF"))
+        }
     }
     ErrorText(failed)
 }

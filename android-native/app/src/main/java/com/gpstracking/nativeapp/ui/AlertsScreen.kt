@@ -302,6 +302,7 @@ fun AlertSettingsCard(app: App) {
                     },
                 )
             }
+            if (alertsOn) KeepAlertsRunningCard()
             offered.forEach { k ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

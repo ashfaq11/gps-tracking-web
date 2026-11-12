@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        (application as App).i18n.syncFromSystem()
         // Only on a fresh start: a rotation re-creates the activity with the
         // same intent, which must not open the vehicle a second time.
         if (savedInstanceState == null) openRoute.value = routeFor(intent)
@@ -49,6 +50,18 @@ class MainActivity : ComponentActivity() {
             val theme by app.theme.mode.collectAsState()
             val translator = remember(language) { app.i18n.translator(language) }
             // Urdu reads right to left; the layout follows.
+            // The system bars' icons follow the app's own light/dark choice, which can differ from the phone's.
+            val darkApp = when (theme) {
+                com.gpstracking.nativeapp.data.ThemeMode.DARK -> true
+                com.gpstracking.nativeapp.data.ThemeMode.LIGHT -> false
+                com.gpstracking.nativeapp.data.ThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
+            }
+            androidx.compose.runtime.LaunchedEffect(darkApp) {
+                val style = androidx.activity.SystemBarStyle.auto(
+                    android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT,
+                ) { darkApp }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
             val direction = if (language == "ur") LayoutDirection.Rtl else LayoutDirection.Ltr
             CompositionLocalProvider(LocalTranslator provides translator, LocalLayoutDirection provides direction) {
                 GpsTheme(theme) {

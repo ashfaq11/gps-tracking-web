@@ -12,6 +12,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.gpstracking.nativeapp.alerts.AlertService
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
@@ -247,9 +257,26 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
         val open: (String) -> Unit = { nav.navigate("vehicle/$it") }
         Column(Modifier.padding(padding)) {
         OfflineBanner(app)
-        NavHost(nav, startDestination = "dashboard", modifier = Modifier.weight(1f)) {
+        NotificationsBlockedBanner(app)
+        // On a tablet or a phone on its side, lists and forms stay a readable width in the middle;
+        // maps and the vehicle page use the whole screen.
+        val widthDp = LocalConfiguration.current.screenWidthDp
+        val fullWidth = route == "map" || route == "vehicles" || route?.startsWith("vehicle/") == true || route?.startsWith("geofence") == true
+        val twoPane = widthDp >= 840
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        NavHost(nav, startDestination = "dashboard", modifier = if (fullWidth) Modifier.fillMaxSize() else Modifier.widthIn(max = 720.dp).fillMaxSize()) {
             composable("dashboard") { PullRefresh({ reload("dashboard") }) { key(reloads["dashboard"]) { DashboardScreen(app, open, onAllReports = { nav.openTab("reports") }, onOrder = { nav.navigate("shop") }) } } }
-            composable("vehicles") { PullRefresh({ reload("vehicles") }) { key(reloads["vehicles"]) { VehiclesScreen(app, open) } } }
+            composable("vehicles") {
+                if (twoPane) {
+                    // Wide screens: the list beside the live map.
+                    Row(Modifier.fillMaxSize()) {
+                        Box(Modifier.width(380.dp).fillMaxHeight()) { key(reloads["vehicles"]) { VehiclesScreen(app, open) } }
+                        Box(Modifier.weight(1f).fillMaxHeight()) { LiveMapScreen(app, open) }
+                    }
+                } else {
+                    PullRefresh({ reload("vehicles") }) { key(reloads["vehicles"]) { VehiclesScreen(app, open) } }
+                }
+            }
             composable("map") { key(reloads["map"]) { LiveMapScreen(app, open) } }
             composable("reports") { PullRefresh({ reload("reports") }) { key(reloads["reports"]) { ReportsScreen(app) } } }
             composable("more") { key(reloads["more"]) { MoreScreen(app) { nav.navigate(it) } } }
@@ -278,6 +305,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
                 val day = entry.arguments?.getString("day")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                 VehicleScreen(app, id, day, showDetails = showDetails, onDetailsClosed = { showDetails = false })
             }
+        }
         }
         }
     }

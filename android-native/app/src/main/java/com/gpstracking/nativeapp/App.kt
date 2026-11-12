@@ -78,6 +78,15 @@ class App : Application() {
         fleet = FleetRepository(api, session, scope)
         Notifier.createChannels(this)
 
+        // The home-screen widget, redrawn from the list the app loads anyway: no extra request.
+        scope.launch {
+            fleet.devices.collect { devices ->
+                if (devices.isNotEmpty() && com.gpstracking.nativeapp.widget.FleetWidget.isPlaced(this@App)) {
+                    com.gpstracking.nativeapp.widget.FleetWidget.render(this@App, devices, signedIn = session.token != null)
+                }
+            }
+        }
+
         // Live positions only while the app is on screen; with it closed,
         // the alert service (if switched on) holds its own connection.
         ProcessLifecycleOwner.get().lifecycle.addObserver(
@@ -102,6 +111,8 @@ class App : Application() {
         AlertService.stop(this)
         fleet.clear()
         session.clear()
+        // The home-screen widget must not keep showing this account's vehicles.
+        com.gpstracking.nativeapp.widget.FleetWidget.render(this, null, signedIn = false)
         scope.launch { api.logout(token) }
     }
 }
