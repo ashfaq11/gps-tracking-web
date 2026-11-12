@@ -23,6 +23,18 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
 
 export const EN: Record<string, string> = {
+  'report.exportPdf': 'Export PDF',
+  'native.widget.title': 'Fleet',
+  'native.widget.moving': 'Moving',
+  'native.widget.halted': 'Halted {duration}',
+  'native.widget.seen': 'Seen {ago} ago',
+  'native.widget.signIn': 'Sign in to see your vehicles',
+  'native.widget.signInShort': 'Sign in',
+  'native.widget.empty': 'No vehicles yet',
+  'native.widget.error': 'Can't reach the server',
+  'native.widget.summary': '{moving} moving · {halted} halted · {offline} not reporting',
+  'native.widget.updated': 'Updated {time}',
+  'native.widget.tileMoving': '{moving} moving',
   'native.drivers.show': 'Show',
   'native.drivers.hide': 'Hide',
   'settings.summary.title': 'Summary notifications',
@@ -1143,6 +1155,18 @@ export const EN: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+  'report.exportPdf': 'PDF निर्यात करें',
+  'native.widget.title': 'बेड़ा',
+  'native.widget.moving': 'चल रहा',
+  'native.widget.halted': '{duration} रुका',
+  'native.widget.seen': '{ago} पहले देखा',
+  'native.widget.signIn': 'वाहन देखने के लिए साइन इन करें',
+  'native.widget.signInShort': 'साइन इन',
+  'native.widget.empty': 'अभी कोई वाहन नहीं',
+  'native.widget.error': 'सर्वर तक नहीं पहुंच सके',
+  'native.widget.summary': '{moving} चल रहे · {halted} रुके · {offline} रिपोर्ट नहीं कर रहे',
+  'native.widget.updated': '{time} को अपडेट',
+  'native.widget.tileMoving': '{moving} चल रहे',
   'native.drivers.show': 'दिखाएं',
   'native.drivers.hide': 'छुपाएं',
   'settings.summary.title': 'सारांश सूचनाएं',
@@ -2134,6 +2158,18 @@ export const HI: Record<string, string> = {
 };
 
 export const KN: Record<string, string> = {
+  'report.exportPdf': 'PDF ರಫ್ತು ಮಾಡಿ',
+  'native.widget.title': 'ವಾಹನ ಸಮೂಹ',
+  'native.widget.moving': 'ಚಲಿಸುತ್ತಿದೆ',
+  'native.widget.halted': '{duration} ನಿಂತಿದೆ',
+  'native.widget.seen': '{ago} ಹಿಂದೆ ಕಂಡಿತು',
+  'native.widget.signIn': 'ವಾಹನಗಳನ್ನು ನೋಡಲು ಸೈನ್ ಇನ್ ಮಾಡಿ',
+  'native.widget.signInShort': 'ಸೈನ್ ಇನ್',
+  'native.widget.empty': 'ಇನ್ನೂ ವಾಹನಗಳಿಲ್ಲ',
+  'native.widget.error': 'ಸರ್ವರ್ ತಲುಪಲಾಗುತ್ತಿಲ್ಲ',
+  'native.widget.summary': '{moving} ಚಲಿಸುತ್ತಿವೆ · {halted} ನಿಂತಿವೆ · {offline} ವರದಿ ಮಾಡುತ್ತಿಲ್ಲ',
+  'native.widget.updated': '{time} ಕ್ಕೆ ಅಪ್‌ಡೇಟ್',
+  'native.widget.tileMoving': '{moving} ಚಲಿಸುತ್ತಿವೆ',
   'native.drivers.show': 'ತೋರಿಸಿ',
   'native.drivers.hide': 'ಮರೆಮಾಡಿ',
   'settings.summary.title': 'ಸಾರಾಂಶ ಅಧಿಸೂಚನೆಗಳು',
@@ -3110,6 +3146,18 @@ export const KN: Record<string, string> = {
 };
 
 export const MR: Record<string, string> = {
+  'report.exportPdf': 'PDF निर्यात करा',
+  'native.widget.title': 'ताफा',
+  'native.widget.moving': 'चालू',
+  'native.widget.halted': '{duration} थांबले',
+  'native.widget.seen': '{ago} पूर्वी दिसले',
+  'native.widget.signIn': 'वाहने पाहण्यासाठी साइन इन करा',
+  'native.widget.signInShort': 'साइन इन',
+  'native.widget.empty': 'अजून वाहने नाहीत',
+  'native.widget.error': 'सर्व्हरशी संपर्क होत नाही',
+  'native.widget.summary': '{moving} चालू · {halted} थांबले · {offline} रिपोर्ट करत नाहीत',
+  'native.widget.updated': '{time} ला अपडेट',
+  'native.widget.tileMoving': '{moving} चालू',
   'native.drivers.show': 'दाखवा',
   'native.drivers.hide': 'लपवा',
   'settings.summary.title': 'सारांश सूचना',
@@ -4234,6 +4282,18 @@ export const MR: Record<string, string> = {
 };
 
 export const TA: Record<string, string> = {
+  'report.exportPdf': 'PDF ஏற்றுமதி',
+  'native.widget.title': 'வாகனக் குழு',
+  'native.widget.moving': 'நகர்கிறது',
+  'native.widget.halted': '{duration} நின்றது',
+  'native.widget.seen': '{ago} முன் பார்த்தது',
+  'native.widget.signIn': 'வாகனங்களைக் காண உள்நுழையவும்',
+  'native.widget.signInShort': 'உள்நுழை',
+  'native.widget.empty': 'இன்னும் வாகனங்கள் இல்லை',
+  'native.widget.error': 'சர்வரை அடைய முடியவில்லை',
+  'native.widget.summary': '{moving} நகர்கின்றன · {halted} நின்றன · {offline} அறிக்கையிடவில்லை',
+  'native.widget.updated': '{time} அன்று புதுப்பிக்கப்பட்டது',
+  'native.widget.tileMoving': '{moving} நகர்கின்றன',
   'native.drivers.show': 'காட்டு',
   'native.drivers.hide': 'மறை',
   'settings.summary.title': 'சுருக்க அறிவிப்புகள்',
@@ -5363,6 +5423,18 @@ export const TA: Record<string, string> = {
 };
 
 export const ML: Record<string, string> = {
+  'report.exportPdf': 'PDF എക്സ്പോർട്ട്',
+  'native.widget.title': 'വാഹന ഗണം',
+  'native.widget.moving': 'ചലിക്കുന്നു',
+  'native.widget.halted': '{duration} നിർത്തി',
+  'native.widget.seen': '{ago} മുമ്പ് കണ്ടു',
+  'native.widget.signIn': 'വാഹനങ്ങൾ കാണാൻ സൈൻ ഇൻ ചെയ്യുക',
+  'native.widget.signInShort': 'സൈൻ ഇൻ',
+  'native.widget.empty': 'ഇതുവരെ വാഹനങ്ങളില്ല',
+  'native.widget.error': 'സെർവറിൽ എത്താൻ കഴിയുന്നില്ല',
+  'native.widget.summary': '{moving} ചലിക്കുന്നു · {halted} നിർത്തി · {offline} റിപ്പോർട്ട് ചെയ്യുന്നില്ല',
+  'native.widget.updated': '{time}-ന് പുതുക്കി',
+  'native.widget.tileMoving': '{moving} ചലിക്കുന്നു',
   'native.drivers.show': 'കാണിക്കുക',
   'native.drivers.hide': 'മറയ്ക്കുക',
   'settings.summary.title': 'സംഗ്രഹ അറിയിപ്പുകൾ',
@@ -6490,6 +6562,18 @@ export const ML: Record<string, string> = {
 };
 
 export const UR: Record<string, string> = {
+  'report.exportPdf': 'PDF برآمد کریں',
+  'native.widget.title': 'بیڑا',
+  'native.widget.moving': 'چل رہی',
+  'native.widget.halted': '{duration} رکی',
+  'native.widget.seen': '{ago} پہلے دیکھی گئی',
+  'native.widget.signIn': 'گاڑیاں دیکھنے کے لیے سائن اِن کریں',
+  'native.widget.signInShort': 'سائن اِن',
+  'native.widget.empty': 'ابھی کوئی گاڑی نہیں',
+  'native.widget.error': 'سرور تک رسائی نہیں',
+  'native.widget.summary': '{moving} چل رہی · {halted} رکی · {offline} رپورٹ نہیں کر رہی',
+  'native.widget.updated': '{time} پر اپ ڈیٹ',
+  'native.widget.tileMoving': '{moving} چل رہی',
   'native.drivers.show': 'دکھائیں',
   'native.drivers.hide': 'چھپائیں',
   'settings.summary.title': 'خلاصہ اطلاعات',

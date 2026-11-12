@@ -45,6 +45,29 @@
                 android:value="Real-time start, stop and ignition alerts for the user's own vehicles" />
         </service>
 
+        <!-- The fleet's live status on the home screen, and as a Quick Settings tile. -->
+        <receiver
+            android:name=".widget.FleetWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/fleet_widget_info" />
+        </receiver>
+
+        <service
+            android:name=".widget.FleetTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_fleet"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".alerts.BootReceiver"
             android:exported="false">
