@@ -18,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.LocationOn
@@ -58,7 +57,6 @@ import com.gpstracking.core.DrivingReport
 import com.gpstracking.core.EngineHoursReport
 import com.gpstracking.core.ReportTotals
 import com.gpstracking.core.TripReport
-import com.gpstracking.core.Driver
 import com.gpstracking.core.DriverReport
 import com.gpstracking.core.TrendReport
 import com.gpstracking.core.dayWindow
@@ -684,85 +682,33 @@ private fun TrendView(app: App) {
     }
 }
 
-/** The drivers: a report per driver for the span, then who the account's drivers are and which vehicle each has. */
+/** A report per driver for the span: distance, speed and halts, by vehicle. */
 @Composable
 private fun DriversView(app: App, span: ReportSpan) {
-    val scope = rememberCoroutineScope()
-    var reload by remember { mutableIntStateOf(0) }
-    var actionError by remember { mutableStateOf<String?>(null) }
-    val (report, error) = rememberReport<DriverReport>(span, reload) {
+    val (report, error) = rememberReport<DriverReport>(span) {
         val (since, until) = span.window()
         app.api.driverReport(since, until)
     }
-    val (drivers, driversError) = rememberReport<List<Driver>>(span, reload) { app.api.drivers() }
-    val devices by app.fleet.devices.collectAsStateWithLifecycle()
-    ErrorText(error ?: driversError ?: actionError)
-    fun act(block: suspend () -> Unit) {
-        scope.launch {
-            try {
-                block()
-                actionError = null
-                reload++
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                actionError = messageFor(e)
-            }
-        }
+    ErrorText(error)
+    if (report == null) {
+        if (error == null) Loading()
+        return
     }
-    if (report != null) {
-        if (report.drivers.isEmpty()) Muted(tr("native.drivers.noneDriving", "No driver had a vehicle in this period."))
-        report.drivers.forEach { r ->
-            SectionCard(r.name) {
-                KpiGrid(
-                    listOfNotNull(
-                        Triple(tr("report.kpi.distance", "Distance"), formatDistanceKm(r.distanceKm), null),
-                        Triple(tr("report.kpi.running", "Running time"), formatDurationMin(r.runningMinutes), null),
-                        r.maxSpeedKmh.shownSpeed()?.let { Triple(tr("report.kpi.topSpeed", "Top speed"), formatSpeed(it), null) },
-                        Triple(tr("report.kpi.halts", "Halts"), r.haltCount.toString(), null),
-                        r.overspeedMinutes?.let { Triple(tr("driving.overspeed", "Overspeed"), formatDurationMin(it), null) },
-                        r.suddenEvents?.let { Triple(tr("native.drivers.sudden", "Sudden stops/starts"), it.toString(), null) },
-                    ),
-                )
-                r.vehicles.forEach { v -> Muted("${app.fleet.labelFor(v.deviceId)} · ${formatDistanceKm(v.distanceKm)} · ${formatDurationMin(v.minutes)}") }
-            }
-        }
-    } else if (error == null) {
-        Loading()
-    }
-    SectionCard(tr("native.drivers.manage", "Manage drivers")) {
-        var name by rememberSaveable { mutableStateOf("") }
-        var phone by rememberSaveable { mutableStateOf("") }
-        OutlinedTextField(value = name, onValueChange = { name = it.take(120) }, label = { Text(tr("native.drivers.name", "Driver name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = phone, onValueChange = { phone = it.take(32) }, label = { Text(tr("native.drivers.phone", "Phone (optional)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedButton(enabled = name.isNotBlank(), onClick = { val n = name; val p = phone; name = ""; phone = ""; act { app.api.createDriver(n, p) } }) {
-            Text(tr("native.drivers.add", "Add driver"))
-        }
-        drivers?.forEach { d ->
-            HorizontalDivider()
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(d.name, fontWeight = FontWeight.SemiBold)
-                    Muted(d.devices.takeIf { it.isNotEmpty() }?.joinToString { app.fleet.labelFor(it) } ?: tr("native.drivers.noVehicle", "No vehicle"))
-                }
-                IconButton(onClick = { act { app.api.deleteDriver(d.id) } }) {
-                    Icon(Icons.Default.Delete, contentDescription = tr("native.drivers.remove", "Remove driver"))
-                }
-            }
-            // Give a vehicle to this driver from now on (it leaves whoever had it).
-            VehicleDropdown(
-                tr("native.drivers.give", "Give a vehicle…"),
-                devices.map<Device, Pair<String?, String>> { it.deviceId to app.fleet.labelFor(it.deviceId) },
-                onPick = { id -> if (id != null) act { app.api.assignDriver(d.id, id) } },
+    if (report.drivers.isEmpty()) Muted(tr("native.drivers.noneDriving", "No driver had a vehicle in this period."))
+    report.drivers.forEach { r ->
+        SectionCard(r.name) {
+            KpiGrid(
+                listOfNotNull(
+                    Triple(tr("report.kpi.distance", "Distance"), formatDistanceKm(r.distanceKm), null),
+                    Triple(tr("report.kpi.running", "Running time"), formatDurationMin(r.runningMinutes), null),
+                    r.maxSpeedKmh.shownSpeed()?.let { Triple(tr("report.kpi.topSpeed", "Top speed"), formatSpeed(it), null) },
+                    Triple(tr("report.kpi.halts", "Halts"), r.haltCount.toString(), null),
+                    r.overspeedMinutes?.let { Triple(tr("driving.overspeed", "Overspeed"), formatDurationMin(it), null) },
+                    r.suddenEvents?.let { Triple(tr("native.drivers.sudden", "Sudden stops/starts"), it.toString(), null) },
+                ),
             )
-            d.devices.forEach { id ->
-                TextButtonLine(tr("native.drivers.free", "Free {vehicle}", "vehicle" to app.fleet.labelFor(id))) { act { app.api.freeVehicle(id) } }
-            }
+            r.vehicles.forEach { v -> Muted("${app.fleet.labelFor(v.deviceId)} · ${formatDistanceKm(v.distanceKm)} · ${formatDurationMin(v.minutes)}") }
         }
     }
 }
-
-@Composable
-private fun TextButtonLine(text: String, onClick: () -> Unit) {
-    androidx.compose.material3.TextButton(onClick = onClick) { Text(text) }
 }
