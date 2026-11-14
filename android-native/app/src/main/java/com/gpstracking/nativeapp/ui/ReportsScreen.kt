@@ -711,4 +711,3 @@ private fun DriversView(app: App, span: ReportSpan) {
         }
     }
 }
-}
