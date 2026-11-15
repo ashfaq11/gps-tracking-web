@@ -23,6 +23,7 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
 
 export const EN: Record<string, string> = {
+  'signal.notSent': 'not reported by this tracker',
   'signal.title': 'Tracker signal',
   'signal.gsm': 'Signal',
   'signal.battery': 'Battery',
@@ -1180,6 +1181,7 @@ export const EN: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+  'signal.notSent': 'इस ट्रैकर ने नहीं भेजा',
   'signal.title': 'ट्रैकर सिग्नल',
   'signal.gsm': 'सिग्नल',
   'signal.battery': 'बैटरी',
@@ -2208,6 +2210,7 @@ export const HI: Record<string, string> = {
 };
 
 export const KN: Record<string, string> = {
+  'signal.notSent': 'ಈ ಟ್ರ್ಯಾಕರ್ ವರದಿ ಮಾಡಿಲ್ಲ',
   'signal.title': 'ಟ್ರ್ಯಾಕರ್ ಸಿಗ್ನಲ್',
   'signal.gsm': 'ಸಿಗ್ನಲ್',
   'signal.battery': 'ಬ್ಯಾಟರಿ',
@@ -3221,6 +3224,7 @@ export const KN: Record<string, string> = {
 };
 
 export const MR: Record<string, string> = {
+  'signal.notSent': 'या ट्रॅकरने पाठवले नाही',
   'signal.title': 'ट्रॅकर सिग्नल',
   'signal.gsm': 'सिग्नल',
   'signal.battery': 'बॅटरी',
@@ -4382,6 +4386,7 @@ export const MR: Record<string, string> = {
 };
 
 export const TA: Record<string, string> = {
+  'signal.notSent': 'இந்த டிராக்கர் அனுப்பவில்லை',
   'signal.title': 'டிராக்கர் சிக்னல்',
   'signal.gsm': 'சிக்னல்',
   'signal.battery': 'பேட்டரி',
@@ -5548,6 +5553,7 @@ export const TA: Record<string, string> = {
 };
 
 export const ML: Record<string, string> = {
+  'signal.notSent': 'ഈ ട്രാക്കർ അയച്ചിട്ടില്ല',
   'signal.title': 'ട്രാക്കർ സിഗ്നൽ',
   'signal.gsm': 'സിഗ്നൽ',
   'signal.battery': 'ബാറ്ററി',
@@ -6712,6 +6718,7 @@ export const ML: Record<string, string> = {
 };
 
 export const UR: Record<string, string> = {
+  'signal.notSent': 'اس ٹریکر نے نہیں بھیجا',
   'signal.title': 'ٹریکر سگنل',
   'signal.gsm': 'سگنل',
   'signal.battery': 'بیٹری',

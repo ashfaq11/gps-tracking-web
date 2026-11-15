@@ -101,21 +101,26 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                     )
                     // What the tracker itself reports: mobile signal and battery from its heartbeat, GPS from its newest position.
                     val fix = app.fleet.latest.value[deviceId]
-                    val signal = listOfNotNull(
-                        d.gsmLevel?.let { Triple(tr("signal.gsm", "Signal"), tr("signal.gsm.$it", "$it"), d.signalAt?.let(::parseTime)?.let { t -> relativeTime(t) }) },
-                        d.batteryLevel?.let { Triple(tr("signal.battery", "Battery"), tr("signal.battery.$it", "$it"), null) },
-                        fix?.takeIf { it.satellites != null || it.gpsFixed != null }?.let {
-                            Triple(
-                                tr("signal.gps", "GPS"),
-                                if (it.gpsFixed == false) tr("signal.noLock", "no lock") else tr("signal.satellites", "{count} satellites", "count" to (it.satellites ?: 0)),
-                                null,
-                            )
-                        },
+                    val notSent = tr("signal.notSent", "not reported by this tracker")
+                    val signal = listOf(
+                        Triple(
+                            tr("signal.gsm", "Signal"),
+                            d.gsmLevel?.let { tr("signal.gsm.$it", "$it") } ?: notSent,
+                            d.gsmLevel?.let { d.signalAt?.let(::parseTime)?.let { t -> relativeTime(t) } },
+                        ),
+                        Triple(tr("signal.battery", "Battery"), d.batteryLevel?.let { tr("signal.battery.$it", "$it") } ?: notSent, null),
+                        Triple(
+                            tr("signal.gps", "GPS"),
+                            when {
+                                fix == null || (fix.satellites == null && fix.gpsFixed == null) -> notSent
+                                fix.gpsFixed == false -> tr("signal.noLock", "no lock")
+                                else -> tr("signal.satellites", "{count} satellites", "count" to (fix.satellites ?: 0))
+                            },
+                            null,
+                        ),
                     )
-                    if (signal.isNotEmpty()) {
-                        Text(tr("signal.title", "Tracker signal"), fontWeight = FontWeight.SemiBold)
-                        KpiGrid(signal)
-                    }
+                    Text(tr("signal.title", "Tracker signal"), fontWeight = FontWeight.SemiBold)
+                    KpiGrid(signal)
                 }
                 HorizontalDivider()
 
