@@ -35,6 +35,10 @@ data class Device(
     val icon: String? = null,
     val ignition: Boolean? = null,
     @SerialName("ignition_changed_at") val ignitionChangedAt: String? = null,
+    /** The tracker's latest heartbeat: battery 0 (no power) to 6 (very high), mobile signal 0 (none) to 4 (strong). */
+    @SerialName("battery_level") val batteryLevel: Int? = null,
+    @SerialName("gsm_level") val gsmLevel: Int? = null,
+    @SerialName("signal_at") val signalAt: String? = null,
 ) {
     /** What to call it: the name an owner gave it, else the IMEI. */
     val label: String get() = name?.takeIf { it.isNotBlank() } ?: deviceId

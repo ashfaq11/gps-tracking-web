@@ -30,6 +30,10 @@ export interface Device {
   /** Who has claimed this device. Null means unclaimed -- onboard it via
    * the Users page or POST /devices/claim. */
   owner_username?: string | null;
+  /** The tracker's latest heartbeat: battery 0 (no power) to 6 (very high), mobile signal 0 (none) to 4 (strong). */
+  battery_level?: number | null;
+  gsm_level?: number | null;
+  signal_at?: string | null;
   /** When this device was last seen moving (speed_kmh > 0), or its first
    * fix ever if it has never moved. Meaningful only when the device's
    * latest fix reads 0 km/h -- derived from history, not this browser's

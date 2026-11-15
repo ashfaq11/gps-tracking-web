@@ -821,6 +821,33 @@ export class DeviceDetail {
     return `${Math.round((good / fixes.length) * 100)}%`;
   });
 
+  /**
+   * What the tracker last said about itself: mobile signal and battery from its heartbeat,
+   * and GPS satellites from the newest position. A tracker that does not send one of them
+   * (some models do not) says "not reported" for it, rather than the field going missing.
+   */
+  protected readonly signalInfo = computed(() => {
+    const row = this.deviceRow();
+    if (!row) {
+      return null;
+    }
+    const fix = this.latest();
+    const notSent = this.language.t('signal.notSent');
+    const gsm = row.gsm_level;
+    const battery = row.battery_level;
+    const gps =
+      !fix || (fix.satellites == null && fix.gps_fixed == null)
+        ? notSent
+        : fix.gps_fixed === false
+          ? this.language.t('signal.noLock')
+          : this.language.t('signal.satellites', { count: fix.satellites ?? 0 });
+    return [
+      `${this.language.t('signal.gsm')} ${gsm == null ? notSent : `${'▂▄▆█'.slice(0, gsm)}${'·'.repeat(4 - gsm)} ${this.language.t(`signal.gsm.${gsm}`)}`}`,
+      `${this.language.t('signal.battery')} ${battery == null ? notSent : this.language.t(`signal.battery.${battery}`)}`,
+      `${this.language.t('signal.gps')} ${gps}`,
+    ].join(' · ');
+  });
+
   protected readonly deviceRow = computed(() =>
     this.store.devices().find((device) => device.device_id === this.deviceId()) ?? null,
   );

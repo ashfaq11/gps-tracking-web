@@ -99,6 +99,28 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                             Triple(tr("native.details.owner", "Owner"), d.ownerUsername ?: "--", null),
                         ),
                     )
+                    // What the tracker itself reports: mobile signal and battery from its heartbeat, GPS from its newest position.
+                    val fix = app.fleet.latest.value[deviceId]
+                    val notSent = tr("signal.notSent", "not reported by this tracker")
+                    val signal = listOf(
+                        Triple(
+                            tr("signal.gsm", "Signal"),
+                            d.gsmLevel?.let { tr("signal.gsm.$it", "$it") } ?: notSent,
+                            d.gsmLevel?.let { d.signalAt?.let(::parseTime)?.let { t -> relativeTime(t) } },
+                        ),
+                        Triple(tr("signal.battery", "Battery"), d.batteryLevel?.let { tr("signal.battery.$it", "$it") } ?: notSent, null),
+                        Triple(
+                            tr("signal.gps", "GPS"),
+                            when {
+                                fix == null || (fix.satellites == null && fix.gpsFixed == null) -> notSent
+                                fix.gpsFixed == false -> tr("signal.noLock", "no lock")
+                                else -> tr("signal.satellites", "{count} satellites", "count" to (fix.satellites ?: 0))
+                            },
+                            null,
+                        ),
+                    )
+                    Text(tr("signal.title", "Tracker signal"), fontWeight = FontWeight.SemiBold)
+                    KpiGrid(signal)
                 }
                 HorizontalDivider()
 
