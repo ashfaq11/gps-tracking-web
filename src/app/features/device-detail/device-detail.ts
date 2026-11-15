@@ -821,6 +821,32 @@ export class DeviceDetail {
     return `${Math.round((good / fixes.length) * 100)}%`;
   });
 
+  /**
+   * What the tracker last said about itself: mobile signal and battery from its heartbeat,
+   * and GPS satellites from the newest position. Null until there is anything to show.
+   */
+  protected readonly signalInfo = computed(() => {
+    const row = this.deviceRow();
+    const fix = this.latest();
+    const parts: string[] = [];
+    const gsm = row?.gsm_level;
+    if (gsm != null) {
+      parts.push(`${this.language.t('signal.gsm')} ${'▂▄▆█'.slice(0, gsm)}${'·'.repeat(4 - gsm)} ${this.language.t(`signal.gsm.${gsm}`)}`);
+    }
+    const battery = row?.battery_level;
+    if (battery != null) {
+      parts.push(`${this.language.t('signal.battery')} ${this.language.t(`signal.battery.${battery}`)}`);
+    }
+    if (fix && (fix.satellites != null || fix.gps_fixed != null)) {
+      parts.push(
+        fix.gps_fixed === false
+          ? `${this.language.t('signal.gps')} ${this.language.t('signal.noLock')}`
+          : `${this.language.t('signal.gps')} ${this.language.t('signal.satellites', { count: fix.satellites ?? 0 })}`,
+      );
+    }
+    return parts.length ? parts.join(' · ') : null;
+  });
+
   protected readonly deviceRow = computed(() =>
     this.store.devices().find((device) => device.device_id === this.deviceId()) ?? null,
   );

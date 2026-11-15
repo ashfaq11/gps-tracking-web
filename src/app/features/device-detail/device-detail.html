@@ -20,6 +20,9 @@
              not an owner's. -->
         <span class="seen" [class.bracketed]="named()">{{ latest()?.received_at ?? deviceRow()?.last_seen | relativeTime }}@if (auth.isAdmin() && deviceRow(); as device) {&nbsp;· {{ 'detail.positions' | translate: { count: formatNumber(device.fix_count) } }}}</span>
       </p>
+      @if (signalInfo(); as info) {
+        <p class="faint id-line" [attr.title]="'signal.title' | translate">{{ info }}</p>
+      }
     </div>
     <app-refresh-bar
       [lastLoadedAt]="loadedAt()"
