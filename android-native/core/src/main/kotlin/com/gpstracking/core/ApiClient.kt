@@ -183,27 +183,6 @@ class ApiClient(
     suspend fun trend(weeks: Int = 8): TrendReport =
         get(url("stats/trend") { addQueryParameter("weeks", weeks.toString()) }, TrendReport.serializer())
 
-    // --- drivers --------------------------------------------------------
-
-    suspend fun drivers(): List<Driver> = get(url("drivers"), ListSerializer(Driver.serializer()))
-
-    suspend fun createDriver(name: String, phone: String?): Driver =
-        send("POST", "drivers", body(DriverIn.serializer(), DriverIn(name.trim(), phone?.trim()?.ifBlank { null })), Driver.serializer())
-
-    suspend fun deleteDriver(id: Long) {
-        send<Unit>("DELETE", "drivers/$id", null, null)
-    }
-
-    suspend fun assignDriver(driverId: Long, deviceId: String): Driver =
-        send("PUT", "drivers/$driverId/vehicles", body(DriverAssignIn.serializer(), DriverAssignIn(deviceId)), Driver.serializer())
-
-    suspend fun freeVehicle(deviceId: String) {
-        send<Unit>("DELETE", "drivers/vehicles/$deviceId", null, null)
-    }
-
-    suspend fun driverReport(since: Instant, until: Instant): DriverReport =
-        get(url("drivers/report") { window(since, until) }, DriverReport.serializer())
-
     suspend fun tripReport(since: Instant, until: Instant): TripReport =
         get(url("stats/report") { window(since, until) }, TripReport.serializer())
 
