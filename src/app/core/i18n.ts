@@ -23,6 +23,8 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
 
 export const EN: Record<string, string> = {
+  'native.map.enableExtras': 'Enable satellite & terrain maps (free)',
+  'native.map.freeNote': 'All maps are free. Satellite and terrain use more mobile data.',
   'signal.gps.excellent': 'Excellent',
   'signal.gps.good': 'Good',
   'signal.gps.fair': 'Fair',
@@ -1185,6 +1187,8 @@ export const EN: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+  'native.map.enableExtras': 'सैटेलाइट और टेरेन नक्शे चालू करें (मुफ़्त)',
+  'native.map.freeNote': 'सभी नक्शे मुफ़्त हैं। सैटेलाइट और टेरेन में ज़्यादा मोबाइल डेटा लगता है।',
   'signal.gps.excellent': 'उत्कृष्ट',
   'signal.gps.good': 'अच्छा',
   'signal.gps.fair': 'ठीक-ठाक',
@@ -2218,6 +2222,8 @@ export const HI: Record<string, string> = {
 };
 
 export const KN: Record<string, string> = {
+  'native.map.enableExtras': 'ಉಪಗ್ರಹ ಮತ್ತು ಭೂಪ್ರದೇಶ ನಕ್ಷೆಗಳನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಿ (ಉಚಿತ)',
+  'native.map.freeNote': 'ಎಲ್ಲಾ ನಕ್ಷೆಗಳು ಉಚಿತ. ಉಪಗ್ರಹ ಮತ್ತು ಭೂಪ್ರದೇಶಕ್ಕೆ ಹೆಚ್ಚು ಮೊಬೈಲ್ ಡೇಟಾ ಬೇಕು.',
   'signal.gps.excellent': 'ಅತ್ಯುತ್ತಮ',
   'signal.gps.good': 'ಉತ್ತಮ',
   'signal.gps.fair': 'ಸಾಧಾರಣ',
@@ -3236,6 +3242,8 @@ export const KN: Record<string, string> = {
 };
 
 export const MR: Record<string, string> = {
+  'native.map.enableExtras': 'उपग्रह आणि भूप्रदेश नकाशे चालू करा (मोफत)',
+  'native.map.freeNote': 'सर्व नकाशे मोफत आहेत. उपग्रह आणि भूप्रदेशाला जास्त मोबाइल डेटा लागतो.',
   'signal.gps.excellent': 'उत्कृष्ट',
   'signal.gps.good': 'चांगला',
   'signal.gps.fair': 'ठीक',
@@ -4402,6 +4410,8 @@ export const MR: Record<string, string> = {
 };
 
 export const TA: Record<string, string> = {
+  'native.map.enableExtras': 'செயற்கைக்கோள், நிலப்பரப்பு வரைபடங்களை இயக்கு (இலவசம்)',
+  'native.map.freeNote': 'அனைத்து வரைபடங்களும் இலவசம். செயற்கைக்கோள், நிலப்பரப்பு அதிக மொபைல் டேட்டாவைப் பயன்படுத்தும்.',
   'signal.gps.excellent': 'மிகச் சிறந்தது',
   'signal.gps.good': 'நல்லது',
   'signal.gps.fair': 'சுமார்',
@@ -5573,6 +5583,8 @@ export const TA: Record<string, string> = {
 };
 
 export const ML: Record<string, string> = {
+  'native.map.enableExtras': 'ഉപഗ്രഹ, ഭൂപ്രകൃതി മാപ്പുകൾ ഓണാക്കുക (സൗജന്യം)',
+  'native.map.freeNote': 'എല്ലാ മാപ്പുകളും സൗജന്യമാണ്. ഉപഗ്രഹത്തിനും ഭൂപ്രകൃതിക്കും കൂടുതൽ മൊബൈൽ ഡാറ്റ വേണം.',
   'signal.gps.excellent': 'മികച്ചത്',
   'signal.gps.good': 'നല്ലത്',
   'signal.gps.fair': 'ശരാശരി',
@@ -6742,6 +6754,8 @@ export const ML: Record<string, string> = {
 };
 
 export const UR: Record<string, string> = {
+  'native.map.enableExtras': 'سیٹلائٹ اور ٹیرین نقشے فعال کریں (مفت)',
+  'native.map.freeNote': 'تمام نقشے مفت ہیں۔ سیٹلائٹ اور ٹیرین میں زیادہ موبائل ڈیٹا لگتا ہے۔',
   'signal.gps.excellent': 'بہترین',
   'signal.gps.good': 'اچھا',
   'signal.gps.fair': 'ٹھیک ٹھاک',
