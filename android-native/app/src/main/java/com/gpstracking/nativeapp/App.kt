@@ -10,6 +10,7 @@ import com.gpstracking.nativeapp.alerts.Notifier
 import com.gpstracking.nativeapp.data.AlertsSettings
 import com.gpstracking.nativeapp.data.AppI18n
 import com.gpstracking.nativeapp.data.CrashLog
+import com.gpstracking.nativeapp.data.FleetCache
 import com.gpstracking.nativeapp.data.FleetRepository
 import com.gpstracking.nativeapp.data.MapPrefs
 import com.gpstracking.nativeapp.data.NetworkMonitor
@@ -75,7 +76,7 @@ class App : Application() {
                 .cache(okhttp3.Cache(java.io.File(cacheDir, "http"), 10L * 1024 * 1024))
                 .build(),
         )
-        fleet = FleetRepository(api, session, scope)
+        fleet = FleetRepository(api, session, scope, FleetCache(this))
         Notifier.createChannels(this)
 
         // The home-screen widget, redrawn from the list the app loads anyway: no extra request.
