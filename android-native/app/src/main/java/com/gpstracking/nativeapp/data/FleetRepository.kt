@@ -56,12 +56,15 @@ class FleetRepository(
     private val api: ApiClient,
     private val session: Session,
     private val scope: CoroutineScope,
+    private val cache: FleetCache? = null,
 ) {
-    private val devicesState = MutableStateFlow<List<Device>>(emptyList())
-    private val latestState = MutableStateFlow<Map<String, Fix>>(emptyMap())
+    // Open on the last saved list (if it is this account's) while the real one loads.
+    private val saved = if (session.token != null) cache?.load(session.user.value?.id) else null
+    private val devicesState = MutableStateFlow<List<Device>>(saved?.devices.orEmpty())
+    private val latestState = MutableStateFlow<Map<String, Fix>>(saved?.latest.orEmpty())
     private val loadingState = MutableStateFlow(false)
     private val errorState = MutableStateFlow<String?>(null)
-    private val loadedAtState = MutableStateFlow<Instant?>(null)
+    private val loadedAtState = MutableStateFlow<Instant?>(saved?.let { Instant.ofEpochMilli(it.savedAtMillis) })
     private val unreachableState = MutableStateFlow(false)
     private val liveState = MutableStateFlow(false)
     private val last24hState = MutableStateFlow<TripReport?>(null)
@@ -186,6 +189,7 @@ class FleetRepository(
             loadedAtState.value = Instant.now()
             errorState.value = null
             unreachableState.value = false
+            saveSnapshot()
             refreshLast24h()
         } catch (e: CancellationException) {
             throw e
@@ -194,6 +198,14 @@ class FleetRepository(
         } finally {
             loadingState.value = false
         }
+    }
+
+    /** Keeps the list and positions on the phone for the next start (off the main thread). */
+    private fun saveSnapshot() {
+        val cache = cache ?: return
+        val userId = session.user.value?.id ?: return
+        val snapshot = FleetCache.Snapshot(userId, System.currentTimeMillis(), devicesState.value, latestState.value)
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) { cache.save(snapshot) }
     }
 
     /**
@@ -384,6 +396,7 @@ class FleetRepository(
         last24hAt = null
         dayCache.clear()
         viewCache.clear()
+        cache?.delete()
     }
 
     private fun handle(e: Exception) {
