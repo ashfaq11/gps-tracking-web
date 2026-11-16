@@ -910,6 +910,7 @@
  "signal.gsm.4": "வலுவானது",
  "signal.noLock": "லாக் இல்லை",
  "signal.notSent": "இந்த டிராக்கர் அனுப்பவில்லை",
+ "signal.notSentShort": "அறிக்கை இல்லை",
  "signal.satellites": "{count} செயற்கைக்கோள்கள்",
  "signal.title": "டிராக்கர் சிக்னல்",
  "signup.confirmPassword": "கடவுச்சொல்லை உறுதிப்படுத்தவும்",

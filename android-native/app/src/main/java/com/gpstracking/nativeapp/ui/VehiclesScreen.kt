@@ -2,6 +2,8 @@ package com.gpstracking.nativeapp.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,6 +43,7 @@ import com.gpstracking.core.statusOf
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
@@ -131,7 +134,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(relativeTime(parseTime(device.lastSeen)), style = MaterialTheme.typography.bodyMedium)
                             Text(formatSpeed(fix?.speedKmh), style = MaterialTheme.typography.bodyMedium)
                             IgnitionPill(device.ignition)

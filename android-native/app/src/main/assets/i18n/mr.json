@@ -910,6 +910,7 @@
  "signal.gsm.4": "मजबूत",
  "signal.noLock": "लॉक नाही",
  "signal.notSent": "या ट्रॅकरने पाठवले नाही",
+ "signal.notSentShort": "मिळाले नाही",
  "signal.satellites": "{count} उपग्रह",
  "signal.title": "ट्रॅकर सिग्नल",
  "signup.confirmPassword": "पासवर्डची पुष्टी करा",

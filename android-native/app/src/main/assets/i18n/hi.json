@@ -821,6 +821,7 @@
  "signal.gsm.4": "मज़बूत",
  "signal.noLock": "लॉक नहीं",
  "signal.notSent": "इस ट्रैकर ने नहीं भेजा",
+ "signal.notSentShort": "नहीं मिला",
  "signal.satellites": "{count} सैटेलाइट",
  "signal.title": "ट्रैकर सिग्नल",
  "signup.deviceId.hintOptional": "ट्रैकर है? उसके लेबल पर छपा IMEI डालें (वह चालू होकर स्थिति भेज रहा हो)। अभी ट्रैकर नहीं है? इसे खाली छोड़ें और साइन अप के बाद ऑर्डर करें।",

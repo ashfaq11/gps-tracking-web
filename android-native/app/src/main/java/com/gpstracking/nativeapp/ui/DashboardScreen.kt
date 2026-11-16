@@ -2,6 +2,8 @@ package com.gpstracking.nativeapp.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +38,7 @@ import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.delay
 
 /** The first screen: the fleet at a glance and the last 24 hours. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit, onOrder: () -> Unit) {
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
@@ -91,7 +94,7 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
                     Triple(tr("dash.tile.lastUpdate", "Last update"), relativeTime(newest), newest?.let { formatDateTime(it) }),
                 ),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 DeviceStatus.entries.forEach { status ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         StatusDot(status)

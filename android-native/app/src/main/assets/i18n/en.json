@@ -910,6 +910,7 @@
  "signal.gsm.4": "strong",
  "signal.noLock": "no lock",
  "signal.notSent": "not reported by this tracker",
+ "signal.notSentShort": "not reported",
  "signal.satellites": "{count} satellites",
  "signal.title": "Tracker signal",
  "signup.confirmPassword": "Confirm password",

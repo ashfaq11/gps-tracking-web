@@ -910,6 +910,7 @@
  "signal.gsm.4": "مضبوط",
  "signal.noLock": "لاک نہیں",
  "signal.notSent": "اس ٹریکر نے نہیں بھیجا",
+ "signal.notSentShort": "رپورٹ نہیں",
  "signal.satellites": "{count} سیٹلائٹ",
  "signal.title": "ٹریکر سگنل",
  "signup.confirmPassword": "پاس ورڈ کی تصدیق کریں",

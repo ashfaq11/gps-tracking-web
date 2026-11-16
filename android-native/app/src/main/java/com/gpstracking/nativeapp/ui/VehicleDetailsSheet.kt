@@ -101,7 +101,7 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                     )
                     // What the tracker itself reports: mobile signal and battery from its heartbeat, GPS from its newest position.
                     val fix = app.fleet.latest.value[deviceId]
-                    val notSent = tr("signal.notSent", "not reported by this tracker")
+                    val notSent = tr("signal.notSentShort", "not reported")
                     // Words, never the bare level number: the translation when there is one, else the English.
                     val gsmWords = listOf("none", "very weak", "weak", "good", "strong")
                     val batteryWords = listOf("no power", "extremely low", "very low", "low", "medium", "high", "very high")

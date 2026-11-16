@@ -23,6 +23,7 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
 
 export const EN: Record<string, string> = {
+  'signal.notSentShort': 'not reported',
   'signal.attention': 'Needs attention ({count})',
   'signal.attention.battery': 'Battery low',
   'signal.attention.signal': 'Weak signal',
@@ -1178,6 +1179,7 @@ export const EN: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+  'signal.notSentShort': 'नहीं मिला',
   'signal.attention': 'ध्यान चाहिए ({count})',
   'signal.attention.battery': 'बैटरी कम',
   'signal.attention.signal': 'कमज़ोर सिग्नल',
@@ -2204,6 +2206,7 @@ export const HI: Record<string, string> = {
 };
 
 export const KN: Record<string, string> = {
+  'signal.notSentShort': 'ವರದಿ ಇಲ್ಲ',
   'signal.attention': 'ಗಮನ ಬೇಕು ({count})',
   'signal.attention.battery': 'ಬ್ಯಾಟರಿ ಕಡಿಮೆ',
   'signal.attention.signal': 'ದುರ್ಬಲ ಸಿಗ್ನಲ್',
@@ -3215,6 +3218,7 @@ export const KN: Record<string, string> = {
 };
 
 export const MR: Record<string, string> = {
+  'signal.notSentShort': 'मिळाले नाही',
   'signal.attention': 'लक्ष हवे ({count})',
   'signal.attention.battery': 'बॅटरी कमी',
   'signal.attention.signal': 'कमकुवत सिग्नल',
@@ -4374,6 +4378,7 @@ export const MR: Record<string, string> = {
 };
 
 export const TA: Record<string, string> = {
+  'signal.notSentShort': 'அறிக்கை இல்லை',
   'signal.attention': 'கவனம் தேவை ({count})',
   'signal.attention.battery': 'பேட்டரி குறைவு',
   'signal.attention.signal': 'பலவீனமான சிக்னல்',
@@ -5538,6 +5543,7 @@ export const TA: Record<string, string> = {
 };
 
 export const ML: Record<string, string> = {
+  'signal.notSentShort': 'റിപ്പോർട്ട് ഇല്ല',
   'signal.attention': 'ശ്രദ്ധ വേണം ({count})',
   'signal.attention.battery': 'ബാറ്ററി കുറവ്',
   'signal.attention.signal': 'ദുർബല സിഗ്നൽ',
@@ -6700,6 +6706,7 @@ export const ML: Record<string, string> = {
 };
 
 export const UR: Record<string, string> = {
+  'signal.notSentShort': 'رپورٹ نہیں',
   'signal.attention': 'توجہ درکار ({count})',
   'signal.attention.battery': 'بیٹری کم',
   'signal.attention.signal': 'کمزور سگنل',

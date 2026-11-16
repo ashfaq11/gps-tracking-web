@@ -910,6 +910,7 @@
  "signal.gsm.4": "ശക്തം",
  "signal.noLock": "ലോക്ക് ഇല്ല",
  "signal.notSent": "ഈ ട്രാക്കർ അയച്ചിട്ടില്ല",
+ "signal.notSentShort": "റിപ്പോർട്ട് ഇല്ല",
  "signal.satellites": "{count} ഉപഗ്രഹങ്ങൾ",
  "signal.title": "ട്രാക്കർ സിഗ്നൽ",
  "signup.confirmPassword": "പാസ്‌വേഡ് സ്ഥിരീകരിക്കുക",
