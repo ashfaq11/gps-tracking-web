@@ -105,7 +105,7 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                     // Words, never the bare level number: the translation when there is one, else the English.
                     val gsmWords = listOf("none", "very weak", "weak", "good", "strong")
                     val batteryWords = listOf("no power", "extremely low", "very low", "low", "medium", "high", "very high")
-                    fun word(key: String, fallback: String) = tr(key, fallback).replaceFirstChar { it.uppercase() }
+                    @Composable fun word(key: String, fallback: String) = tr(key, fallback).replaceFirstChar { it.uppercase() }
                     val signal = listOf(
                         Triple(
                             tr("signal.gsm", "Signal"),
