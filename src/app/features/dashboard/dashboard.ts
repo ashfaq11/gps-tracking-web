@@ -22,6 +22,7 @@ import { DeviceName } from '../../shared/ui/device-name';
 import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { StatTile } from '../../shared/ui/stat-tile';
 import { IgnitionBadge } from '../../shared/ui/ignition-badge';
+import { TrackerSignal } from '../../shared/ui/tracker-signal';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { DrivingSummary } from './driving-summary';
 import { Loading } from '../../shared/ui/loading';
@@ -48,6 +49,7 @@ const RANGES: Range[] = [
     StatTile,
     StatusBadge,
     IgnitionBadge,
+    TrackerSignal,
     DrivingSummary,
     FixesChart,
     RefreshBar,

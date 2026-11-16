@@ -27,3 +27,13 @@ const val HALTED_THRESHOLD_MIN = 10
 
 /** On a day's history a stop of this many minutes or more is a halt: marked on the map, counted and listed. */
 const val HISTORY_HALT_MIN = 1
+
+/**
+ * A tracker that needs a look: battery very low or lower (level 2 or less), or mobile signal very weak or none
+ * (level 1 or less) in a heartbeat from the last day -- older values may long since have changed.
+ */
+fun Device.needsAttention(now: Instant = Instant.now()): Boolean {
+    val at = parseTime(signalAt) ?: return false
+    if (Duration.between(at, now).toHours() >= 24) return false
+    return (batteryLevel ?: 6) <= 2 || (gsmLevel ?: 4) <= 1
+}

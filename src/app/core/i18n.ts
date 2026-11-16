@@ -23,6 +23,9 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
 
 export const EN: Record<string, string> = {
+  'signal.attention': 'Needs attention ({count})',
+  'signal.attention.battery': 'Battery low',
+  'signal.attention.signal': 'Weak signal',
   'native.map.enableExtras': 'Enable satellite & terrain maps (free)',
   'native.map.freeNote': 'All maps are free. Satellite and terrain use more mobile data.',
   'signal.gps.excellent': 'Excellent',
@@ -1187,6 +1190,9 @@ export const EN: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+  'signal.attention': 'ध्यान चाहिए ({count})',
+  'signal.attention.battery': 'बैटरी कम',
+  'signal.attention.signal': 'कमज़ोर सिग्नल',
   'native.map.enableExtras': 'सैटेलाइट और टेरेन नक्शे चालू करें (मुफ़्त)',
   'native.map.freeNote': 'सभी नक्शे मुफ़्त हैं। सैटेलाइट और टेरेन में ज़्यादा मोबाइल डेटा लगता है।',
   'signal.gps.excellent': 'उत्कृष्ट',
@@ -2222,6 +2228,9 @@ export const HI: Record<string, string> = {
 };
 
 export const KN: Record<string, string> = {
+  'signal.attention': 'ಗಮನ ಬೇಕು ({count})',
+  'signal.attention.battery': 'ಬ್ಯಾಟರಿ ಕಡಿಮೆ',
+  'signal.attention.signal': 'ದುರ್ಬಲ ಸಿಗ್ನಲ್',
   'native.map.enableExtras': 'ಉಪಗ್ರಹ ಮತ್ತು ಭೂಪ್ರದೇಶ ನಕ್ಷೆಗಳನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಿ (ಉಚಿತ)',
   'native.map.freeNote': 'ಎಲ್ಲಾ ನಕ್ಷೆಗಳು ಉಚಿತ. ಉಪಗ್ರಹ ಮತ್ತು ಭೂಪ್ರದೇಶಕ್ಕೆ ಹೆಚ್ಚು ಮೊಬೈಲ್ ಡೇಟಾ ಬೇಕು.',
   'signal.gps.excellent': 'ಅತ್ಯುತ್ತಮ',
@@ -3242,6 +3251,9 @@ export const KN: Record<string, string> = {
 };
 
 export const MR: Record<string, string> = {
+  'signal.attention': 'लक्ष हवे ({count})',
+  'signal.attention.battery': 'बॅटरी कमी',
+  'signal.attention.signal': 'कमकुवत सिग्नल',
   'native.map.enableExtras': 'उपग्रह आणि भूप्रदेश नकाशे चालू करा (मोफत)',
   'native.map.freeNote': 'सर्व नकाशे मोफत आहेत. उपग्रह आणि भूप्रदेशाला जास्त मोबाइल डेटा लागतो.',
   'signal.gps.excellent': 'उत्कृष्ट',
@@ -4410,6 +4422,9 @@ export const MR: Record<string, string> = {
 };
 
 export const TA: Record<string, string> = {
+  'signal.attention': 'கவனம் தேவை ({count})',
+  'signal.attention.battery': 'பேட்டரி குறைவு',
+  'signal.attention.signal': 'பலவீனமான சிக்னல்',
   'native.map.enableExtras': 'செயற்கைக்கோள், நிலப்பரப்பு வரைபடங்களை இயக்கு (இலவசம்)',
   'native.map.freeNote': 'அனைத்து வரைபடங்களும் இலவசம். செயற்கைக்கோள், நிலப்பரப்பு அதிக மொபைல் டேட்டாவைப் பயன்படுத்தும்.',
   'signal.gps.excellent': 'மிகச் சிறந்தது',
@@ -5583,6 +5598,9 @@ export const TA: Record<string, string> = {
 };
 
 export const ML: Record<string, string> = {
+  'signal.attention': 'ശ്രദ്ധ വേണം ({count})',
+  'signal.attention.battery': 'ബാറ്ററി കുറവ്',
+  'signal.attention.signal': 'ദുർബല സിഗ്നൽ',
   'native.map.enableExtras': 'ഉപഗ്രഹ, ഭൂപ്രകൃതി മാപ്പുകൾ ഓണാക്കുക (സൗജന്യം)',
   'native.map.freeNote': 'എല്ലാ മാപ്പുകളും സൗജന്യമാണ്. ഉപഗ്രഹത്തിനും ഭൂപ്രകൃതിക്കും കൂടുതൽ മൊബൈൽ ഡാറ്റ വേണം.',
   'signal.gps.excellent': 'മികച്ചത്',
@@ -6754,6 +6772,9 @@ export const ML: Record<string, string> = {
 };
 
 export const UR: Record<string, string> = {
+  'signal.attention': 'توجہ درکار ({count})',
+  'signal.attention.battery': 'بیٹری کم',
+  'signal.attention.signal': 'کمزور سگنل',
   'native.map.enableExtras': 'سیٹلائٹ اور ٹیرین نقشے فعال کریں (مفت)',
   'native.map.freeNote': 'تمام نقشے مفت ہیں۔ سیٹلائٹ اور ٹیرین میں زیادہ موبائل ڈیٹا لگتا ہے۔',
   'signal.gps.excellent': 'بہترین',
