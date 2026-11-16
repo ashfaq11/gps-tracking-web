@@ -361,7 +361,7 @@
  "native.alert.ignitionOn": "{vehicle}: इग्निशन चालू",
  "native.alert.late": "देर से मिला, {time} पर: ट्रैकर सिग्नल से बाहर था।",
  "native.alert.noPlace": "इस समय के आसपास कोई स्थिति दर्ज नहीं हुई।",
- "native.alert.openVehicle": "वाहन खोलें",
+ "native.alert.openVehicle": "इतिहास",
  "native.alert.overspeed": "{vehicle} {limit} किमी/घं से ऊपर",
  "native.alert.started": "{vehicle} चलने लगा",
  "native.alert.stopped": "{vehicle} रुक गया",

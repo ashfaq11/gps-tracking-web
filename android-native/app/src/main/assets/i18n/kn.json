@@ -361,7 +361,7 @@
  "native.alert.ignitionOn": "{vehicle}: ಇಗ್ನಿಷನ್ ಆನ್",
  "native.alert.late": "ತಡವಾಗಿ ಸಿಕ್ಕಿತು, {time} ಕ್ಕೆ: ಟ್ರ್ಯಾಕರ್ ಸಿಗ್ನಲ್ ಇಲ್ಲದ ಸ್ಥಳದಲ್ಲಿತ್ತು.",
  "native.alert.noPlace": "ಈ ಸಮಯದ ಸುತ್ತ ಯಾವುದೇ ಸ್ಥಾನ ದಾಖಲಾಗಿಲ್ಲ.",
- "native.alert.openVehicle": "ವಾಹನ ತೆರೆಯಿರಿ",
+ "native.alert.openVehicle": "ಇತಿಹಾಸ",
  "native.alert.overspeed": "{vehicle} {limit} ಕಿಮೀ/ಗಂ ಮೀರಿದೆ",
  "native.alert.started": "{vehicle} ಚಲಿಸಲು ಪ್ರಾರಂಭಿಸಿದೆ",
  "native.alert.stopped": "{vehicle} ನಿಂತಿದೆ",
