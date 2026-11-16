@@ -36,6 +36,7 @@ import com.gpstracking.core.vehicleGlyph
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.relativeTime
+import com.gpstracking.core.needsAttention
 import com.gpstracking.core.statusOf
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.delay
@@ -66,8 +67,12 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
         }
     }
 
+    // Trackers whose battery is very low or whose signal is very weak: a filter appears when there are any.
+    var onlyAttention by rememberSaveable { mutableStateOf(false) }
+    val attention = devices.count { it.needsAttention() }
     val shown = devices.filter {
-        query.isBlank() || it.label.contains(query, ignoreCase = true) || it.deviceId.contains(query)
+        (query.isBlank() || it.label.contains(query, ignoreCase = true) || it.deviceId.contains(query)) &&
+            (!onlyAttention || it.needsAttention())
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -78,6 +83,14 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         )
+        if (attention > 0 || onlyAttention) {
+            androidx.compose.material3.FilterChip(
+                selected = onlyAttention,
+                onClick = { onlyAttention = !onlyAttention },
+                label = { Text(tr("signal.attention", "Needs attention ({count})", "count" to attention)) },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
         error?.let {
             Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp))
         }
@@ -123,6 +136,19 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                             Text(formatSpeed(fix?.speedKmh), style = MaterialTheme.typography.bodyMedium)
                             IgnitionPill(device.ignition)
                             HaltedPill(device.haltedSince)
+                            TrackerSignalIcons(device.gsmLevel, device.batteryLevel)
+                        }
+                        // In words, only when it needs a look.
+                        if (device.needsAttention()) {
+                            Text(
+                                listOfNotNull(
+                                    if ((device.batteryLevel ?: 6) <= 2) tr("signal.attention.battery", "Battery low") else null,
+                                    if ((device.gsmLevel ?: 4) <= 1) tr("signal.attention.signal", "Weak signal") else null,
+                                ).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = androidx.compose.ui.graphics.Color(0xFFDC2626),
+                                fontWeight = FontWeight.Medium,
+                            )
                         }
                         // Subscription and SIM: when the service (or the SIM) runs out.
                         Text(

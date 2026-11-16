@@ -840,13 +840,24 @@ export class DeviceDetail {
         ? notSent
         : fix.gps_fixed === false
           ? this.language.t('signal.noLock')
-          : this.language.t('signal.satellites', { count: fix.satellites ?? 0 });
+          : this.gpsText(fix.satellites ?? 0);
     return [
       `${this.language.t('signal.gsm')} ${gsm == null ? notSent : `${'▂▄▆█'.slice(0, gsm)}${'·'.repeat(4 - gsm)} ${this.language.t(`signal.gsm.${gsm}`)}`}`,
       `${this.language.t('signal.battery')} ${battery == null ? notSent : this.language.t(`signal.battery.${battery}`)}`,
       `${this.language.t('signal.gps')} ${gps}`,
     ].join(' · ');
   });
+
+  /**
+   * "Excellent · 15+ satellites": a word for how good the GPS is, then the count. The tracker
+   * reports the count in 4 bits, so 15 means 15 or more.
+   */
+  private gpsText(satellites: number): string {
+    const quality =
+      satellites >= 10 ? 'excellent' : satellites >= 7 ? 'good' : satellites >= 4 ? 'fair' : satellites >= 1 ? 'weak' : null;
+    const count = this.language.t('signal.satellites', { count: satellites >= 15 ? '15+' : satellites });
+    return quality ? `${this.language.t(`signal.gps.${quality}`)} · ${count}` : this.language.t('signal.noLock');
+  }
 
   protected readonly deviceRow = computed(() =>
     this.store.devices().find((device) => device.device_id === this.deviceId()) ?? null,

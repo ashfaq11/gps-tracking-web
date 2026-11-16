@@ -102,19 +102,36 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                     // What the tracker itself reports: mobile signal and battery from its heartbeat, GPS from its newest position.
                     val fix = app.fleet.latest.value[deviceId]
                     val notSent = tr("signal.notSent", "not reported by this tracker")
+                    // Words, never the bare level number: the translation when there is one, else the English.
+                    val gsmWords = listOf("none", "very weak", "weak", "good", "strong")
+                    val batteryWords = listOf("no power", "extremely low", "very low", "low", "medium", "high", "very high")
+                    @Composable fun word(key: String, fallback: String) = tr(key, fallback).replaceFirstChar { it.uppercase() }
                     val signal = listOf(
                         Triple(
                             tr("signal.gsm", "Signal"),
-                            d.gsmLevel?.let { tr("signal.gsm.$it", "$it") } ?: notSent,
+                            d.gsmLevel?.let { word("signal.gsm.$it", gsmWords.getOrElse(it) { "?" }) } ?: notSent,
                             d.gsmLevel?.let { d.signalAt?.let(::parseTime)?.let { t -> relativeTime(t) } },
                         ),
-                        Triple(tr("signal.battery", "Battery"), d.batteryLevel?.let { tr("signal.battery.$it", "$it") } ?: notSent, null),
+                        Triple(tr("signal.battery", "Battery"), d.batteryLevel?.let { word("signal.battery.$it", batteryWords.getOrElse(it) { "?" }) } ?: notSent, null),
                         Triple(
                             tr("signal.gps", "GPS"),
                             when {
                                 fix == null || (fix.satellites == null && fix.gpsFixed == null) -> notSent
                                 fix.gpsFixed == false -> tr("signal.noLock", "no lock")
-                                else -> tr("signal.satellites", "{count} satellites", "count" to (fix.satellites ?: 0))
+                                else -> {
+                                    // A word for how good the GPS is, then the count; the tracker reports the count in
+                                    // 4 bits, so 15 means 15 or more.
+                                    val sats = fix.satellites ?: 0
+                                    val (key, english) = when {
+                                        sats >= 10 -> "excellent" to "Excellent"
+                                        sats >= 7 -> "good" to "Good"
+                                        sats >= 4 -> "fair" to "Fair"
+                                        sats >= 1 -> "weak" to "Weak"
+                                        else -> "" to ""
+                                    }
+                                    if (key.isEmpty()) tr("signal.noLock", "no lock")
+                                    else tr("signal.gps.$key", english) + " · " + tr("signal.satellites", "{count} satellites", "count" to if (sats >= 15) "15+" else sats)
+                                }
                             },
                             null,
                         ),

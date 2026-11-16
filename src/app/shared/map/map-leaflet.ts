@@ -1022,7 +1022,15 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     }
     this.currentBase = this.basemapForTheme();
     this.baseLayers[this.currentBase].addTo(map);
-    L.control.layers(this.baseLayers, undefined, { position: 'topright' }).addTo(map);
+    const layersControl = L.control.layers(this.baseLayers, undefined, { position: 'topright' }).addTo(map);
+    // Say what the maps cost: nothing, but satellite and terrain use more mobile data.
+    const list = layersControl.getContainer()?.querySelector('.leaflet-control-layers-list');
+    if (list) {
+      const note = document.createElement('div');
+      note.textContent = this.language.t('native.map.freeNote');
+      note.style.cssText = 'font-size:11px;opacity:.7;max-width:190px;margin-top:6px;line-height:1.3';
+      list.appendChild(note);
+    }
     L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
 
     // Leaflet fires the same events for our view changes and the viewer's,

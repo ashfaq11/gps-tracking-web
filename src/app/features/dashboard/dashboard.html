@@ -230,6 +230,7 @@
                   } @else {
                     <span class="faint">--</span>
                   }
+                  <app-tracker-signal [device]="entry.device" />
                 </td>
                 @if (isAdmin()) {
                   <td class="num">{{ formatNumber(entry.device.fix_count) }}</td>

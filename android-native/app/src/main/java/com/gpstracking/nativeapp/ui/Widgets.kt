@@ -1,6 +1,9 @@
 package com.gpstracking.nativeapp.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -230,3 +233,69 @@ fun expiryText(iso: String?): String {
 
 /** A top speed worth showing: never "0 km/h" or "--" for a vehicle that did not move. */
 fun Int?.shownSpeed(): Int? = this?.takeIf { it > 0 }
+
+
+private val SignalGreen = androidx.compose.ui.graphics.Color(0xFF16A34A)
+private val SignalAmber = androidx.compose.ui.graphics.Color(0xFFF59E0B)
+private val SignalRed = androidx.compose.ui.graphics.Color(0xFFDC2626)
+
+/**
+ * The tracker's mobile signal (four bars) and battery (six steps) from its last heartbeat, as two small
+ * icons for a vehicle list. Nothing at all for a tracker that does not send them.
+ */
+@Composable
+fun TrackerSignalIcons(gsmLevel: Int?, batteryLevel: Int?, modifier: Modifier = Modifier) {
+    if (gsmLevel == null && batteryLevel == null) return
+    val gsmWords = listOf("none", "very weak", "weak", "good", "strong")
+    val batteryWords = listOf("no power", "extremely low", "very low", "low", "medium", "high", "very high")
+    val description = listOfNotNull(
+        gsmLevel?.let { tr("signal.gsm", "Signal") + ": " + tr("signal.gsm.$it", gsmWords.getOrElse(it) { "?" }) },
+        batteryLevel?.let { tr("signal.battery", "Battery") + ": " + tr("signal.battery.$it", batteryWords.getOrElse(it) { "?" }) },
+    ).joinToString(", ")
+    val dim = androidx.compose.ui.graphics.Color(0x6694A3B8)
+    val outline = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+    androidx.compose.foundation.layout.Row(
+        modifier.semantics { contentDescription = description },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (gsmLevel != null) {
+            val color = when { gsmLevel >= 3 -> SignalGreen; gsmLevel == 2 -> SignalAmber; else -> SignalRed }
+            androidx.compose.foundation.Canvas(Modifier.size(width = 16.dp, height = 12.dp)) {
+                val barW = size.width / 4.6f
+                for (i in 0 until 4) {
+                    val h = size.height * (i + 1) / 4f
+                    drawRoundRect(
+                        color = if (i < gsmLevel) color else dim,
+                        topLeft = androidx.compose.ui.geometry.Offset(i * (barW * 1.2f), size.height - h),
+                        size = androidx.compose.ui.geometry.Size(barW, h),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5f, 1.5f),
+                    )
+                }
+            }
+        }
+        if (batteryLevel != null) {
+            val color = when { batteryLevel >= 4 -> SignalGreen; batteryLevel == 3 -> SignalAmber; else -> SignalRed }
+            androidx.compose.foundation.Canvas(Modifier.size(width = 21.dp, height = 12.dp)) {
+                val body = size.width * 0.86f
+                drawRoundRect(
+                    color = outline,
+                    size = androidx.compose.ui.geometry.Size(body, size.height),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f, 4f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f),
+                )
+                drawRect(
+                    color = outline,
+                    topLeft = androidx.compose.ui.geometry.Offset(body + 1.5f, size.height * 0.3f),
+                    size = androidx.compose.ui.geometry.Size(size.width - body - 1.5f, size.height * 0.4f),
+                )
+                drawRoundRect(
+                    color = color,
+                    topLeft = androidx.compose.ui.geometry.Offset(4f, 4f),
+                    size = androidx.compose.ui.geometry.Size((body - 8f) * batteryLevel / 6f, size.height - 8f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f, 2f),
+                )
+            }
+        }
+    }
+}

@@ -200,7 +200,7 @@ fun MapLibreView(
         if (loading || !styleReady) {
             AppLoadingMark(Modifier.align(Alignment.Center))
         }
-        StylePicker(mapStyle, extras, prefs::set, Modifier.align(Alignment.TopStart).padding(8.dp))
+        StylePicker(mapStyle, extras, prefs::set, { prefs.setExtras(true) }, Modifier.align(Alignment.TopStart).padding(8.dp))
         // The Leaflet maps' mark, where the MapLibre logo sits on the others,
         // and their tile credit bottom-right, as Leaflet shows it on the web.
         if (mapStyle.engine == MapEngine.LEAFLET) {
@@ -240,7 +240,7 @@ private fun LeafletMark(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun StylePicker(current: MapStyle, extras: Boolean, onPick: (MapStyle) -> Unit, modifier: Modifier = Modifier) {
+private fun StylePicker(current: MapStyle, extras: Boolean, onPick: (MapStyle) -> Unit, onEnableExtras: () -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         Surface(
@@ -270,6 +270,18 @@ private fun StylePicker(current: MapStyle, extras: Boolean, onPick: (MapStyle) -
                     )
                 }
             }
+            // Satellite and terrain are off until switched on: do it right here, and say what it costs.
+            if (!extras) {
+                DropdownMenuItem(
+                    text = { Text(tr("native.map.enableExtras", "Enable satellite & terrain maps (free)"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) },
+                    onClick = { onEnableExtras(); open = false },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(tr("native.map.freeNote", "All maps are free. Satellite and terrain use more mobile data."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                onClick = {},
+                enabled = false,
+            )
         }
     }
 }
