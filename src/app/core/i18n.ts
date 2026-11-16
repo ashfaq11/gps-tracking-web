@@ -23,6 +23,10 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
 
 export const EN: Record<string, string> = {
+  'signal.gps.excellent': 'Excellent',
+  'signal.gps.good': 'Good',
+  'signal.gps.fair': 'Fair',
+  'signal.gps.weak': 'Weak',
   'signal.notSent': 'not reported by this tracker',
   'signal.title': 'Tracker signal',
   'signal.gsm': 'Signal',
@@ -1181,6 +1185,10 @@ export const EN: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+  'signal.gps.excellent': 'उत्कृष्ट',
+  'signal.gps.good': 'अच्छा',
+  'signal.gps.fair': 'ठीक-ठाक',
+  'signal.gps.weak': 'कमज़ोर',
   'signal.notSent': 'इस ट्रैकर ने नहीं भेजा',
   'signal.title': 'ट्रैकर सिग्नल',
   'signal.gsm': 'सिग्नल',
@@ -2210,6 +2218,10 @@ export const HI: Record<string, string> = {
 };
 
 export const KN: Record<string, string> = {
+  'signal.gps.excellent': 'ಅತ್ಯುತ್ತಮ',
+  'signal.gps.good': 'ಉತ್ತಮ',
+  'signal.gps.fair': 'ಸಾಧಾರಣ',
+  'signal.gps.weak': 'ದುರ್ಬಲ',
   'signal.notSent': 'ಈ ಟ್ರ್ಯಾಕರ್ ವರದಿ ಮಾಡಿಲ್ಲ',
   'signal.title': 'ಟ್ರ್ಯಾಕರ್ ಸಿಗ್ನಲ್',
   'signal.gsm': 'ಸಿಗ್ನಲ್',
@@ -3224,6 +3236,10 @@ export const KN: Record<string, string> = {
 };
 
 export const MR: Record<string, string> = {
+  'signal.gps.excellent': 'उत्कृष्ट',
+  'signal.gps.good': 'चांगला',
+  'signal.gps.fair': 'ठीक',
+  'signal.gps.weak': 'कमकुवत',
   'signal.notSent': 'या ट्रॅकरने पाठवले नाही',
   'signal.title': 'ट्रॅकर सिग्नल',
   'signal.gsm': 'सिग्नल',
@@ -4386,6 +4402,10 @@ export const MR: Record<string, string> = {
 };
 
 export const TA: Record<string, string> = {
+  'signal.gps.excellent': 'மிகச் சிறந்தது',
+  'signal.gps.good': 'நல்லது',
+  'signal.gps.fair': 'சுமார்',
+  'signal.gps.weak': 'பலவீனம்',
   'signal.notSent': 'இந்த டிராக்கர் அனுப்பவில்லை',
   'signal.title': 'டிராக்கர் சிக்னல்',
   'signal.gsm': 'சிக்னல்',
@@ -5553,6 +5573,10 @@ export const TA: Record<string, string> = {
 };
 
 export const ML: Record<string, string> = {
+  'signal.gps.excellent': 'മികച്ചത്',
+  'signal.gps.good': 'നല്ലത്',
+  'signal.gps.fair': 'ശരാശരി',
+  'signal.gps.weak': 'ദുർബലം',
   'signal.notSent': 'ഈ ട്രാക്കർ അയച്ചിട്ടില്ല',
   'signal.title': 'ട്രാക്കർ സിഗ്നൽ',
   'signal.gsm': 'സിഗ്നൽ',
@@ -6718,6 +6742,10 @@ export const ML: Record<string, string> = {
 };
 
 export const UR: Record<string, string> = {
+  'signal.gps.excellent': 'بہترین',
+  'signal.gps.good': 'اچھا',
+  'signal.gps.fair': 'ٹھیک ٹھاک',
+  'signal.gps.weak': 'کمزور',
   'signal.notSent': 'اس ٹریکر نے نہیں بھیجا',
   'signal.title': 'ٹریکر سگنل',
   'signal.gsm': 'سگنل',

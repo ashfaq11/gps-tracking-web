@@ -118,7 +118,20 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                             when {
                                 fix == null || (fix.satellites == null && fix.gpsFixed == null) -> notSent
                                 fix.gpsFixed == false -> tr("signal.noLock", "no lock")
-                                else -> tr("signal.satellites", "{count} satellites", "count" to (fix.satellites ?: 0))
+                                else -> {
+                                    // A word for how good the GPS is, then the count; the tracker reports the count in
+                                    // 4 bits, so 15 means 15 or more.
+                                    val sats = fix.satellites ?: 0
+                                    val (key, english) = when {
+                                        sats >= 10 -> "excellent" to "Excellent"
+                                        sats >= 7 -> "good" to "Good"
+                                        sats >= 4 -> "fair" to "Fair"
+                                        sats >= 1 -> "weak" to "Weak"
+                                        else -> "" to ""
+                                    }
+                                    if (key.isEmpty()) tr("signal.noLock", "no lock")
+                                    else tr("signal.gps.$key", english) + " · " + tr("signal.satellites", "{count} satellites", "count" to if (sats >= 15) "15+" else sats)
+                                }
                             },
                             null,
                         ),
