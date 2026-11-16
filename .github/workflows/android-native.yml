@@ -87,6 +87,9 @@ jobs:
         with:
           name: gps-tracking-native-${{ github.sha }}
           path: android-native/app/build/outputs/apk/release/app-release.apk
+          # The APK is also committed to the repo; the artifact is only a convenience copy.
+          # A short life keeps it from filling the account's artifact storage.
+          retention-days: 3
 
       - name: Commit APK back to the repo
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
