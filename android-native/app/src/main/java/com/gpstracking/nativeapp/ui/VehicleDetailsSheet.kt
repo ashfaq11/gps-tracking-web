@@ -102,13 +102,17 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                     // What the tracker itself reports: mobile signal and battery from its heartbeat, GPS from its newest position.
                     val fix = app.fleet.latest.value[deviceId]
                     val notSent = tr("signal.notSent", "not reported by this tracker")
+                    // Words, never the bare level number: the translation when there is one, else the English.
+                    val gsmWords = listOf("none", "very weak", "weak", "good", "strong")
+                    val batteryWords = listOf("no power", "extremely low", "very low", "low", "medium", "high", "very high")
+                    fun word(key: String, fallback: String) = tr(key, fallback).replaceFirstChar { it.uppercase() }
                     val signal = listOf(
                         Triple(
                             tr("signal.gsm", "Signal"),
-                            d.gsmLevel?.let { tr("signal.gsm.$it", "$it") } ?: notSent,
+                            d.gsmLevel?.let { word("signal.gsm.$it", gsmWords.getOrElse(it) { "?" }) } ?: notSent,
                             d.gsmLevel?.let { d.signalAt?.let(::parseTime)?.let { t -> relativeTime(t) } },
                         ),
-                        Triple(tr("signal.battery", "Battery"), d.batteryLevel?.let { tr("signal.battery.$it", "$it") } ?: notSent, null),
+                        Triple(tr("signal.battery", "Battery"), d.batteryLevel?.let { word("signal.battery.$it", batteryWords.getOrElse(it) { "?" }) } ?: notSent, null),
                         Triple(
                             tr("signal.gps", "GPS"),
                             when {

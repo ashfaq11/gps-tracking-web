@@ -57,7 +57,7 @@ export const EN: Record<string, string> = {
   'native.widget.signIn': 'Sign in to see your vehicles',
   'native.widget.signInShort': 'Sign in',
   'native.widget.empty': 'No vehicles yet',
-  'native.widget.error': 'Can't reach the server',
+  'native.widget.error': "Can't reach the server",
   'native.widget.summary': '{moving} moving · {halted} halted · {offline} not reporting',
   'native.widget.updated': 'Updated {time}',
   'native.widget.tileMoving': '{moving} moving',
