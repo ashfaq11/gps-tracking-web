@@ -23,6 +23,7 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
 
 export const EN: Record<string, string> = {
+  'signal.notSentShort': 'not reported',
   'signal.attention': 'Needs attention ({count})',
   'signal.attention.battery': 'Battery low',
   'signal.attention.signal': 'Weak signal',
@@ -130,7 +131,7 @@ export const EN: Record<string, string> = {
   'alerts.off': 'Phone notifications are switched off. Alerts will only show inside the app.',
   'alerts.turnOn': 'Turn on',
   'alerts.viewAll': 'View all',
-  'alerts.openVehicle': 'Open vehicle',
+  'alerts.openVehicle': 'History',
   'alerts.noPlace': 'No position was recorded around this time.',
   'alert.overspeed.title': 'Overspeed',
   'alert.overspeed.text': '{vehicle} is at {speed} km/h (limit {limit})',
@@ -460,7 +461,7 @@ export const EN: Record<string, string> = {
   'native.alert.ignitionOff': '{vehicle}: ignition off',
   'native.alert.ignitionOn': '{vehicle}: ignition on',
   'native.alert.noPlace': 'No position was recorded around this time.',
-  'native.alert.openVehicle': 'Open vehicle',
+  'native.alert.openVehicle': 'History',
   'native.alert.overspeed': '{vehicle} over {limit} km/h',
   'native.alert.started': '{vehicle} started moving',
   'native.alert.stopped': '{vehicle} stopped',
@@ -1178,6 +1179,7 @@ export const EN: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+  'signal.notSentShort': 'नहीं मिला',
   'signal.attention': 'ध्यान चाहिए ({count})',
   'signal.attention.battery': 'बैटरी कम',
   'signal.attention.signal': 'कमज़ोर सिग्नल',
@@ -1541,7 +1543,7 @@ export const HI: Record<string, string> = {
   'native.alert.ignitionOff': '{vehicle}: इग्निशन बंद',
   'native.alert.ignitionOn': '{vehicle}: इग्निशन चालू',
   'native.alert.noPlace': 'इस समय के आसपास कोई स्थिति दर्ज नहीं हुई।',
-  'native.alert.openVehicle': 'वाहन खोलें',
+  'native.alert.openVehicle': 'इतिहास',
   'native.alert.overspeed': '{vehicle} {limit} किमी/घं से ऊपर',
   'native.alert.started': '{vehicle} चलने लगा',
   'native.alert.stopped': '{vehicle} रुक गया',
@@ -2204,6 +2206,7 @@ export const HI: Record<string, string> = {
 };
 
 export const KN: Record<string, string> = {
+  'signal.notSentShort': 'ವರದಿ ಇಲ್ಲ',
   'signal.attention': 'ಗಮನ ಬೇಕು ({count})',
   'signal.attention.battery': 'ಬ್ಯಾಟರಿ ಕಡಿಮೆ',
   'signal.attention.signal': 'ದುರ್ಬಲ ಸಿಗ್ನಲ್',
@@ -2568,7 +2571,7 @@ export const KN: Record<string, string> = {
   'native.alert.ignitionOff': '{vehicle}: ಇಗ್ನಿಷನ್ ಆಫ್',
   'native.alert.ignitionOn': '{vehicle}: ಇಗ್ನಿಷನ್ ಆನ್',
   'native.alert.noPlace': 'ಈ ಸಮಯದ ಸುತ್ತ ಯಾವುದೇ ಸ್ಥಾನ ದಾಖಲಾಗಿಲ್ಲ.',
-  'native.alert.openVehicle': 'ವಾಹನ ತೆರೆಯಿರಿ',
+  'native.alert.openVehicle': 'ಇತಿಹಾಸ',
   'native.alert.overspeed': '{vehicle} {limit} ಕಿಮೀ/ಗಂ ಮೀರಿದೆ',
   'native.alert.started': '{vehicle} ಚಲಿಸಲು ಪ್ರಾರಂಭಿಸಿದೆ',
   'native.alert.stopped': '{vehicle} ನಿಂತಿದೆ',
@@ -3215,6 +3218,7 @@ export const KN: Record<string, string> = {
 };
 
 export const MR: Record<string, string> = {
+  'signal.notSentShort': 'मिळाले नाही',
   'signal.attention': 'लक्ष हवे ({count})',
   'signal.attention.battery': 'बॅटरी कमी',
   'signal.attention.signal': 'कमकुवत सिग्नल',
@@ -3280,7 +3284,7 @@ export const MR: Record<string, string> = {
   'native.alert.late': 'उशिरा मिळाले, {time} वाजता: ट्रॅकर सिग्नलबाहेर होता.',
   'engine.error.vehicle_moving': 'पाठवले नाही: वाहन चालू होते',
   'alerts.viewAll': 'सर्व पहा',
-  'alerts.openVehicle': 'वाहन उघडा',
+  'alerts.openVehicle': 'इतिहास',
   'alerts.noPlace': 'या वेळेच्या आसपास कोणतेही स्थान नोंदवले गेले नाही.',
   'alert.overspeed.title': 'अतिवेग',
   'alert.overspeed.text': '{vehicle} {speed} किमी/तास वेगाने आहे (मर्यादा {limit})',
@@ -3344,7 +3348,7 @@ export const MR: Record<string, string> = {
   'native.alert.ignitionOff': '{vehicle}: इग्निशन बंद',
   'native.alert.ignitionOn': '{vehicle}: इग्निशन चालू',
   'native.alert.noPlace': 'या वेळेच्या आसपास कोणतेही स्थान नोंदवले गेले नाही.',
-  'native.alert.openVehicle': 'वाहन उघडा',
+  'native.alert.openVehicle': 'इतिहास',
   'native.alert.overspeed': '{vehicle} {limit} किमी/तास मर्यादेपेक्षा जास्त',
   'native.alert.started': '{vehicle} चालू झाले',
   'native.alert.stopped': '{vehicle} थांबले',
@@ -4374,6 +4378,7 @@ export const MR: Record<string, string> = {
 };
 
 export const TA: Record<string, string> = {
+  'signal.notSentShort': 'அறிக்கை இல்லை',
   'signal.attention': 'கவனம் தேவை ({count})',
   'signal.attention.battery': 'பேட்டரி குறைவு',
   'signal.attention.signal': 'பலவீனமான சிக்னல்',
@@ -4439,7 +4444,7 @@ export const TA: Record<string, string> = {
   'native.alert.late': 'தாமதமாக கிடைத்தது, {time} மணிக்கு: டிராக்கர் சிக்னல் இல்லாமல் இருந்தது.',
   'engine.error.vehicle_moving': 'அனுப்பப்படவில்லை: வாகனம் ஓடிக்கொண்டிருந்தது',
   'alerts.viewAll': 'அனைத்தையும் காண்க',
-  'alerts.openVehicle': 'வாகனத்தைத் திற',
+  'alerts.openVehicle': 'வரலாறு',
   'alerts.noPlace': 'இந்த நேரத்தில் எந்த இடமும் பதிவாகவில்லை.',
   'alert.overspeed.title': 'அதிவேகம்',
   'alert.overspeed.text': '{vehicle} {speed} கிமீ/மணி வேகத்தில் உள்ளது (வரம்பு {limit})',
@@ -4503,7 +4508,7 @@ export const TA: Record<string, string> = {
   'native.alert.ignitionOff': '{vehicle}: இக்னிஷன் ஆஃப்',
   'native.alert.ignitionOn': '{vehicle}: இக்னிஷன் ஆன்',
   'native.alert.noPlace': 'இந்த நேரத்தில் எந்த இடமும் பதிவாகவில்லை.',
-  'native.alert.openVehicle': 'வாகனத்தைத் திற',
+  'native.alert.openVehicle': 'வரலாறு',
   'native.alert.overspeed': '{vehicle} {limit} கிமீ/மணி வரம்பைத் தாண்டியது',
   'native.alert.started': '{vehicle} நகரத் தொடங்கியது',
   'native.alert.stopped': '{vehicle} நின்றது',
@@ -5538,6 +5543,7 @@ export const TA: Record<string, string> = {
 };
 
 export const ML: Record<string, string> = {
+  'signal.notSentShort': 'റിപ്പോർട്ട് ഇല്ല',
   'signal.attention': 'ശ്രദ്ധ വേണം ({count})',
   'signal.attention.battery': 'ബാറ്ററി കുറവ്',
   'signal.attention.signal': 'ദുർബല സിഗ്നൽ',
@@ -5603,7 +5609,7 @@ export const ML: Record<string, string> = {
   'native.alert.late': 'വൈകി ലഭിച്ചു, {time}-ന്: ട്രാക്കർ സിഗ്നലിന് പുറത്തായിരുന്നു.',
   'engine.error.vehicle_moving': 'അയച്ചില്ല: വാഹനം ഓടുകയായിരുന്നു',
   'alerts.viewAll': 'എല്ലാം കാണുക',
-  'alerts.openVehicle': 'വാഹനം തുറക്കുക',
+  'alerts.openVehicle': 'ചരിത്രം',
   'alerts.noPlace': 'ഈ സമയത്തിനടുത്ത് സ്ഥാനമൊന്നും രേഖപ്പെടുത്തിയിട്ടില്ല.',
   'alert.overspeed.title': 'അമിതവേഗം',
   'alert.overspeed.text': '{vehicle} {speed} കിമീ/മണിക്കൂർ വേഗത്തിലാണ് (പരിധി {limit})',
@@ -5667,7 +5673,7 @@ export const ML: Record<string, string> = {
   'native.alert.ignitionOff': '{vehicle}: ഇഗ്നിഷൻ ഓഫ്',
   'native.alert.ignitionOn': '{vehicle}: ഇഗ്നിഷൻ ഓൺ',
   'native.alert.noPlace': 'ഈ സമയത്തിനടുത്ത് സ്ഥാനമൊന്നും രേഖപ്പെടുത്തിയിട്ടില്ല.',
-  'native.alert.openVehicle': 'വാഹനം തുറക്കുക',
+  'native.alert.openVehicle': 'ചരിത്രം',
   'native.alert.overspeed': '{vehicle} {limit} കിമീ/മണിക്കൂർ പരിധി കടന്നു',
   'native.alert.started': '{vehicle} നീങ്ങിത്തുടങ്ങി',
   'native.alert.stopped': '{vehicle} നിന്നു',
@@ -6700,6 +6706,7 @@ export const ML: Record<string, string> = {
 };
 
 export const UR: Record<string, string> = {
+  'signal.notSentShort': 'رپورٹ نہیں',
   'signal.attention': 'توجہ درکار ({count})',
   'signal.attention.battery': 'بیٹری کم',
   'signal.attention.signal': 'کمزور سگنل',
@@ -6765,7 +6772,7 @@ export const UR: Record<string, string> = {
   'native.alert.late': 'دیر سے ملا، {time} پر: ٹریکر سگنل سے باہر تھا۔',
   'engine.error.vehicle_moving': 'بھیجا نہیں گیا: گاڑی چل رہی تھی',
   'alerts.viewAll': 'سب دیکھیں',
-  'alerts.openVehicle': 'گاڑی کھولیں',
+  'alerts.openVehicle': 'تاریخچہ',
   'alerts.noPlace': 'اس وقت کے آس پاس کوئی مقام ریکارڈ نہیں ہوا۔',
   'alert.overspeed.title': 'تیز رفتاری',
   'alert.overspeed.text': '{vehicle} {speed} کلومیٹر/گھنٹہ پر ہے (حد {limit})',
@@ -6829,7 +6836,7 @@ export const UR: Record<string, string> = {
   'native.alert.ignitionOff': '{vehicle}: اگنیشن آف',
   'native.alert.ignitionOn': '{vehicle}: اگنیشن آن',
   'native.alert.noPlace': 'اس وقت کے آس پاس کوئی مقام ریکارڈ نہیں ہوا۔',
-  'native.alert.openVehicle': 'گاڑی کھولیں',
+  'native.alert.openVehicle': 'تاریخچہ',
   'native.alert.overspeed': '{vehicle} {limit} کلومیٹر/گھنٹہ کی حد سے اوپر',
   'native.alert.started': '{vehicle} چل پڑی',
   'native.alert.stopped': '{vehicle} رک گئی',

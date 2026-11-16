@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Badge
@@ -84,6 +85,7 @@ private val TABS = listOf(
     Tab("dashboard", "nav.dashboard", "Dashboard", Icons.Default.Home),
     Tab("vehicles", "nav.devices", "Vehicles", Icons.AutoMirrored.Filled.List),
     Tab("map", "nav.liveMap", "Live map", Icons.Default.LocationOn),
+    Tab("history", "nav.history", "History", Icons.Default.Place),
     Tab("reports", "nav.reports", "Reports", Icons.Default.DateRange),
     Tab("more", "native.nav.more", "More", Icons.Default.Menu),
 )
@@ -278,6 +280,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
                 }
             }
             composable("map") { key(reloads["map"]) { LiveMapScreen(app, open) } }
+            composable("history") { HistoryScreen(app) { id, day -> nav.navigate("vehicle/$id?day=$day") } }
             composable("reports") { PullRefresh({ reload("reports") }) { key(reloads["reports"]) { ReportsScreen(app) } } }
             composable("more") { key(reloads["more"]) { MoreScreen(app) { nav.navigate(it) } } }
             composable("geofences") { GeofencesScreen(app) { id -> nav.navigate(if (id == null) "geofence/new" else "geofence/$id") } }
