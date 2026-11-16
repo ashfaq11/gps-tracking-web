@@ -16,7 +16,7 @@ import { Loading } from '../../shared/ui/loading';
       <div class="card-head">
         <h2>{{ 'native.trend.title' | translate }}</h2>
         <button type="button" (click)="toggle()" [attr.aria-expanded]="open()">
-          {{ (open() ? 'native.drivers.hide' : 'native.drivers.show') | translate }}
+          {{ (open() ? 'report.card.hide' : 'report.card.show') | translate }}
         </button>
       </div>
       @if (open()) {

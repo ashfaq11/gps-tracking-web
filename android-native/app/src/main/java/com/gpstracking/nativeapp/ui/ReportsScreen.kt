@@ -18,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Place
@@ -57,7 +56,6 @@ import com.gpstracking.core.DrivingReport
 import com.gpstracking.core.EngineHoursReport
 import com.gpstracking.core.ReportTotals
 import com.gpstracking.core.TripReport
-import com.gpstracking.core.DriverReport
 import com.gpstracking.core.TrendReport
 import com.gpstracking.core.dayWindow
 import com.gpstracking.core.fleetReportText
@@ -127,7 +125,7 @@ fun SpanChips(
 }
 
 /** The reports a customer can open from the summary, in the order listed. */
-private enum class ReportKind { TRIPS, HALTS, DRIVING, ENGINE, GEOFENCE, TREND, DRIVERS }
+private enum class ReportKind { TRIPS, HALTS, DRIVING, ENGINE, GEOFENCE, TREND }
 
 /**
  * Summary first: the chosen vehicle's (or fleet's) headline figures for the
@@ -162,17 +160,15 @@ fun ReportsScreen(app: App) {
     val periods = when {
         // Halts are found from one day's positions: a day at a time for everyone.
         // Customers report a day at a time; admins also get 7 and 30 days.
-        open == ReportKind.DRIVERS -> Period.entries
         !isAdmin || open == ReportKind.HALTS -> listOf(Period.TODAY, Period.YESTERDAY)
         // The driving report covers at most 8 days (the API refuses more).
         open == ReportKind.DRIVING -> Period.entries - Period.MONTH
-        open == ReportKind.DRIVERS -> Period.entries
         else -> Period.entries
     }
     val shownPeriod = if (period in periods) period else periods.last()
     val span = ReportSpan(shownPeriod, day?.let(LocalDate::parse), dayTo?.let(LocalDate::parse))
     // Only these take a range of days: the longest the API answers (31 and 92 days).
-    val rangeDays = when (open) { ReportKind.TRIPS, ReportKind.DRIVERS -> 31; ReportKind.ENGINE -> 92; else -> 0 }
+    val rangeDays = when (open) { ReportKind.TRIPS -> 31; ReportKind.ENGINE -> 92; else -> 0 }
     val today = remember { todayIst() }
     // One vehicle picker for every report. Trips and driving can also show
     // the whole fleet (null); halts are one vehicle's, the first by default.
@@ -222,7 +218,7 @@ fun ReportsScreen(app: App) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (open != ReportKind.TREND) periodChips()
-                if (open != ReportKind.TREND && open != ReportKind.DRIVERS) vehiclePicker()
+                if (open != ReportKind.TREND) vehiclePicker()
                 when (open) {
                     null -> ReportsSummary(app, span, picked, geofences, driving, engineHours, halts) { openName = it.name }
                     ReportKind.TRIPS -> TripReportView(app, span, picked)
@@ -230,7 +226,6 @@ fun ReportsScreen(app: App) {
                     ReportKind.GEOFENCE -> GeofenceReportView(app, span, picked)
                     ReportKind.DRIVING -> DrivingView(app, span, picked)
                     ReportKind.TREND -> TrendView(app)
-                    ReportKind.DRIVERS -> DriversView(app, span)
                     ReportKind.HALTS -> Unit
                 }
             }
@@ -254,7 +249,6 @@ private fun ReportKind.title(): String = when (this) {
     ReportKind.ENGINE -> tr("enghrs.title", "Engine hours")
     ReportKind.GEOFENCE -> tr("nav.geofences", "Geofences")
     ReportKind.TREND -> tr("native.trend.title", "Weekly trend")
-    ReportKind.DRIVERS -> tr("native.drivers.title", "Drivers")
 }
 
 /**
@@ -331,8 +325,6 @@ private fun ReportsSummary(
         }
         HorizontalDivider()
         ReportLink(ReportKind.TREND, Icons.Default.DateRange, tr("native.trend.hint", "Distance, halts and score, week by week"), onOpen)
-        HorizontalDivider()
-        ReportLink(ReportKind.DRIVERS, Icons.Default.Person, tr("native.drivers.hint", "Who drove what, and how far"), onOpen)
         if (geofences) {
             HorizontalDivider()
             ReportLink(ReportKind.GEOFENCE, Icons.Default.Warning, tr("native.reports.geofenceHint", "Entries and exits"), onOpen)
@@ -678,36 +670,6 @@ private fun TrendView(app: App) {
                         (w.avgScore?.let { " · " + tr("native.report.score", "Driving score") + " $it" } ?: ""),
                 )
             }
-        }
-    }
-}
-
-/** A report per driver for the span: distance, speed and halts, by vehicle. */
-@Composable
-private fun DriversView(app: App, span: ReportSpan) {
-    val (report, error) = rememberReport<DriverReport>(span) {
-        val (since, until) = span.window()
-        app.api.driverReport(since, until)
-    }
-    ErrorText(error)
-    if (report == null) {
-        if (error == null) Loading()
-        return
-    }
-    if (report.drivers.isEmpty()) Muted(tr("native.drivers.noneDriving", "No driver had a vehicle in this period."))
-    report.drivers.forEach { r ->
-        SectionCard(r.name) {
-            KpiGrid(
-                listOfNotNull(
-                    Triple(tr("report.kpi.distance", "Distance"), formatDistanceKm(r.distanceKm), null),
-                    Triple(tr("report.kpi.running", "Running time"), formatDurationMin(r.runningMinutes), null),
-                    r.maxSpeedKmh.shownSpeed()?.let { Triple(tr("report.kpi.topSpeed", "Top speed"), formatSpeed(it), null) },
-                    Triple(tr("report.kpi.halts", "Halts"), r.haltCount.toString(), null),
-                    r.overspeedMinutes?.let { Triple(tr("driving.overspeed", "Overspeed"), formatDurationMin(it), null) },
-                    r.suddenEvents?.let { Triple(tr("native.drivers.sudden", "Sudden stops/starts"), it.toString(), null) },
-                ),
-            )
-            r.vehicles.forEach { v -> Muted("${app.fleet.labelFor(v.deviceId)} · ${formatDistanceKm(v.distanceKm)} · ${formatDurationMin(v.minutes)}") }
         }
     }
 }

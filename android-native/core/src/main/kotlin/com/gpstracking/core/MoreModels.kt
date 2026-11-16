@@ -486,7 +486,7 @@ data class SeenBody(@SerialName("seen_id") val seenId: Long)
 @Serializable
 data class SpeedLimitBody(@SerialName("limit_kmh") val limitKmh: Int)
 
-// --- trend and drivers ---------------------------------------------------
+// --- weekly trend --------------------------------------------------------
 
 @Serializable
 data class TrendWeek(
@@ -501,42 +501,3 @@ data class TrendWeek(
 
 @Serializable
 data class TrendReport(val weeks: List<TrendWeek> = emptyList())
-
-@Serializable
-data class Driver(
-    val id: Long,
-    val name: String,
-    val phone: String? = null,
-    @SerialName("is_active") val isActive: Boolean = true,
-    val devices: List<String> = emptyList(),
-)
-
-@Serializable
-data class DriverIn(val name: String, val phone: String? = null)
-
-@Serializable
-data class DriverAssignIn(@SerialName("device_id") val deviceId: String)
-
-@Serializable
-data class DriverVehicleReport(
-    @SerialName("device_id") val deviceId: String,
-    @SerialName("distance_km") val distanceKm: Double,
-    val minutes: Double,
-)
-
-@Serializable
-data class DriverReportRow(
-    @SerialName("driver_id") val driverId: Long,
-    val name: String,
-    @SerialName("distance_km") val distanceKm: Double,
-    @SerialName("max_speed_kmh") val maxSpeedKmh: Int? = null,
-    @SerialName("running_minutes") val runningMinutes: Double,
-    @SerialName("halt_count") val haltCount: Int,
-    @SerialName("assigned_minutes") val assignedMinutes: Double,
-    val vehicles: List<DriverVehicleReport> = emptyList(),
-    @SerialName("overspeed_minutes") val overspeedMinutes: Double? = null,
-    @SerialName("sudden_events") val suddenEvents: Int? = null,
-)
-
-@Serializable
-data class DriverReport(val drivers: List<DriverReportRow> = emptyList())
