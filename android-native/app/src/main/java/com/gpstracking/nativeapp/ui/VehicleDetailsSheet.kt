@@ -47,6 +47,7 @@ import com.gpstracking.core.VEHICLE_ICONS
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.relativeTime
+import com.gpstracking.core.signalIsFresh
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.BuildConfig
 import kotlinx.coroutines.launch
@@ -110,9 +111,14 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                         Triple(
                             tr("signal.gsm", "Signal"),
                             d.gsmLevel?.let { word("signal.gsm.$it", gsmWords.getOrElse(it) { "?" }) } ?: notSent,
-                            d.gsmLevel?.let { d.signalAt?.let(::parseTime)?.let { t -> relativeTime(t) } },
+                            // A reading that is not current says how old it is.
+                            d.gsmLevel?.let { d.signalAt?.let(::parseTime)?.takeIf { !d.signalIsFresh() }?.let { t -> tr("signal.lastKnown", "last known {ago}", "ago" to relativeTime(t)) } },
                         ),
-                        Triple(tr("signal.battery", "Battery"), d.batteryLevel?.let { word("signal.battery.$it", batteryWords.getOrElse(it) { "?" }) } ?: notSent, null),
+                        Triple(
+                            tr("signal.battery", "Battery"),
+                            d.batteryLevel?.let { word("signal.battery.$it", batteryWords.getOrElse(it) { "?" }) } ?: notSent,
+                            d.batteryLevel?.let { d.signalAt?.let(::parseTime)?.takeIf { !d.signalIsFresh() }?.let { t -> tr("signal.lastKnown", "last known {ago}", "ago" to relativeTime(t)) } },
+                        ),
                         Triple(
                             tr("signal.gps", "GPS"),
                             when {

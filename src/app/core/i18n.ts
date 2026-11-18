@@ -23,6 +23,8 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
 
 export const EN: Record<string, string> = {
+  'signal.stale': 'last known',
+  'signal.lastKnown': 'last known {ago}',
   'native.tab.home': 'Home',
   'native.tab.live': 'Live',
   'native.engineLog.more': 'Load more',
@@ -1206,6 +1208,8 @@ export const EN: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+  'signal.stale': 'आखिरी ज्ञात',
+  'signal.lastKnown': 'आखिरी ज्ञात {ago}',
   'native.tab.home': 'होम',
   'native.tab.live': 'लाइव',
   'native.engineLog.more': 'और लोड करें',
@@ -2260,6 +2264,8 @@ export const HI: Record<string, string> = {
 };
 
 export const KN: Record<string, string> = {
+  'signal.stale': 'ಕೊನೆಯ ಮಾಹಿತಿ',
+  'signal.lastKnown': 'ಕೊನೆಯ ಮಾಹಿತಿ {ago}',
   'native.tab.home': 'ಮುಖಪುಟ',
   'native.tab.live': 'ಲೈವ್',
   'native.engineLog.more': 'ಇನ್ನಷ್ಟು ಲೋಡ್ ಮಾಡಿ',
@@ -3299,6 +3305,8 @@ export const KN: Record<string, string> = {
 };
 
 export const MR: Record<string, string> = {
+  'signal.stale': 'शेवटची माहिती',
+  'signal.lastKnown': 'शेवटची माहिती {ago}',
   'native.tab.home': 'मुख्य',
   'native.tab.live': 'लाइव्ह',
   'native.engineLog.more': 'आणखी लोड करा',
@@ -4486,6 +4494,8 @@ export const MR: Record<string, string> = {
 };
 
 export const TA: Record<string, string> = {
+  'signal.stale': 'கடைசியாக அறிந்தது',
+  'signal.lastKnown': 'கடைசியாக அறிந்தது {ago}',
   'native.tab.home': 'முகப்பு',
   'native.tab.live': 'நேரலை',
   'native.engineLog.more': 'மேலும் ஏற்று',
@@ -5678,6 +5688,8 @@ export const TA: Record<string, string> = {
 };
 
 export const ML: Record<string, string> = {
+  'signal.stale': 'അവസാനം അറിഞ്ഞത്',
+  'signal.lastKnown': 'അവസാനം അറിഞ്ഞത് {ago}',
   'native.tab.home': 'ഹോം',
   'native.tab.live': 'ലൈവ്',
   'native.engineLog.more': 'കൂടുതൽ ലോഡ് ചെയ്യുക',
@@ -6868,6 +6880,8 @@ export const ML: Record<string, string> = {
 };
 
 export const UR: Record<string, string> = {
+  'signal.stale': 'آخری معلوم',
+  'signal.lastKnown': 'آخری معلوم {ago}',
   'native.tab.home': 'ہوم',
   'native.tab.live': 'لائیو',
   'native.engineLog.more': 'مزید لوڈ کریں',

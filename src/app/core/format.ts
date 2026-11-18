@@ -585,3 +585,12 @@ export function needsAttention(
   }
   return (device.battery_level ?? 6) <= 2 || (device.gsm_level ?? 4) <= 1;
 }
+
+/**
+ * Whether a tracker's signal and battery reading is recent enough to show as current: a heartbeat in the last hour.
+ * A vehicle offline for days still has its last reading stored; showing it as live would mislead.
+ */
+export function signalIsFresh(device: { signal_at?: string | null }, now = Date.now()): boolean {
+  const at = device.signal_at ? Date.parse(device.signal_at) : NaN;
+  return Number.isFinite(at) && now - at < 3_600_000;
+}

@@ -37,3 +37,12 @@ fun Device.needsAttention(now: Instant = Instant.now()): Boolean {
     if (Duration.between(at, now).toHours() >= 24) return false
     return (batteryLevel ?: 6) <= 2 || (gsmLevel ?: 4) <= 1
 }
+
+/**
+ * Whether the tracker's signal and battery reading is recent enough to show as current: a heartbeat in the last hour.
+ * A vehicle that has been offline for days still has its last reading stored, and showing it as if live would mislead.
+ */
+fun Device.signalIsFresh(now: Instant = Instant.now(), maxMinutes: Long = 60): Boolean {
+    val at = parseTime(signalAt) ?: return false
+    return Duration.between(at, now).toMinutes() < maxMinutes
+}

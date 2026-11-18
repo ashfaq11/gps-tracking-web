@@ -39,6 +39,7 @@ import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.relativeTime
 import com.gpstracking.core.needsAttention
+import com.gpstracking.core.signalIsFresh
 import com.gpstracking.core.statusOf
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.delay
@@ -139,7 +140,8 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                             Text(formatSpeed(fix?.speedKmh), style = MaterialTheme.typography.bodyMedium)
                             IgnitionPill(device.ignition)
                             HaltedPill(device.haltedSince)
-                            TrackerSignalIcons(device.gsmLevel, device.batteryLevel)
+                            // Only a recent reading: an offline vehicle's last one is old news, not its network now.
+                            device.signalIsFresh().let { fresh -> TrackerSignalIcons(device.gsmLevel.takeIf { fresh }, device.batteryLevel.takeIf { fresh }) }
                         }
                         // In words, only when it needs a look.
                         if (device.needsAttention()) {
