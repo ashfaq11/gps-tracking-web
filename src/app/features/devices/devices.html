@@ -38,6 +38,17 @@
       [ngModel]="query()"
       (ngModelChange)="query.set($event)"
     />
+    @if (attentionCount() > 0 || statusFilter() === 'attention') {
+      <div class="segmented">
+        <button
+          type="button"
+          [class.active]="statusFilter() === 'attention'"
+          (click)="statusFilter.set(statusFilter() === 'attention' ? 'all' : 'attention')"
+        >
+          {{ 'signal.attention' | translate: { count: attentionCount() } }}
+        </button>
+      </div>
+    }
     @if (isAdmin()) {
     <div class="segmented">
       @for (option of filters; track option) {

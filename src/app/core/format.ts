@@ -570,3 +570,18 @@ export function formatRupees(amount: number | null | undefined): string {
     maximumFractionDigits: 2,
   }).format(amount);
 }
+
+/**
+ * A tracker that needs a look: battery very low or lower (level 2 or less), or mobile signal very weak
+ * or none (level 1 or less), in a heartbeat from the last day -- older values may long since have changed.
+ */
+export function needsAttention(
+  device: { battery_level?: number | null; gsm_level?: number | null; signal_at?: string | null },
+  now = Date.now(),
+): boolean {
+  const at = device.signal_at ? Date.parse(device.signal_at) : NaN;
+  if (!Number.isFinite(at) || now - at >= 24 * 3_600_000) {
+    return false;
+  }
+  return (device.battery_level ?? 6) <= 2 || (device.gsm_level ?? 4) <= 1;
+}
