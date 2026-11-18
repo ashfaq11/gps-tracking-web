@@ -293,6 +293,17 @@ class ApiClient(
     suspend fun logFiles(): List<LogFile> = get(url("logs"), ListSerializer(LogFile.serializer()))
 
     /** A page of one file's records, newest first; `level` ERROR/WARNING, `query` any text. */
+    /** The engine cut-off log, newest first (admin only): `action` is "cut", "restore" or null for both. */
+    suspend fun engineAudit(page: Int = 1, size: Int = 50, action: String? = null): EngineAuditPage =
+        get(
+            url("audit/engine") {
+                addQueryParameter("page", page.toString())
+                addQueryParameter("size", size.toString())
+                action?.let { addQueryParameter("action", it) }
+            },
+            EngineAuditPage.serializer(),
+        )
+
     suspend fun logEntries(name: String, page: Int = 1, size: Int = 50, level: String? = null, query: String? = null): LogPage =
         get(
             url("logs/$name/entries") {

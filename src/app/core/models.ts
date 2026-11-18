@@ -530,6 +530,12 @@ export interface DeviceCommand {
   error: string | null;
 }
 
+/** One page of the engine cut-off log -- GET /audit/engine (admin). */
+export interface EngineAuditPage {
+  total: number;
+  entries: DeviceCommand[];
+}
+
 /** A tracker the gateway accepts at login -- GET /trackers/allowlist. */
 export interface AllowedTracker {
   device_id: string;

@@ -1,0 +1,162 @@
+import { Component, computed, inject, signal } from '@angular/core';
+
+import { ApiService } from '../../core/api.service';
+import { DeviceNames } from '../../core/device-names.service';
+import { formatTimestamp } from '../../core/format';
+import { Language } from '../../core/language.service';
+import { DeviceCommand } from '../../core/models';
+import { messageFor } from '../../core/tracking-store';
+import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { Loading } from '../../shared/ui/loading';
+
+const PAGE_SIZE = 50;
+
+/**
+ * Engine cut-off log (admin): every cut and restore sent to a tracker -- who asked, when, and what
+ * came of it (the tracker confirmed, or why it did not go through). Read from the server's command
+ * table, which is the log and is never deleted from. Newest first, a page at a time.
+ */
+@Component({
+  selector: 'app-engine-log',
+  imports: [Loading, TranslatePipe],
+  template: `
+    <div class="page">
+      <div class="page-head">
+        <div>
+          <h1 class="tab-title">{{ 'engineLog.title' | translate }}</h1>
+          <p class="sub">{{ 'engineLog.subtitle' | translate }}</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="segmented" role="radiogroup">
+          @for (option of actions; track option) {
+            <button type="button" role="radio" [class.active]="action() === option" (click)="pickAction(option)">
+              {{ 'engineLog.action.' + option | translate }}
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (error(); as message) {
+        <p class="alert" role="alert">{{ message }}</p>
+      }
+
+      @if (entries() === null) {
+        <app-loading />
+      } @else if (!entries()!.length) {
+        <p class="card faint">{{ 'engineLog.empty' | translate }}</p>
+      } @else {
+        <section class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>{{ 'engineLog.col.time' | translate }}</th>
+                  <th>{{ 'engineLog.col.vehicle' | translate }}</th>
+                  <th>{{ 'engineLog.col.action' | translate }}</th>
+                  <th>{{ 'engineLog.col.by' | translate }}</th>
+                  <th>{{ 'engineLog.col.result' | translate }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (e of entries(); track e.id) {
+                  <tr>
+                    <td>{{ time(e.requested_at) }}</td>
+                    <td>{{ names.labelFor(e.device_id) }}</td>
+                    <td>{{ 'engineLog.action.' + e.action | translate }}</td>
+                    <td>{{ e.requested_by ?? '--' }}</td>
+                    <td>{{ result(e) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <div class="pager">
+          <button type="button" (click)="go(page() - 1)" [disabled]="page() <= 1">{{ 'logs.newer' | translate }}</button>
+          <span class="faint">{{ 'logs.page' | translate: { page: page(), pages: pages() } }}</span>
+          <button type="button" (click)="go(page() + 1)" [disabled]="page() >= pages()">{{ 'logs.older' | translate }}</button>
+        </div>
+      }
+    </div>
+  `,
+  styles: `
+    .controls {
+      margin-bottom: 12px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th,
+    td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border, rgba(148, 163, 184, 0.3));
+      white-space: nowrap;
+    }
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 12px;
+    }
+  `,
+})
+export class EngineLog {
+  private readonly api = inject(ApiService);
+  private readonly language = inject(Language);
+  protected readonly names = inject(DeviceNames);
+
+  protected readonly actions = ['all', 'cut', 'restore'] as const;
+  protected readonly action = signal<(typeof this.actions)[number]>('all');
+  protected readonly page = signal(1);
+  protected readonly total = signal(0);
+  protected readonly entries = signal<DeviceCommand[] | null>(null);
+  protected readonly error = signal<string | null>(null);
+  protected readonly pages = computed(() => Math.max(1, Math.ceil(this.total() / PAGE_SIZE)));
+  protected readonly time = formatTimestamp;
+
+  constructor() {
+    this.load();
+  }
+
+  protected pickAction(option: (typeof this.actions)[number]): void {
+    this.action.set(option);
+    this.page.set(1);
+    this.load();
+  }
+
+  protected go(page: number): void {
+    this.page.set(Math.min(Math.max(1, page), this.pages()));
+    this.load();
+  }
+
+  /** "Confirmed", or "Not sent: the ignition was on" -- the server's reason in words. */
+  protected result(entry: DeviceCommand): string {
+    const status = this.language.t(`engineLog.status.${entry.status}`);
+    if (entry.status !== 'failed' && entry.status !== 'expired') {
+      return status;
+    }
+    const key = entry.error ? `engine.error.${entry.error}` : '';
+    const reason = key ? this.language.t(key) : '';
+    return reason && reason !== key ? reason : entry.error ? `${status}: ${entry.error}` : status;
+  }
+
+  private load(): void {
+    const action = this.action();
+    this.api.engineAudit(this.page(), PAGE_SIZE, action === 'all' ? null : action).subscribe({
+      next: (page) => {
+        this.entries.set(page.entries);
+        this.total.set(page.total);
+        this.error.set(null);
+      },
+      error: (error: unknown) => this.error.set(messageFor(error)),
+    });
+  }
+}

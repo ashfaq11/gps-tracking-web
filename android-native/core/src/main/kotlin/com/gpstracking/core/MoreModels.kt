@@ -342,6 +342,8 @@ data class UserUpdate(
 @Serializable
 data class DeviceCommand(
     val id: Long,
+    /** Set on the engine cut-off log, which lists every vehicle's commands. */
+    @SerialName("device_id") val deviceId: String? = null,
     val action: String,
     val command: String,
     val status: String,
@@ -501,3 +503,7 @@ data class TrendWeek(
 
 @Serializable
 data class TrendReport(val weeks: List<TrendWeek> = emptyList())
+
+/** One page of the engine cut-off log -- `GET /audit/engine` (admin). */
+@Serializable
+data class EngineAuditPage(val total: Int = 0, val entries: List<DeviceCommand> = emptyList())
