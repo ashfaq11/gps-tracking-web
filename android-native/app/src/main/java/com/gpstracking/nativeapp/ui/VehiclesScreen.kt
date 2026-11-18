@@ -38,11 +38,15 @@ import com.gpstracking.core.vehicleGlyph
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.relativeTime
+import com.gpstracking.core.DeviceStatus
 import com.gpstracking.core.needsAttention
 import com.gpstracking.core.signalIsFresh
 import com.gpstracking.core.statusOf
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.delay
+
+/** A subscription or SIM expiry is shown on the vehicle card once it is this many days away or past. */
+private const val EXPIRY_SHOWN_DAYS = 60L
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -127,21 +131,38 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            // Signal and battery at the right of the name; only a recent reading (an offline
+                            // vehicle's last one is old news, not its network now).
+                            device.signalIsFresh().let { fresh ->
+                                TrackerSignalIcons(device.gsmLevel.takeIf { fresh }, device.batteryLevel.takeIf { fresh })
+                            }
+                        }
+                        // The id under a name; not twice when the vehicle has no name of its own.
+                        if (device.label != device.deviceId) {
+                            Text(
+                                device.deviceId,
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Text(
-                            device.deviceId,
-                            fontFamily = FontFamily.Monospace,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(relativeTime(parseTime(device.lastSeen)), style = MaterialTheme.typography.bodyMedium)
                             Text(formatSpeed(fix?.speedKmh), style = MaterialTheme.typography.bodyMedium)
-                            IgnitionPill(device.ignition)
-                            HaltedPill(device.haltedSince)
-                            // Only a recent reading: an offline vehicle's last one is old news, not its network now.
-                            device.signalIsFresh().let { fresh -> TrackerSignalIcons(device.gsmLevel.takeIf { fresh }, device.batteryLevel.takeIf { fresh }) }
+                            if (status == DeviceStatus.OFFLINE) {
+                                // Not heard from for over a day: its last ignition and "halted 28d" are old news.
+                                Text(
+                                    tr("status.offline", "Offline"),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            } else {
+                                IgnitionPill(device.ignition)
+                                HaltedPill(device.haltedSince)
+                            }
                         }
                         // In words, only when it needs a look.
                         if (device.needsAttention()) {
@@ -155,14 +176,19 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                                 fontWeight = FontWeight.Medium,
                             )
                         }
-                        // Subscription and SIM: when the service (or the SIM) runs out.
-                        Text(
-                            expiryText(device.subscriptionEndDate),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = expiryColor(daysUntil(device.subscriptionEndDate)),
-                            fontWeight = FontWeight.Medium,
-                        )
-                        if (device.simExpiryDate != null) {
+                        // Subscription and SIM: only when the service (or the SIM) runs out soon or already has;
+                        // the full dates are in the vehicle's details.
+                        val subscriptionDays = daysUntil(device.subscriptionEndDate)
+                        if (subscriptionDays != null && subscriptionDays <= EXPIRY_SHOWN_DAYS) {
+                            Text(
+                                expiryText(device.subscriptionEndDate),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = expiryColor(subscriptionDays),
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                        val simDays = daysUntil(device.simExpiryDate)
+                        if (simDays != null && simDays <= EXPIRY_SHOWN_DAYS) {
                             Text(
                                 tr("native.subscription.simLine", "SIM expires {date}", "date" to apiDay(device.simExpiryDate)),
                                 style = MaterialTheme.typography.bodySmall,
