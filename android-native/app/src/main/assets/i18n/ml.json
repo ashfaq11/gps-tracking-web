@@ -432,6 +432,8 @@
  "native.alerts.keep.title": "അലേർട്ടുകൾ പ്രവർത്തിപ്പിക്കുക",
  "native.alerts.noneOnDay": "{day}-ന് ഈ ഫിൽട്ടറിന് അലേർട്ടുകളില്ല.",
  "native.alerts.settings": "അലേർട്ട് ക്രമീകരണങ്ങൾ",
+ "native.alerts.silent": "നിശ്ശബ്ദ അലേർട്ടുകൾ",
+ "native.alerts.silentHint": "അലേർട്ടുകൾ കാണിക്കും, പക്ഷേ ശബ്ദമോ വൈബ്രേഷനോ ഇല്ലാതെ.",
  "native.alerts.title": "വാഹന അലേർട്ടുകൾ",
  "native.close": "അടയ്ക്കുക",
  "native.confirm": "സ്ഥിരീകരിക്കുക",

@@ -23,6 +23,8 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
 
 export const EN: Record<string, string> = {
+  'native.alerts.silent': 'Silent alerts',
+  'native.alerts.silentHint': 'Alerts still appear, but without sound or vibration.',
   'native.update.available': 'New version {version} is available',
   'native.update.action': 'Update',
   'native.update.later': 'Later',
@@ -1182,6 +1184,8 @@ export const EN: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+  'native.alerts.silent': 'साइलेंट अलर्ट',
+  'native.alerts.silentHint': 'अलर्ट फिर भी दिखेंगे, लेकिन बिना आवाज़ या कंपन के।',
   'native.update.available': 'नया संस्करण {version} उपलब्ध है',
   'native.update.action': 'अपडेट करें',
   'native.update.later': 'बाद में',
@@ -2212,6 +2216,8 @@ export const HI: Record<string, string> = {
 };
 
 export const KN: Record<string, string> = {
+  'native.alerts.silent': 'ಮೌನ ಅಲರ್ಟ್‌ಗಳು',
+  'native.alerts.silentHint': 'ಅಲರ್ಟ್‌ಗಳು ಕಾಣಿಸುತ್ತವೆ, ಆದರೆ ಶಬ್ದ ಅಥವಾ ಕಂಪನ ಇಲ್ಲದೆ.',
   'native.update.available': 'ಹೊಸ ಆವೃತ್ತಿ {version} ಲಭ್ಯವಿದೆ',
   'native.update.action': 'ಅಪ್‌ಡೇಟ್',
   'native.update.later': 'ನಂತರ',
@@ -3227,6 +3233,8 @@ export const KN: Record<string, string> = {
 };
 
 export const MR: Record<string, string> = {
+  'native.alerts.silent': 'सायलेंट अलर्ट',
+  'native.alerts.silentHint': 'अलर्ट दिसतील, पण आवाज किंवा कंपनाशिवाय.',
   'native.update.available': 'नवीन आवृत्ती {version} उपलब्ध आहे',
   'native.update.action': 'अपडेट करा',
   'native.update.later': 'नंतर',
@@ -4390,6 +4398,8 @@ export const MR: Record<string, string> = {
 };
 
 export const TA: Record<string, string> = {
+  'native.alerts.silent': 'அமைதியான எச்சரிக்கைகள்',
+  'native.alerts.silentHint': 'எச்சரிக்கைகள் தோன்றும், ஆனால் ஒலி அல்லது அதிர்வு இல்லாமல்.',
   'native.update.available': 'புதிய பதிப்பு {version} கிடைக்கிறது',
   'native.update.action': 'புதுப்பி',
   'native.update.later': 'பிறகு',
@@ -5558,6 +5568,8 @@ export const TA: Record<string, string> = {
 };
 
 export const ML: Record<string, string> = {
+  'native.alerts.silent': 'നിശ്ശബ്ദ അലേർട്ടുകൾ',
+  'native.alerts.silentHint': 'അലേർട്ടുകൾ കാണിക്കും, പക്ഷേ ശബ്ദമോ വൈബ്രേഷനോ ഇല്ലാതെ.',
   'native.update.available': 'പുതിയ പതിപ്പ് {version} ലഭ്യമാണ്',
   'native.update.action': 'അപ്ഡേറ്റ്',
   'native.update.later': 'പിന്നീട്',
@@ -6724,6 +6736,8 @@ export const ML: Record<string, string> = {
 };
 
 export const UR: Record<string, string> = {
+  'native.alerts.silent': 'خاموش الرٹس',
+  'native.alerts.silentHint': 'الرٹس پھر بھی دکھائی دیں گے، مگر آواز یا وائبریشن کے بغیر۔',
   'native.update.available': 'نیا ورژن {version} دستیاب ہے',
   'native.update.action': 'اپ ڈیٹ کریں',
   'native.update.later': 'بعد میں',

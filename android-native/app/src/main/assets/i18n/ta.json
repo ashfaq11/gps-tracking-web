@@ -432,6 +432,8 @@
  "native.alerts.keep.title": "எச்சரிக்கைகளை இயக்கத்தில் வை",
  "native.alerts.noneOnDay": "{day} அன்று இந்த வடிகட்டிக்கு எச்சரிக்கைகள் இல்லை.",
  "native.alerts.settings": "எச்சரிக்கை அமைப்புகள்",
+ "native.alerts.silent": "அமைதியான எச்சரிக்கைகள்",
+ "native.alerts.silentHint": "எச்சரிக்கைகள் தோன்றும், ஆனால் ஒலி அல்லது அதிர்வு இல்லாமல்.",
  "native.alerts.title": "வாகன எச்சரிக்கைகள்",
  "native.close": "மூடு",
  "native.confirm": "உறுதிசெய்",

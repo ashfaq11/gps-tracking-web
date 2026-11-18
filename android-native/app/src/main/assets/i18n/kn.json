@@ -376,6 +376,8 @@
  "native.alerts.keep.title": "ಅಲರ್ಟ್‌ಗಳನ್ನು ಚಾಲನೆಯಲ್ಲಿಡಿ",
  "native.alerts.noneOnDay": "{day} ರಂದು ಈ ಫಿಲ್ಟರ್‌ಗೆ ಯಾವುದೇ ಎಚ್ಚರಿಕೆಗಳಿಲ್ಲ.",
  "native.alerts.settings": "ಎಚ್ಚರಿಕೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
+ "native.alerts.silent": "ಮೌನ ಅಲರ್ಟ್‌ಗಳು",
+ "native.alerts.silentHint": "ಅಲರ್ಟ್‌ಗಳು ಕಾಣಿಸುತ್ತವೆ, ಆದರೆ ಶಬ್ದ ಅಥವಾ ಕಂಪನ ಇಲ್ಲದೆ.",
  "native.alerts.title": "ವಾಹನ ಎಚ್ಚರಿಕೆಗಳು",
  "native.close": "ಮುಚ್ಚಿ",
  "native.confirm": "ದೃಢೀಕರಿಸಿ",

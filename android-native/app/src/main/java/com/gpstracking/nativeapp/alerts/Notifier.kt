@@ -28,6 +28,9 @@ import com.gpstracking.nativeapp.R
 object Notifier {
     const val CHANNEL_ALERTS = "vehicle-alerts-v4"
 
+    /** The same alerts with no sound and no vibration, for when the owner switches them silent. */
+    const val CHANNEL_ALERTS_SILENT = "vehicle-alerts-silent-v1"
+
     /** Channels earlier builds created; a channel's sound cannot change. */
     private val OLD_CHANNELS = listOf("vehicle-alerts-loud", "vehicle-alerts-v2", "vehicle-alerts-v3")
     const val CHANNEL_SERVICE = "alert-service"
@@ -57,7 +60,12 @@ object Notifier {
             description = "Shown while the app watches your vehicles for alerts"
             setShowBadge(false)
         }
-        manager.createNotificationChannels(listOf(alerts, service))
+        val silent = NotificationChannel(CHANNEL_ALERTS_SILENT, "Vehicle alerts (silent)", NotificationManager.IMPORTANCE_LOW).apply {
+            description = "The same vehicle alerts, shown without sound or vibration"
+            setSound(null, null)
+            enableVibration(false)
+        }
+        manager.createNotificationChannels(listOf(alerts, silent, service))
         OLD_CHANNELS.forEach(manager::deleteNotificationChannel)
     }
 
@@ -130,11 +138,12 @@ object Notifier {
         // and per geofence: leaving one does not hide entering another.
         val base = event.deviceId.hashCode() * 31 + event.javaClass.simpleName.hashCode()
         val id = (if (event is VehicleEvent.Geofence) base * 31 + event.geofenceId.hashCode() else base) and 0x7fffffff
-        val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)
+        val silent = (context.applicationContext as App).alerts.silent.value
+        val notification = NotificationCompat.Builder(context, if (silent) CHANNEL_ALERTS_SILENT else CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_stat_vehicle)
             .setContentTitle(title)
             .setContentText(text)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(if (silent) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
             .setContentIntent(openApp(context, event.deviceId, id))
@@ -145,11 +154,12 @@ object Notifier {
     /** A test alert, from Settings, so the sound and volume can be checked. */
     fun showTest(context: Context) {
         if (!canNotify(context)) return
-        val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)
+        val silent = (context.applicationContext as App).alerts.silent.value
+        val notification = NotificationCompat.Builder(context, if (silent) CHANNEL_ALERTS_SILENT else CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_stat_vehicle)
             .setContentTitle("Test alert")
-            .setContentText("This is how a vehicle alert sounds.")
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentText(if (silent) "This is how a silent vehicle alert looks." else "This is how a vehicle alert sounds.")
+            .setPriority(if (silent) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(openApp(context, null, TEST_ID, alerts = true))
             .build()

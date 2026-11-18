@@ -432,6 +432,8 @@
  "native.alerts.keep.title": "अलर्ट चालू ठेवा",
  "native.alerts.noneOnDay": "{day} रोजी या फिल्टरसाठी अलर्ट नाहीत.",
  "native.alerts.settings": "अलर्ट सेटिंग्ज",
+ "native.alerts.silent": "सायलेंट अलर्ट",
+ "native.alerts.silentHint": "अलर्ट दिसतील, पण आवाज किंवा कंपनाशिवाय.",
  "native.alerts.title": "वाहन अलर्ट",
  "native.close": "बंद करा",
  "native.confirm": "पुष्टी करा",

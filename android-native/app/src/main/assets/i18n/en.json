@@ -432,6 +432,8 @@
  "native.alerts.keep.title": "Keep alerts running",
  "native.alerts.noneOnDay": "No alerts on {day} for this filter.",
  "native.alerts.settings": "Alert settings",
+ "native.alerts.silent": "Silent alerts",
+ "native.alerts.silentHint": "Alerts still appear, but without sound or vibration.",
  "native.alerts.title": "Vehicle alerts",
  "native.close": "Close",
  "native.confirm": "Confirm",

@@ -92,6 +92,16 @@ class AlertsSettings(context: Context) {
     val kinds: StateFlow<Set<AlertKind>> = kindsState.asStateFlow()
     val speedLimitKmh: StateFlow<Int> = limitState.asStateFlow()
 
+    private val silentState = MutableStateFlow(prefs.getBoolean(KEY_SILENT, false))
+
+    /** Alerts still appear, but without sound or vibration (they use the silent notification channel). */
+    val silent: StateFlow<Boolean> = silentState.asStateFlow()
+
+    fun setSilent(on: Boolean) {
+        prefs.edit().putBoolean(KEY_SILENT, on).apply()
+        silentState.value = on
+    }
+
     fun set(on: Boolean) {
         val edit = prefs.edit().putBoolean(KEY, on)
         // Back on later, alerts start from then: those while alerts were off
@@ -147,6 +157,7 @@ class AlertsSettings(context: Context) {
         const val KEY_LIMIT = "speed_limit_kmh"
         const val KEY_ALERT_CURSOR = "alert_cursor"
         const val KEY_ASKED = "permissions_asked"
+        const val KEY_SILENT = "silent"
         const val KEY_DEFAULT_ON = "default_on_v1"
 
         /** The kinds there were when [KEY_KINDS] was saved. */

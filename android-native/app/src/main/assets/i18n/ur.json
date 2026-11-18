@@ -432,6 +432,8 @@
  "native.alerts.keep.title": "الرٹس چلتے رکھیں",
  "native.alerts.noneOnDay": "{day} کو اس فلٹر کے لیے کوئی الرٹ نہیں۔",
  "native.alerts.settings": "الرٹ سیٹنگز",
+ "native.alerts.silent": "خاموش الرٹس",
+ "native.alerts.silentHint": "الرٹس پھر بھی دکھائی دیں گے، مگر آواز یا وائبریشن کے بغیر۔",
  "native.alerts.title": "گاڑی کے الرٹس",
  "native.close": "بند کریں",
  "native.confirm": "تصدیق کریں",
