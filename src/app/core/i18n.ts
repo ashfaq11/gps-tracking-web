@@ -23,6 +23,11 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
 
 export const EN: Record<string, string> = {
+  'native.nav.reportsHint': 'Trips, halts, driving, engine hours, trend',
+  'signal.stale': 'last known',
+  'signal.lastKnown': 'last known {ago}',
+  'native.tab.home': 'Home',
+  'native.tab.live': 'Live',
   'native.engineLog.more': 'Load more',
   'nav.engineLog': 'Engine log',
   'nav.engineLog.hint': 'Who cut or restored an engine, and when',
@@ -1204,6 +1209,11 @@ export const EN: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+  'native.nav.reportsHint': 'यात्राएं, ठहराव, ड्राइविंग, इंजन घंटे, रुझान',
+  'signal.stale': 'आखिरी ज्ञात',
+  'signal.lastKnown': 'आखिरी ज्ञात {ago}',
+  'native.tab.home': 'होम',
+  'native.tab.live': 'लाइव',
   'native.engineLog.more': 'और लोड करें',
   'nav.engineLog': 'इंजन लॉग',
   'nav.engineLog.hint': 'किसने इंजन कट या बहाल किया, और कब',
@@ -2256,6 +2266,11 @@ export const HI: Record<string, string> = {
 };
 
 export const KN: Record<string, string> = {
+  'native.nav.reportsHint': 'ಪ್ರಯಾಣ, ನಿಲುಗಡೆ, ಚಾಲನೆ, ಎಂಜಿನ್ ಗಂಟೆ, ಪ್ರವೃತ್ತಿ',
+  'signal.stale': 'ಕೊನೆಯ ಮಾಹಿತಿ',
+  'signal.lastKnown': 'ಕೊನೆಯ ಮಾಹಿತಿ {ago}',
+  'native.tab.home': 'ಮುಖಪುಟ',
+  'native.tab.live': 'ಲೈವ್',
   'native.engineLog.more': 'ಇನ್ನಷ್ಟು ಲೋಡ್ ಮಾಡಿ',
   'nav.engineLog': 'ಎಂಜಿನ್ ಲಾಗ್',
   'nav.engineLog.hint': 'ಯಾರು ಎಂಜಿನ್ ಕಟ್ ಅಥವಾ ಮರುಸ್ಥಾಪಿಸಿದರು, ಯಾವಾಗ',
@@ -3293,6 +3308,11 @@ export const KN: Record<string, string> = {
 };
 
 export const MR: Record<string, string> = {
+  'native.nav.reportsHint': 'सहली, थांबे, ड्रायव्हिंग, इंजिन तास, कल',
+  'signal.stale': 'शेवटची माहिती',
+  'signal.lastKnown': 'शेवटची माहिती {ago}',
+  'native.tab.home': 'मुख्य',
+  'native.tab.live': 'लाइव्ह',
   'native.engineLog.more': 'आणखी लोड करा',
   'nav.engineLog': 'इंजिन लॉग',
   'nav.engineLog.hint': 'कोणी इंजिन कट किंवा पूर्ववत केले, आणि कधी',
@@ -4478,6 +4498,11 @@ export const MR: Record<string, string> = {
 };
 
 export const TA: Record<string, string> = {
+  'native.nav.reportsHint': 'பயணங்கள், நிறுத்தங்கள், ஓட்டுதல், இன்ஜின் மணிநேரம், போக்கு',
+  'signal.stale': 'கடைசியாக அறிந்தது',
+  'signal.lastKnown': 'கடைசியாக அறிந்தது {ago}',
+  'native.tab.home': 'முகப்பு',
+  'native.tab.live': 'நேரலை',
   'native.engineLog.more': 'மேலும் ஏற்று',
   'nav.engineLog': 'இன்ஜின் பதிவு',
   'nav.engineLog.hint': 'யார் இன்ஜினை முடக்கினர் அல்லது மீட்டனர், எப்போது',
@@ -5668,6 +5693,11 @@ export const TA: Record<string, string> = {
 };
 
 export const ML: Record<string, string> = {
+  'native.nav.reportsHint': 'യാത്രകൾ, ഹാൾട്ടുകൾ, ഡ്രൈവിംഗ്, എഞ്ചിൻ മണിക്കൂർ, പ്രവണത',
+  'signal.stale': 'അവസാനം അറിഞ്ഞത്',
+  'signal.lastKnown': 'അവസാനം അറിഞ്ഞത് {ago}',
+  'native.tab.home': 'ഹോം',
+  'native.tab.live': 'ലൈവ്',
   'native.engineLog.more': 'കൂടുതൽ ലോഡ് ചെയ്യുക',
   'nav.engineLog': 'എഞ്ചിൻ ലോഗ്',
   'nav.engineLog.hint': 'ആര് എഞ്ചിൻ കട്ട് ചെയ്തു അല്ലെങ്കിൽ പുനഃസ്ഥാപിച്ചു, എപ്പോൾ',
@@ -6856,6 +6886,11 @@ export const ML: Record<string, string> = {
 };
 
 export const UR: Record<string, string> = {
+  'native.nav.reportsHint': 'سفر، ٹھہراؤ، ڈرائیونگ، انجن کے گھنٹے، رجحان',
+  'signal.stale': 'آخری معلوم',
+  'signal.lastKnown': 'آخری معلوم {ago}',
+  'native.tab.home': 'ہوم',
+  'native.tab.live': 'لائیو',
   'native.engineLog.more': 'مزید لوڈ کریں',
   'nav.engineLog': 'انجن لاگ',
   'nav.engineLog.hint': 'کس نے انجن کٹ یا بحال کیا، اور کب',

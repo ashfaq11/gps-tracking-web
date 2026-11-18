@@ -1,6 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 
 import { Language } from '../../core/language.service';
+import { signalIsFresh } from '../../core/format';
 import { Device } from '../../core/models';
 
 const GREEN = '#16a34a';
@@ -51,8 +52,9 @@ export class TrackerSignal {
   protected readonly bars = [0, 1, 2, 3];
   protected readonly dim = DIM;
 
-  protected readonly gsm = computed(() => this.device().gsm_level ?? null);
-  protected readonly battery = computed(() => this.device().battery_level ?? null);
+  // Only a recent reading: an offline vehicle's last one is old news, not its network now.
+  protected readonly gsm = computed(() => (signalIsFresh(this.device()) ? (this.device().gsm_level ?? null) : null));
+  protected readonly battery = computed(() => (signalIsFresh(this.device()) ? (this.device().battery_level ?? null) : null));
   protected readonly gsmColor = computed(() => ((this.gsm() ?? 0) >= 3 ? GREEN : (this.gsm() ?? 0) === 2 ? AMBER : RED));
   protected readonly batteryColor = computed(() => ((this.battery() ?? 0) >= 4 ? GREEN : (this.battery() ?? 0) === 3 ? AMBER : RED));
 

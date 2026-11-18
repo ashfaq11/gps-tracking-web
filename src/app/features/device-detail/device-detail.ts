@@ -35,6 +35,7 @@ import {
   haversineMetres,
   parseTime,
   relativeTime,
+  signalIsFresh,
   statusOf,
   plausibleTopSpeed,
   trackDistanceKm,
@@ -842,9 +843,11 @@ export class DeviceDetail {
         : fix.gps_fixed === false
           ? this.language.t('signal.noLock')
           : this.gpsText(fix.satellites ?? 0);
+    // A reading that is not current says so, instead of passing for the vehicle's network now.
+    const stale = row.signal_at && !signalIsFresh(row) ? ` (${this.language.t('signal.stale')})` : '';
     return [
-      `${this.language.t('signal.gsm')} ${gsm == null ? notSent : `${'▂▄▆█'.slice(0, gsm)}${'·'.repeat(4 - gsm)} ${this.language.t(`signal.gsm.${gsm}`)}`}`,
-      `${this.language.t('signal.battery')} ${battery == null ? notSent : this.language.t(`signal.battery.${battery}`)}`,
+      `${this.language.t('signal.gsm')} ${gsm == null ? notSent : `${'▂▄▆█'.slice(0, gsm)}${'·'.repeat(4 - gsm)} ${this.language.t(`signal.gsm.${gsm}`)}${stale}`}`,
+      `${this.language.t('signal.battery')} ${battery == null ? notSent : this.language.t(`signal.battery.${battery}`)}${battery == null ? '' : stale}`,
       `${this.language.t('signal.gps')} ${gps}`,
     ].join(' · ');
   });
