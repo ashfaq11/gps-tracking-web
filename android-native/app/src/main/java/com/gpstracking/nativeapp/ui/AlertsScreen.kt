@@ -302,6 +302,16 @@ fun AlertSettingsCard(app: App) {
                     },
                 )
             }
+            if (alertsOn) {
+                val silent by app.alerts.silent.collectAsStateWithLifecycle()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("native.alerts.silent", "Silent alerts"))
+                        Muted(tr("native.alerts.silentHint", "Alerts still appear, but without sound or vibration."))
+                    }
+                    Switch(checked = silent, onCheckedChange = { app.alerts.setSilent(it) })
+                }
+            }
             if (alertsOn) KeepAlertsRunningCard()
             offered.forEach { k ->
                 Row(verticalAlignment = Alignment.CenterVertically) {

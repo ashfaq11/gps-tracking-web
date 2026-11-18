@@ -15,6 +15,7 @@ import {
   DeviceSubscriptionHistoryEntry,
   DeviceSubscriptionUpdate,
   DrivingReport,
+  EngineAuditPage,
   TrendReport,
   EngineHoursReport,
   Fix,
@@ -100,6 +101,15 @@ export class ApiService {
       params = params.set('idle_cost_per_hour', idleCostPerHour);
     }
     return this.http.get<DrivingReport>(`${this.base}/stats/driving`, { params });
+  }
+
+  /** The engine cut-off log, newest first (admin only). */
+  engineAudit(page: number, size: number, action: 'cut' | 'restore' | null): Observable<EngineAuditPage> {
+    let params = new HttpParams().set('page', page).set('size', size);
+    if (action) {
+      params = params.set('action', action);
+    }
+    return this.http.get<EngineAuditPage>(`${this.base}/audit/engine`, { params });
   }
 
   /** Week-on-week distance, halts and driving score. */

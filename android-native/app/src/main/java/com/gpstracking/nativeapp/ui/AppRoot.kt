@@ -100,6 +100,7 @@ private val TITLES = mapOf(
     "trackers" to ("nav.trackers" to "Trackers"),
     "orders" to ("nav.orders" to "Orders"),
     "logs" to ("native.nav.logs" to "Server logs"),
+    "enginelog" to ("nav.engineLog" to "Engine log"),
     "account" to ("settings.account.title" to "My account"),
     "settings" to ("nav.settings" to "Settings"),
     "devices" to ("native.nav.devices" to "Devices"),
@@ -161,6 +162,8 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
     // otherwise they would wait for the app to next come to the front.
     // And the account as the server has it now: an admin may have changed
     // it (switched geofences on or off, say) since this phone signed in.
+    // A newer APK on the web site? (once every 12 hours at most; silent on any failure)
+    LaunchedEffect(user?.id) { app.updates.check() }
     LaunchedEffect(user?.id) {
         app.fleet.startLive()
         // Alerts are still switched on but the service stopped with the last session.
@@ -259,6 +262,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
         val open: (String) -> Unit = { nav.navigate("vehicle/$it") }
         Column(Modifier.padding(padding)) {
         OfflineBanner(app)
+        UpdateBanner(app)
         NotificationsBlockedBanner(app)
         // On a tablet or a phone on its side, lists and forms stay a readable width in the middle;
         // maps and the vehicle page use the whole screen.
@@ -291,6 +295,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             composable("alerts") { AlertsScreen(app, open) }
             composable("shop") { ShopScreen(app) }
             composable("logs") { LogsScreen(app) }
+            composable("enginelog") { EngineLogScreen(app) }
             composable("users") { UsersScreen(app) }
             composable("trackers") { TrackersScreen(app) }
             composable("orders") { OrdersAdminScreen(app) }

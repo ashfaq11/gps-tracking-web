@@ -87,6 +87,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/logs/logs').then((m) => m.Logs),
       },
       {
+        path: 'engine-log',
+        canActivate: [adminGuard],
+        title: 'Engine log - GPS Tracking',
+        loadComponent: () => import('./features/engine-log/engine-log').then((m) => m.EngineLog),
+      },
+      {
         path: 'order',
         title: 'Order a tracker - GPS Tracking',
         loadComponent: () => import('./features/shop/order-page').then((m) => m.OrderPage),
