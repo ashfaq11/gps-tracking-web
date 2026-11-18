@@ -23,6 +23,9 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
 
 export const EN: Record<string, string> = {
+  'native.update.available': 'New version {version} is available',
+  'native.update.action': 'Update',
+  'native.update.later': 'Later',
   'signal.notSentShort': 'not reported',
   'signal.attention': 'Needs attention ({count})',
   'signal.attention.battery': 'Battery low',
@@ -1179,6 +1182,9 @@ export const EN: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+  'native.update.available': 'नया संस्करण {version} उपलब्ध है',
+  'native.update.action': 'अपडेट करें',
+  'native.update.later': 'बाद में',
   'signal.notSentShort': 'नहीं मिला',
   'signal.attention': 'ध्यान चाहिए ({count})',
   'signal.attention.battery': 'बैटरी कम',
@@ -2206,6 +2212,9 @@ export const HI: Record<string, string> = {
 };
 
 export const KN: Record<string, string> = {
+  'native.update.available': 'ಹೊಸ ಆವೃತ್ತಿ {version} ಲಭ್ಯವಿದೆ',
+  'native.update.action': 'ಅಪ್‌ಡೇಟ್',
+  'native.update.later': 'ನಂತರ',
   'signal.notSentShort': 'ವರದಿ ಇಲ್ಲ',
   'signal.attention': 'ಗಮನ ಬೇಕು ({count})',
   'signal.attention.battery': 'ಬ್ಯಾಟರಿ ಕಡಿಮೆ',
@@ -3218,6 +3227,9 @@ export const KN: Record<string, string> = {
 };
 
 export const MR: Record<string, string> = {
+  'native.update.available': 'नवीन आवृत्ती {version} उपलब्ध आहे',
+  'native.update.action': 'अपडेट करा',
+  'native.update.later': 'नंतर',
   'signal.notSentShort': 'मिळाले नाही',
   'signal.attention': 'लक्ष हवे ({count})',
   'signal.attention.battery': 'बॅटरी कमी',
@@ -4378,6 +4390,9 @@ export const MR: Record<string, string> = {
 };
 
 export const TA: Record<string, string> = {
+  'native.update.available': 'புதிய பதிப்பு {version} கிடைக்கிறது',
+  'native.update.action': 'புதுப்பி',
+  'native.update.later': 'பிறகு',
   'signal.notSentShort': 'அறிக்கை இல்லை',
   'signal.attention': 'கவனம் தேவை ({count})',
   'signal.attention.battery': 'பேட்டரி குறைவு',
@@ -5543,6 +5558,9 @@ export const TA: Record<string, string> = {
 };
 
 export const ML: Record<string, string> = {
+  'native.update.available': 'പുതിയ പതിപ്പ് {version} ലഭ്യമാണ്',
+  'native.update.action': 'അപ്ഡേറ്റ്',
+  'native.update.later': 'പിന്നീട്',
   'signal.notSentShort': 'റിപ്പോർട്ട് ഇല്ല',
   'signal.attention': 'ശ്രദ്ധ വേണം ({count})',
   'signal.attention.battery': 'ബാറ്ററി കുറവ്',
@@ -6706,6 +6724,9 @@ export const ML: Record<string, string> = {
 };
 
 export const UR: Record<string, string> = {
+  'native.update.available': 'نیا ورژن {version} دستیاب ہے',
+  'native.update.action': 'اپ ڈیٹ کریں',
+  'native.update.later': 'بعد میں',
   'signal.notSentShort': 'رپورٹ نہیں',
   'signal.attention': 'توجہ درکار ({count})',
   'signal.attention.battery': 'بیٹری کم',

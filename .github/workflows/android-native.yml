@@ -95,11 +95,17 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           cp app/build/outputs/apk/release/app-release.apk gps-tracking-native.apk
+          # What the app reads to offer "New version available": the version of this build and its
+          # build number (the app's versionCode). The site build copies both into public/app/.
+          VERSION=$(node -p "require('../package.json').version")
+          printf '{"versionName":"%s","versionCode":%s}\n' "$VERSION" "$GITHUB_RUN_NUMBER" > latest.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f gps-tracking-native.apk
+          git add -f gps-tracking-native.apk latest.json
           git diff --cached --quiet && { echo "APK unchanged"; exit 0; }
-          git commit -m "Rebuild gps-tracking-native.apk for ${GITHUB_SHA::7} [skip ci]"
+          # No [skip ci]: a push made with GITHUB_TOKEN never starts this workflow again, and the
+          # Cloudflare site build must run on this commit to publish the new APK.
+          git commit -m "Rebuild gps-tracking-native.apk for ${GITHUB_SHA::7}"
           git reset --hard HEAD
           git pull --rebase origin main
           git push origin HEAD:main

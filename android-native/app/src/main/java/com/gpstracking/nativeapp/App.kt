@@ -53,6 +53,8 @@ class App : Application() {
         private set
     lateinit var notices: SavedNotice
         private set
+    lateinit var updates: com.gpstracking.nativeapp.data.UpdateChecker
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -78,6 +80,8 @@ class App : Application() {
         )
         fleet = FleetRepository(api, session, scope, FleetCache(this))
         Notifier.createChannels(this)
+        // Its own plain client: this one talks to the web site, not the API.
+        updates = com.gpstracking.nativeapp.data.UpdateChecker(this, ApiClient.defaultHttp())
 
         // The home-screen widget, redrawn from the list the app loads anyway: no extra request.
         scope.launch {
