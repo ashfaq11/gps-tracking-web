@@ -647,6 +647,8 @@
  "native.subscription.simLine": "SIM expires {date}",
  "native.subscription.title": "Subscription",
  "native.subscription.today": "Expires today",
+ "native.tab.home": "Home",
+ "native.tab.live": "Live",
  "native.theme.dark": "Dark theme",
  "native.theme.light": "Light theme",
  "native.theme.system": "System theme",

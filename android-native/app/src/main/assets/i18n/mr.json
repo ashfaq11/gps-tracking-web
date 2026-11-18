@@ -647,6 +647,8 @@
  "native.subscription.simLine": "सिम {date} रोजी संपते",
  "native.subscription.title": "सदस्यत्व",
  "native.subscription.today": "आज संपते",
+ "native.tab.home": "मुख्य",
+ "native.tab.live": "लाइव्ह",
  "native.theme.dark": "गडद थीम",
  "native.theme.light": "फिकट थीम",
  "native.theme.system": "सिस्टम थीम",

@@ -591,6 +591,8 @@
  "native.subscription.simLine": "सिम {date} को समाप्त",
  "native.subscription.title": "सब्सक्रिप्शन",
  "native.subscription.today": "आज समाप्त",
+ "native.tab.home": "होम",
+ "native.tab.live": "लाइव",
  "native.theme.dark": "डार्क थीम",
  "native.theme.light": "लाइट थीम",
  "native.theme.system": "सिस्टम थीम",

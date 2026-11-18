@@ -647,6 +647,8 @@
  "native.subscription.simLine": "சிம் {date} அன்று காலாவதி",
  "native.subscription.title": "சந்தா",
  "native.subscription.today": "இன்று காலாவதி",
+ "native.tab.home": "முகப்பு",
+ "native.tab.live": "நேரலை",
  "native.theme.dark": "இருண்ட தீம்",
  "native.theme.light": "வெளிர் தீம்",
  "native.theme.system": "சிஸ்டம் தீம்",

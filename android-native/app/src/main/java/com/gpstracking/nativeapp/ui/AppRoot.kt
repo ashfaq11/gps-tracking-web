@@ -79,13 +79,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-private data class Tab(val route: String, val key: String, val fallback: String, val icon: ImageVector)
+/** `key` is the screen's own title; `shortKey` is the label under the icon, short enough for six tabs on a narrow phone. */
+private data class Tab(
+    val route: String,
+    val key: String,
+    val fallback: String,
+    val icon: ImageVector,
+    val shortKey: String = key,
+    val shortFallback: String = fallback,
+)
 
 private val TABS = listOf(
-    Tab("dashboard", "nav.dashboard", "Dashboard", Icons.Default.Home),
+    Tab("dashboard", "nav.dashboard", "Dashboard", Icons.Default.Home, "native.tab.home", "Home"),
     Tab("vehicles", "nav.devices", "Vehicles", Icons.AutoMirrored.Filled.List),
-    Tab("map", "nav.liveMap", "Live map", Icons.Default.LocationOn),
-    Tab("history", "nav.history", "History", Icons.Default.Place),
+    Tab("map", "nav.liveMap", "Live map", Icons.Default.LocationOn, "native.tab.live", "Live"),
+    Tab("history", "nav.history", "History", HistoryIcon),
     Tab("reports", "nav.reports", "Reports", Icons.Default.DateRange),
     Tab("more", "native.nav.more", "More", Icons.Default.Menu),
 )
@@ -252,7 +260,15 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
                             selected = route == tab.route,
                             onClick = { if (route == tab.route) reload(tab.route) else nav.openTab(tab.route) },
                             icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tr(tab.key, tab.fallback), maxLines = 1) },
+                            label = {
+                                Text(
+                                    tr(tab.shortKey, tab.shortFallback),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            },
                         )
                     }
                 }
