@@ -17,15 +17,25 @@ import kotlinx.serialization.json.Json
 class Session(context: Context) {
     private val prefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
-    private val current = MutableStateFlow(restore())
+    private val current: MutableStateFlow<User?>
+
+    init {
+        // A token saved by an older version is plain: write it back encrypted, once.
+        prefs.getString(KEY_TOKEN, null)?.takeIf { !TokenVault.isEncrypted(it) }?.let { plain ->
+            TokenVault.encrypt(plain)?.let { prefs.edit().putString(KEY_TOKEN, it).apply() }
+        }
+        current = MutableStateFlow(restore())
+    }
 
     val user: StateFlow<User?> = current.asStateFlow()
 
-    val token: String? get() = prefs.getString(KEY_TOKEN, null)
+    /** The sign-in token, decrypted; null when signed out (or when it can no longer be read, which means the same). */
+    val token: String? get() = prefs.getString(KEY_TOKEN, null)?.let(TokenVault::decrypt)
 
     fun save(login: LoginResponse) {
         prefs.edit()
-            .putString(KEY_TOKEN, login.token)
+            // Encrypted with a Keystore key; plain only if the Keystore refuses, so signing in never fails for it.
+            .putString(KEY_TOKEN, TokenVault.encrypt(login.token) ?: login.token)
             .putString(KEY_USER, json.encodeToString(User.serializer(), login.user))
             .apply()
         current.value = login.user
@@ -33,7 +43,7 @@ class Session(context: Context) {
 
     /** The account as the server has it now -- after an admin changed it, say. */
     fun update(user: User) {
-        if (current.value?.id != user.id || prefs.getString(KEY_TOKEN, null) == null) return
+        if (current.value?.id != user.id || token == null) return
         prefs.edit().putString(KEY_USER, json.encodeToString(User.serializer(), user)).apply()
         current.value = user
     }
@@ -44,7 +54,7 @@ class Session(context: Context) {
     }
 
     private fun restore(): User? {
-        if (prefs.getString(KEY_TOKEN, null) == null) return null
+        if (token == null) return null
         val stored = prefs.getString(KEY_USER, null) ?: return null
         return runCatching { json.decodeFromString(User.serializer(), stored) }.getOrNull()
     }
