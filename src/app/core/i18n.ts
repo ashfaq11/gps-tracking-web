@@ -23,6 +23,7 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
 
 export const EN: Record<string, string> = {
+  'native.nav.reportsHint': 'Trips, halts, driving, engine hours, trend',
   'signal.stale': 'last known',
   'signal.lastKnown': 'last known {ago}',
   'native.tab.home': 'Home',
@@ -1208,6 +1209,7 @@ export const EN: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+  'native.nav.reportsHint': 'यात्राएं, ठहराव, ड्राइविंग, इंजन घंटे, रुझान',
   'signal.stale': 'आखिरी ज्ञात',
   'signal.lastKnown': 'आखिरी ज्ञात {ago}',
   'native.tab.home': 'होम',
@@ -2264,6 +2266,7 @@ export const HI: Record<string, string> = {
 };
 
 export const KN: Record<string, string> = {
+  'native.nav.reportsHint': 'ಪ್ರಯಾಣ, ನಿಲುಗಡೆ, ಚಾಲನೆ, ಎಂಜಿನ್ ಗಂಟೆ, ಪ್ರವೃತ್ತಿ',
   'signal.stale': 'ಕೊನೆಯ ಮಾಹಿತಿ',
   'signal.lastKnown': 'ಕೊನೆಯ ಮಾಹಿತಿ {ago}',
   'native.tab.home': 'ಮುಖಪುಟ',
@@ -3305,6 +3308,7 @@ export const KN: Record<string, string> = {
 };
 
 export const MR: Record<string, string> = {
+  'native.nav.reportsHint': 'सहली, थांबे, ड्रायव्हिंग, इंजिन तास, कल',
   'signal.stale': 'शेवटची माहिती',
   'signal.lastKnown': 'शेवटची माहिती {ago}',
   'native.tab.home': 'मुख्य',
@@ -4494,6 +4498,7 @@ export const MR: Record<string, string> = {
 };
 
 export const TA: Record<string, string> = {
+  'native.nav.reportsHint': 'பயணங்கள், நிறுத்தங்கள், ஓட்டுதல், இன்ஜின் மணிநேரம், போக்கு',
   'signal.stale': 'கடைசியாக அறிந்தது',
   'signal.lastKnown': 'கடைசியாக அறிந்தது {ago}',
   'native.tab.home': 'முகப்பு',
@@ -5688,6 +5693,7 @@ export const TA: Record<string, string> = {
 };
 
 export const ML: Record<string, string> = {
+  'native.nav.reportsHint': 'യാത്രകൾ, ഹാൾട്ടുകൾ, ഡ്രൈവിംഗ്, എഞ്ചിൻ മണിക്കൂർ, പ്രവണത',
   'signal.stale': 'അവസാനം അറിഞ്ഞത്',
   'signal.lastKnown': 'അവസാനം അറിഞ്ഞത് {ago}',
   'native.tab.home': 'ഹോം',
@@ -6880,6 +6886,7 @@ export const ML: Record<string, string> = {
 };
 
 export const UR: Record<string, string> = {
+  'native.nav.reportsHint': 'سفر، ٹھہراؤ، ڈرائیونگ، انجن کے گھنٹے، رجحان',
   'signal.stale': 'آخری معلوم',
   'signal.lastKnown': 'آخری معلوم {ago}',
   'native.tab.home': 'ہوم',

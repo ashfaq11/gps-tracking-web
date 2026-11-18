@@ -32,6 +32,7 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
     var confirmSignOut by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Heading(tr("nav.section.monitor", "Monitor"))
+        Item(tr("nav.reports", "Reports"), tr("native.nav.reportsHint", "Trips, halts, driving, engine hours, trend")) { onOpen("reports") }
         Item(tr("native.nav.devices", "Devices"), tr("native.nav.devicesHint", "Names, icons and subscriptions of your vehicles")) { onOpen("devices") }
         // Geofences only for an account an admin switched them on for (or an admin).
         if (user?.canUseGeofences == true) {

@@ -94,12 +94,12 @@ private val TABS = listOf(
     Tab("vehicles", "nav.devices", "Vehicles", Icons.AutoMirrored.Filled.List),
     Tab("map", "nav.liveMap", "Live map", Icons.Default.LocationOn, "native.tab.live", "Live"),
     Tab("history", "nav.history", "History", HistoryIcon),
-    Tab("reports", "nav.reports", "Reports", Icons.Default.DateRange),
     Tab("more", "native.nav.more", "More", Icons.Default.Menu),
 )
 
 /** Page titles for routes that are not tabs. */
 private val TITLES = mapOf(
+    "reports" to ("nav.reports" to "Reports"),
     "geofences" to ("nav.geofences" to "Geofences"),
     "geofence/{id}" to ("geofence.editTitle" to "Edit geofence"),
     "alerts" to ("native.nav.notifications" to "Notifications"),
@@ -287,7 +287,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
         val twoPane = widthDp >= 840
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         NavHost(nav, startDestination = "dashboard", modifier = if (fullWidth) Modifier.fillMaxSize() else Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-            composable("dashboard") { PullRefresh({ reload("dashboard") }) { key(reloads["dashboard"]) { DashboardScreen(app, open, onAllReports = { nav.openTab("reports") }, onOrder = { nav.navigate("shop") }) } } }
+            composable("dashboard") { PullRefresh({ reload("dashboard") }) { key(reloads["dashboard"]) { DashboardScreen(app, open, onAllReports = { nav.navigate("reports") { launchSingleTop = true } }, onOrder = { nav.navigate("shop") }) } } }
             composable("vehicles") {
                 if (twoPane) {
                     // Wide screens: the list beside the live map.

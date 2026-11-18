@@ -549,6 +549,7 @@
  "native.nav.more": "More",
  "native.nav.notifications": "Notifications",
  "native.nav.notificationsHint": "Start/stop, ignition, overspeed and harsh-driving alerts",
+ "native.nav.reportsHint": "Trips, halts, driving, engine hours, trend",
  "native.notice.cancelled": "Cancelled",
  "native.notice.failed": "Not saved. Please try again.",
  "native.notice.offline": "Cannot reach the server. Nothing was saved.",

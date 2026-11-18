@@ -549,6 +549,7 @@
  "native.nav.more": "மேலும்",
  "native.nav.notifications": "அறிவிப்புகள்",
  "native.nav.notificationsHint": "தொடக்கம்/நிறுத்தம், இக்னிஷன், அதிவேகம், முரட்டு ஓட்டுதல் எச்சரிக்கைகள்",
+ "native.nav.reportsHint": "பயணங்கள், நிறுத்தங்கள், ஓட்டுதல், இன்ஜின் மணிநேரம், போக்கு",
  "native.notice.cancelled": "ரத்து செய்யப்பட்டது",
  "native.notice.failed": "சேமிக்கப்படவில்லை. மீண்டும் முயலவும்.",
  "native.notice.offline": "சர்வரை அடைய முடியவில்லை. எதுவும் சேமிக்கப்படவில்லை.",

@@ -549,6 +549,7 @@
  "native.nav.more": "കൂടുതൽ",
  "native.nav.notifications": "അറിയിപ്പുകൾ",
  "native.nav.notificationsHint": "തുടക്കം/നിർത്തൽ, ഇഗ്നിഷൻ, അമിതവേഗം, പരുക്കൻ ഡ്രൈവിംഗ് അലേർട്ടുകൾ",
+ "native.nav.reportsHint": "യാത്രകൾ, ഹാൾട്ടുകൾ, ഡ്രൈവിംഗ്, എഞ്ചിൻ മണിക്കൂർ, പ്രവണത",
  "native.notice.cancelled": "റദ്ദാക്കി",
  "native.notice.failed": "സേവ് ആയില്ല. വീണ്ടും ശ്രമിക്കുക.",
  "native.notice.offline": "സെർവറിൽ എത്താൻ കഴിയുന്നില്ല. ഒന്നും സേവ് ആയില്ല.",
