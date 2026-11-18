@@ -34,6 +34,21 @@ export class LiveSocket {
   private readonly connectedState = signal(false);
   readonly connected = this.connectedState.asReadonly();
 
+  /** The vehicle being watched; the server sends it in real time and the others at most every 30 s. */
+  private focus: string | null = null;
+
+  /** Name the vehicle open on screen (or null for none): most of the live traffic is saved. */
+  setFocus(deviceId: string | null): void {
+    this.focus = deviceId;
+    this.sendFocus();
+  }
+
+  private sendFocus(): void {
+    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+      this.socket.send(JSON.stringify({ focus: this.focus }));
+    }
+  }
+
   private socket: WebSocket | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private backoffMs = MIN_BACKOFF_MS;
@@ -76,6 +91,7 @@ export class LiveSocket {
     socket.onopen = () => {
       this.connectedState.set(true);
       this.backoffMs = MIN_BACKOFF_MS;
+      this.sendFocus();
     };
     socket.onmessage = (event) => {
       const fix = parseFix(event.data);

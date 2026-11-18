@@ -44,6 +44,7 @@ import { Fix } from '../../core/models';
 import { createPoller } from '../../core/polling';
 import { DeviceNames } from '../../core/device-names.service';
 import { Language } from '../../core/language.service';
+import { LiveSocket } from '../../core/live-socket.service';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { environment } from '../../../environments/environment';
 import { MapView } from '../../shared/map/map';
@@ -888,6 +889,10 @@ export class DeviceDetail {
   }, this.refreshMs, false); // off by default -- Refresh/Auto are right there if wanted
 
   constructor() {
+    // This vehicle in real time, the others at most every 30 s; back to every fix on leaving.
+    const liveSocket = inject(LiveSocket);
+    effect(() => liveSocket.setFocus(this.deviceId()));
+    inject(DestroyRef).onDestroy(() => liveSocket.setFocus(null));
     // Arriving from History with a day: the same as picking Date and
     // that day, done for the viewer.
     effect(() => {

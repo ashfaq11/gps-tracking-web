@@ -5,7 +5,7 @@ import { forkJoin, of } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { digitsOnly, formatNumber, formatSpeed, parseTime, statusOf } from '../../core/format';
+import { digitsOnly, formatNumber, formatSpeed, needsAttention, parseTime, statusOf } from '../../core/format';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceSubscriptionPanel } from '../device-detail/device-subscription';
 import { Language } from '../../core/language.service';
@@ -161,7 +161,9 @@ export class Devices {
   }
 
   protected readonly query = signal('');
-  protected readonly statusFilter = signal<DeviceStatus | 'all'>('all');
+  protected readonly statusFilter = signal<DeviceStatus | 'all' | 'attention'>('all');
+  /** Trackers with a very low battery or very weak signal (see needsAttention). */
+  protected readonly attentionCount = computed(() => this.store.fleet().filter((e) => needsAttention(e.device)).length);
   protected readonly sortKey = signal<SortKey>('lastSeen');
   protected readonly sortAsc = signal(false);
   protected readonly refreshMs = signal(environment.refreshMs);
@@ -184,7 +186,9 @@ export class Devices {
       // Search the name as well as the id: once devices are named, the id is
       // the thing nobody remembers.
       const matchesQuery = this.names.matches(entry.device.device_id, needle);
-      const matchesStatus = status === 'all' || statusOf(entry.device.last_seen) === status;
+      const matchesStatus =
+        status === 'all' ||
+        (status === 'attention' ? needsAttention(entry.device) : statusOf(entry.device.last_seen) === status);
       return matchesQuery && matchesStatus;
     });
 

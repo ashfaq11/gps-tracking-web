@@ -109,6 +109,9 @@ export class LiveMap {
   constructor() {
     this.store.refreshIfStale();
     const live = inject(LiveSocket);
+    // The tapped vehicle in real time, the rest every 30 s; back to every fix on leaving.
+    effect(() => live.setFocus(this.selected()));
+    inject(DestroyRef).onDestroy(() => live.setFocus(null));
     effect(() => {
       const id = this.trailId();
       untracked(() => {
