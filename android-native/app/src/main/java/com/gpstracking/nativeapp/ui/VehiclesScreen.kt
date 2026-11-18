@@ -42,6 +42,7 @@ import com.gpstracking.core.needsAttention
 import com.gpstracking.core.statusOf
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -52,6 +53,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
     val error by app.fleet.error.collectAsStateWithLifecycle()
     val last24h by app.fleet.last24h.collectAsStateWithLifecycle()
     val day = last24h?.devices.orEmpty().associateBy { it.deviceId }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
 
     // Fresh on opening, then every minute while on screen; positions
@@ -95,10 +97,15 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
             )
         }
         error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp))
+            // What went wrong, with the way to try again.
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                androidx.compose.material3.TextButton(onClick = { scope.launch { app.fleet.refresh() } }) { Text(tr("track.retry", "Try again")) }
+            }
         }
         if (loadedAt == null && devices.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { AppLoadingMark() }
+            // The first load ever: cards in the list's own shape, not a lone spinner.
+            SkeletonList()
             return@Column
         }
         if (devices.isEmpty()) {
@@ -114,7 +121,8 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
             items(shown, key = { it.deviceId }) { device ->
                 val fix = latest[device.deviceId]
                 val status = statusOf(device.lastSeen)
-                Card(Modifier.fillMaxWidth().clickable { onOpen(device.deviceId) }) {
+                // Cards slide into place when the order changes (a vehicle starts moving), not jump.
+                Card(Modifier.fillMaxWidth().animateItem().clickable { onOpen(device.deviceId) }) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             StatusDot(status)

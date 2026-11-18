@@ -1,6 +1,8 @@
 package com.gpstracking.nativeapp.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.size
@@ -297,5 +299,40 @@ fun TrackerSignalIcons(gsmLevel: Int?, batteryLevel: Int?, modifier: Modifier = 
                 )
             }
         }
+    }
+}
+
+
+/**
+ * A grey placeholder card that gently pulses: what a list shows on its very first load instead of a lone spinner,
+ * so the screen already has its shape when the data arrives.
+ */
+@Composable
+fun SkeletonCard(modifier: Modifier = Modifier) {
+    val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "skeleton")
+    val alpha by pulse.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.75f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(900),
+            androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "alpha",
+    )
+    val bar = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f * alpha)
+    androidx.compose.material3.Card(modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(0.55f).height(16.dp).background(bar, androidx.compose.foundation.shape.RoundedCornerShape(6.dp)))
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(0.35f).height(12.dp).background(bar, androidx.compose.foundation.shape.RoundedCornerShape(6.dp)))
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(0.8f).height(12.dp).background(bar, androidx.compose.foundation.shape.RoundedCornerShape(6.dp)))
+        }
+    }
+}
+
+/** A few [SkeletonCard]s in a column, for a list's first load. */
+@Composable
+fun SkeletonList(count: Int = 5, modifier: Modifier = Modifier) {
+    Column(modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        repeat(count) { SkeletonCard() }
     }
 }

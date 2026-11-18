@@ -27,7 +27,10 @@
   </div>
 
   @if (store.error(); as message) {
-    <p class="alert" role="alert">{{ message }}</p>
+    <p class="alert" role="alert">
+      {{ message }}
+      <button type="button" class="retry" (click)="store.refresh()">{{ 'track.retry' | translate }}</button>
+    </p>
   }
 
   <div class="controls">
@@ -68,7 +71,12 @@
     @if (!rows().length) {
       <div class="empty">
         @if (!store.hasLoaded()) {
-          <p><app-loading>{{ 'devices.loading' | translate }}</app-loading></p>
+          <!-- The first load: rows in the table's own shape, not a lone spinner. -->
+          <div class="skeleton-list" aria-busy="true" [attr.aria-label]="'devices.loading' | translate">
+            @for (row of [1, 2, 3, 4, 5]; track row) {
+              <div class="skeleton-row"><span></span><span></span><span></span></div>
+            }
+          </div>
         } @else if (store.devices().length) {
           <h3>{{ 'devices.empty.noMatch.title' | translate }}</h3>
           <p>{{ 'devices.empty.noMatch.body' | translate }}</p>
