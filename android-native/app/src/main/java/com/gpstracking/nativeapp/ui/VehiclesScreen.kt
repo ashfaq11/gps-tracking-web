@@ -47,6 +47,7 @@ import com.gpstracking.core.statusOf
 import com.gpstracking.core.time
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** A subscription or SIM expiry is shown on the vehicle card once it is this many days away or past. */
 private const val EXPIRY_SHOWN_DAYS = 60L
@@ -62,6 +63,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
     val account by app.session.user.collectAsStateWithLifecycle()
     val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
     val error by app.fleet.error.collectAsStateWithLifecycle()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val last24h by app.fleet.last24h.collectAsStateWithLifecycle()
     val day = last24h?.devices.orEmpty().associateBy { it.deviceId }
     var query by rememberSaveable { mutableStateOf("") }
@@ -110,7 +112,12 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
             Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp))
         }
         if (loadedAt == null && devices.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { AppLoadingMark() }
+            // The first load failed: a Retry, not an endless spinner under the error.
+            if (error != null) {
+                RetryPanel { scope.launch { app.fleet.refresh() } }
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { AppLoadingMark() }
+            }
             return@Column
         }
         if (devices.isEmpty()) {

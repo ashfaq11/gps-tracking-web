@@ -1075,6 +1075,8 @@ export const EN: Record<string, string> = {
   'track.notFound': 'Vehicle not found',
   'track.codeUsed': 'Code used:',
   'track.retry': 'Try again',
+  'devices.showAll': 'Show all {count} vehicles',
+  'common.loadFailed': 'Could not load. Check the connection and try again.',
   'track.backToSignIn': 'Sign in',
   'track.speed': 'Speed',
   'track.heading': 'Heading',

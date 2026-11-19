@@ -113,3 +113,8 @@ td.actions {
   font-weight: 600;
   color: #dc2626;
 }
+
+.show-all {
+  text-align: center;
+  padding: 12px;
+}

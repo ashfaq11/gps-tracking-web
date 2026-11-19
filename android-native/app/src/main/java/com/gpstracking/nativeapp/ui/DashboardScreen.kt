@@ -37,6 +37,7 @@ import com.gpstracking.core.relativeTime
 import com.gpstracking.core.statusOf
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** The first screen: the fleet at a glance and the last 24 hours. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -46,6 +47,8 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
     val latest by app.fleet.latest.collectAsStateWithLifecycle()
     val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
     val report by app.fleet.last24h.collectAsStateWithLifecycle()
+    val error by app.fleet.error.collectAsStateWithLifecycle()
+    val retryScope = androidx.compose.runtime.rememberCoroutineScope()
 
     // The fleet and its last-24-hours figures, fresh on opening and then
     // every minute while on screen.
@@ -73,9 +76,12 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
             Text(tr("native.welcome", "Welcome, {name}", "name" to it.displayName), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         }
         if (loadedAt == null && devices.isEmpty()) {
-            Loading()
+            // A failed first load: say so with a Retry instead of zero counts that look real.
+            if (error != null) RetryPanel { retryScope.launch { app.fleet.refresh() } } else Loading()
             return@Column
         }
+        // A later refresh failed: the figures below are the last good ones.
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (devices.isEmpty()) {
             SectionCard(tr("dash.empty.title", "No devices yet")) {
                 Muted(tr("dash.empty.user", "No device has reported a position for this account yet."))

@@ -22,6 +22,8 @@ import { TrackerSignal } from '../../shared/ui/tracker-signal';
 import { STATUS_KEYS, StatusBadge } from '../../shared/ui/status-badge';
 import { Loading } from '../../shared/ui/loading';
 
+const ROW_LIMIT = 100;
+
 type SortKey = 'device' | 'lastSeen' | 'fixes' | 'speed';
 
 @Component({
@@ -206,6 +208,11 @@ export class Devices {
     'stale',
     'offline',
   ];
+
+  /** The table draws this many rows until "Show all": a 500-vehicle fleet drew
+   * (and kept re-checking) every one of them. Search and filters still cover all. */
+  protected readonly rowLimit = signal(ROW_LIMIT);
+  protected readonly shownRows = computed(() => this.rows().slice(0, this.rowLimit()));
 
   protected readonly rows = computed(() => {
     const needle = this.query().trim().toLowerCase();
