@@ -1,6 +1,6 @@
 import { Injectable, effect, signal } from '@angular/core';
 
-import { DICTS, EN, Lang } from './i18n';
+import { EN, Lang } from './i18n-en';
 import { setFormatLocale } from './format';
 
 const STORAGE_KEY = 'gps.lang';
@@ -31,10 +31,22 @@ const RTL_LANGS: ReadonlySet<Lang> = new Set(['ur']);
 @Injectable({ providedIn: 'root' })
 export class Language {
   readonly lang = signal<Lang>(restore());
+  /** The active dictionary. English is built in; the other six languages are
+   * one lazily loaded chunk (i18n.ts), fetched the first time one is picked,
+   * so an English visitor never downloads half a megabyte of translations.
+   * Until it arrives, English shows. */
+  private readonly dict = signal<Record<string, string>>(EN);
 
   constructor() {
     effect(() => {
       const lang = this.lang();
+      if (lang === 'en') {
+        this.dict.set(EN);
+      } else {
+        void import('./i18n').then((m) => {
+          if (this.lang() === lang) this.dict.set(m.DICTS[lang]);
+        });
+      }
       setFormatLocale(FORMAT_LOCALE);
       document.documentElement.setAttribute('lang', lang);
       document.documentElement.setAttribute('dir', RTL_LANGS.has(lang) ? 'rtl' : 'ltr');
@@ -59,7 +71,7 @@ export class Language {
    * and Hindi both put the total before the subset, so splitting the string
    * around the numbers would not translate. */
   t(key: string, params?: Record<string, string | number>): string {
-    const template = DICTS[this.lang()][key] ?? EN[key] ?? key;
+    const template = this.dict()[key] ?? EN[key] ?? key;
     if (!params) {
       return template;
     }

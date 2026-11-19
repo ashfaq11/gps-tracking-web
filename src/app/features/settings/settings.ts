@@ -9,7 +9,7 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DeviceSubscription, User } from '../../core/models';
 import { DeviceNames } from '../../core/device-names.service';
-import { Lang } from '../../core/i18n';
+import { Lang } from '../../core/i18n-en';
 import { isStrongPassword } from '../../core/password-rule';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { LANGS, Language } from '../../core/language.service';

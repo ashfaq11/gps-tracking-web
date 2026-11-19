@@ -14,15 +14,20 @@ import vm from 'node:vm';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
-const source = fs.readFileSync(path.join(root, 'src/app/core/i18n.ts'), 'utf8');
-const js = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-}).outputText;
-
-const sandbox = { exports: {}, module: { exports: {} }, require };
-sandbox.module.exports = sandbox.exports;
-vm.runInNewContext(js, sandbox);
-const dicts = sandbox.exports.DICTS;
+// English lives in i18n-en.ts (so the web app ships only it up front);
+// i18n.ts imports it and holds the rest.
+function load(file, localRequire) {
+  const source = fs.readFileSync(path.join(root, 'src/app/core', file), 'utf8');
+  const js = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const sandbox = { exports: {}, module: { exports: {} }, require: localRequire };
+  sandbox.module.exports = sandbox.exports;
+  vm.runInNewContext(js, sandbox);
+  return sandbox.module.exports;
+}
+const en = load('i18n-en.ts', require);
+const dicts = load('i18n.ts', (id) => (id === './i18n-en' ? en : require(id))).DICTS;
 if (!dicts) throw new Error('DICTS not exported from i18n.ts');
 
 const out = path.join(root, 'android-native/app/src/main/assets/i18n');
