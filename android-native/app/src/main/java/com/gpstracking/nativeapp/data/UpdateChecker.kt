@@ -47,6 +47,34 @@ class UpdateChecker(context: Context, private val http: OkHttpClient) {
         state.value = if (name != null && code > BuildConfig.VERSION_CODE && prefs.getInt(DISMISSED, 0) != code) Latest(name, code) else null
     }
 
+    /** The answer to a look the person asked for. */
+    sealed interface Outcome {
+        data object UpToDate : Outcome
+        class Newer(val latest: Latest) : Outcome
+        data object Failed : Outcome
+    }
+
+    /**
+     * "Check for updates" in Settings: looks now, whatever the 12-hour wait and an earlier "Later" --
+     * the person asked. A newer version is also put on the banner.
+     */
+    suspend fun checkNow(): Outcome {
+        val latest = runCatching { fetch() }.getOrNull() ?: return Outcome.Failed
+        prefs.edit()
+            .putLong(CHECKED_AT, System.currentTimeMillis())
+            .putInt(CODE, latest.versionCode)
+            .putString(NAME, latest.versionName)
+            .remove(DISMISSED)
+            .apply()
+        return if (latest.versionCode > BuildConfig.VERSION_CODE) {
+            state.value = latest
+            Outcome.Newer(latest)
+        } else {
+            state.value = null
+            Outcome.UpToDate
+        }
+    }
+
     /** "Later": not for this version again; a newer one is offered afresh. */
     fun dismiss(latest: Latest) {
         prefs.edit().putInt(DISMISSED, latest.versionCode).apply()
