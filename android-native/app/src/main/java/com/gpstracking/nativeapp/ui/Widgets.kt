@@ -331,3 +331,20 @@ fun agoText(instant: Instant?, now: Instant = Instant.now()): String {
         else -> tr("time.dAgo", "{n}d ago", "n" to seconds / 86_400)
     }
 }
+
+
+/** A load failed and nothing is on screen yet: say so, with a Retry. */
+@Composable
+fun RetryPanel(onRetry: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            tr("common.loadFailed", "Could not load. Check the connection and try again."),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        androidx.compose.material3.Button(onClick = onRetry) { Text(tr("track.retry", "Try again")) }
+    }
+}

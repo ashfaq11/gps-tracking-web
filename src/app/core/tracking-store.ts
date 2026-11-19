@@ -72,6 +72,9 @@ const HEALTH_EVERY_MS = 5 * 60_000;
  * off the live socket -- see detectLiveMotionChange. */
 const MOTION_QUIET_MS = 60_000;
 
+/** Live fixes are applied at most this often (see queueLiveFix). */
+const LIVE_BATCH_MS = 250;
+
 @Injectable({ providedIn: 'root' })
 export class TrackingStore {
   private readonly api = inject(ApiService);
@@ -85,6 +88,9 @@ export class TrackingStore {
   readonly live = this.liveSocket.connected;
 
   private readonly devicesRaw = signal<Device[]>([]);
+  /** The same devices by id: a map marker asks for its own row, and a linear
+   * search per marker made the live map O(n²) on a big fleet. */
+  private readonly devicesById = computed(() => new Map(this.devicesRaw().map((d) => [d.device_id, d])));
   private readonly latestByDevice = signal<Record<string, Fix>>({});
   private readonly summaryState = signal<StatsSummary | null>(null);
   private readonly healthState = signal<Health | null>(null);
@@ -98,6 +104,8 @@ export class TrackingStore {
   /** When this tab last fetched devices + latest fixes from the API -- not
    * `loadedAt`, which a restored snapshot sets to its own (old) time. */
   private fetchedAt = 0;
+  /** Increments with every refresh(); see there. */
+  private refreshSeq = 0;
   private healthAt = 0;
   private summaryAt = 0;
   private summaryHours: number | null = null;
@@ -106,7 +114,7 @@ export class TrackingStore {
     // The socket already only ever receives fixes for devices this account
     // can see -- the API enforces that at connect time -- but visible()
     // costs nothing and keeps this store from trusting the transport alone.
-    const subscription = this.liveSocket.fixes$.subscribe((fix) => this.applyLiveFix(fix));
+    const subscription = this.liveSocket.fixes$.subscribe((fix) => this.queueLiveFix(fix));
     inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
     this.restoreSnapshot();
   }
@@ -191,7 +199,7 @@ export class TrackingStore {
    */
   haltedMinutes(deviceId: string): number | null {
     return haltedMinutesOf(
-      this.devicesRaw().find((d) => d.device_id === deviceId),
+      this.devicesById().get(deviceId),
       this.latestByDevice()[deviceId],
     );
   }
@@ -233,6 +241,9 @@ export class TrackingStore {
    * the whole refresh.
    */
   refresh(activeMinutes = 15, recentHours = 24, options: { summary?: boolean } = {}): void {
+    // Refreshes can overlap (a poll and a button press): only the newest one's
+    // answer is applied, so a slow older response never overwrites newer data.
+    const seq = ++this.refreshSeq;
     this.loadingState.set(true);
     const now = Date.now();
     this.fetchedAt = now;
@@ -268,7 +279,7 @@ export class TrackingStore {
         }),
       )
       .subscribe((result) => {
-        if (!result) {
+        if (!result || seq !== this.refreshSeq) {
           return;
         }
         // A profile write in flight (see applyDeviceProfile) can lose a race
@@ -349,7 +360,12 @@ export class TrackingStore {
           saveFleetSnapshot(userId, { savedAt: Date.now(), devices: this.devicesRaw(), latest: next });
         }
       },
-      error: () => this.loadingState.set(false),
+      error: (error: unknown) => {
+        // The positions could not be read: say so rather than leave the map
+        // quietly showing old ones as if they were current.
+        this.errorState.set(messageFor(error));
+        this.loadingState.set(false);
+      },
     });
   }
 
@@ -520,6 +536,33 @@ export class TrackingStore {
    * server's record_ignition(): only a flip resets `ignition_changed_at`.
    * Heartbeat-only changes carry no fix, so those still arrive by poll.
    */
+  /** Live fixes waiting to be applied, newest per vehicle. */
+  private readonly pendingLiveFixes = new Map<string, Fix>();
+  private liveFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * Live fixes are applied in batches, every LIVE_BATCH_MS: each one copies
+   * the fleet's maps and redraws the table and the map, and a 500-vehicle
+   * fleet sends many a second. Within a batch only a vehicle's newest fix
+   * counts -- its older ones would be overwritten at once anyway.
+   */
+  private queueLiveFix(fix: Fix): void {
+    const queued = this.pendingLiveFixes.get(fix.device_id);
+    if (!queued || newerOrSame(fix, queued)) {
+      this.pendingLiveFixes.set(fix.device_id, fix);
+    }
+    if (this.liveFlushTimer === null) {
+      this.liveFlushTimer = setTimeout(() => {
+        this.liveFlushTimer = null;
+        const batch = [...this.pendingLiveFixes.values()];
+        this.pendingLiveFixes.clear();
+        for (const queuedFix of batch) {
+          this.applyLiveFix(queuedFix);
+        }
+      }, LIVE_BATCH_MS);
+    }
+  }
+
   private applyLiveFix(fix: Fix): void {
     if (!this.auth.canSee(fix.device_id)) {
       return;

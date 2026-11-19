@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, NgZone, inject, signal } from '@angular/core';
 
 /**
  * One ticking `now` for the whole app.
@@ -13,7 +13,11 @@ export class Clock {
   readonly now = this.current.asReadonly();
 
   constructor() {
-    const id = setInterval(() => this.current.set(Date.now()), 1000);
+    // Every 10 s, outside Angular's zone: a 1 s timer inside it re-ran change
+    // detection for the whole app every second (every row's "ago" text on a
+    // 500-vehicle table). The signal still updates exactly the views that read
+    // it; nothing shown needs finer than 10 s ("just now", "3m ago").
+    const id = inject(NgZone).runOutsideAngular(() => setInterval(() => this.current.set(Date.now()), 10_000));
     inject(DestroyRef).onDestroy(() => clearInterval(id));
   }
 }

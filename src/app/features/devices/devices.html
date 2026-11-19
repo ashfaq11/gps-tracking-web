@@ -67,7 +67,11 @@
   <section class="card">
     @if (!rows().length) {
       <div class="empty">
-        @if (!store.hasLoaded()) {
+        @if (!store.hasLoaded() && store.error()) {
+          <!-- The first load failed: say so and offer a retry, not an endless spinner. -->
+          <h3>{{ 'common.loadFailed' | translate }}</h3>
+          <p><button type="button" class="primary" (click)="store.refresh()">{{ 'track.retry' | translate }}</button></p>
+        } @else if (!store.hasLoaded()) {
           <p><app-loading>{{ 'devices.loading' | translate }}</app-loading></p>
         } @else if (store.devices().length) {
           <h3>{{ 'devices.empty.noMatch.title' | translate }}</h3>
@@ -119,7 +123,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (entry of rows(); track entry.device.device_id) {
+            @for (entry of shownRows(); track entry.device.device_id) {
               <tr>
                 <td>
                   <a [routerLink]="['/devices', entry.device.device_id]">
@@ -213,6 +217,13 @@
           </tbody>
         </table>
       </div>
+      @if (rows().length > shownRows().length) {
+        <p class="show-all">
+          <button type="button" (click)="rowLimit.set(rows().length)">
+            {{ 'devices.showAll' | translate: { count: rows().length } }}
+          </button>
+        </p>
+      }
     }
   </section>
 </div>

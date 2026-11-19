@@ -105,7 +105,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             app.fleet.prefetchTodayOf(selectedId!!)
         }
     }
-    VehiclePulse(style)
+    VehiclePulse(style, active = latest.values.any { (it.speedKmh ?: 0) > 0 })
 
     val markers = devices.mapNotNull { device ->
         val fix = latest[device.deviceId] ?: return@mapNotNull null

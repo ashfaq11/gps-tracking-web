@@ -53,6 +53,9 @@ private const val PREFETCH_VEHICLES = 3
  * one's newest position, from `/devices` + `/devices/latest`, kept current
  * by the live socket while the app is open.
  */
+/** How often batched live fixes are applied (see FleetRepository.queueLiveFix). */
+private const val LIVE_BATCH_MS = 300L
+
 class FleetRepository(
     private val api: ApiClient,
     private val session: Session,
@@ -328,6 +331,33 @@ class FleetRepository(
         scope.launch { runCatching { dayView(deviceId, todayIst()) } }
     }
 
+    /** Live fixes waiting to be applied, newest per vehicle (see [queueLiveFix]). */
+    private val pendingFixes = java.util.concurrent.ConcurrentHashMap<String, Fix>()
+    private var liveFlush: Job? = null
+
+    /**
+     * Live fixes are applied in batches, every [LIVE_BATCH_MS]: each one used to
+     * copy the whole fleet's map and device list (and redraw every screen
+     * reading them), many times a second on a big fleet. Within a batch only
+     * a vehicle's newest fix counts.
+     */
+    private fun queueLiveFix(fix: Fix) {
+        pendingFixes[fix.deviceId] = fix
+        if (liveFlush?.isActive == true) return
+        liveFlush = scope.launch {
+            delay(LIVE_BATCH_MS)
+            val batch = pendingFixes.keys.toList().mapNotNull { pendingFixes.remove(it) }
+            if (batch.isEmpty()) return@launch
+            latestState.update { latest ->
+                latest + batch.associate { f -> f.deviceId to placed(latest[f.deviceId], f) }
+            }
+            val seen = batch.associate { it.deviceId to it.receivedAt }
+            devicesState.update { list ->
+                list.map { d -> seen[d.deviceId]?.let { d.copy(lastSeen = it) } ?: d }
+            }
+        }
+    }
+
     fun startLive() {
         if (liveJob?.isActive == true || session.token == null) return
         alertJob?.cancel()
@@ -339,12 +369,9 @@ class FleetRepository(
                     api.live(focusState).collect { fix ->
                         liveState.value = true
                         backoff = 2_000L
-                        latestState.update { it + (fix.deviceId to placed(it[fix.deviceId], fix)) }
                         liveFixesFlow.tryEmit(fix)
                         alertNudge.trySend(Unit)
-                        devicesState.update { list ->
-                            list.map { if (it.deviceId == fix.deviceId) it.copy(lastSeen = fix.receivedAt) else it }
-                        }
+                        queueLiveFix(fix)
                     }
                 } catch (e: CancellationException) {
                     throw e

@@ -25,6 +25,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.withContext
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.Lifecycle
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -78,6 +82,11 @@ class AlertService : Service() {
         launch { watchAlerts(app) }
     }
 
+    /** The app is on screen (started): it has its own live connection then. */
+    private suspend fun appInFront(): Boolean = withContext(Dispatchers.Main) {
+        ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+    }
+
     /** The vehicle names the notifications use. */
     private suspend fun pollDevices(app: App) {
         while (scope.isActive) {
@@ -97,10 +106,16 @@ class AlertService : Service() {
     private suspend fun followLive(app: App) {
         var backoff = 2_000L
         while (scope.isActive) {
+            // With the app on screen it holds its own live connection (FleetRepository):
+            // a second one here only doubled the data and battery use. Wait it out.
+            if (appInFront()) {
+                delay(5_000)
+                continue
+            }
             try {
                 // Nobody is looking at a vehicle: the server sends each one at most every
                 // 30 s, which is plenty to prompt a look at the alerts.
-                app.api.live(NO_FOCUS).collect {
+                app.api.live(NO_FOCUS).takeWhile { !appInFront() }.collect {
                     backoff = 2_000L
                     alertNudge.trySend(Unit)
                 }
