@@ -49,6 +49,18 @@
             ><br />
             {{ (action === 'cut' ? 'engine.confirmCut' : 'engine.confirmRestore') | translate }}
           </p>
+          @if (action === 'cut') {
+            <input
+              class="password"
+              type="password"
+              autocomplete="current-password"
+              [placeholder]="'engine.password' | translate"
+              [attr.aria-label]="'engine.password' | translate"
+              [value]="password()"
+              (input)="password.set($any($event.target).value)"
+              (keydown.enter)="send()"
+            />
+          }
           <div class="row">
             <button
               type="button"

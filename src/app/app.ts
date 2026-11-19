@@ -170,6 +170,7 @@ const NAV: NavSection[] = [
       { path: '/trackers', labelKey: 'nav.trackers', icon: 'shield', hintKey: 'nav.trackers.hint' },
       { path: '/orders', labelKey: 'nav.orders', icon: 'box', hintKey: 'nav.orders.hint' },
       { path: '/system', labelKey: 'nav.system', icon: 'grid', hintKey: 'nav.system.hint' },
+      { path: '/audit', labelKey: 'nav.audit', icon: 'shield', hintKey: 'nav.audit.hint' },
       { path: '/engine-log', labelKey: 'nav.engineLog', icon: 'shield', hintKey: 'nav.engineLog.hint' },
       { path: '/logs', labelKey: 'nav.logs', icon: 'list', hintKey: 'nav.logs.hint' },
     ],

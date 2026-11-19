@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
 import { ApiFailure } from '../../core/api-error.interceptor';
@@ -23,6 +23,14 @@ function command(overrides: Partial<DeviceCommand> = {}): DeviceCommand {
     error: null,
     ...overrides,
   };
+}
+
+/** The cut prompt asks for the admin's password first. */
+function typePassword(fixture: ComponentFixture<EnginePanel>, value = 'secret'): void {
+  const input = fixture.nativeElement.querySelector('input.password') as HTMLInputElement;
+  input.value = value;
+  input.dispatchEvent(new Event('input'));
+  fixture.detectChanges();
 }
 
 describe('EnginePanel', () => {
@@ -110,6 +118,7 @@ describe('EnginePanel', () => {
     expect(fixture.nativeElement.textContent).toContain('engine.confirmCut');
     expect(fixture.nativeElement.textContent).toContain('Van 1');
 
+    typePassword(fixture);
     button(fixture, 'engine.confirm.cut').click();
     fixture.detectChanges();
     expect(sent).toEqual(['cut']);
@@ -137,6 +146,7 @@ describe('EnginePanel', () => {
     const fixture = await setup(false);
     button(fixture, 'engine.cut').click();
     fixture.detectChanges();
+    typePassword(fixture);
     button(fixture, 'engine.confirm.cut').click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.alert')?.textContent).toContain('ignition is off');

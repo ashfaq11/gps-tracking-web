@@ -2,7 +2,7 @@ package com.gpstracking.nativeapp
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -19,16 +19,23 @@ import com.gpstracking.nativeapp.ui.GpsTheme
 import com.gpstracking.nativeapp.ui.LocalTranslator
 import com.gpstracking.nativeapp.ui.NoticeBanner
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.withResumed
+import com.gpstracking.nativeapp.ui.LockScreen
+import com.gpstracking.nativeapp.ui.UiText
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.flow.MutableStateFlow
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     /** A screen to open, from a tapped notification: a vehicle's page or Notifications. */
     private val openRoute = MutableStateFlow<String?>(null)
+
+    /** The phone's lock prompt is on screen: never stack a second one. */
+    private var prompting = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,10 +76,35 @@ class MainActivity : ComponentActivity() {
                         Box(Modifier.fillMaxSize()) {
                             AppRoot(app, openRoute) { openRoute.value = null }
                             NoticeBanner(app, Modifier.align(Alignment.TopCenter).statusBarsPadding())
+                            // The app stays composed underneath (its screen and place are kept); this covers it.
+                            val locked by app.lock.locked.collectAsState()
+                            if (locked) LockScreen(onUnlock = { promptUnlock(app) })
+                            LaunchedEffect(locked) {
+                                if (locked) lifecycle.withResumed { promptUnlock(app) }
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+
+    /** Asks the phone for the fingerprint / screen lock; unlocks the app when the person gets through. */
+    private fun promptUnlock(app: App) {
+        if (prompting) return
+        if (!app.lock.available(this)) {
+            // The phone's screen lock was removed: keeping the app locked would shut the owner out for good.
+            app.lock.setEnabled(false)
+            return
+        }
+        prompting = true
+        app.lock.prompt(
+            this,
+            UiText.t("lock.prompt.title", "Unlock GPS Tracking"),
+            UiText.t("lock.prompt.subtitle", "Confirm it is you"),
+        ) { ok ->
+            prompting = false
+            if (ok) app.lock.unlock()
         }
     }
 

@@ -187,3 +187,15 @@ button.danger:hover:not(:disabled) {
 .changed {
   font-size: 0.75rem;
 }
+
+.confirm .password {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  font: inherit;
+  border: 1px solid var(--border, #d1d5db);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  color: inherit;
+}

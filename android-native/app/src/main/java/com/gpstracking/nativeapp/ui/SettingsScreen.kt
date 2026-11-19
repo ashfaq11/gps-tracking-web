@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 import com.gpstracking.core.LANGUAGES
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.BuildConfig
+import androidx.fragment.app.FragmentActivity
 
 @Composable
 fun SettingsScreen(app: App) {
@@ -59,6 +60,8 @@ fun SettingsScreen(app: App) {
         }
 
         AlertSettingsCard(app)
+
+        AppLockCard(app)
 
         // After a crash: what happened, ready to send to support.
         var crash by remember { mutableStateOf(app.crashes.read()) }
@@ -174,5 +177,50 @@ fun MapSettingsCard(app: App) {
             }
         }
         Muted(tr("native.map.hint", "Street maps are free and unlimited. Satellite and terrain come from fair-use providers, so they are off unless you switch them on."))
+    }
+}
+
+
+private tailrec fun android.content.Context.findActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/**
+ * Lock the app behind the phone's fingerprint, face or screen lock. Turning it on asks once, so a
+ * lock that cannot be opened is never switched on; a phone with no screen lock cannot use it.
+ */
+@Composable
+private fun AppLockCard(app: App) {
+    val context = LocalContext.current
+    val enabled by app.lock.enabled.collectAsStateWithLifecycle()
+    val available = remember(context) { app.lock.available(context) }
+    val title = tr("lock.prompt.title", "Unlock GPS Tracking")
+    val subtitle = tr("lock.prompt.subtitle", "Confirm it is you")
+    SectionCard(tr("lock.setting.title", "App lock")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("lock.setting.label", "Lock the app with fingerprint / screen lock"), Modifier.weight(1f))
+            Switch(
+                checked = enabled,
+                enabled = available || enabled,
+                onCheckedChange = { on ->
+                    if (!on) {
+                        app.lock.setEnabled(false)
+                    } else {
+                        context.findActivity()?.let { activity ->
+                            app.lock.prompt(activity, title, subtitle) { ok -> if (ok) app.lock.setEnabled(true) }
+                        }
+                    }
+                },
+            )
+        }
+        Muted(
+            if (available || enabled) {
+                tr("lock.setting.hint", "Asks for your fingerprint, face or screen lock when you open the app, and after it has been in the background for 30 seconds.")
+            } else {
+                tr("lock.unavailable", "Set a screen lock (PIN, pattern or fingerprint) in your phone's settings first. Needs Android 9 or newer.")
+            },
+        )
     }
 }

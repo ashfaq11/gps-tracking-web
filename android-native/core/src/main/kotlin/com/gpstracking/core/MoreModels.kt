@@ -367,7 +367,7 @@ data class RelayState(
 data class TrackerState(@SerialName("device_id") val deviceId: String, val commands: List<DeviceCommand> = emptyList())
 
 @Serializable
-data class RelayCommandIn(val action: String)
+data class RelayCommandIn(val action: String, val password: String? = null)
 
 @Serializable
 data class RelayEnabledIn(val enabled: Boolean)
@@ -544,3 +544,28 @@ data class AccountUsage(
 
 @Serializable
 data class UsageReport(val day: String = "", val accounts: List<AccountUsage> = emptyList())
+
+/** One entry of the admin audit log -- `GET /audit/events` (admin). */
+@Serializable
+data class AuditEvent(
+    val id: Long,
+    val at: String,
+    val actor: String,
+    /** login, login_failed, user.create, user.update, subscription.set, subscription.clear, relay.enable, relay.password_failed, product.update, order.update. */
+    val action: String,
+    val target: String? = null,
+    val detail: String? = null,
+    val ip: String? = null,
+)
+
+@Serializable
+data class AuditPage(val total: Int = 0, val entries: List<AuditEvent> = emptyList())
+
+/** Failed sign-ins from one address for one account -- `GET /audit/failed-logins`. `username` is null when the account does not exist. */
+@Serializable
+data class FailedLogin(
+    val username: String? = null,
+    val ip: String? = null,
+    val attempts: Int = 0,
+    @SerialName("last_at") val lastAt: String,
+)

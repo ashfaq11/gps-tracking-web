@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.DeviceProfileUpdate
@@ -47,6 +48,7 @@ import com.gpstracking.core.VEHICLE_ICONS
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.signalIsFresh
+import com.gpstracking.core.ApiException
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.BuildConfig
 import kotlinx.coroutines.launch
@@ -294,6 +296,9 @@ private fun EngineSection(app: App, deviceId: String) {
     var state by remember { mutableStateOf<RelayState?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<String?>(null) }
+    // A cut asks for the admin's own password, every time.
+    var password by remember { mutableStateOf("") }
+    val passwordNeeded = tr("engine.passwordNeeded", "Enter your password to cut the engine.")
     suspend fun load() {
         state = runCatching { app.api.relay(deviceId) }.onFailure { error = messageFor(it) }.getOrNull()
     }
@@ -312,16 +317,37 @@ private fun EngineSection(app: App, deviceId: String) {
     }
     Muted(tr("native.engine.safety", "A cut only goes out while the ignition is off, and a command expires after 5 minutes."))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(enabled = s.enabled, onClick = { confirm = "cut" }) { Text(tr("native.engine.cut", "Immobilize")) }
+        Button(enabled = s.enabled, onClick = { password = ""; error = null; confirm = "cut" }) { Text(tr("native.engine.cut", "Immobilize")) }
         OutlinedButton(onClick = { confirm = "restore" }) { Text(tr("native.engine.restore", "Restore")) }
     }
     confirm?.let { action ->
+        if (action == "cut") {
+            OutlinedTextField(
+                password, { password = it },
+                label = { Text(tr("engine.password", "Your password")) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (action == "cut") tr("native.engine.confirmCut", "Stop this engine from starting?") else tr("native.engine.confirmRestore", "Let this engine start again?"), Modifier.weight(1f))
             TextButton(onClick = {
-                confirm = null
+                if (action == "cut" && password.isEmpty()) {
+                    error = passwordNeeded
+                    return@TextButton
+                }
+                val typed = password
                 scope.launch {
-                    runCatching { app.api.sendRelay(deviceId, action) }.onFailure { error = messageFor(it) }
+                    val sent = runCatching { app.api.sendRelay(deviceId, action, typed.takeIf { action == "cut" }) }
+                    // A wrong password leaves the prompt open to try again; anything else closes it.
+                    val wrongPassword = action == "cut" && (sent.exceptionOrNull() as? ApiException)?.status == 403
+                    sent.onFailure { error = messageFor(it) }.onSuccess { error = null }
+                    if (!wrongPassword) {
+                        confirm = null
+                        password = ""
+                    }
                     load()
                 }
             }) { Text(tr("native.confirm", "Confirm")) }
