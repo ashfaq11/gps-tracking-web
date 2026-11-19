@@ -108,6 +108,10 @@ object Notifier {
                         i18n.t("native.alert.harshAcceleration", "{vehicle}: harsh acceleration", "vehicle" to label)
                     }
                     ) to "${event.fromKmh} → ${event.toKmh} km/h · ${formatClock(event.at)}"
+            is VehicleEvent.Idle ->
+                i18n.t("alert.idle.title", "Engine idling") + ": $label" to
+                    i18n.t("alert.idle.text", "{vehicle}: engine on for 10 minutes without moving.", "vehicle" to label) +
+                    " · ${formatClock(event.at)}"
             is VehicleEvent.TrackerAlarm ->
                 when (event.alarm) {
                     "sos" -> i18n.t("alert.sos.title", "SOS") + ": $label" to

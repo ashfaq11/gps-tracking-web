@@ -57,7 +57,10 @@ import {
   AlertUnread,
   ServerAlertKind,
   SpeedLimit,
+  AuditPage,
+  FailedLogin,
   SystemHealth,
+  SlowReport,
   UsageReport,
 } from './models';
 
@@ -109,6 +112,29 @@ export class ApiService {
   /** Admin: GET /system/health. */
   systemHealth(): Observable<SystemHealth> {
     return this.http.get<SystemHealth>(`${this.base}/system/health`);
+  }
+
+  /** Admin: GET /audit/events -- sign-ins and admin changes, newest first. */
+  auditEvents(query: { action?: string; page?: number; size?: number }): Observable<AuditPage> {
+    let params = new HttpParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) {
+        params = params.set(key, String(value));
+      }
+    }
+    return this.http.get<AuditPage>(`${this.base}/audit/events`, { params });
+  }
+
+  /** Admin: GET /audit/failed-logins -- failed sign-ins by account and address. */
+  failedLogins(hours = 24): Observable<FailedLogin[]> {
+    return this.http.get<FailedLogin[]>(`${this.base}/audit/failed-logins`, {
+      params: new HttpParams().set('hours', hours),
+    });
+  }
+
+  /** Admin: GET /system/slow -- the slowest API routes since the API restarted. */
+  systemSlow(): Observable<SlowReport> {
+    return this.http.get<SlowReport>(`${this.base}/system/slow`);
   }
 
   /** Admin: GET /system/usage. */
@@ -366,10 +392,15 @@ export class ApiService {
   // A cut is refused (409) unless the ignition is off; the gateway checks
   // again at delivery. See api/routers/devices.py.
 
-  sendRelayCommand(deviceId: string, action: RelayAction): Observable<DeviceCommand> {
+  /** A cut needs the admin's own password; a restore never does. */
+  sendRelayCommand(
+    deviceId: string,
+    action: RelayAction,
+    password?: string,
+  ): Observable<DeviceCommand> {
     return this.http.post<DeviceCommand>(
       `${this.base}/devices/${encodeURIComponent(deviceId)}/relay`,
-      { action },
+      action === 'cut' ? { action, password } : { action },
     );
   }
 

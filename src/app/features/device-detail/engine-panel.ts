@@ -11,6 +11,7 @@ import {
 
 import { ApiFailure } from '../../core/api-error.interceptor';
 import { ApiService } from '../../core/api.service';
+import { Language } from '../../core/language.service';
 import { DeviceCommand, RelayAction, RelayState } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
@@ -49,6 +50,7 @@ export class EnginePanel {
   readonly label = input('');
 
   private readonly api = inject(ApiService);
+  private readonly language = inject(Language);
 
   protected readonly commands = signal<DeviceCommand[]>([]);
   /** Cut-off switched on for this device; null until loaded. */
@@ -60,6 +62,8 @@ export class EnginePanel {
   protected readonly switching = signal(false);
   protected readonly confirming = signal<RelayAction | null>(null);
   protected readonly sending = signal(false);
+  /** The admin's own password, asked again for every cut. */
+  protected readonly password = signal('');
   protected readonly error = signal<string | null>(null);
   /** An API server from before engine cut-off existed. */
   protected readonly unavailable = signal(false);
@@ -116,6 +120,7 @@ export class EnginePanel {
 
   protected ask(action: RelayAction): void {
     this.error.set(null);
+    this.password.set('');
     this.confirming.set(action);
   }
 
@@ -124,12 +129,18 @@ export class EnginePanel {
     if (!action || this.sending()) {
       return;
     }
+    if (action === 'cut' && !this.password()) {
+      this.error.set(this.language.t('engine.passwordNeeded'));
+      return;
+    }
     const id = this.deviceId();
     this.sending.set(true);
-    this.api.sendRelayCommand(id, action).subscribe({
+    this.error.set(null);
+    this.api.sendRelayCommand(id, action, this.password()).subscribe({
       next: (command) => {
         this.sending.set(false);
         this.confirming.set(null);
+        this.password.set('');
         this.commands.update((list) => [
           command,
           ...list
@@ -141,7 +152,11 @@ export class EnginePanel {
       },
       error: (error: unknown) => {
         this.sending.set(false);
-        this.confirming.set(null);
+        // A wrong password leaves the prompt open to try again; anything else closes it.
+        if (!(action === 'cut' && error instanceof ApiFailure && error.status === 403)) {
+          this.confirming.set(null);
+        }
+        this.password.set('');
         this.error.set(messageFor(error));
       },
     });

@@ -8,6 +8,7 @@ import com.gpstracking.core.ApiClient
 import com.gpstracking.nativeapp.alerts.AlertService
 import com.gpstracking.nativeapp.alerts.Notifier
 import com.gpstracking.nativeapp.data.AlertsSettings
+import com.gpstracking.nativeapp.data.AppLock
 import com.gpstracking.nativeapp.data.AppI18n
 import com.gpstracking.nativeapp.data.CrashLog
 import com.gpstracking.nativeapp.data.FleetCache
@@ -46,6 +47,8 @@ class App : Application() {
         private set
     lateinit var theme: ThemePrefs
         private set
+    lateinit var lock: AppLock
+        private set
 
     /** A screen showing itself edge to edge (the maximized history map): the app's top bar steps aside. */
     val immersive = kotlinx.coroutines.flow.MutableStateFlow(false)
@@ -67,6 +70,7 @@ class App : Application() {
         network = NetworkMonitor(this)
         map = MapPrefs(this)
         theme = ThemePrefs(this)
+        lock = AppLock(this)
         notices = SavedNotice(this)
         api = ApiClient(
             BuildConfig.API_BASE_URL,
@@ -96,9 +100,15 @@ class App : Application() {
         // the alert service (if switched on) holds its own connection.
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
-                override fun onStart(owner: LifecycleOwner) = fleet.startLive()
+                override fun onStart(owner: LifecycleOwner) {
+                    fleet.startLive()
+                    lock.onForeground()
+                }
 
-                override fun onStop(owner: LifecycleOwner) = fleet.stopLive()
+                override fun onStop(owner: LifecycleOwner) {
+                    fleet.stopLive()
+                    lock.onBackground()
+                }
             },
         )
     }

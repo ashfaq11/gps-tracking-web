@@ -712,7 +712,8 @@ export type ServerAlertKind =
   | 'power_cut'
   | 'sos'
   | 'tamper'
-  | 'low_battery';
+  | 'low_battery'
+  | 'idle';
 
 export interface ServerAlert {
   id: number;
@@ -796,4 +797,49 @@ export interface AccountUsage {
 export interface UsageReport {
   day: string;
   accounts: AccountUsage[];
+}
+
+/** GET /system/slow (admin): the slowest API routes since the API process started. */
+export interface SlowRoute {
+  route: string;
+  count: number;
+  avg_ms: number;
+  p95_ms: number;
+  max_ms: number;
+  slow: number;
+  errors: number;
+  last_at: string;
+}
+export interface SlowReport {
+  since: string;
+  slow_ms: number;
+  routes: SlowRoute[];
+}
+
+/** One entry of the admin audit log (GET /audit/events). */
+export interface AuditEvent {
+  id: number;
+  at: string;
+  actor_id: number | null;
+  actor: string;
+  /** login, login_failed, user.create, user.update, subscription.set, subscription.clear,
+   * relay.enable, relay.password_failed, product.update, order.update. */
+  action: string;
+  target: string | null;
+  detail: string | null;
+  ip: string | null;
+}
+
+export interface AuditPage {
+  total: number;
+  entries: AuditEvent[];
+}
+
+/** Failed sign-ins from one address for one account (GET /audit/failed-logins). */
+export interface FailedLogin {
+  /** Null when the account does not exist. */
+  username: string | null;
+  ip: string | null;
+  attempts: number;
+  last_at: string;
 }

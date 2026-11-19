@@ -143,8 +143,9 @@ class ApiClient(
 
     suspend fun relay(deviceId: String): RelayState = get(url("devices/$deviceId/relay"), RelayState.serializer())
 
-    suspend fun sendRelay(deviceId: String, action: String): DeviceCommand =
-        send("POST", "devices/$deviceId/relay", body(RelayCommandIn.serializer(), RelayCommandIn(action)), DeviceCommand.serializer())
+    /** A cut needs the admin's own password; a restore never does. */
+    suspend fun sendRelay(deviceId: String, action: String, password: String? = null): DeviceCommand =
+        send("POST", "devices/$deviceId/relay", body(RelayCommandIn.serializer(), RelayCommandIn(action, password)), DeviceCommand.serializer())
 
     suspend fun setRelayEnabled(deviceId: String, enabled: Boolean): RelayState =
         send("PUT", "devices/$deviceId/relay/enabled", body(RelayEnabledIn.serializer(), RelayEnabledIn(enabled)), RelayState.serializer())
@@ -296,8 +297,29 @@ class ApiClient(
     /** Admin: `GET /system/health`. */
     suspend fun systemHealth(): SystemHealth = get(url("system/health"), SystemHealth.serializer())
 
+    /** Admin: `GET /system/slow` -- the slowest API routes since the API restarted. */
+    suspend fun systemSlow(): SlowReport = get(url("system/slow"), SlowReport.serializer())
+
     /** Admin: `GET /system/usage`. */
     suspend fun systemUsage(): UsageReport = get(url("system/usage"), UsageReport.serializer())
+
+    /** The admin audit log, newest first (admin only): `action` is an exact action or a family with a trailing dot ("user."). */
+    suspend fun auditEvents(page: Int = 1, size: Int = 50, action: String? = null): AuditPage =
+        get(
+            url("audit/events") {
+                addQueryParameter("page", page.toString())
+                addQueryParameter("size", size.toString())
+                action?.let { addQueryParameter("action", it) }
+            },
+            AuditPage.serializer(),
+        )
+
+    /** Failed sign-ins in the last `hours`, by account and address (admin only). */
+    suspend fun failedLogins(hours: Int = 24): List<FailedLogin> =
+        get(
+            url("audit/failed-logins") { addQueryParameter("hours", hours.toString()) },
+            ListSerializer(FailedLogin.serializer()),
+        )
 
     /** The engine cut-off log, newest first (admin only): `action` is "cut", "restore" or null for both. */
     suspend fun engineAudit(page: Int = 1, size: Int = 50, action: String? = null): EngineAuditPage =
