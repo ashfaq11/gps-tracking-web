@@ -58,6 +58,7 @@ interface MapCamera {
         [focusMoving]="focusMoving()"
         [zoom]="zoom()"
         [markerScale]="markerScale()"
+        [tripEnds]="tripEnds()"
         [geofences]="geofences()"
         (markerClick)="markerClick.emit($event)"
         (pointClick)="pointClick.emit($event)"
@@ -81,6 +82,7 @@ interface MapCamera {
         [focusMoving]="focusMoving()"
         [zoom]="zoom()"
         [markerScale]="markerScale()"
+        [tripEnds]="tripEnds()"
         [geofences]="geofences()"
         (markerClick)="markerClick.emit($event)"
         (pointClick)="pointClick.emit($event)"
@@ -299,6 +301,8 @@ export class MapView {
   readonly focusMoving = input(false);
   readonly zoom = input(13);
   readonly markerScale = input(1);
+  /** Pins at the start and end of the track and at each halt. */
+  readonly tripEnds = input(false);
   /** Geofence boundaries, drawn beneath trails and vehicles. */
   readonly geofences = input<readonly Geofence[]>([]);
 
