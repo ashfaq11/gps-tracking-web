@@ -10,9 +10,10 @@ name: iOS app
 # signature lasts 7 days, then re-sign), or archive and sign it in Xcode on
 # a Mac. App Store / TestFlight needs a paid Apple Developer account.
 #
-# API address: same repository variable as the Android build, API_BASE_URL.
-# The API is plain HTTP, which ios/App/App/Info.plist allows
-# (NSAppTransportSecurity); drop that exception once the API has HTTPS.
+# API address: the repository variable API_BASE_URL, or by default the
+# dashboard's HTTPS origin -- its Cloudflare Worker forwards /api (the live
+# WebSocket included) to the server, the same way the native Android app
+# reaches it. HTTPS only: Info.plist allows no plain-HTTP loads.
 
 on:
   workflow_dispatch:
@@ -28,8 +29,8 @@ jobs:
   build:
     runs-on: macos-15
     env:
-      API_BASE_URL: ${{ vars.API_BASE_URL || 'http://13.205.155.148:8000' }}
-      API_BASE_URL_PROD: ${{ vars.API_BASE_URL || 'http://13.205.155.148:8000' }}
+      API_BASE_URL: ${{ vars.API_BASE_URL || 'https://gps-tracking-web.ashfaqonly1.workers.dev' }}
+      API_BASE_URL_PROD: ${{ vars.API_BASE_URL || 'https://gps-tracking-web.ashfaqonly1.workers.dev' }}
     steps:
       - uses: actions/checkout@v5
 
