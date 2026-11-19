@@ -80,11 +80,16 @@ jobs:
           zip -qry GPS-Tracking-unsigned.ipa Payload
           ls -lh GPS-Tracking-unsigned.ipa
 
+      # The .ipa is committed below, which is the copy people use; this
+      # artifact is a convenience. A full artifact quota must not fail a
+      # build that succeeded (it did, and the commit step never ran).
       - name: Upload .ipa
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: GPS-Tracking-unsigned-${{ github.sha }}
           path: GPS-Tracking-unsigned.ipa
+          retention-days: 1
 
       - name: Commit .ipa back to the repo
         run: |
