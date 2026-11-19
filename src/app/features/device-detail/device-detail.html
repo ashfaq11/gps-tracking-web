@@ -21,7 +21,36 @@
         <span class="seen" [class.bracketed]="named()">{{ latest()?.received_at ?? deviceRow()?.last_seen | relativeTime }}@if (auth.isAdmin() && deviceRow(); as device) {&nbsp;· {{ 'detail.positions' | translate: { count: formatNumber(device.fix_count) } }}}</span>
       </p>
       @if (signalInfo(); as info) {
-        <p class="faint id-line" [attr.title]="'signal.title' | translate">{{ info }}</p>
+        <div class="signal-chips" [attr.title]="'signal.title' | translate">
+          <span class="chip" [attr.aria-label]="('signal.gsm' | translate) + ': ' + info.gsmText">
+            <svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true">
+              @for (i of bars; track i) {
+                <rect [attr.x]="i * 4" [attr.y]="12 - (i + 1) * 3" width="3" [attr.height]="(i + 1) * 3" rx="0.8"
+                      [attr.fill]="info.gsm !== null && i < info.gsm ? info.gsmColor : dim" />
+              }
+            </svg>
+            {{ info.gsmText }}
+          </span>
+          <span class="chip" [attr.aria-label]="('signal.battery' | translate) + ': ' + info.batteryText">
+            <svg width="21" height="12" viewBox="0 0 21 12" aria-hidden="true">
+              <rect x="0.5" y="1.5" width="17" height="9" rx="2" fill="none" stroke="currentColor" opacity="0.55" />
+              <rect x="19" y="4" width="2" height="4" rx="0.6" fill="currentColor" opacity="0.55" />
+              @if (info.battery !== null) {
+                <rect x="2" y="3" [attr.width]="(13 * info.battery) / 6" height="6" rx="1" [attr.fill]="info.batteryColor" />
+              }
+            </svg>
+            {{ info.batteryText }}
+          </span>
+          <span class="chip" [attr.aria-label]="('signal.gps' | translate) + ': ' + info.gps">
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="7" opacity="0.6" />
+            </svg>
+            {{ info.gps }}
+          </span>
+          @if (info.stale) {
+            <span class="chip faint">{{ 'signal.stale' | translate }}</span>
+          }
+        </div>
       }
     </div>
     <app-refresh-bar

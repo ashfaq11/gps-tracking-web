@@ -9,6 +9,7 @@ enum class AlertKind(val serverKinds: List<String>) {
     OVERSPEED(listOf("overspeed")),
     HARSH(listOf("harsh_braking", "harsh_acceleration")),
     GEOFENCE(listOf("geofence_enter", "geofence_exit")),
+    POWER(listOf("power_cut")),
     ;
 
     companion object {
@@ -42,6 +43,11 @@ sealed class VehicleEvent {
     }
 
     /** Crossed a geofence's edge -- found by the server, so it is a row of the geofence report. */
+    /** The tracker's external power was cut -- often the first step of a theft. */
+    data class PowerCut(override val deviceId: String, override val at: Instant) : VehicleEvent() {
+        override val kind get() = AlertKind.POWER
+    }
+
     data class Geofence(
         override val deviceId: String,
         val entered: Boolean,
@@ -67,6 +73,7 @@ fun ServerAlert.toEvent(): VehicleEvent? {
         "overspeed" -> VehicleEvent.Overspeed(deviceId, speedKmh ?: 0, limitKmh ?: 0, at)
         "harsh_braking" -> VehicleEvent.Harsh(deviceId, true, fromKmh ?: 0, speedKmh ?: 0, at)
         "harsh_acceleration" -> VehicleEvent.Harsh(deviceId, false, fromKmh ?: 0, speedKmh ?: 0, at)
+        "power_cut" -> VehicleEvent.PowerCut(deviceId, at)
         "geofence_enter", "geofence_exit" ->
             VehicleEvent.Geofence(deviceId, kind == "geofence_enter", geofenceId ?: 0, geofenceName.orEmpty(), at)
         else -> null

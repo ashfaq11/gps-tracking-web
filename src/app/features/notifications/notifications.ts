@@ -16,7 +16,7 @@ import { shiftDate } from '../geofence-report/day-window';
 import { pickableDays, pickedDayWindow } from '../reports/report-window';
 
 const PAGE_SIZE = 50;
-const GROUPS: readonly AlertKind[] = ['motion', 'ignition', 'overspeed', 'harsh', 'geofence'];
+const GROUPS: readonly AlertKind[] = ['motion', 'ignition', 'overspeed', 'harsh', 'geofence', 'power'];
 
 /**
  * Notifications: the whole alerts history, kept 3 months and the same as in

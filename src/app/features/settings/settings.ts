@@ -48,6 +48,7 @@ export class Settings {
     { id: 'overspeed', titleKey: 'settings.notifications.kind.overspeed' },
     { id: 'harsh', titleKey: 'settings.notifications.kind.harsh' },
     { id: 'geofence', titleKey: 'settings.notifications.kind.geofence' },
+    { id: 'power', titleKey: 'settings.notifications.kind.power' },
   ];
   /** Geofence alerts only for an account with geofences switched on (or an admin). */
   protected readonly alertKinds = computed(() =>
