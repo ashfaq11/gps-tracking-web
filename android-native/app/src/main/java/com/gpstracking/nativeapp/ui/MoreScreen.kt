@@ -33,7 +33,10 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Heading(tr("nav.section.monitor", "Monitor"))
         Item(tr("nav.reports", "Reports"), tr("native.nav.reportsHint", "Trips, halts, driving, engine hours, trend")) { onOpen("reports") }
-        Item(tr("native.nav.devices", "Devices"), tr("native.nav.devicesHint", "Names, icons and subscriptions of your vehicles")) { onOpen("devices") }
+        // Names, icons and subscriptions are edits: not for a read-only account.
+        if (user?.isReadOnly != true) {
+            Item(tr("native.nav.devices", "Devices"), tr("native.nav.devicesHint", "Names, icons and subscriptions of your vehicles")) { onOpen("devices") }
+        }
         // Geofences only for an account an admin switched them on for (or an admin).
         if (user?.canUseGeofences == true) {
             Item(tr("nav.geofences", "Geofences"), tr("nav.geofences.hint", "Draw zones, see who came and went")) { onOpen("geofences") }

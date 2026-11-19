@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { formatShortTimestamp, statusOf } from '../../core/format';
@@ -47,6 +48,8 @@ const EVENTS_SHOWN = 10;
 })
 export class GeofencesPanel {
   private readonly api = inject(ApiService);
+  /** A read-only account sees the fences and their events, but draws nothing. */
+  protected readonly readOnly = inject(AuthService).isReadOnly;
   private readonly store = inject(TrackingStore);
   protected readonly names = inject(DeviceNames);
   private readonly icons = inject(DeviceIcons);

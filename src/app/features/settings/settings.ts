@@ -140,7 +140,10 @@ export class Settings {
     { id: 'language', titleKey: 'settings.language.title' },
     { id: 'mapEngine', titleKey: 'settings.mapEngine.title' },
   ] as const;
-  protected readonly tabs = Settings.TABS;
+  // A read-only account cannot add, rename or re-icon vehicles: those sections are hidden.
+  protected readonly tabs = Settings.TABS.filter(
+    (tab) => !inject(AuthService).isReadOnly() || (tab.id !== 'addDevice' && tab.id !== 'deviceNames'),
+  );
   /** Null until a section is picked: /settings on its own lists them all,
    * rather than opening Account as if that were what was asked for. */
   protected readonly activeTab = signal<(typeof Settings.TABS)[number]['id'] | null>(null);

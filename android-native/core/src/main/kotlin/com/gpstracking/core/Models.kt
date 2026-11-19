@@ -76,7 +76,15 @@ data class User(
     val canUseHalts: Boolean get() = isAdmin || haltsEnabled
 
     /** An everyday feature: on unless an admin switched it off for the account; an admin always has it. */
-    fun hasFeature(name: String): Boolean = isAdmin || name !in disabledFeatures
+    fun hasFeature(name: String): Boolean = when {
+        isAdmin -> true
+        // Ordering is a write, so a read-only account has no shop.
+        name == "shop" && isReadOnly -> false
+        else -> name !in disabledFeatures
+    }
+
+    /** A read-only account: sees what a user sees, changes nothing (the API refuses writes). */
+    val isReadOnly: Boolean get() = role == "viewer"
     val displayName: String get() = fullName?.takeIf { it.isNotBlank() } ?: username
 }
 

@@ -123,7 +123,7 @@
               <tr>
                 <td>
                   <a [routerLink]="['/devices', entry.device.device_id]">
-                    <app-device-name [deviceId]="entry.device.device_id" [editable]="true" />
+                    <app-device-name [deviceId]="entry.device.device_id" [editable]="!auth.isReadOnly()" />
                   </a>
                   <app-tracker-signal [device]="entry.device" />
                 </td>

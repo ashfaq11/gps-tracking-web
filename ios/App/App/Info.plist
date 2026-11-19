@@ -72,12 +72,5 @@
 	  exceptions cannot name an IP address, so cleartext is allowed for the
 	  app as a whole. Drop this once the API is served over HTTPS.
 	-->
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsArbitraryLoads</key>
-		<true/>
-		<key>NSAllowsArbitraryLoadsInWebContent</key>
-		<true/>
-	</dict>
 </dict>
 </plist>

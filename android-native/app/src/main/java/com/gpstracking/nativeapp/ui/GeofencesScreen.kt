@@ -68,6 +68,8 @@ fun GeofencesScreen(app: App, onEdit: (Long?) -> Unit) {
     var fences by remember { mutableStateOf<List<Geofence>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var armedDelete by remember { mutableStateOf<Long?>(null) }
+    // A read-only account sees the fences and their alerts, but draws nothing.
+    val readOnly = app.session.user.value?.isReadOnly == true
     val scope = rememberCoroutineScope()
 
     suspend fun load() {
@@ -107,7 +109,7 @@ fun GeofencesScreen(app: App, onEdit: (Long?) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionCard(tr("nav.geofences", "Geofences")) {
             Muted(tr("geofence.hint", "Draw an area on the map and get an alert when a vehicle leaves it."))
-            Button(onClick = { onEdit(null) }) { Text("+ " + tr("geofence.new", "New geofence")) }
+            if (!readOnly) Button(onClick = { onEdit(null) }) { Text("+ " + tr("geofence.new", "New geofence")) }
             ErrorText(error)
             val list = fences
             when {
@@ -121,8 +123,8 @@ fun GeofencesScreen(app: App, onEdit: (Long?) -> Unit) {
                             Muted(describe(fence))
                             Muted(fence.deviceIds.joinToString(", ") { app.fleet.labelFor(it) })
                         }
-                        TextButton(onClick = { onEdit(fence.id) }) { Text(tr("geofence.edit", "Edit")) }
-                        TextButton(onClick = {
+                        if (!readOnly) TextButton(onClick = { onEdit(fence.id) }) { Text(tr("geofence.edit", "Edit")) }
+                        if (!readOnly) TextButton(onClick = {
                             if (armedDelete == fence.id) {
                                 scope.launch {
                                     runCatching { app.api.deleteGeofence(fence.id) }.onFailure { error = messageFor(it) }
