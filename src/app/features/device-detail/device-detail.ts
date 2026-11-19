@@ -155,6 +155,11 @@ function todayRangeIso(): { since: string; until: string } {
   return { since: midnight.toISOString(), until: now.toISOString() };
 }
 
+const GREEN = '#16a34a';
+const AMBER = '#f59e0b';
+const RED = '#dc2626';
+const DIM = 'rgba(148, 163, 184, 0.45)';
+
 @Component({
   selector: 'app-device-detail',
   imports: [
@@ -844,13 +849,23 @@ export class DeviceDetail {
           ? this.language.t('signal.noLock')
           : this.gpsText(fix.satellites ?? 0);
     // A reading that is not current says so, instead of passing for the vehicle's network now.
-    const stale = row.signal_at && !signalIsFresh(row) ? ` (${this.language.t('signal.stale')})` : '';
-    return [
-      `${this.language.t('signal.gsm')} ${gsm == null ? notSent : `${'▂▄▆█'.slice(0, gsm)}${'·'.repeat(4 - gsm)} ${this.language.t(`signal.gsm.${gsm}`)}${stale}`}`,
-      `${this.language.t('signal.battery')} ${battery == null ? notSent : this.language.t(`signal.battery.${battery}`)}${battery == null ? '' : stale}`,
-      `${this.language.t('signal.gps')} ${gps}`,
-    ].join(' · ');
+    // A reading that is not current says so, instead of passing for the vehicle's network now.
+    const stale = !!row.signal_at && !signalIsFresh(row);
+    // Chips with drawn icons, as in the app's details sheet: the old text bars
+    // (box-drawing characters) rendered unevenly in most browser fonts.
+    return {
+      gsm: gsm ?? null,
+      gsmText: gsm == null ? notSent : this.language.t(`signal.gsm.${gsm}`),
+      gsmColor: gsm == null ? DIM : gsm >= 3 ? GREEN : gsm === 2 ? AMBER : RED,
+      battery: battery ?? null,
+      batteryText: battery == null ? notSent : this.language.t(`signal.battery.${battery}`),
+      batteryColor: battery == null ? DIM : battery >= 4 ? GREEN : battery === 3 ? AMBER : RED,
+      gps,
+      stale,
+    };
   });
+  protected readonly bars = [0, 1, 2, 3];
+  protected readonly dim = DIM;
 
   /**
    * "Excellent · 15+ satellites": a word for how good the GPS is, then the count. The tracker
