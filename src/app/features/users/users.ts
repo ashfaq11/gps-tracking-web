@@ -218,6 +218,16 @@ export class Users {
   /** The everyday features an admin can switch off, in the order the editor lists them. */
   protected readonly features = FEATURES;
 
+  /** The off-by-default extras an admin switched on, as label keys for the list's badges. */
+  protected extrasOn(user: User): string[] {
+    return [
+      user.geofence_enabled ? 'users.field.geofences' : null,
+      user.driving_enabled ? 'users.field.driving' : null,
+      user.engine_hours_enabled ? 'users.field.engineHours' : null,
+      user.halts_enabled ? 'users.field.halts' : null,
+    ].filter((key): key is string => key !== null);
+  }
+
   protected featureOn(draft: Draft, name: Feature): boolean {
     return !draft.disabledFeatures.includes(name);
   }

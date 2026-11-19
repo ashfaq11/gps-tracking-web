@@ -35,7 +35,7 @@ export class Language {
    * one lazily loaded chunk (i18n.ts), fetched the first time one is picked,
    * so an English visitor never downloads half a megabyte of translations.
    * Until it arrives, English shows. */
-  private readonly dict = signal<Record<string, string>>(EN);
+  private readonly dict = signal<Record<string, string>>(preloaded ?? EN);
 
   constructor() {
     effect(() => {
@@ -78,6 +78,20 @@ export class Language {
     return template.replace(/\{(\w+)\}/g, (match, name: string) =>
       name in params ? String(params[name]) : match,
     );
+  }
+}
+
+/** The saved language's dictionary, fetched before the app boots (main.ts) so
+ * the first screen is already in it rather than flashing English. */
+let preloaded: Record<string, string> | null = null;
+
+export async function preloadSavedLanguage(): Promise<void> {
+  const lang = restore();
+  if (lang === 'en') return;
+  try {
+    preloaded = (await import('./i18n')).DICTS[lang];
+  } catch {
+    /* offline or a stale chunk: the app starts in English and loads it later */
   }
 }
 
