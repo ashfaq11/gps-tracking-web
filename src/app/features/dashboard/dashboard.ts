@@ -7,7 +7,7 @@ import { AuthService } from '../../core/auth.service';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { Language } from '../../core/language.service';
-import { formatNumber, formatSpeed, formatTimestamp, trackSummary } from '../../core/format';
+import { formatNumber, formatSpeed, formatTimestamp, istDayStart, trackSummary } from '../../core/format';
 import { FixBucket } from '../../core/models';
 import { createPoller } from '../../core/polling';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
@@ -152,7 +152,7 @@ export class Dashboard {
     if (this.extraStats()[deviceId]) {
       return;
     }
-    const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
+    const since = istDayStart().toISOString();
     this.api.history(deviceId, 500, since).subscribe({
       next: (fixes) => {
         this.extraStats.update((current) => ({ ...current, [deviceId]: trackSummary(fixes) }));

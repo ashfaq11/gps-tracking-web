@@ -206,8 +206,8 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                         day[device.deviceId]?.let { d ->
                             Muted(
                                 listOfNotNull(
-                                    d.maxSpeedKmh.shownSpeed()?.let { "${tr("popup.topSpeed", "Top speed (24h)")}: ${formatSpeed(it)}" },
-                                    "${tr("popup.distance", "Distance (24h)")}: ${formatDistanceKm(d.distanceKm)}",
+                                    d.maxSpeedKmh.shownSpeed()?.let { "${tr("popup.topSpeed", "Top speed (today)")}: ${formatSpeed(it)}" },
+                                    "${tr("popup.distance", "Distance (today)")}: ${formatDistanceKm(d.distanceKm)}",
                                 ).joinToString(" · "),
                             )
                         }

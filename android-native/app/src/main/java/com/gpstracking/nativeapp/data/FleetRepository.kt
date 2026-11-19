@@ -1,5 +1,6 @@
 package com.gpstracking.nativeapp.data
 
+import com.gpstracking.core.IST
 import com.gpstracking.core.ALERT_GAP_MS
 import com.gpstracking.core.alertPollMs
 import com.gpstracking.core.AlertFeed
@@ -83,7 +84,7 @@ class FleetRepository(
     val live: StateFlow<Boolean> = liveState.asStateFlow()
 
     /**
-     * The server's trip report for the last 24 hours -- distance and top
+     * The server's trip report for today (since midnight IST) -- distance and top
      * speed per vehicle, by the same rules as the Reports page. One request
      * covers the whole fleet, so the dashboard, the vehicle list and the
      * live map's card all read it from here instead of each asking.
@@ -108,6 +109,11 @@ class FleetRepository(
 
     suspend fun refreshUnread() {
         try {
+            // A read mark made while offline goes first; the count then reflects it.
+            session.pendingSeenId?.let { pending ->
+                api.markAlertsSeen(pending)
+                session.pendingSeenId = null
+            }
             unreadState.value = api.alertsUnread().unread
         } catch (e: CancellationException) {
             throw e
@@ -120,9 +126,13 @@ class FleetRepository(
     suspend fun markAlertsSeen(id: Long) {
         try {
             unreadState.value = api.markAlertsSeen(id).unread
+            session.pendingSeenId = null
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+            // Offline: clear the badge here now, and send the mark when back online.
+            session.pendingSeenId = maxOf(session.pendingSeenId ?: 0L, id)
+            unreadState.value = 0
         }
     }
 
@@ -219,7 +229,8 @@ class FleetRepository(
         if (last24hAt?.let { Duration.between(it, now) < Duration.ofSeconds(50) } == true) return
         last24hAt = now
         try {
-            last24hState.value = api.tripReport(now.minus(Duration.ofHours(24)), now)
+            // Today since midnight IST, not a rolling 24 hours.
+            last24hState.value = api.tripReport(todayIst(now).atStartOfDay(IST).toInstant(), now)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

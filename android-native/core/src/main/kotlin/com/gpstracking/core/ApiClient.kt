@@ -294,6 +294,9 @@ class ApiClient(
 
     /** A page of one file's records, newest first; `level` ERROR/WARNING, `query` any text. */
     /** The engine cut-off log, newest first (admin only): `action` is "cut", "restore" or null for both. */
+    /** Admin: `GET /system/health`. */
+    suspend fun systemHealth(): SystemHealth = get(url("system/health"))
+
     suspend fun engineAudit(page: Int = 1, size: Int = 50, action: String? = null): EngineAuditPage =
         get(
             url("audit/engine") {

@@ -1,0 +1,116 @@
+import { Component, computed, inject, signal } from '@angular/core';
+
+import { ApiService } from '../../core/api.service';
+import { relativeTime } from '../../core/format';
+import { SystemHealth } from '../../core/models';
+import { messageFor } from '../../core/tracking-store';
+import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { Loading } from '../../shared/ui/loading';
+
+/** Older than this, a figure is shown in red: something has stopped. */
+const STALE_FIX_MS = 10 * 60_000;
+const STALE_BACKUP_MS = 36 * 3_600_000;
+
+/**
+ * System health (admin): is everything working, on one screen -- trackers
+ * reporting, the newest position, the database size, last night's backup and
+ * this week's errors. Read from GET /system/health.
+ */
+@Component({
+  selector: 'app-system-health',
+  imports: [Loading, TranslatePipe],
+  template: `
+    <div class="page">
+      <div class="page-head">
+        <div>
+          <h1 class="tab-title">{{ 'system.title' | translate }}</h1>
+          <p class="sub">{{ 'system.subtitle' | translate }}</p>
+        </div>
+        <button type="button" (click)="load()">{{ 'geofence.refresh' | translate }}</button>
+      </div>
+      @if (error(); as message) {
+        <p class="alert" role="alert">{{ message }}</p>
+      }
+      @if (health(); as h) {
+        <section class="card">
+          <dl class="health">
+            @for (row of rows(); track row.key) {
+              <div [class.bad]="row.bad">
+                <dt>{{ row.key | translate }}</dt>
+                <dd>{{ row.value }}</dd>
+              </div>
+            }
+          </dl>
+        </section>
+      } @else if (!error()) {
+        <p><app-loading /></p>
+      }
+    </div>
+  `,
+  styles: `
+    .health { display: grid; gap: 0; margin: 0; }
+    .health div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--border, rgba(0,0,0,.08)); }
+    .health div:last-child { border-bottom: 0; }
+    .health dt { color: var(--muted, #64748b); }
+    .health dd { margin: 0; font-weight: 600; text-align: right; }
+    .health .bad dd { color: #dc2626; }
+  `,
+})
+export class SystemHealthPage {
+  private readonly api = inject(ApiService);
+  protected readonly health = signal<SystemHealth | null>(null);
+  protected readonly error = signal<string | null>(null);
+
+  protected readonly rows = computed(() => {
+    const h = this.health();
+    if (!h) return [];
+    const now = Date.now();
+    const age = (iso: string | null) => (iso ? now - Date.parse(iso) : Infinity);
+    return [
+      { key: 'system.trackersReporting', value: `${h.trackers_reporting} / ${h.trackers_known}`, bad: h.trackers_known > 0 && h.trackers_reporting === 0 },
+      { key: 'system.lastFix', value: h.last_fix_at ? relativeTime(h.last_fix_at) : '--', bad: age(h.last_fix_at) > STALE_FIX_MS },
+      { key: 'system.fixesLastHour', value: String(h.fixes_last_hour), bad: false },
+      { key: 'system.totalFixes', value: h.total_fixes.toLocaleString('en-IN'), bad: false },
+      { key: 'system.dbSize', value: bytes(h.db_bytes), bad: false },
+      {
+        key: 'system.backup',
+        value: h.backup_at ? `${relativeTime(h.backup_at)} · ${bytes(h.backup_bytes)} · ${h.backup_count}` : '--',
+        bad: age(h.backup_at) > STALE_BACKUP_MS,
+      },
+      { key: 'system.errors', value: h.errors_this_week == null ? '--' : String(h.errors_this_week), bad: (h.errors_this_week ?? 0) > 0 },
+      { key: 'system.uptime', value: duration(h.uptime_seconds), bad: false },
+    ];
+  });
+
+  constructor() {
+    this.load();
+  }
+
+  protected load(): void {
+    this.error.set(null);
+    this.api.systemHealth().subscribe({
+      next: (h) => this.health.set(h),
+      error: (e: unknown) => this.error.set(messageFor(e)),
+    });
+  }
+}
+
+function bytes(n: number | null): string {
+  if (n == null) return '--';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let value = n;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return `${value.toFixed(value < 10 && unit > 0 ? 1 : 0)} ${units[unit]}`;
+}
+
+function duration(seconds: number | null): string {
+  if (seconds == null) return '--';
+  const d = Math.floor(seconds / 86_400);
+  const h = Math.floor((seconds % 86_400) / 3_600);
+  const m = Math.floor((seconds % 3_600) / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
+}

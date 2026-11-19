@@ -1,6 +1,6 @@
 <section class="card">
   <div class="card-head">
-    <h2>{{ 'dash.drive.title' | translate }}</h2>
+    <h2>{{ 'dash.drive.title' | translate: { date: todayLabel() } }}</h2>
     <a class="all" routerLink="/reports">{{ 'dash.drive.all' | translate }}</a>
   </div>
 

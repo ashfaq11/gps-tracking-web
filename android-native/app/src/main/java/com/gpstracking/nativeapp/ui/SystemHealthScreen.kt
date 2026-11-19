@@ -1,0 +1,114 @@
+package com.gpstracking.nativeapp.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.gpstracking.core.SystemHealth
+import com.gpstracking.core.parseTime
+import com.gpstracking.core.relativeTime
+import com.gpstracking.nativeapp.App
+import kotlinx.coroutines.CancellationException
+import java.time.Duration
+import java.time.Instant
+
+/** Older than these, a figure shows in red: something has stopped. */
+private val STALE_FIX: Duration = Duration.ofMinutes(10)
+private val STALE_BACKUP: Duration = Duration.ofHours(36)
+
+/** System health (admin): trackers, the newest position, database, backup and errors. */
+@Composable
+fun SystemHealthScreen(app: App) {
+    var health by remember { mutableStateOf<SystemHealth?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var reloads by remember { mutableIntStateOf(0) }
+    LaunchedEffect(reloads) {
+        error = null
+        try {
+            health = app.api.systemHealth()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = messageFor(e)
+        }
+    }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Muted(tr("system.subtitle", "Is everything working? Red means something needs a look."))
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        val h = health
+        if (h != null) {
+            val now = Instant.now()
+            fun old(at: String?, limit: Duration): Boolean =
+                parseTime(at)?.let { Duration.between(it, now) > limit } ?: true
+            val rows = listOf(
+                Triple(tr("system.trackersReporting", "Trackers reporting (10 min)"), "${h.trackersReporting} / ${h.trackersKnown}", h.trackersKnown > 0 && h.trackersReporting == 0),
+                Triple(tr("system.lastFix", "Newest position"), h.lastFixAt?.let { relativeTime(parseTime(it)) } ?: "--", old(h.lastFixAt, STALE_FIX)),
+                Triple(tr("system.fixesLastHour", "Positions in the last hour"), "${h.fixesLastHour}", false),
+                Triple(tr("system.totalFixes", "Positions stored"), "%,d".format(h.totalFixes), false),
+                Triple(tr("system.dbSize", "Database size"), bytes(h.dbBytes), false),
+                Triple(
+                    tr("system.backup", "Last backup"),
+                    h.backupAt?.let { "${relativeTime(parseTime(it))} · ${bytes(h.backupBytes)} · ${h.backupCount}" } ?: "--",
+                    old(h.backupAt, STALE_BACKUP),
+                ),
+                Triple(tr("system.errors", "Errors this week"), h.errorsThisWeek?.toString() ?: "--", (h.errorsThisWeek ?: 0) > 0),
+                Triple(tr("system.uptime", "API running for"), uptime(h.uptimeSeconds), false),
+            )
+            Card(Modifier.fillMaxWidth()) {
+                rows.forEachIndexed { i, (label, value, bad) ->
+                    if (i > 0) HorizontalDivider()
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(value, fontWeight = FontWeight.SemiBold, color = if (bad) Color(0xFFDC2626) else MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        } else if (error == null) {
+            AppLoadingMark()
+        }
+        OutlinedButton(onClick = { reloads++ }) { Text(tr("geofence.refresh", "Refresh")) }
+    }
+}
+
+private fun bytes(n: Long?): String {
+    if (n == null) return "--"
+    val units = listOf("B", "KB", "MB", "GB", "TB")
+    var value = n.toDouble()
+    var unit = 0
+    while (value >= 1024 && unit < units.lastIndex) {
+        value /= 1024
+        unit++
+    }
+    return if (value < 10 && unit > 0) "%.1f %s".format(value, units[unit]) else "%.0f %s".format(value, units[unit])
+}
+
+private fun uptime(seconds: Long?): String {
+    if (seconds == null) return "--"
+    val d = seconds / 86_400
+    val h = (seconds % 86_400) / 3_600
+    val m = (seconds % 3_600) / 60
+    return if (d > 0) "${d}d ${h}h" else if (h > 0) "${h}h ${m}m" else "${m}m"
+}
