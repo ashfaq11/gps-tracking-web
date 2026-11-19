@@ -154,6 +154,10 @@ export class Devices {
 
   protected readonly formatNumber = formatNumber;
 
+  protected isOffline(lastSeen: string | null): boolean {
+    return statusOf(lastSeen) === 'offline';
+  }
+
   /** 'all' has no translation key -- it is this filter's own option, not a
    * device status. */
   protected filterLabel(option: DeviceStatus | 'all'): string {

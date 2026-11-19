@@ -125,6 +125,7 @@
                   <a [routerLink]="['/devices', entry.device.device_id]">
                     <app-device-name [deviceId]="entry.device.device_id" [editable]="true" />
                   </a>
+                  <app-tracker-signal [device]="entry.device" />
                 </td>
                 @if (isAdmin()) {
                   <td><app-status-badge [lastSeen]="entry.device.last_seen" /></td>
@@ -143,7 +144,10 @@
                 }
                 <td class="num">{{ formatSpeed(entry.latest?.speed_kmh) }}</td>
                 <td>
-                  @if (entry.device.ignition != null) {
+                  @if (isOffline(entry.device.last_seen)) {
+                    <!-- Silent for over a day: its last ignition is old news. -->
+                    <span class="faint">{{ 'status.offline' | translate }}</span>
+                  } @else if (entry.device.ignition != null) {
                     <app-ignition-badge
                       [ignition]="entry.device.ignition"
                       [changedAt]="entry.device.ignition_changed_at"
@@ -151,7 +155,6 @@
                   } @else {
                     <span class="faint">--</span>
                   }
-                  <app-tracker-signal [device]="entry.device" />
                 </td>
                 @if (isAdmin()) {
                   <td class="num">{{ entry.latest?.satellites ?? '--' }}</td>
