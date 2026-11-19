@@ -42,7 +42,9 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
             tr("native.nav.notifications", "Notifications"),
             if (unread == 0) tr("native.nav.notificationsHint", "Start/stop, ignition, overspeed and harsh-driving alerts") else "$unread",
         ) { onOpen("alerts") }
-        Item(tr("nav.order", "Order a tracker"), tr("nav.order.hint", "Buy a GPS tracker, cash on delivery")) { onOpen("shop") }
+        if (user?.hasFeature("shop") != false) {
+            Item(tr("nav.order", "Order a tracker"), tr("nav.order.hint", "Buy a GPS tracker, cash on delivery")) { onOpen("shop") }
+        }
         if (user?.isAdmin == true) {
             Heading(tr("nav.section.administration", "Administration"))
             Item(tr("nav.users", "Users"), tr("nav.users.hint", "Accounts and vehicle access")) { onOpen("users") }

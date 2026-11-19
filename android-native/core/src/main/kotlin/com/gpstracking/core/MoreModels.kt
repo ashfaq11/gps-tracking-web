@@ -322,6 +322,7 @@ data class UserCreate(
     @SerialName("driving_enabled") val drivingEnabled: Boolean = false,
     @SerialName("engine_hours_enabled") val engineHoursEnabled: Boolean = false,
     @SerialName("halts_enabled") val haltsEnabled: Boolean = false,
+    @SerialName("disabled_features") val disabledFeatures: List<String> = emptyList(),
 )
 
 @Serializable
@@ -337,6 +338,7 @@ data class UserUpdate(
     @SerialName("driving_enabled") val drivingEnabled: Boolean? = null,
     @SerialName("engine_hours_enabled") val engineHoursEnabled: Boolean? = null,
     @SerialName("halts_enabled") val haltsEnabled: Boolean? = null,
+    @SerialName("disabled_features") val disabledFeatures: List<String>? = null,
 )
 
 @Serializable

@@ -179,6 +179,10 @@ export interface IngestAccepted {
 
 export type Role = 'admin' | 'user' | 'viewer';
 
+/** Everyday features an admin can switch off for one account (all on by default). */
+export type Feature = 'trend' | 'reports' | 'history' | 'shop' | 'share';
+export const FEATURES: readonly Feature[] = ['trend', 'reports', 'history', 'shop', 'share'];
+
 /** An account as GET /users returns it. A password hash never leaves the API. */
 export interface User {
   id: number;
@@ -200,6 +204,8 @@ export interface User {
   engine_hours_enabled?: boolean;
   /** The halts report, switched on per account the same way. */
   halts_enabled?: boolean;
+  /** Everyday features switched OFF for this account; absent or empty means all on. */
+  disabled_features?: Feature[];
   /** Devices this account may see. Empty for an admin, which sees all. */
   devices: string[];
   created_at: string;
@@ -218,6 +224,7 @@ export interface UserCreate {
   driving_enabled?: boolean;
   engine_hours_enabled?: boolean;
   halts_enabled?: boolean;
+  disabled_features?: Feature[];
 }
 
 /** Only the fields present are changed. */
@@ -233,6 +240,7 @@ export interface UserUpdate {
   driving_enabled?: boolean;
   engine_hours_enabled?: boolean;
   halts_enabled?: boolean;
+  disabled_features?: Feature[];
 }
 
 /**

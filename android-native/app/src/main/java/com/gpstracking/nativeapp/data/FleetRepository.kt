@@ -213,6 +213,8 @@ class FleetRepository(
      * a failure keeps the previous figures rather than blanking them.
      */
     suspend fun refreshLast24h() {
+        // The trip report can be switched off for an account; the API would answer 403.
+        if (session.user.value?.hasFeature("reports") == false) return
         val now = Instant.now()
         if (last24hAt?.let { Duration.between(it, now) < Duration.ofSeconds(50) } == true) return
         last24hAt = now

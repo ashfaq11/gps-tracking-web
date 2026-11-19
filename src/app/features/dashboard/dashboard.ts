@@ -70,6 +70,8 @@ export class Dashboard {
   private readonly language = inject(Language);
   private readonly auth = inject(AuthService);
   protected readonly isAdmin = this.auth.isAdmin;
+  /** The last-24-hours card reads the trip report, which an admin can switch off per account. */
+  protected readonly canSeeReports = computed(() => this.auth.hasFeature('reports'));
   protected readonly displayName = this.auth.displayName;
   protected readonly formatSpeed = formatSpeed;
   protected readonly formatNumber = formatNumber;

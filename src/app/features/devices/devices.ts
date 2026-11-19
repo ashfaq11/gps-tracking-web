@@ -49,7 +49,7 @@ export class Devices {
   protected readonly formatSpeed = formatSpeed;
 
   private readonly api = inject(ApiService);
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   protected readonly isAdmin = this.auth.isAdmin;
 
   /** The device whose subscription drawer is open, or null. Only one is

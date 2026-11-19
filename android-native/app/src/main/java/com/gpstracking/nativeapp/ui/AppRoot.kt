@@ -255,7 +255,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
         bottomBar = {
             if (isTab) {
                 NavigationBar {
-                    TABS.forEach { tab ->
+                    TABS.filter { it.route != "history" || user?.hasFeature("history") != false }.forEach { tab ->
                         NavigationBarItem(
                             selected = route == tab.route,
                             onClick = { if (route == tab.route) reload(tab.route) else nav.openTab(tab.route) },
