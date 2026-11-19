@@ -154,6 +154,24 @@ export class Devices {
 
   protected readonly formatNumber = formatNumber;
 
+  protected mapsUrl(lat: number, lng: number): string {
+    return `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+  }
+
+  /** The phone's share sheet where there is one, else the link on the clipboard. */
+  protected async shareLocation(name: string, fix: { latitude: number; longitude: number }): Promise<void> {
+    const url = this.mapsUrl(fix.latitude, fix.longitude);
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: name, text: name, url });
+      } else {
+        await navigator.clipboard.writeText(`${name}\n${url}`);
+      }
+    } catch {
+      /* Cancelled share sheet or blocked clipboard: nothing to undo. */
+    }
+  }
+
   protected isOffline(lastSeen: string | null): boolean {
     return statusOf(lastSeen) === 'offline';
   }

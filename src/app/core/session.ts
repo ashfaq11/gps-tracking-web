@@ -9,7 +9,7 @@ import { User } from './models';
  * account was deactivated, its devices changed) fails at the next call
  * rather than granting anything.
  */
-export type Role = 'admin' | 'user';
+export type Role = 'admin' | 'user' | 'viewer';
 
 /** 'all' is admin's reach; an array scopes a user to named devices. */
 export type DeviceScope = 'all' | readonly string[];

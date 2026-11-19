@@ -123,6 +123,7 @@ private fun UserForm(
     var mobile by remember(user) { mutableStateOf(user?.mobile.orEmpty()) }
     var password by remember(user) { mutableStateOf("") }
     var admin by remember(user) { mutableStateOf(user?.isAdmin == true) }
+    var readOnly by remember(user) { mutableStateOf(user?.role == "viewer") }
     var active by remember(user) { mutableStateOf(user?.isActive != false) }
     var geofences by remember(user) { mutableStateOf(user?.geofenceEnabled == true) }
     var driving by remember(user) { mutableStateOf(user?.drivingEnabled == true) }
@@ -152,6 +153,15 @@ private fun UserForm(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("native.users.admin", "Administrator"), Modifier.weight(1f))
             Switch(checked = admin, onCheckedChange = { admin = it })
+        }
+        if (!admin) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("users.role.viewer", "Read only"))
+                    Muted(tr("users.role.viewer.hint", "Can see their vehicles but cannot change anything."))
+                }
+                Switch(checked = readOnly, onCheckedChange = { readOnly = it })
+            }
         }
         if (user != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -207,7 +217,7 @@ private fun UserForm(
                         app.notices.show(fixFields, isError = true)
                         return@Button
                     }
-                    val role = if (admin) "admin" else "user"
+                    val role = if (admin) "admin" else if (readOnly) "viewer" else "user"
                     saving = true
                     saveError = null
                     scope.launch {

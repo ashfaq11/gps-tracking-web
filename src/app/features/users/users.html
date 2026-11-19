@@ -92,7 +92,7 @@
                 </td>
                 <td>
                   <span class="badge" [class.admin]="user.role === 'admin'">
-                    {{ (user.role === 'admin' ? 'users.role.admin' : 'users.role.user') | translate }}
+                    {{ (user.role === 'admin' ? 'users.role.admin' : user.role === 'viewer' ? 'users.role.viewer' : 'users.role.user') | translate }}
                   </span>
                 </td>
                 <td>
@@ -238,6 +238,14 @@
             (click)="patchDraft('role', 'user')"
           >
             {{ 'users.role.user' | translate }}
+          </button>
+          <button
+            type="button"
+            [class.active]="draft().role === 'viewer'"
+            (click)="patchDraft('role', 'viewer')"
+            [title]="'users.role.viewer.hint' | translate"
+          >
+            {{ 'users.role.viewer' | translate }}
           </button>
           <button
             type="button"

@@ -360,6 +360,8 @@ export const EN: Record<string, string> = {
   'users.you': 'you',
   'users.role.admin': 'Admin',
   'users.role.user': 'User',
+  'users.role.viewer': 'Read only',
+  'users.role.viewer.hint': 'Can see their vehicles but cannot change anything.',
   'users.status.active': 'Active',
   'users.status.deactivated': 'Deactivated',
   'users.devices.all': 'All devices',
@@ -948,6 +950,8 @@ export const EN: Record<string, string> = {
   'devices.addDevice.error.empty': 'Give it a name, an owner, or both.',
   'devices.col.points.title': 'Total positions recorded for this device',
   'devices.noPosition': 'no position yet',
+  'devices.openMaps': 'Open in Maps',
+  'devices.shareLocation': 'Share location',
   'devices.track': 'Track',
   // --- Device detail ---
   'detail.positions': '{count} positions',
