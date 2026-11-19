@@ -3,7 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { ApiService } from '../../core/api.service';
 import { Language } from '../../core/language.service';
 import { relativeTime } from '../../core/format';
-import { SystemHealth, UsageReport } from '../../core/models';
+import { SlowReport, SystemHealth, UsageReport } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
@@ -80,9 +80,30 @@ const STALE_BACKUP_MS = 36 * 3_600_000;
           }
         </section>
       }
+
+      @if (slow(); as s) {
+        @if (s.routes.length) {
+          <section class="card usage">
+            <div class="card-head"><h2>{{ 'system.slow.title' | translate }}</h2></div>
+            <p class="faint pad">{{ 'system.slow.note' | translate }}</p>
+            <ul class="slow">
+              @for (r of s.routes; track r.route) {
+                <li [class.bad]="r.p95_ms >= s.slow_ms">
+                  <code>{{ routeName(r.route) }}</code>
+                  <span class="faint">{{ slowLine(r) }}</span>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      }
     </div>
   `,
   styles: `
+    .slow { list-style: none; margin: 0; padding: 0; }
+    .slow li { display: grid; gap: 2px; padding: 10px 16px; border-top: 1px solid var(--border, rgba(0,0,0,.08)); }
+    .slow code { overflow-wrap: anywhere; font-weight: 600; }
+    .slow .bad code { color: #dc2626; }
     .health { display: grid; gap: 0; margin: 0; }
     .health div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--border, rgba(0,0,0,.08)); }
     .health div:last-child { border-bottom: 0; }
@@ -100,7 +121,26 @@ export class SystemHealthPage {
   protected readonly error = signal<string | null>(null);
   /** Requests per account today: who uses the system, and how much. */
   protected readonly usage = signal<UsageReport | null>(null);
+  /** The slowest routes since the API last restarted. */
+  protected readonly slow = signal<SlowReport | null>(null);
   protected readonly ago = (iso: string | null) => (iso ? relativeTime(iso) : '--');
+
+  /** "GET /devices/{device_id}/latest": the route without the API prefix. */
+  protected routeName(route: string): string {
+    return route.replace(' /api/v1', ' ');
+  }
+
+  protected slowLine(r: SlowReport['routes'][number]): string {
+    const t = (key: string, n: number | string) => this.i18n.t(key, { n });
+    return [
+      t('system.slow.requests', r.count),
+      t('system.slow.avg', Math.round(r.avg_ms)),
+      t('system.slow.p95', Math.round(r.p95_ms)),
+      t('system.slow.max', Math.round(r.max_ms)),
+      ...(r.slow ? [t('system.slow.slowCount', r.slow)] : []),
+      ...(r.errors ? [t('system.slow.errors', r.errors)] : []),
+    ].join(' · ');
+  }
 
   protected topAreas(areas: Record<string, number>): string {
     return Object.entries(areas)
@@ -152,6 +192,11 @@ export class SystemHealthPage {
     this.api.systemUsage().subscribe({
       next: (u) => this.usage.set(u),
       error: () => this.usage.set(null),
+    });
+    // Slowest routes: nice to have, so a failure here must not spoil the rest of the page.
+    this.api.systemSlow().subscribe({
+      next: (s) => this.slow.set({ ...s, routes: s.routes.slice(0, 10) }),
+      error: () => this.slow.set(null),
     });
   }
 }

@@ -297,6 +297,9 @@ class ApiClient(
     /** Admin: `GET /system/health`. */
     suspend fun systemHealth(): SystemHealth = get(url("system/health"), SystemHealth.serializer())
 
+    /** Admin: `GET /system/slow` -- the slowest API routes since the API restarted. */
+    suspend fun systemSlow(): SlowReport = get(url("system/slow"), SlowReport.serializer())
+
     /** Admin: `GET /system/usage`. */
     suspend fun systemUsage(): UsageReport = get(url("system/usage"), UsageReport.serializer())
 

@@ -545,6 +545,26 @@ data class AccountUsage(
 @Serializable
 data class UsageReport(val day: String = "", val accounts: List<AccountUsage> = emptyList())
 
+/** `GET /system/slow` (admin): the slowest API routes since the API process started. */
+@Serializable
+data class SlowRoute(
+    val route: String,
+    val count: Int = 0,
+    @SerialName("avg_ms") val avgMs: Double = 0.0,
+    @SerialName("p95_ms") val p95Ms: Double = 0.0,
+    @SerialName("max_ms") val maxMs: Double = 0.0,
+    val slow: Int = 0,
+    val errors: Int = 0,
+    @SerialName("last_at") val lastAt: String? = null,
+)
+
+@Serializable
+data class SlowReport(
+    val since: String? = null,
+    @SerialName("slow_ms") val slowMs: Double = 0.0,
+    val routes: List<SlowRoute> = emptyList(),
+)
+
 /** One entry of the admin audit log -- `GET /audit/events` (admin). */
 @Serializable
 data class AuditEvent(

@@ -60,6 +60,7 @@ import {
   AuditPage,
   FailedLogin,
   SystemHealth,
+  SlowReport,
   UsageReport,
 } from './models';
 
@@ -129,6 +130,11 @@ export class ApiService {
     return this.http.get<FailedLogin[]>(`${this.base}/audit/failed-logins`, {
       params: new HttpParams().set('hours', hours),
     });
+  }
+
+  /** Admin: GET /system/slow -- the slowest API routes since the API restarted. */
+  systemSlow(): Observable<SlowReport> {
+    return this.http.get<SlowReport>(`${this.base}/system/slow`);
   }
 
   /** Admin: GET /system/usage. */

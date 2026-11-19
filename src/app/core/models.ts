@@ -799,6 +799,23 @@ export interface UsageReport {
   accounts: AccountUsage[];
 }
 
+/** GET /system/slow (admin): the slowest API routes since the API process started. */
+export interface SlowRoute {
+  route: string;
+  count: number;
+  avg_ms: number;
+  p95_ms: number;
+  max_ms: number;
+  slow: number;
+  errors: number;
+  last_at: string;
+}
+export interface SlowReport {
+  since: string;
+  slow_ms: number;
+  routes: SlowRoute[];
+}
+
 /** One entry of the admin audit log (GET /audit/events). */
 export interface AuditEvent {
   id: number;
