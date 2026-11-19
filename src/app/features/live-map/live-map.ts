@@ -7,7 +7,7 @@ import { createPoller } from '../../core/polling';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { Language } from '../../core/language.service';
-import { byFixTime, cleanRoute, trackSummary } from '../../core/format';
+import { byFixTime, cleanRoute, istDayStart, trackSummary } from '../../core/format';
 import { LiveSocket } from '../../core/live-socket.service';
 import { Fix, Geofence } from '../../core/models';
 import { TrackingStore } from '../../core/tracking-store';
@@ -165,7 +165,7 @@ export class LiveMap {
     if (this.extraStats()[deviceId]) {
       return;
     }
-    const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
+    const since = istDayStart().toISOString();
     this.api.history(deviceId, 500, since).subscribe({
       next: (fixes) => {
         this.extraStats.update((current) => ({ ...current, [deviceId]: trackSummary(fixes) }));

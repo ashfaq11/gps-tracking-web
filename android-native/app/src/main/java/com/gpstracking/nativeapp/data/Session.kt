@@ -29,6 +29,15 @@ class Session(context: Context) {
 
     val user: StateFlow<User?> = current.asStateFlow()
 
+    /**
+     * An "alerts read up to here" mark that could not reach the server (offline):
+     * kept on the phone and sent with the next successful refresh, so reading
+     * alerts in a tunnel still clears the badge everywhere once back online.
+     */
+    var pendingSeenId: Long?
+        get() = prefs.getLong(KEY_PENDING_SEEN, 0L).takeIf { it > 0 }
+        set(value) = prefs.edit().putLong(KEY_PENDING_SEEN, value ?: 0L).apply()
+
     /** The sign-in token, decrypted; null when signed out (or when it can no longer be read, which means the same). */
     val token: String? get() = prefs.getString(KEY_TOKEN, null)?.let(TokenVault::decrypt)
 
@@ -62,6 +71,7 @@ class Session(context: Context) {
     private companion object {
         const val KEY_TOKEN = "token"
         const val KEY_USER = "user"
+        const val KEY_PENDING_SEEN = "pending_seen_id"
     }
 }
 

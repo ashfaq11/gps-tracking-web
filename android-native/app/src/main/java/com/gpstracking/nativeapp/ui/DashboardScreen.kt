@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.gpstracking.core.todayIst
 import com.gpstracking.core.DeviceStatus
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.formatDistanceKm
@@ -105,7 +106,7 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
             }
         }
 
-        SectionCard(tr("dash.drive.title", "Last 24 hours")) {
+        SectionCard(tr("dash.drive.title", "Today, {date}", "date" to java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH).format(todayIst()))) {
             val totals = report?.totals
             if (totals == null) {
                 Loading()

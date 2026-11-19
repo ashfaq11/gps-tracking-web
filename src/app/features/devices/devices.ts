@@ -172,6 +172,15 @@ export class Devices {
     }
   }
 
+  /** "Battery low · Weak signal" in words, only when a tracker needs a look (as on the app's card). */
+  protected attentionText(device: DeviceWithFix['device']): string | null {
+    if (!needsAttention(device)) return null;
+    const parts: string[] = [];
+    if ((device.battery_level ?? 6) <= 2) parts.push(this.language.t('signal.attention.battery'));
+    if ((device.gsm_level ?? 4) <= 1) parts.push(this.language.t('signal.attention.signal'));
+    return parts.join(' · ') || null;
+  }
+
   protected isOffline(lastSeen: string | null): boolean {
     return statusOf(lastSeen) === 'offline';
   }

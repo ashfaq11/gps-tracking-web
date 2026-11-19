@@ -757,3 +757,19 @@ export interface TrendWeek {
 export interface TrendReport {
   weeks: TrendWeek[];
 }
+
+/** GET /system/health (admin). */
+export interface SystemHealth {
+  db_bytes: number | null;
+  last_fix_at: string | null;
+  fixes_last_hour: number;
+  trackers_reporting: number;
+  trackers_known: number;
+  total_fixes: number;
+  backup_at: string | null;
+  backup_bytes: number | null;
+  backup_count: number;
+  errors_this_week: number | null;
+  uptime_seconds: number | null;
+  checked_at: string;
+}

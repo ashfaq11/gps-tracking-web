@@ -94,6 +94,16 @@
                   <span class="badge" [class.admin]="user.role === 'admin'">
                     {{ (user.role === 'admin' ? 'users.role.admin' : user.role === 'viewer' ? 'users.role.viewer' : 'users.role.user') | translate }}
                   </span>
+                  @if (user.role !== 'admin') {
+                    <div class="switches">
+                      @for (name of extrasOn(user); track name) {
+                        <span class="chip on">{{ name | translate }}</span>
+                      }
+                      @for (feature of user.disabled_features ?? []; track feature) {
+                        <span class="chip off">{{ 'users.feature.' + feature | translate }} ✕</span>
+                      }
+                    </div>
+                  }
                 </td>
                 <td>
                   @if (user.is_active) {

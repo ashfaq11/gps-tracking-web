@@ -57,6 +57,7 @@ import {
   AlertUnread,
   ServerAlertKind,
   SpeedLimit,
+  SystemHealth,
 } from './models';
 
 /** Geofences change only when edited, and edits here clear the memory. */
@@ -104,6 +105,11 @@ export class ApiService {
   }
 
   /** The engine cut-off log, newest first (admin only). */
+  /** Admin: GET /system/health. */
+  systemHealth(): Observable<SystemHealth> {
+    return this.http.get<SystemHealth>(`${this.base}/system/health`);
+  }
+
   engineAudit(page: number, size: number, action: 'cut' | 'restore' | null): Observable<EngineAuditPage> {
     let params = new HttpParams().set('page', page).set('size', size);
     if (action) {

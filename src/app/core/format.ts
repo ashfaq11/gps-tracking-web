@@ -42,6 +42,18 @@ export const DISPLAY_TIMEZONE = TIMEZONE;
  */
 export const IST_OFFSET_MINUTES = 5 * 60 + 30;
 
+/** Midnight IST at the start of the day `now` falls in -- "today" for every
+ * summary the dashboard shows (from 00:00 IST until now, not a rolling 24 h). */
+export function istDayStart(now = new Date()): Date {
+  const offset = IST_OFFSET_MINUTES * 60_000;
+  return new Date(Math.floor((now.getTime() + offset) / 86_400_000) * 86_400_000 - offset);
+}
+
+/** "19 Nov" for today in IST, for a "Today, 19 Nov" heading. */
+export function istTodayLabel(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).format(now);
+}
+
 /** A `datetime-local` value ("2026-09-08T14:30") read as IST wall-clock,
  * as an ISO instant; undefined if it is not one. */
 export function isoFromIstInput(value: string | null | undefined): string | undefined {

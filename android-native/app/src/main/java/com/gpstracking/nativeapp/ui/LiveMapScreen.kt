@@ -273,8 +273,8 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                     last24h?.devices?.firstOrNull { it.deviceId == selected.deviceId }?.let { d ->
                         Text(
                             listOfNotNull(
-                                d.maxSpeedKmh.shownSpeed()?.let { "${tr("popup.topSpeed", "Top speed (24h)")}: ${formatSpeed(it)}" },
-                                "${tr("popup.distance", "Distance (24h)")}: ${formatDistanceKm(d.distanceKm)}",
+                                d.maxSpeedKmh.shownSpeed()?.let { "${tr("popup.topSpeed", "Top speed (today)")}: ${formatSpeed(it)}" },
+                                "${tr("popup.distance", "Distance (today)")}: ${formatDistanceKm(d.distanceKm)}",
                             ).joinToString(" · "),
                             style = MaterialTheme.typography.bodyMedium,
                         )

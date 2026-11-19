@@ -5,7 +5,7 @@ import { AuthService } from '../../core/auth.service';
 import { ApiFailure } from '../../core/api-error.interceptor';
 import { ApiCache, RECENT_TTL_MS } from '../../core/api-cache';
 import { ApiService } from '../../core/api.service';
-import { formatDistanceKm, formatDurationMin, formatSpeed } from '../../core/format';
+import { formatDistanceKm, formatDurationMin, formatSpeed, istDayStart, istTodayLabel } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { TripReport } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
@@ -15,10 +15,9 @@ import { Loading } from '../../shared/ui/loading';
 /** Same throttle the full report uses: a fast dashboard poll must not
  * re-run a day of fixes every few seconds. */
 const MIN_RELOAD_MS = 60_000;
-const WINDOW_MS = 24 * 3_600_000;
 
 /**
- * The dashboard's driving summary: the last 24 hours, rolling, as five
+ * The dashboard's driving summary: today since midnight IST, as five
  * headline figures -- distance, running time, halts, parked time and top
  * speed. The per-vehicle tables and other periods live on the Reports page;
  * this is the at-a-glance answer to "how did the fleet drive today".
@@ -51,6 +50,8 @@ export class DrivingSummary {
   protected readonly formatDistance = formatDistanceKm;
   protected readonly formatDuration = formatDurationMin;
   protected readonly formatSpeed = formatSpeed;
+  /** "19 Nov": the heading reads "Today, 19 Nov". */
+  protected readonly todayLabel = () => istTodayLabel();
 
   constructor() {
     effect(() => {
@@ -65,12 +66,13 @@ export class DrivingSummary {
 
   private load(): void {
     const until = new Date();
-    const since = new Date(until.getTime() - WINDOW_MS);
+    // Today since midnight IST, not a rolling 24 hours.
+    const since = istDayStart(until);
     const request = ++this.request;
     this.loading.set(true);
     // Keyed by meaning, not URL: the window rolls with every call.
     this.cache
-      .get('trip-report:24h', RECENT_TTL_MS, () =>
+      .get(`trip-report:today:${since.toISOString()}`, RECENT_TTL_MS, () =>
         this.api.tripReport(since.toISOString(), until.toISOString()),
       )
       .subscribe({

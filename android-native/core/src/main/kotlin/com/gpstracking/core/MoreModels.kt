@@ -509,3 +509,19 @@ data class TrendReport(val weeks: List<TrendWeek> = emptyList())
 /** One page of the engine cut-off log -- `GET /audit/engine` (admin). */
 @Serializable
 data class EngineAuditPage(val total: Int = 0, val entries: List<DeviceCommand> = emptyList())
+
+/** `GET /system/health` (admin): is everything working, on one screen. */
+@Serializable
+data class SystemHealth(
+    @SerialName("db_bytes") val dbBytes: Long? = null,
+    @SerialName("last_fix_at") val lastFixAt: String? = null,
+    @SerialName("fixes_last_hour") val fixesLastHour: Long = 0,
+    @SerialName("trackers_reporting") val trackersReporting: Int = 0,
+    @SerialName("trackers_known") val trackersKnown: Int = 0,
+    @SerialName("total_fixes") val totalFixes: Long = 0,
+    @SerialName("backup_at") val backupAt: String? = null,
+    @SerialName("backup_bytes") val backupBytes: Long? = null,
+    @SerialName("backup_count") val backupCount: Int = 0,
+    @SerialName("errors_this_week") val errorsThisWeek: Int? = null,
+    @SerialName("uptime_seconds") val uptimeSeconds: Long? = null,
+)
