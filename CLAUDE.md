@@ -1,0 +1,46 @@
+# CLAUDE.md
+
+Working notes for this repo, so a new session can act without re-exploring.
+The backend lives in the sibling repo `../gps-tracking` (its CLAUDE.md
+covers the API, gateway, schema and deploy).
+
+## What is here
+
+| Path | What |
+|---|---|
+| `src/app/` | Angular dashboard (standalone components, signals). Also the iOS app via Capacitor (`ios/`). |
+| `src/app/core/` | `api.service.ts` (every API call), `auth.service.ts` + `session.ts` (role, feature switches), `format.ts` (IST time, `istDayStart`), `models.ts` (API types), `i18n-en.ts` (English, built in) + `i18n.ts` (6 more languages, lazy chunk) |
+| `src/app/features/<page>/` | One folder per page; routes in `app.routes.ts`, side nav in `app.ts` (`NAV`) |
+| `android-native/` | Native Kotlin/Compose Android app. `core/` = models + `ApiClient.kt` + `Time.kt`; `app/.../ui/` screens (`AppRoot.kt` routes and tabs, `MoreScreen.kt` menu); `app/.../data/` (`FleetRepository`, `Session`) |
+| `android-native/tools/export-i18n.mjs` | Copies the web translations into the app's `assets/i18n/*.json`. Run after any i18n change, and do not hide its output (it fails on a syntax error). |
+| `worker/index.ts` | Cloudflare Worker: serves `dist/web/browser`, forwards `/api/*` to the API server. |
+| `.github/workflows/` | `android-native.yml` builds and commits the APK on every push to main; `ios-app.yml` is manual (macOS minutes cost 10x) and commits the unsigned .ipa; `artifact-cleanup.yml` nightly. |
+
+## Commands
+
+```bash
+# Web build: the Angular CLI needs Node >= 22.22.3; this machine has 22.22.0.
+npx -y node@24 node_modules/@angular/cli/bin/ng.js build
+node android-native/tools/export-i18n.mjs     # after editing i18n-en.ts / i18n.ts
+npx -y npm@11 audit                           # npm 10's audit fix crashes on this lockfile
+```
+
+The Android app is not built locally; CI builds it on merge.
+
+## Conventions for every change
+
+- Bump `version` in `package.json` (1.2.x) with each user-visible change; the app's update prompt reads it.
+- Do a feature in the web app and in `android-native/` together; iOS gets it from the web build.
+- New UI text goes in `i18n-en.ts`; other languages fall back to English until translated.
+- Per-account switches: `auth.hasFeature(name)` / `User.hasFeature(name)` for everyday features
+  (trend, reports, history, shop, share; on by default); `canUseGeofences/Driving/EngineHours/Halts`
+  (off by default); `isReadOnly` for the `viewer` role. Admins always have everything.
+- Times are UTC from the API and shown in IST; "today" means since midnight IST (`istDayStart`, `todayIst()`).
+
+## Session workflow (the owner's preferences)
+
+- Develop on branch `claude/gps-device-sample-data-tw1vve` in both repos; open a PR to `main` and
+  merge only when the owner says "merge".
+- No co-author or model lines in commits. Keep replies short.
+- Don't run test suites unless asked; build the web app to check it compiles.
+- Use only free services and APIs.
