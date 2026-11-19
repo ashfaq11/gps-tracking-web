@@ -293,13 +293,13 @@ class ApiClient(
     suspend fun logFiles(): List<LogFile> = get(url("logs"), ListSerializer(LogFile.serializer()))
 
     /** A page of one file's records, newest first; `level` ERROR/WARNING, `query` any text. */
-    /** The engine cut-off log, newest first (admin only): `action` is "cut", "restore" or null for both. */
     /** Admin: `GET /system/health`. */
-    suspend fun systemHealth(): SystemHealth = get(url("system/health"))
+    suspend fun systemHealth(): SystemHealth = get(url("system/health"), SystemHealth.serializer())
 
     /** Admin: `GET /system/usage`. */
-    suspend fun systemUsage(): UsageReport = get(url("system/usage"))
+    suspend fun systemUsage(): UsageReport = get(url("system/usage"), UsageReport.serializer())
 
+    /** The engine cut-off log, newest first (admin only): `action` is "cut", "restore" or null for both. */
     suspend fun engineAudit(page: Int = 1, size: Int = 50, action: String? = null): EngineAuditPage =
         get(
             url("audit/engine") {
