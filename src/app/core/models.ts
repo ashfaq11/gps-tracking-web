@@ -711,7 +711,8 @@ export type ServerAlertKind =
   | 'harsh_acceleration'
   | 'power_cut'
   | 'sos'
-  | 'tamper';
+  | 'tamper'
+  | 'low_battery';
 
 export interface ServerAlert {
   id: number;
@@ -774,6 +775,11 @@ export interface SystemHealth {
   backup_count: number;
   errors_this_week: number | null;
   uptime_seconds: number | null;
+  maintenance_at?: string | null;
+  maintenance_backup_ok?: boolean | null;
+  /** Last Google Drive copy: ok, failed, or off (not set up). */
+  drive_status?: 'ok' | 'failed' | 'off' | null;
+  drive_note?: string | null;
   checked_at: string;
 }
 

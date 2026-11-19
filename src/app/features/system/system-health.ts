@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 
 import { ApiService } from '../../core/api.service';
+import { Language } from '../../core/language.service';
 import { relativeTime } from '../../core/format';
 import { SystemHealth, UsageReport } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
@@ -94,6 +95,7 @@ const STALE_BACKUP_MS = 36 * 3_600_000;
 })
 export class SystemHealthPage {
   private readonly api = inject(ApiService);
+  private readonly i18n = inject(Language);
   protected readonly health = signal<SystemHealth | null>(null);
   protected readonly error = signal<string | null>(null);
   /** Requests per account today: who uses the system, and how much. */
@@ -122,6 +124,15 @@ export class SystemHealthPage {
         key: 'system.backup',
         value: h.backup_at ? `${relativeTime(h.backup_at)} · ${bytes(h.backup_bytes)} · ${h.backup_count}` : '--',
         bad: age(h.backup_at) > STALE_BACKUP_MS,
+      },
+      {
+        key: 'system.drive',
+        value:
+          h.drive_status === 'ok' ? `${this.i18n.t('system.driveOk')} · ${relativeTime(h.maintenance_at!)}`
+          : h.drive_status === 'failed' ? `${this.i18n.t('system.driveFailed')}${h.drive_note ? ' · ' + h.drive_note : ''}`
+          : h.drive_status === 'off' ? this.i18n.t('system.driveOff')
+          : '--',
+        bad: h.drive_status === 'failed' || h.maintenance_backup_ok === false,
       },
       { key: 'system.errors', value: h.errors_this_week == null ? '--' : String(h.errors_this_week), bad: (h.errors_this_week ?? 0) > 0 },
       { key: 'system.uptime', value: duration(h.uptime_seconds), bad: false },
