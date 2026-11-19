@@ -108,9 +108,15 @@ object Notifier {
                         i18n.t("native.alert.harshAcceleration", "{vehicle}: harsh acceleration", "vehicle" to label)
                     }
                     ) to "${event.fromKmh} → ${event.toKmh} km/h · ${formatClock(event.at)}"
-            is VehicleEvent.PowerCut ->
-                i18n.t("alert.power.title", "Tracker power cut") + ": $label" to
-                    i18n.t("native.alert.powerCut", "Power was disconnected. Check the vehicle.") + " · " + formatClock(event.at)
+            is VehicleEvent.TrackerAlarm ->
+                when (event.alarm) {
+                    "sos" -> i18n.t("alert.sos.title", "SOS") + ": $label" to
+                        i18n.t("alert.sos.text", "{vehicle}: the SOS button on the tracker was pressed.", "vehicle" to label)
+                    "tamper" -> i18n.t("alert.tamper.title", "Vehicle disturbed") + ": $label" to
+                        i18n.t("alert.tamper.text", "{vehicle}: the parked vehicle was shaken or moved.", "vehicle" to label)
+                    else -> i18n.t("alert.power.title", "Tracker power cut") + ": $label" to
+                        i18n.t("native.alert.powerCut", "Power was disconnected. Check the vehicle.")
+                }.let { (title, text) -> title to "$text · ${formatClock(event.at)}" }
             // The web dashboard's own words, so they come translated.
             is VehicleEvent.Geofence ->
                 (

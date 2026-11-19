@@ -32,6 +32,9 @@ const STORAGE_KEY = 'gps.session';
  * grant access that the server would refuse: a deactivated account's next
  * call fails no matter what this object still believes.
  */
+/** A session the server just saw has at least this long left (api/users_repository.py). */
+const SESSION_RENEWED_MS = 7 * 24 * 3_600_000;
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly api = inject(ApiService);
@@ -183,6 +186,10 @@ export class AuthService {
     }
     this.start({
       ...current,
+      // The server renews a session in use (14-day sliding term, at least 7 days
+      // left after any request), so the cached expiry moves forward with it --
+      // otherwise this tab would sign itself out at the original date.
+      expiresAt: Math.max(current.expiresAt, Date.now() + SESSION_RENEWED_MS),
       username: user.username,
       fullName: user.full_name,
       role: user.role,

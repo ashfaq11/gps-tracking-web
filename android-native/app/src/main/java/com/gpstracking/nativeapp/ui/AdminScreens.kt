@@ -45,7 +45,6 @@ import com.gpstracking.core.User
 import com.gpstracking.core.UserCreate
 import com.gpstracking.core.UserUpdate
 import com.gpstracking.core.parseTime
-import com.gpstracking.core.relativeTime
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -90,7 +89,7 @@ fun UsersScreen(app: App) {
                     Column(Modifier.weight(1f)) {
                         Text(u.displayName, fontWeight = FontWeight.SemiBold)
                         Muted("${u.username} · ${u.role}${if (!u.isActive) " · " + tr("native.users.off", "switched off") else ""}")
-                        Muted("${u.devices.size} vehicle(s) · last sign-in ${relativeTime(parseTime(u.lastLoginAt))}")
+                        Muted("${u.devices.size} vehicle(s) · last sign-in ${agoText(parseTime(u.lastLoginAt))}")
                     }
                     TextButton(onClick = { editing = u; creating = false }) { Text(tr("geofence.edit", "Edit")) }
                 }
@@ -341,7 +340,7 @@ fun TrackersScreen(app: App) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         TrackerName(a.deviceId, names[a.deviceId])
-                        Muted("${a.attempts} tries · ${relativeTime(parseTime(a.lastSeen))}")
+                        Muted("${a.attempts} tries · ${agoText(parseTime(a.lastSeen))}")
                     }
                     TextButton(onClick = { act { app.api.allowTracker(a.deviceId) } }) { Text(tr("native.trackers.approve", "Approve")) }
                     TextButton(onClick = { act { app.api.dismissAttempt(a.deviceId) } }) { Text(tr("native.trackers.dismiss", "Dismiss")) }
@@ -360,7 +359,7 @@ fun TrackersScreen(app: App) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         TrackerName(t.deviceId, names[t.deviceId])
-                        Muted(listOfNotNull(t.source, t.addedBy, relativeTime(parseTime(t.addedAt))).joinToString(" · "))
+                        Muted(listOfNotNull(t.source, t.addedBy, agoText(parseTime(t.addedAt))).joinToString(" · "))
                     }
                     TextButton(onClick = { act { app.api.removeTracker(t.deviceId) } }) { Text(tr("geofence.delete", "Remove"), color = MaterialTheme.colorScheme.error) }
                 }

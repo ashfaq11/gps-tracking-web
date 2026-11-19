@@ -41,7 +41,6 @@ import com.gpstracking.core.cleanRoute
 import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
-import com.gpstracking.core.relativeTime
 import com.gpstracking.core.statusOf
 import com.gpstracking.core.time
 import kotlinx.coroutines.Dispatchers
@@ -265,7 +264,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                         TextButton(onClick = { selectedId = null; showAll() }) { Text("✕") }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(relativeTime(parseTime(selected.lastSeen)))
+                        Text(agoText(parseTime(selected.lastSeen)))
                         Text(formatSpeed(fix?.speedKmh))
                         IgnitionPill(selected.ignition)
                         HaltedPill(selected.haltedSince)

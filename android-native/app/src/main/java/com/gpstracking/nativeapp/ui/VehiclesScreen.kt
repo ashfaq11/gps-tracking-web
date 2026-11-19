@@ -126,6 +126,24 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
             }
             return@Column
         }
+        if (shown.isEmpty()) {
+            // The search (or the attention filter) matches nothing: say so, with a way back.
+            Column(
+                Modifier.fillMaxWidth().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(tr("devices.empty.noMatch.title", "No matching devices"), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    tr("devices.empty.noMatch.body", "Nothing matches that filter."),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = { query = ""; onlyAttention = false }) {
+                    Text(tr("native.clearFilter", "Clear filter"))
+                }
+            }
+            return@Column
+        }
         LazyColumn(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
