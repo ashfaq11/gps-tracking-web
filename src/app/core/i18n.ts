@@ -360,6 +360,8 @@ export const EN: Record<string, string> = {
   'users.you': 'you',
   'users.role.admin': 'Admin',
   'users.role.user': 'User',
+  'users.role.viewer': 'Read only',
+  'users.role.viewer.hint': 'Can see their vehicles but cannot change anything.',
   'users.status.active': 'Active',
   'users.status.deactivated': 'Deactivated',
   'users.devices.all': 'All devices',

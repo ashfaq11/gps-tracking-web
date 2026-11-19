@@ -177,7 +177,7 @@ export interface IngestAccepted {
 
 // --- dashboard accounts ----------------------------------------------------
 
-export type Role = 'admin' | 'user';
+export type Role = 'admin' | 'user' | 'viewer';
 
 /** An account as GET /users returns it. A password hash never leaves the API. */
 export interface User {

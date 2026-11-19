@@ -1143,6 +1143,8 @@
  "users.releasing": "Releasing…",
  "users.role.admin": "Admin",
  "users.role.user": "User",
+ "users.role.viewer": "Read only",
+ "users.role.viewer.hint": "Can see their vehicles but cannot change anything.",
  "users.save": "Save changes",
  "users.saving": "Saving…",
  "users.sharedFrom": "Shared from {owner}",
