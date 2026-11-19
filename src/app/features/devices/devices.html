@@ -202,6 +202,14 @@
                     >
                       {{ 'devices.openMaps' | translate }}
                     </a>
+                    <a
+                      class="btn"
+                      [href]="directionsUrl(fix.latitude, fix.longitude)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {{ 'devices.directions' | translate }}
+                    </a>
                     @if (auth.hasFeature('share')) {
                       <button type="button" (click)="shareLocation(entry.label, fix)">
                         {{ 'devices.shareLocation' | translate }}

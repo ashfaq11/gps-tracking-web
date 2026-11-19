@@ -52,6 +52,16 @@
           }
         </div>
       }
+      @if (latest(); as fix) {
+        <a
+          class="btn find"
+          [href]="'https://www.google.com/maps/dir/?api=1&destination=' + fix.latitude.toFixed(6) + ',' + fix.longitude.toFixed(6) + '&travelmode=walking'"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {{ 'devices.directions' | translate }}
+        </a>
+      }
     </div>
     <app-refresh-bar
       [lastLoadedAt]="loadedAt()"
