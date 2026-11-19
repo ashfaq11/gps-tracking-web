@@ -71,6 +71,7 @@ fun kindLabel(kind: AlertKind): String = when (kind) {
     AlertKind.OVERSPEED -> tr("native.kind.overspeed", "Overspeed")
     AlertKind.HARSH -> tr("native.kind.harsh", "Harsh driving")
     AlertKind.GEOFENCE -> tr("nav.geofences", "Geofences")
+    AlertKind.POWER -> tr("notifications.kind.power", "Power cut")
 }
 
 /**
@@ -324,6 +325,7 @@ fun AlertSettingsCard(app: App) {
                                 AlertKind.OVERSPEED -> tr("native.kind.overspeedHint2", "Goes over the vehicle's speed limit (set per vehicle in Devices)")
                                 AlertKind.HARSH -> tr("native.kind.harshHint", "Speed changes by 50 km/h within 10 s")
                                 AlertKind.GEOFENCE -> tr("native.kind.geofenceHint", "A vehicle leaves or enters a geofence set to alert")
+                                AlertKind.POWER -> tr("native.kind.powerHint", "The tracker's power is disconnected (a common sign of theft)")
                             },
                         )
                     }

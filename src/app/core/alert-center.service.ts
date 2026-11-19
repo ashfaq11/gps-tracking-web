@@ -89,7 +89,7 @@ export class AlertCenter {
 }
 
 function restoreKinds(): Record<AlertKind, boolean> {
-  const all = { motion: true, ignition: true, geofence: true, overspeed: true, harsh: true };
+  const all = { motion: true, ignition: true, geofence: true, overspeed: true, harsh: true, power: true };
   try {
     const parsed = JSON.parse(localStorage.getItem(KINDS_KEY) ?? '{}') as Partial<
       Record<AlertKind, boolean>
@@ -100,6 +100,7 @@ function restoreKinds(): Record<AlertKind, boolean> {
       geofence: parsed.geofence ?? all.geofence,
       overspeed: parsed.overspeed ?? all.overspeed,
       harsh: parsed.harsh ?? all.harsh,
+      power: parsed.power ?? all.power,
     };
   } catch {
     return all;

@@ -1,7 +1,7 @@
 import { ServerAlert } from './models';
 
 /** The switches in Settings: several kinds of alert go together. */
-export type AlertKind = 'motion' | 'ignition' | 'geofence' | 'overspeed' | 'harsh';
+export type AlertKind = 'motion' | 'ignition' | 'geofence' | 'overspeed' | 'harsh' | 'power';
 
 /** How an alert is tinted: something began, something ended, something to look at. */
 export type AlertTone = 'on' | 'off' | 'warn';
@@ -29,6 +29,8 @@ export function alertGroup(kind: ServerAlert['kind']): AlertKind {
       return 'geofence';
     case 'overspeed':
       return 'overspeed';
+    case 'power_cut':
+      return 'power';
     default:
       return 'harsh';
   }
@@ -91,6 +93,14 @@ export function describeAlert(alert: ServerAlert, vehicle: string, t: Translate)
           limit: alert.limit_kmh ?? 0,
         }),
       };
+    case 'power_cut':
+      // The tracker's external power was cut: often the first step of a theft.
+      return {
+        group,
+        tone: 'warn',
+        title: t('alert.power.title'),
+        text: t('alert.power.text', { vehicle }),
+      };
     default: {
       const braking = alert.kind === 'harsh_braking';
       return {
@@ -114,4 +124,5 @@ export const GROUP_KINDS: Record<AlertKind, readonly ServerAlert['kind'][]> = {
   geofence: ['geofence_enter', 'geofence_exit'],
   overspeed: ['overspeed'],
   harsh: ['harsh_braking', 'harsh_acceleration'],
+  power: ['power_cut'],
 };

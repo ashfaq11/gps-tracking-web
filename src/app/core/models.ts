@@ -708,7 +708,8 @@ export type ServerAlertKind =
   | 'geofence_exit'
   | 'overspeed'
   | 'harsh_braking'
-  | 'harsh_acceleration';
+  | 'harsh_acceleration'
+  | 'power_cut';
 
 export interface ServerAlert {
   id: number;
