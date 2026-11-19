@@ -1,4 +1,6 @@
 {
+ "alert.idle.text": "{vehicle}: ಎಂಜಿನ್ 10 ನಿಮಿಷಗಳಿಂದ ಆನ್ ಆಗಿದೆ, ವಾಹನ ಚಲಿಸಿಲ್ಲ.",
+ "alert.idle.title": "ಎಂಜಿನ್ ಐಡ್ಲಿಂಗ್",
  "alert.ignition.off": "{vehicle} ಇಗ್ನಿಷನ್ ಆಫ್",
  "alert.ignition.offTitle": "ಇಗ್ನಿಷನ್ ಆಫ್",
  "alert.ignition.on": "{vehicle} ಇಗ್ನಿಷನ್ ಆನ್",

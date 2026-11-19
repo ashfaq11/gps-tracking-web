@@ -712,7 +712,8 @@ export type ServerAlertKind =
   | 'power_cut'
   | 'sos'
   | 'tamper'
-  | 'low_battery';
+  | 'low_battery'
+  | 'idle';
 
 export interface ServerAlert {
   id: number;

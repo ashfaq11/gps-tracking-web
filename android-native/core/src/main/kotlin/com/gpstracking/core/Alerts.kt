@@ -5,7 +5,7 @@ import java.time.Instant
 /** What kind of alert, for settings and filtering -- several server kinds go under each. */
 enum class AlertKind(val serverKinds: List<String>) {
     MOTION(listOf("moving", "stopped")),
-    IGNITION(listOf("ignition_on", "ignition_off")),
+    IGNITION(listOf("ignition_on", "ignition_off", "idle")),
     OVERSPEED(listOf("overspeed")),
     HARSH(listOf("harsh_braking", "harsh_acceleration")),
     GEOFENCE(listOf("geofence_enter", "geofence_exit")),
@@ -29,6 +29,11 @@ sealed class VehicleEvent {
     }
 
     data class Ignition(override val deviceId: String, val on: Boolean, override val at: Instant) : VehicleEvent() {
+        override val kind get() = AlertKind.IGNITION
+    }
+
+    /** Engine on for 10 minutes without moving -- found by the server's clock. */
+    data class Idle(override val deviceId: String, override val at: Instant) : VehicleEvent() {
         override val kind get() = AlertKind.IGNITION
     }
 
@@ -74,6 +79,7 @@ fun ServerAlert.toEvent(): VehicleEvent? {
         "stopped" -> VehicleEvent.Motion(deviceId, false, speedKmh, at)
         "ignition_on" -> VehicleEvent.Ignition(deviceId, true, at)
         "ignition_off" -> VehicleEvent.Ignition(deviceId, false, at)
+        "idle" -> VehicleEvent.Idle(deviceId, at)
         "overspeed" -> VehicleEvent.Overspeed(deviceId, speedKmh ?: 0, limitKmh ?: 0, at)
         "harsh_braking" -> VehicleEvent.Harsh(deviceId, true, fromKmh ?: 0, speedKmh ?: 0, at)
         "harsh_acceleration" -> VehicleEvent.Harsh(deviceId, false, fromKmh ?: 0, speedKmh ?: 0, at)

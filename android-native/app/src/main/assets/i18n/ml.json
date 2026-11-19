@@ -3,6 +3,8 @@
  "alert.harsh.accelerationTitle": "പെട്ടെന്നുള്ള ആക്സിലറേഷൻ",
  "alert.harsh.braking": "{vehicle}: പെട്ടെന്നുള്ള ബ്രേക്കിംഗ്, {from} → {to} കിമീ/മണിക്കൂർ",
  "alert.harsh.brakingTitle": "പെട്ടെന്നുള്ള ബ്രേക്കിംഗ്",
+ "alert.idle.text": "{vehicle}: എഞ്ചിൻ 10 മിനിറ്റായി ഓണാണ്, വാഹനം നീങ്ങിയിട്ടില്ല.",
+ "alert.idle.title": "എഞ്ചിൻ ഐഡ്ലിംഗ്",
  "alert.ignition.off": "{vehicle} ഇഗ്നിഷൻ ഓഫ്",
  "alert.ignition.offTitle": "ഇഗ്നിഷൻ ഓഫ്",
  "alert.ignition.on": "{vehicle} ഇഗ്നിഷൻ ഓൺ",

@@ -23,6 +23,7 @@ export function alertGroup(kind: ServerAlert['kind']): AlertKind {
       return 'motion';
     case 'ignition_on':
     case 'ignition_off':
+    case 'idle':
       return 'ignition';
     case 'geofence_enter':
     case 'geofence_exit':
@@ -110,6 +111,8 @@ export function describeAlert(alert: ServerAlert, vehicle: string, t: Translate)
       return { group, tone: 'warn', title: t('alert.tamper.title'), text: t('alert.tamper.text', { vehicle }) };
     case 'low_battery':
       return { group, tone: 'warn', title: t('alert.lowBattery.title'), text: t('alert.lowBattery.text', { vehicle }) };
+    case 'idle':
+      return { group, tone: 'warn', title: t('alert.idle.title'), text: t('alert.idle.text', { vehicle }) };
     default: {
       const braking = alert.kind === 'harsh_braking';
       return {
@@ -129,7 +132,7 @@ export function describeAlert(alert: ServerAlert, vehicle: string, t: Translate)
 /** The alert kinds each Settings switch covers -- what the history page filters by. */
 export const GROUP_KINDS: Record<AlertKind, readonly ServerAlert['kind'][]> = {
   motion: ['moving', 'stopped'],
-  ignition: ['ignition_on', 'ignition_off'],
+  ignition: ['ignition_on', 'ignition_off', 'idle'],
   geofence: ['geofence_enter', 'geofence_exit'],
   overspeed: ['overspeed'],
   harsh: ['harsh_braking', 'harsh_acceleration'],

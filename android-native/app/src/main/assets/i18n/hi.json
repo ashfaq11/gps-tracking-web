@@ -1,4 +1,6 @@
 {
+ "alert.idle.text": "{vehicle}: इंजन 10 मिनट से चालू है, वाहन चला नहीं।",
+ "alert.idle.title": "इंजन चालू खड़ा",
  "alert.ignition.off": "{vehicle} इग्निशन बंद",
  "alert.ignition.offTitle": "इग्निशन बंद",
  "alert.ignition.on": "{vehicle} इग्निशन चालू",

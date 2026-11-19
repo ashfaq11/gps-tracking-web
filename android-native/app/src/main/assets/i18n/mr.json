@@ -3,6 +3,8 @@
  "alert.harsh.accelerationTitle": "जोरदार वेग वाढवणे",
  "alert.harsh.braking": "{vehicle}: जोरदार ब्रेक, {from} → {to} किमी/तास",
  "alert.harsh.brakingTitle": "जोरदार ब्रेक",
+ "alert.idle.text": "{vehicle}: इंजिन 10 मिनिटे चालू आहे, वाहन हलले नाही.",
+ "alert.idle.title": "इंजिन चालू उभे",
  "alert.ignition.off": "{vehicle} इग्निशन बंद",
  "alert.ignition.offTitle": "इग्निशन बंद",
  "alert.ignition.on": "{vehicle} इग्निशन चालू",

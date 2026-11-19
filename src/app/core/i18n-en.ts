@@ -158,6 +158,8 @@ export const EN: Record<string, string> = {
   'alert.tamper.text': '{vehicle}: the parked vehicle was shaken or moved.',
   'alert.lowBattery.title': 'Tracker battery low',
   'alert.lowBattery.text': '{vehicle}: the tracker battery is almost empty; it may stop reporting soon.',
+  'alert.idle.title': 'Engine idling',
+  'alert.idle.text': '{vehicle}: engine on for 10 minutes without moving.',
   'alert.power.text': '{vehicle}: the tracker\'s power was disconnected. Check the vehicle.',
   'alert.harsh.accelerationTitle': 'Harsh acceleration',
   'alert.harsh.braking': '{vehicle}: harsh braking, {from} → {to} km/h',

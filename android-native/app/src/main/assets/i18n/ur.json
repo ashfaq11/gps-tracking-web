@@ -3,6 +3,8 @@
  "alert.harsh.accelerationTitle": "اچانک تیزی",
  "alert.harsh.braking": "{vehicle}: اچانک بریک، {from} → {to} کلومیٹر/گھنٹہ",
  "alert.harsh.brakingTitle": "اچانک بریک",
+ "alert.idle.text": "{vehicle}: انجن 10 منٹ سے چالو ہے، گاڑی نہیں چلی۔",
+ "alert.idle.title": "انجن خالی چل رہا ہے",
  "alert.ignition.off": "{vehicle} اگنیشن آف",
  "alert.ignition.offTitle": "اگنیشن آف",
  "alert.ignition.on": "{vehicle} اگنیشن آن",

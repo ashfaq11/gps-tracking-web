@@ -3,6 +3,8 @@
  "alert.harsh.accelerationTitle": "Harsh acceleration",
  "alert.harsh.braking": "{vehicle}: harsh braking, {from} → {to} km/h",
  "alert.harsh.brakingTitle": "Harsh braking",
+ "alert.idle.text": "{vehicle}: engine on for 10 minutes without moving.",
+ "alert.idle.title": "Engine idling",
  "alert.ignition.off": "{vehicle} ignition OFF",
  "alert.ignition.offTitle": "Ignition OFF",
  "alert.ignition.on": "{vehicle} ignition ON",

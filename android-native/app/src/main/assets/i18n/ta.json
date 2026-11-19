@@ -3,6 +3,8 @@
  "alert.harsh.accelerationTitle": "திடீர் வேக அதிகரிப்பு",
  "alert.harsh.braking": "{vehicle}: திடீர் பிரேக், {from} → {to} கிமீ/மணி",
  "alert.harsh.brakingTitle": "திடீர் பிரேக்",
+ "alert.idle.text": "{vehicle}: இன்ஜின் 10 நிமிடங்களாக ஓடுகிறது, வாகனம் நகரவில்லை.",
+ "alert.idle.title": "இன்ஜின் சும்மா ஓடுகிறது",
  "alert.ignition.off": "{vehicle} இக்னிஷன் ஆஃப்",
  "alert.ignition.offTitle": "இக்னிஷன் ஆஃப்",
  "alert.ignition.on": "{vehicle} இக்னிஷன் ஆன்",
