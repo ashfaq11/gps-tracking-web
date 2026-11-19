@@ -19,6 +19,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,12 +28,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.vehicleGlyph
 import com.gpstracking.core.formatSpeed
@@ -42,6 +45,7 @@ import com.gpstracking.core.DeviceStatus
 import com.gpstracking.core.needsAttention
 import com.gpstracking.core.signalIsFresh
 import com.gpstracking.core.statusOf
+import com.gpstracking.core.time
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.delay
 
@@ -53,6 +57,7 @@ private const val EXPIRY_SHOWN_DAYS = 60L
 fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
     val latest by app.fleet.latest.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
     val error by app.fleet.error.collectAsStateWithLifecycle()
     val last24h by app.fleet.last24h.collectAsStateWithLifecycle()
@@ -204,6 +209,29 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                                     "${tr("popup.distance", "Distance (24h)")}: ${formatDistanceKm(d.distanceKm)}",
                                 ).joinToString(" · "),
                             )
+                        }
+                        // Quick actions on the last known position: the Maps app, or a link to send.
+                        if (fix != null) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TextButton(onClick = {
+                                    val uri = android.net.Uri.parse(
+                                        "geo:${fix.latitude},${fix.longitude}?q=${fix.latitude},${fix.longitude}(${android.net.Uri.encode(device.label)})",
+                                    )
+                                    runCatching {
+                                        context.startActivity(
+                                            android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+                                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                }) { Text(tr("native.openMaps", "Open in Maps")) }
+                                TextButton(onClick = {
+                                    shareText(
+                                        context,
+                                        device.label,
+                                        "${device.label}\n${formatDateTime(fix.time())} · ${formatSpeed(fix.speedKmh ?: 0)}\n${mapsLink(fix.latitude, fix.longitude)}",
+                                    )
+                                }) { Text(tr("native.share.location", "Share location")) }
+                            }
                         }
                     }
                 }

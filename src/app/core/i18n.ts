@@ -948,6 +948,8 @@ export const EN: Record<string, string> = {
   'devices.addDevice.error.empty': 'Give it a name, an owner, or both.',
   'devices.col.points.title': 'Total positions recorded for this device',
   'devices.noPosition': 'no position yet',
+  'devices.openMaps': 'Open in Maps',
+  'devices.shareLocation': 'Share location',
   'devices.track': 'Track',
   // --- Device detail ---
   'detail.positions': '{count} positions',

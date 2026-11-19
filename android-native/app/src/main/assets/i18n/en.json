@@ -178,6 +178,8 @@
  "devices.filterPlaceholder": "Filter by name or device id…",
  "devices.loading": "Loading devices…",
  "devices.noPosition": "no position yet",
+ "devices.openMaps": "Open in Maps",
+ "devices.shareLocation": "Share location",
  "devices.subtitle": "{shown} of {total} vehicles",
  "devices.title": "Vehicles",
  "devices.track": "Track",

@@ -186,6 +186,19 @@
                       {{ 'devices.editSubscription' | translate }}
                     </button>
                   }
+                  @if (entry.latest; as fix) {
+                    <a
+                      class="btn"
+                      [href]="mapsUrl(fix.latitude, fix.longitude)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {{ 'devices.openMaps' | translate }}
+                    </a>
+                    <button type="button" (click)="shareLocation(entry.label, fix)">
+                      {{ 'devices.shareLocation' | translate }}
+                    </button>
+                  }
                   <a class="btn" [routerLink]="['/devices', entry.device.device_id]">
                     {{ 'devices.track' | translate }}
                   </a>
