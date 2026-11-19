@@ -524,6 +524,10 @@ data class SystemHealth(
     @SerialName("backup_count") val backupCount: Int = 0,
     @SerialName("errors_this_week") val errorsThisWeek: Int? = null,
     @SerialName("uptime_seconds") val uptimeSeconds: Long? = null,
+    @SerialName("maintenance_at") val maintenanceAt: String? = null,
+    @SerialName("maintenance_backup_ok") val maintenanceBackupOk: Boolean? = null,
+    @SerialName("drive_status") val driveStatus: String? = null,
+    @SerialName("drive_note") val driveNote: String? = null,
 )
 
 /** `GET /system/usage` (admin): API requests per account today (IST). */

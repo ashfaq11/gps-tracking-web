@@ -76,6 +76,16 @@ fun SystemHealthScreen(app: App) {
                     h.backupAt?.let { "${agoText(parseTime(it))} · ${bytes(h.backupBytes)} · ${h.backupCount}" } ?: "--",
                     old(h.backupAt, STALE_BACKUP),
                 ),
+                Triple(
+                    tr("system.drive", "Google Drive copy"),
+                    when (h.driveStatus) {
+                        "ok" -> tr("system.driveOk", "Copied") + " · " + agoText(parseTime(h.maintenanceAt))
+                        "failed" -> tr("system.driveFailed", "Failed") + (h.driveNote?.let { " · $it" } ?: "")
+                        "off" -> tr("system.driveOff", "Not set up")
+                        else -> "--"
+                    },
+                    h.driveStatus == "failed" || h.maintenanceBackupOk == false,
+                ),
                 Triple(tr("system.errors", "Errors this week"), h.errorsThisWeek?.toString() ?: "--", (h.errorsThisWeek ?: 0) > 0),
                 Triple(tr("system.uptime", "API running for"), uptime(h.uptimeSeconds), false),
             )
