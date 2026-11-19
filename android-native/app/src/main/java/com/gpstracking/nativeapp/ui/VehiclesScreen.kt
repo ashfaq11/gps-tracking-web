@@ -40,7 +40,6 @@ import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.vehicleGlyph
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
-import com.gpstracking.core.relativeTime
 import com.gpstracking.core.DeviceStatus
 import com.gpstracking.core.needsAttention
 import com.gpstracking.core.signalIsFresh
@@ -58,6 +57,8 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
     val latest by app.fleet.latest.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // Ticks every 30 s so times and status dots age on screen.
+    val now = rememberNow()
     val account by app.session.user.collectAsStateWithLifecycle()
     val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
     val error by app.fleet.error.collectAsStateWithLifecycle()
@@ -124,7 +125,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
         ) {
             items(shown, key = { it.deviceId }) { device ->
                 val fix = latest[device.deviceId]
-                val status = statusOf(device.lastSeen)
+                val status = statusOf(device.lastSeen, now)
                 Card(Modifier.fillMaxWidth().clickable { onOpen(device.deviceId) }) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -155,7 +156,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                             )
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(relativeTime(parseTime(device.lastSeen)), style = MaterialTheme.typography.bodyMedium)
+                            Text(agoText(parseTime(device.lastSeen), now), style = MaterialTheme.typography.bodyMedium)
                             Text(formatSpeed(fix?.speedKmh), style = MaterialTheme.typography.bodyMedium)
                             if (status == DeviceStatus.OFFLINE) {
                                 // Not heard from for over a day: its last ignition and "halted 28d" are old news.

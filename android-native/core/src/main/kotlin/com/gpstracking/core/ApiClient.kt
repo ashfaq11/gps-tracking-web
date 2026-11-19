@@ -297,6 +297,9 @@ class ApiClient(
     /** Admin: `GET /system/health`. */
     suspend fun systemHealth(): SystemHealth = get(url("system/health"))
 
+    /** Admin: `GET /system/usage`. */
+    suspend fun systemUsage(): UsageReport = get(url("system/usage"))
+
     suspend fun engineAudit(page: Int = 1, size: Int = 50, action: String? = null): EngineAuditPage =
         get(
             url("audit/engine") {
@@ -440,6 +443,14 @@ class ApiClient(
             object : WebSocketListener() {
                 override fun onMessage(webSocket: WebSocket, text: String) {
                     runCatching { json.decodeFromString(Fix.serializer(), text) }.onSuccess { trySend(it) }
+                }
+
+                // The server closes with 4401 when the token stops working (signed out,
+                // password changed, deactivated, expired). OkHttp reports the server's
+                // close in onClosing; answer it there rather than waiting for onClosed.
+                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                    webSocket.close(code, null)
+                    if (code == 4401) close(ApiException(401, "Session expired")) else close()
                 }
 
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {

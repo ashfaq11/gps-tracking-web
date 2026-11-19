@@ -1,10 +1,13 @@
 import { DestroyRef, Injectable, effect, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
 import { Fix } from './models';
 
+/** The server's close code for a token that no longer works (api/routers/live.py). */
+const UNAUTHENTICATED = 4401;
 const MIN_BACKOFF_MS = 1_000;
 const MAX_BACKOFF_MS = 30_000;
 
@@ -25,6 +28,7 @@ const MAX_BACKOFF_MS = 30_000;
 @Injectable({ providedIn: 'root' })
 export class LiveSocket {
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   private readonly fixSubject = new Subject<Fix>();
   /** Emits one value per fix the server pushes, for as long as this account
@@ -99,9 +103,16 @@ export class LiveSocket {
         this.fixSubject.next(fix);
       }
     };
-    socket.onclose = () => {
+    socket.onclose = (event) => {
       this.connectedState.set(false);
       this.socket = null;
+      if (event.code === UNAUTHENTICATED) {
+        // The server says this token no longer works (signed out elsewhere,
+        // password changed, deactivated, expired): retrying it is pointless.
+        this.auth.signOut().subscribe();
+        void this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
+        return;
+      }
       if (!this.closing) {
         this.scheduleReconnect(token);
       }

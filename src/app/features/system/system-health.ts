@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 
 import { ApiService } from '../../core/api.service';
 import { relativeTime } from '../../core/format';
-import { SystemHealth } from '../../core/models';
+import { SystemHealth, UsageReport } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
@@ -45,6 +45,40 @@ const STALE_BACKUP_MS = 36 * 3_600_000;
       } @else if (!error()) {
         <p><app-loading /></p>
       }
+
+      @if (usage(); as u) {
+        <section class="card usage">
+          <div class="card-head"><h2>{{ 'system.usage.title' | translate }}</h2></div>
+          @if (!u.accounts.length) {
+            <p class="faint pad">{{ 'system.usage.none' | translate }}</p>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{{ 'users.col.user' | translate }}</th>
+                    <th class="num">{{ 'system.usage.requests' | translate }}</th>
+                    <th class="num">{{ 'system.usage.writes' | translate }}</th>
+                    <th>{{ 'system.usage.mostUsed' | translate }}</th>
+                    <th>{{ 'system.usage.lastSeen' | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (a of u.accounts; track a.user_id) {
+                    <tr>
+                      <td>{{ a.username }}</td>
+                      <td class="num">{{ a.requests }}</td>
+                      <td class="num">{{ a.writes }}</td>
+                      <td class="faint">{{ topAreas(a.areas) }}</td>
+                      <td>{{ ago(a.last_at) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
     </div>
   `,
   styles: `
@@ -54,12 +88,24 @@ const STALE_BACKUP_MS = 36 * 3_600_000;
     .health dt { color: var(--muted, #64748b); }
     .health dd { margin: 0; font-weight: 600; text-align: right; }
     .health .bad dd { color: #dc2626; }
+    .usage { margin-top: 16px; }
+    .usage .pad { padding: 12px 16px; }
   `,
 })
 export class SystemHealthPage {
   private readonly api = inject(ApiService);
   protected readonly health = signal<SystemHealth | null>(null);
   protected readonly error = signal<string | null>(null);
+  /** Requests per account today: who uses the system, and how much. */
+  protected readonly usage = signal<UsageReport | null>(null);
+  protected readonly ago = (iso: string | null) => (iso ? relativeTime(iso) : '--');
+
+  protected topAreas(areas: Record<string, number>): string {
+    return Object.entries(areas)
+      .slice(0, 3)
+      .map(([area, n]) => `${area} ${n}`)
+      .join(' · ');
+  }
 
   protected readonly rows = computed(() => {
     const h = this.health();
@@ -91,6 +137,10 @@ export class SystemHealthPage {
     this.api.systemHealth().subscribe({
       next: (h) => this.health.set(h),
       error: (e: unknown) => this.error.set(messageFor(e)),
+    });
+    this.api.systemUsage().subscribe({
+      next: (u) => this.usage.set(u),
+      error: () => this.usage.set(null),
     });
   }
 }

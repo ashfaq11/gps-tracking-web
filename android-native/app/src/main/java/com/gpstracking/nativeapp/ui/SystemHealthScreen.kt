@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gpstracking.core.SystemHealth
+import com.gpstracking.core.UsageReport
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.relativeTime
 import com.gpstracking.nativeapp.App
@@ -40,12 +41,14 @@ private val STALE_BACKUP: Duration = Duration.ofHours(36)
 @Composable
 fun SystemHealthScreen(app: App) {
     var health by remember { mutableStateOf<SystemHealth?>(null) }
+    var usage by remember { mutableStateOf<UsageReport?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var reloads by remember { mutableIntStateOf(0) }
     LaunchedEffect(reloads) {
         error = null
         try {
             health = app.api.systemHealth()
+            usage = runCatching { app.api.systemUsage() }.getOrNull()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -88,6 +91,27 @@ fun SystemHealthScreen(app: App) {
             }
         } else if (error == null) {
             AppLoadingMark()
+        }
+        usage?.let { u ->
+            Text(tr("system.usage.title", "Usage today"), fontWeight = FontWeight.SemiBold)
+            Card(Modifier.fillMaxWidth()) {
+                if (u.accounts.isEmpty()) {
+                    Muted(tr("system.usage.none", "No one has used the API yet today."), Modifier.padding(16.dp))
+                }
+                u.accounts.forEachIndexed { i, a ->
+                    if (i > 0) HorizontalDivider()
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        Row {
+                            Text(a.username, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                            Text("${a.requests} · ${a.writes} ${tr("system.usage.writes", "Changes").lowercase()}")
+                        }
+                        Muted(
+                            a.areas.entries.take(3).joinToString(" · ") { "${it.key} ${it.value}" } +
+                                (a.lastAt?.let { " — " + relativeTime(parseTime(it)) } ?: ""),
+                        )
+                    }
+                }
+            }
         }
         OutlinedButton(onClick = { reloads++ }) { Text(tr("geofence.refresh", "Refresh")) }
     }

@@ -589,14 +589,14 @@ private fun DayPill(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> Un
     val earliest = today.minusDays(MAX_DAYS_BACK)
     Surface(modifier, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), shadowElevation = 4.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onPick(date.minusDays(1)) }, enabled = date > earliest, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = { onPick(date.minusDays(1)) }, enabled = date > earliest) {
                 Icon(Icons.Default.KeyboardArrowLeft, contentDescription = tr("native.a11y.prevDay", "Previous day"))
             }
             Text(
                 if (date == today) "${tr("report.period.today", "Today")} · ${formatDate(date)}" else formatDate(date),
                 style = MaterialTheme.typography.labelLarge,
             )
-            IconButton(onClick = { onPick(date.plusDays(1)) }, enabled = date < today, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = { onPick(date.plusDays(1)) }, enabled = date < today) {
                 Icon(Icons.Default.KeyboardArrowRight, contentDescription = tr("native.a11y.nextDay", "Next day"))
             }
         }
