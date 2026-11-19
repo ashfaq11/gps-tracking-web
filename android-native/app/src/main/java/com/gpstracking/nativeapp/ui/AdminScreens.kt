@@ -124,6 +124,7 @@ private fun UserForm(
     var password by remember(user) { mutableStateOf("") }
     var admin by remember(user) { mutableStateOf(user?.isAdmin == true) }
     var readOnly by remember(user) { mutableStateOf(user?.role == "viewer") }
+    var disabledFeatures by remember(user) { mutableStateOf(user?.disabledFeatures.orEmpty()) }
     var active by remember(user) { mutableStateOf(user?.isActive != false) }
     var geofences by remember(user) { mutableStateOf(user?.geofenceEnabled == true) }
     var driving by remember(user) { mutableStateOf(user?.drivingEnabled == true) }
@@ -199,6 +200,25 @@ private fun UserForm(
                 }
                 Switch(checked = halts, onCheckedChange = { halts = it })
             }
+            // Everyday features: on unless switched off here.
+            listOf(
+                Triple("trend", "Weekly trend report", "Week-on-week distance, halts and score on the Reports page."),
+                Triple("reports", "Trip report", "Distance, top speed and halts per vehicle, its CSV, and the Home last-24-hours card."),
+                Triple("history", "History and replay", "The History page and route replay."),
+                Triple("shop", "Order a tracker", "The shop page for ordering trackers."),
+                Triple("share", "Share location", "Share-location links and buttons."),
+            ).forEach { (key, title, hint) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("users.feature.$key", title))
+                        Muted(tr("users.feature.$key.hint", hint))
+                    }
+                    Switch(
+                        checked = key !in disabledFeatures,
+                        onCheckedChange = { on -> disabledFeatures = if (on) disabledFeatures - key else (disabledFeatures + key).distinct() },
+                    )
+                }
+            }
             Text(tr("geofence.vehicles", "Vehicles"), fontWeight = FontWeight.SemiBold)
             deviceIds.forEach { (id, label) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -224,7 +244,7 @@ private fun UserForm(
                         try {
                             if (user == null) {
                                 app.api.createUser(
-                                    UserCreate(username.trim(), password, fullName.trim().ifBlank { null }, email.trim().ifBlank { null }, mobile.trim().ifBlank { null }, role, chosen.toList(), geofenceEnabled = geofences, drivingEnabled = driving, engineHoursEnabled = engineHours, haltsEnabled = halts),
+                                    UserCreate(username.trim(), password, fullName.trim().ifBlank { null }, email.trim().ifBlank { null }, mobile.trim().ifBlank { null }, role, chosen.toList(), geofenceEnabled = geofences, drivingEnabled = driving, engineHoursEnabled = engineHours, haltsEnabled = halts, disabledFeatures = disabledFeatures),
                                 )
                             } else {
                                 app.api.updateUser(
@@ -241,6 +261,7 @@ private fun UserForm(
                                         drivingEnabled = driving,
                                         engineHoursEnabled = engineHours,
                                         haltsEnabled = halts,
+                                        disabledFeatures = disabledFeatures,
                                     ),
                                 )
                             }

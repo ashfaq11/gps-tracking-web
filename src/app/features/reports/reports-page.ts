@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 
+import { Feature } from '../../core/models';
 import { AuthService } from '../../core/auth.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DrivingReportCard } from './driving-report';
@@ -34,7 +35,9 @@ import { TripReportCard } from './trip-report';
           <p class="sub">{{ 'reports.subtitle' | translate }}</p>
         </div>
       </div>
-      <app-trip-report [fleet]="isAdmin()" />
+      @if (hasFeature('reports')) {
+        <app-trip-report [fleet]="isAdmin()" />
+      }
       @if (canUseDriving()) {
         <app-driving-report />
       }
@@ -44,7 +47,9 @@ import { TripReportCard } from './trip-report';
       @if (canUseHalts()) {
         <app-halts-report />
       }
-      <app-trend-report />
+      @if (hasFeature('trend')) {
+        <app-trend-report />
+      }
       @if (canUseGeofences()) {
         <app-geofence-report />
       }
@@ -54,6 +59,7 @@ import { TripReportCard } from './trip-report';
 export class ReportsPage {
   private readonly auth = inject(AuthService);
   protected readonly isAdmin = this.auth.isAdmin;
+  protected readonly hasFeature = (name: Feature) => this.auth.hasFeature(name);
   /** The geofence report only for an account with geofences switched on. */
   protected readonly canUseGeofences = this.auth.canUseGeofences;
   /** The driving and engine-hours reports, each only where an admin switched it on. */

@@ -308,6 +308,20 @@
           </label>
           <span class="faint hint">{{ 'users.field.halts.hint' | translate }}</span>
         </div>
+        @for (feature of features; track feature) {
+          <div class="field">
+            <label class="check">
+              <input
+                type="checkbox"
+                [name]="'feature-' + feature"
+                [checked]="featureOn(draft(), feature)"
+                (change)="toggleFeature(feature)"
+              />
+              <span class="name">{{ 'users.feature.' + feature | translate }}</span>
+            </label>
+            <span class="faint hint">{{ 'users.feature.' + feature + '.hint' | translate }}</span>
+          </div>
+        }
         <fieldset class="field">
           <legend>{{ 'users.devicesLegend' | translate: { count: draft().devices.length } }}</legend>
 

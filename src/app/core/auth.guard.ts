@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 
 import { AuthService } from './auth.service';
+import { Feature } from './models';
 
 /** Bounces anonymous visitors to the sign-in page, remembering where they were headed. */
 export const authGuard: CanActivateFn = (_route, state) => {
@@ -46,6 +47,22 @@ export const geofenceGuard: CanActivateFn = () => {
   }
   return auth.canUseGeofences() ? true : router.createUrlTree(['/dashboard']);
 };
+
+/**
+ * An everyday feature an admin can switch off per account (history, reports,
+ * shop). Redirects, like the others; the API answers 403 where it enforces it.
+ */
+export const featureGuard =
+  (name: Feature): CanActivateFn =>
+  () => {
+    const auth = inject(AuthService);
+    const router = inject(Router);
+
+    if (!auth.isAuthenticated()) {
+      return router.createUrlTree(['/login']);
+    }
+    return auth.hasFeature(name) ? true : router.createUrlTree(['/dashboard']);
+  };
 
 /** Keeps a signed-in user off the login page. */
 export const guestGuard: CanActivateFn = () => {

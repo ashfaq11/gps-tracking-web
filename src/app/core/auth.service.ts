@@ -15,7 +15,7 @@ import {
   isExpired,
   sessionFrom,
 } from './session';
-import { SignupRequest, User } from './models';
+import { Feature, SignupRequest, User } from './models';
 import { clearTileCache } from './tile-cache';
 
 const STORAGE_KEY = 'gps.session';
@@ -72,6 +72,11 @@ export class AuthService {
     const session = this.session();
     return session ? session.role === 'admin' || session.halts === true : false;
   });
+  /** An everyday feature (trend, reports, history, shop, share): on unless an admin switched it off. */
+  hasFeature(name: Feature): boolean {
+    const session = this.session();
+    return session ? session.role === 'admin' || !(session.disabledFeatures ?? []).includes(name) : false;
+  }
   readonly token = computed(() => this.session()?.token ?? null);
 
   constructor() {
@@ -181,6 +186,7 @@ export class AuthService {
       driving: canUseDriving(user),
       engineHours: canUseEngineHours(user),
       halts: canUseHalts(user),
+      disabledFeatures: [...(user.disabled_features ?? [])],
     });
   }
 

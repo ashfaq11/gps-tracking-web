@@ -1,4 +1,4 @@
-import { User } from './models';
+import { Feature, User } from './models';
 
 /**
  * Who is signed in, and what they are allowed to see.
@@ -31,6 +31,8 @@ export interface Session {
   driving?: boolean;
   engineHours?: boolean;
   halts?: boolean;
+  /** Everyday features an admin switched off for this account. */
+  disabledFeatures?: Feature[];
   /** Epoch ms, from the API's own expiry. */
   expiresAt: number;
 }
@@ -53,6 +55,7 @@ export function sessionFrom(token: string, expiresAt: string, user: User): Sessi
     driving: canUseDriving(user),
     engineHours: canUseEngineHours(user),
     halts: canUseHalts(user),
+    disabledFeatures: [...(user.disabled_features ?? [])],
     expiresAt: Date.parse(expiresAt),
   };
 }
@@ -75,4 +78,9 @@ export function canUseEngineHours(user: User): boolean {
 /** The halts report is switched on per account by an admin; an admin always has it. */
 export function canUseHalts(user: User): boolean {
   return user.role === 'admin' || user.halts_enabled === true;
+}
+
+/** An everyday feature: on unless an admin switched it off for the account (admins always have all). */
+export function hasFeature(user: Pick<User, 'role' | 'disabled_features'>, name: Feature): boolean {
+  return user.role === 'admin' || !(user.disabled_features ?? []).includes(name);
 }

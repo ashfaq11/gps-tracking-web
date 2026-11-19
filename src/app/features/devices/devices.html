@@ -195,9 +195,11 @@
                     >
                       {{ 'devices.openMaps' | translate }}
                     </a>
-                    <button type="button" (click)="shareLocation(entry.label, fix)">
-                      {{ 'devices.shareLocation' | translate }}
-                    </button>
+                    @if (auth.hasFeature('share')) {
+                      <button type="button" (click)="shareLocation(entry.label, fix)">
+                        {{ 'devices.shareLocation' | translate }}
+                      </button>
+                    }
                   }
                   <a class="btn" [routerLink]="['/devices', entry.device.device_id]">
                     {{ 'devices.track' | translate }}

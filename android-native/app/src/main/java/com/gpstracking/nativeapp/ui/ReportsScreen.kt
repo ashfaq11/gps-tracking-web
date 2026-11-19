@@ -269,7 +269,11 @@ private fun ReportsSummary(
 ) {
     val context = LocalContext.current
     val spanLabel = span.label()
-    val (fleet, error) = rememberReport<TripReport>(span) {
+    val account by app.session.user.collectAsStateWithLifecycle()
+    val reportsOn = account?.hasFeature("reports") != false
+    val trendOn = account?.hasFeature("trend") != false
+    val (fleet, error) = rememberReport<TripReport?>(span, reportsOn) {
+        if (!reportsOn) return@rememberReport null
         val (since, until) = span.window()
         app.api.tripReport(since, until)
     }
@@ -309,7 +313,9 @@ private fun ReportsSummary(
         }
     }
     Card(Modifier.fillMaxWidth()) {
-        ReportLink(ReportKind.TRIPS, Icons.Default.Place, report?.totals?.let { "${formatDistanceKm(it.distanceKm)} · ${formatDurationMin(it.runningMinutes)}" }, onOpen)
+        if (reportsOn) {
+            ReportLink(ReportKind.TRIPS, Icons.Default.Place, report?.totals?.let { "${formatDistanceKm(it.distanceKm)} · ${formatDurationMin(it.runningMinutes)}" }, onOpen)
+        }
         if (haltsOn) {
             HorizontalDivider()
             ReportLink(ReportKind.HALTS, Icons.Default.LocationOn, report?.totals?.let { tr("native.reports.haltsCount", "{count} halts", "count" to it.haltCount) }, onOpen)
@@ -323,8 +329,8 @@ private fun ReportsSummary(
             HorizontalDivider()
             ReportLink(ReportKind.ENGINE, Icons.Default.Build, engineHours?.let { formatDurationMin(it * 60) }, onOpen)
         }
-        HorizontalDivider()
-        ReportLink(ReportKind.TREND, Icons.Default.DateRange, tr("native.trend.hint", "Distance, halts and score, week by week"), onOpen)
+        if (trendOn) HorizontalDivider()
+        if (trendOn) ReportLink(ReportKind.TREND, Icons.Default.DateRange, tr("native.trend.hint", "Distance, halts and score, week by week"), onOpen)
         if (geofences) {
             HorizontalDivider()
             ReportLink(ReportKind.GEOFENCE, Icons.Default.Warning, tr("native.reports.geofenceHint", "Entries and exits"), onOpen)

@@ -28,7 +28,7 @@ import { ApiActivity } from './core/api-activity';
 import { AuthService } from './core/auth.service';
 import { DeviceNames } from './core/device-names.service';
 import { formatAlertTime, parseTime } from './core/format';
-import { ServerAlert } from './core/models';
+import { Feature, ServerAlert } from './core/models';
 import { Language } from './core/language.service';
 import { MapEngine } from './core/map-engine.service';
 import { NativeChrome } from './core/native-chrome.service';
@@ -104,6 +104,8 @@ interface NavItem {
   children?: NavChild[];
   /** Shown only to an account with geofences switched on (or an admin). */
   geofences?: boolean;
+  /** Hidden when an admin switched this everyday feature off for the account. */
+  feature?: Feature;
 }
 
 interface NavSection {
@@ -142,6 +144,7 @@ const NAV: NavSection[] = [
         labelKey: 'nav.history',
         icon: 'history',
         hintKey: 'nav.history.hint',
+        feature: 'history',
       },
       { path: '/reports', labelKey: 'nav.reports', icon: 'report', hintKey: 'nav.reports.hint' },
       {
@@ -174,7 +177,7 @@ const NAV: NavSection[] = [
     titleKey: '',
     adminOnly: false,
     items: [
-      { path: '/order', labelKey: 'nav.order', icon: 'cart', hintKey: 'nav.order.hint' },
+      { path: '/order', labelKey: 'nav.order', icon: 'cart', hintKey: 'nav.order.hint', feature: 'shop' },
       {
         path: '/settings',
         labelKey: 'nav.settings',
@@ -249,7 +252,9 @@ export class App {
     const geofences = this.auth.canUseGeofences();
     return NAV.filter((section) => !section.adminOnly || this.isAdmin()).map((section) => ({
       ...section,
-      items: section.items.filter((item) => !item.geofences || geofences),
+      items: section.items.filter(
+        (item) => (!item.geofences || geofences) && (!item.feature || this.auth.hasFeature(item.feature)),
+      ),
     }));
   });
 

@@ -57,6 +57,8 @@ data class User(
     @SerialName("driving_enabled") val drivingEnabled: Boolean = false,
     @SerialName("engine_hours_enabled") val engineHoursEnabled: Boolean = false,
     @SerialName("halts_enabled") val haltsEnabled: Boolean = false,
+    /** Everyday features switched OFF for this account (trend, reports, history, shop, share). */
+    @SerialName("disabled_features") val disabledFeatures: List<String> = emptyList(),
     val devices: List<String> = emptyList(),
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("last_login_at") val lastLoginAt: String? = null,
@@ -72,6 +74,9 @@ data class User(
 
     /** The halts report, switched on per account the same way. */
     val canUseHalts: Boolean get() = isAdmin || haltsEnabled
+
+    /** An everyday feature: on unless an admin switched it off for the account; an admin always has it. */
+    fun hasFeature(name: String): Boolean = isAdmin || name !in disabledFeatures
     val displayName: String get() = fullName?.takeIf { it.isNotBlank() } ?: username
 }
 

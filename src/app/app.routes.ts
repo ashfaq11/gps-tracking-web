@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
-import { adminGuard, authGuard, geofenceGuard, guestGuard } from './core/auth.guard';
+import { adminGuard, authGuard, featureGuard, geofenceGuard, guestGuard } from './core/auth.guard';
 
 /**
  * Feature screens are lazy: the map pulls in Leaflet, which is most of the
@@ -46,6 +46,7 @@ export const routes: Routes = [
       },
       {
         path: 'history',
+        canActivate: [featureGuard('history')],
         title: 'History - GPS Tracking',
         loadComponent: () => import('./features/history/history').then((m) => m.History),
       },
@@ -94,6 +95,7 @@ export const routes: Routes = [
       },
       {
         path: 'order',
+        canActivate: [featureGuard('shop')],
         title: 'Order a tracker - GPS Tracking',
         loadComponent: () => import('./features/shop/order-page').then((m) => m.OrderPage),
       },

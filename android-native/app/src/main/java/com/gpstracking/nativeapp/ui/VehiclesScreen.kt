@@ -58,6 +58,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
     val latest by app.fleet.latest.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val account by app.session.user.collectAsStateWithLifecycle()
     val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
     val error by app.fleet.error.collectAsStateWithLifecycle()
     val last24h by app.fleet.last24h.collectAsStateWithLifecycle()
@@ -224,7 +225,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                                         )
                                     }
                                 }) { Text(tr("native.openMaps", "Open in Maps")) }
-                                TextButton(onClick = {
+                                if (account?.hasFeature("share") != false) TextButton(onClick = {
                                     shareText(
                                         context,
                                         device.label,

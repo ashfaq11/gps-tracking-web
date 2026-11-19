@@ -6,7 +6,7 @@ import { AuthService } from '../../core/auth.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { Language } from '../../core/language.service';
 import { isStrongPassword } from '../../core/password-rule';
-import { Device, Role, User, UserCreate, UserUpdate } from '../../core/models';
+import { Device, FEATURES, Feature, Role, User, UserCreate, UserUpdate } from '../../core/models';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
@@ -37,6 +37,8 @@ interface Draft {
   engineHours: boolean;
   /** The halts report for this account (admins always have it). */
   halts: boolean;
+  /** Everyday features switched OFF for this account (all on by default). */
+  disabledFeatures: Feature[];
   devices: string[];
 }
 
@@ -51,6 +53,7 @@ const EMPTY: Draft = {
   driving: false,
   engineHours: false,
   halts: false,
+  disabledFeatures: [],
   devices: [],
 };
 
@@ -170,6 +173,7 @@ export class Users {
       driving: user.driving_enabled === true,
       engineHours: user.engine_hours_enabled === true,
       halts: user.halts_enabled === true,
+      disabledFeatures: [...(user.disabled_features ?? [])],
       devices: [...user.devices],
     });
     this.manualDeviceId.set('');
@@ -209,6 +213,18 @@ export class Users {
       draft.devices.includes(deviceId) ? draft : { ...draft, devices: [...draft.devices, deviceId] },
     );
     this.manualDeviceId.set('');
+  }
+
+  /** The everyday features an admin can switch off, in the order the editor lists them. */
+  protected readonly features = FEATURES;
+
+  protected featureOn(draft: Draft, name: Feature): boolean {
+    return !draft.disabledFeatures.includes(name);
+  }
+
+  protected toggleFeature(name: Feature): void {
+    const off = this.draft().disabledFeatures;
+    this.patchDraft('disabledFeatures', off.includes(name) ? off.filter((f) => f !== name) : [...off, name]);
   }
 
   protected patchDraft<K extends keyof Draft>(key: K, value: Draft[K]): void {
@@ -254,6 +270,7 @@ export class Users {
         driving_enabled: draft.driving,
         engine_hours_enabled: draft.engineHours,
         halts_enabled: draft.halts,
+        disabled_features: draft.disabledFeatures,
         devices: draft.devices,
       };
       this.api.createUser(body).subscribe({
@@ -272,6 +289,7 @@ export class Users {
       driving_enabled: draft.driving,
       engine_hours_enabled: draft.engineHours,
       halts_enabled: draft.halts,
+      disabled_features: draft.disabledFeatures,
       devices: draft.devices,
     };
     // Only send a password when one was typed, so saving an edit does not

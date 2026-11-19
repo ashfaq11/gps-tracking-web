@@ -99,7 +99,9 @@
   <!-- The last 24 hours at a glance; per-vehicle tables, other periods and
        the geofence report are on the Reports page. The API scopes the
        figures to what this account can see. -->
-  <app-driving-summary [refreshKey]="refreshKey()" />
+  @if (canSeeReports()) {
+    <app-driving-summary [refreshKey]="refreshKey()" />
+  }
 
   @if (isAdmin()) {
   <div class="split">
