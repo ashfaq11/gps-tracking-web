@@ -36,7 +36,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The APK is built only once the release signing key is in the repository
+  # secrets (android-native/SIGNING.md). Until then this check says so and the
+  # build is skipped -- not failed; the last APK in the repo stays. Adding the
+  # secrets turns the build back on by itself.
+  signing-key:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Android build paused: add ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD to the repository secrets to start it again (android-native/SIGNING.md)."
+          fi
+
   build:
+    needs: signing-key
+    if: needs.signing-key.outputs.ready == 'true'
     runs-on: ubuntu-latest
     env:
       NATIVE_API_BASE_URL: ${{ vars.NATIVE_API_BASE_URL }}
