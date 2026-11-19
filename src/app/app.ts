@@ -250,11 +250,17 @@ export class App {
   /** Sections, and items, this account may actually reach. */
   protected readonly sections = computed(() => {
     const geofences = this.auth.canUseGeofences();
+    const readOnly = this.auth.isReadOnly();
     return NAV.filter((section) => !section.adminOnly || this.isAdmin()).map((section) => ({
       ...section,
-      items: section.items.filter(
-        (item) => (!item.geofences || geofences) && (!item.feature || this.auth.hasFeature(item.feature)),
-      ),
+      items: section.items
+        .filter((item) => (!item.geofences || geofences) && (!item.feature || this.auth.hasFeature(item.feature)))
+        .map((item) =>
+          // A read-only account cannot add, rename or re-icon vehicles.
+          readOnly && item.children
+            ? { ...item, children: item.children.filter((c) => c.section !== 'addDevice' && c.section !== 'deviceNames') }
+            : item,
+        ),
     }));
   });
 

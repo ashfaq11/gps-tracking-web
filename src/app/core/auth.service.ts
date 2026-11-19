@@ -52,6 +52,8 @@ export class AuthService {
   });
   readonly role = computed<Role | null>(() => this.session()?.role ?? null);
   readonly isAdmin = computed(() => this.session()?.role === 'admin');
+  /** A read-only account: sees what a user sees, changes nothing (the API refuses writes). */
+  readonly isReadOnly = computed(() => this.session()?.role === 'viewer');
   /** Geofences and their report: an admin, or an account an admin switched them on for. */
   readonly canUseGeofences = computed(() => {
     const session = this.session();
@@ -75,7 +77,10 @@ export class AuthService {
   /** An everyday feature (trend, reports, history, shop, share): on unless an admin switched it off. */
   hasFeature(name: Feature): boolean {
     const session = this.session();
-    return session ? session.role === 'admin' || !(session.disabledFeatures ?? []).includes(name) : false;
+    if (!session) return false;
+    // Ordering is a write, so a read-only account has no shop.
+    if (name === 'shop' && session.role === 'viewer') return false;
+    return session.role === 'admin' || !(session.disabledFeatures ?? []).includes(name);
   }
   readonly token = computed(() => this.session()?.token ?? null);
 

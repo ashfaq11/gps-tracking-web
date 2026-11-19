@@ -134,9 +134,11 @@
     <div class="card-body">
       <div class="intro">
         <p class="row-hint">{{ 'geofence.hint' | translate }}</p>
-        <button type="button" class="primary" (click)="startNew()">
-          + {{ 'geofence.new' | translate }}
-        </button>
+        @if (!readOnly()) {
+          <button type="button" class="primary" (click)="startNew()">
+            + {{ 'geofence.new' | translate }}
+          </button>
+        }
       </div>
 
       @if (error(); as message) {
@@ -174,6 +176,7 @@
                 </span>
                 <span class="faint vehicles">{{ vehicleNames(fence) }}</span>
               </div>
+              @if (!readOnly()) {
               <div class="fence-actions">
                 <button type="button" class="ghost" (click)="edit(fence)">
                   {{ 'geofence.edit' | translate }}
@@ -187,6 +190,7 @@
                   {{ (confirmingDelete() === fence.id ? 'geofence.confirmDelete' : 'geofence.delete') | translate }}
                 </button>
               </div>
+              }
             </li>
           }
         </ul>
