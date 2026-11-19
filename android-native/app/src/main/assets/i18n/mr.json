@@ -173,6 +173,7 @@
  "devices.col.satellites.title": "नवीनतम स्थितीसाठी वापरलेल्या GPS उपग्रहांची संख्या",
  "devices.col.speed": "वेग",
  "devices.col.status": "स्थिती",
+ "devices.directions": "मार्ग",
  "devices.editSubscription": "संपादित करा",
  "devices.editSubscription.title": "या डिव्हाइसच्या सबस्क्रिप्शन तारखा संपादित करा",
  "devices.empty.noMatch.body": "त्या फिल्टरशी कोणतेही डिव्हाइस जुळत नाही.",

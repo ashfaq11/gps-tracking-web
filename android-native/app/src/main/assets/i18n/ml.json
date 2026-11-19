@@ -173,6 +173,7 @@
  "devices.col.satellites.title": "ഏറ്റവും പുതിയ സ്ഥാനത്തിനായി ഉപയോഗിച്ച GPS ഉപഗ്രഹങ്ങളുടെ എണ്ണം",
  "devices.col.speed": "വേഗത",
  "devices.col.status": "നില",
+ "devices.directions": "വഴി",
  "devices.editSubscription": "തിരുത്തുക",
  "devices.editSubscription.title": "ഈ ഉപകരണത്തിന്റെ സബ്സ്ക്രിപ്ഷൻ തീയതികൾ തിരുത്തുക",
  "devices.empty.noMatch.body": "ആ ഫിൽട്ടറുമായി ഒരു ഉപകരണവും പൊരുത്തപ്പെടുന്നില്ല.",

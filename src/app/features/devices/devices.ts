@@ -156,6 +156,12 @@ export class Devices {
 
   protected readonly formatNumber = formatNumber;
 
+  /** Google Maps walking directions from wherever the viewer is to the vehicle
+   * ("find my vehicle"): a free link, no API key, opens the Maps app on a phone. */
+  protected directionsUrl(lat: number, lng: number): string {
+    return `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}&travelmode=walking`;
+  }
+
   protected mapsUrl(lat: number, lng: number): string {
     return `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
   }

@@ -157,6 +157,7 @@
  "devices.col.satellites.title": "नवीनतम स्थिति के लिए उपयोग किए गए GPS उपग्रहों की संख्या",
  "devices.col.speed": "गति",
  "devices.col.status": "स्थिति",
+ "devices.directions": "रास्ता",
  "devices.editSubscription": "संपादित करें",
  "devices.editSubscription.title": "इस डिवाइस की सदस्यता तिथियां संपादित करें",
  "devices.empty.noMatch.body": "उस फ़िल्टर से कोई डिवाइस मेल नहीं खाता।",

@@ -977,6 +977,7 @@ export const EN: Record<string, string> = {
   'devices.col.points.title': 'Total positions recorded for this device',
   'devices.noPosition': 'no position yet',
   'devices.openMaps': 'Open in Maps',
+  'devices.directions': 'Directions',
   'devices.shareLocation': 'Share location',
   'devices.track': 'Track',
   // --- Device detail ---

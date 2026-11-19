@@ -173,6 +173,7 @@
  "devices.col.satellites.title": "تازہ ترین مقام کے لیے استعمال ہونے والے GPS سیٹلائٹس کی تعداد",
  "devices.col.speed": "رفتار",
  "devices.col.status": "حیثیت",
+ "devices.directions": "راستہ",
  "devices.editSubscription": "ترمیم کریں",
  "devices.editSubscription.title": "اس آلے کی سبسکرپشن تاریخوں میں ترمیم کریں",
  "devices.empty.noMatch.body": "اس فلٹر سے کوئی آلہ مماثل نہیں۔",

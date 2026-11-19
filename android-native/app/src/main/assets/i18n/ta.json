@@ -173,6 +173,7 @@
  "devices.col.satellites.title": "மிக சமீபத்திய நிலைக்குப் பயன்படுத்தப்பட்ட GPS செயற்கைக்கோள்களின் எண்ணிக்கை",
  "devices.col.speed": "வேகம்",
  "devices.col.status": "நிலை",
+ "devices.directions": "வழி",
  "devices.editSubscription": "திருத்து",
  "devices.editSubscription.title": "இந்த சாதனத்தின் சந்தா தேதிகளைத் திருத்து",
  "devices.empty.noMatch.body": "அந்த வடிகட்டியுடன் எந்த சாதனமும் பொருந்தவில்லை.",

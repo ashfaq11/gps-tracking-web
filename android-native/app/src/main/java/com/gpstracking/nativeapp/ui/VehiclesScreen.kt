@@ -239,7 +239,8 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                         }
                         // Quick actions on the last known position: the Maps app, or a link to send.
                         if (fix != null) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            // Wraps on a narrow phone rather than squeezing three buttons into one line.
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 TextButton(onClick = {
                                     val uri = android.net.Uri.parse(
                                         "geo:${fix.latitude},${fix.longitude}?q=${fix.latitude},${fix.longitude}(${android.net.Uri.encode(device.label)})",
@@ -251,6 +252,18 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                                         )
                                     }
                                 }) { Text(tr("native.openMaps", "Open in Maps")) }
+                                // "Find my vehicle": walking directions from here to it, in the Maps app.
+                                TextButton(onClick = {
+                                    val uri = android.net.Uri.parse(
+                                        "https://www.google.com/maps/dir/?api=1&destination=${fix.latitude},${fix.longitude}&travelmode=walking",
+                                    )
+                                    runCatching {
+                                        context.startActivity(
+                                            android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+                                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                }) { Text(tr("devices.directions", "Directions")) }
                                 if (account?.hasFeature("share") != false) TextButton(onClick = {
                                     shareText(
                                         context,
