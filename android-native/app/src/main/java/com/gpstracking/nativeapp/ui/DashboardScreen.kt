@@ -33,7 +33,6 @@ import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.formatDurationMin
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
-import com.gpstracking.core.relativeTime
 import com.gpstracking.core.statusOf
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.delay
@@ -98,7 +97,7 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
                         devices.size.toString(),
                         tr("dash.tile.devices.hint", "{count} reporting now", "count" to (statuses[DeviceStatus.LIVE] ?: 0)),
                     ),
-                    Triple(tr("dash.tile.lastUpdate", "Last update"), relativeTime(newest), newest?.let { formatDateTime(it) }),
+                    Triple(tr("dash.tile.lastUpdate", "Last update"), agoText(newest), newest?.let { formatDateTime(it) }),
                 ),
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -151,7 +150,7 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
                         val top = report?.devices?.firstOrNull { it.deviceId == device.deviceId }?.maxSpeedKmh.shownSpeed()
                         Muted(
                             listOfNotNull(
-                                relativeTime(parseTime(device.lastSeen)),
+                                agoText(parseTime(device.lastSeen)),
                                 formatSpeed(fix?.speedKmh),
                                 top?.let { tr("native.top", "top {speed}", "speed" to formatSpeed(it)) },
                             ).joinToString(" · "),

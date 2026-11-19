@@ -30,6 +30,8 @@ export function alertGroup(kind: ServerAlert['kind']): AlertKind {
     case 'overspeed':
       return 'overspeed';
     case 'power_cut':
+    case 'sos':
+    case 'tamper':
       return 'power';
     default:
       return 'harsh';
@@ -101,6 +103,10 @@ export function describeAlert(alert: ServerAlert, vehicle: string, t: Translate)
         title: t('alert.power.title'),
         text: t('alert.power.text', { vehicle }),
       };
+    case 'sos':
+      return { group, tone: 'warn', title: t('alert.sos.title'), text: t('alert.sos.text', { vehicle }) };
+    case 'tamper':
+      return { group, tone: 'warn', title: t('alert.tamper.title'), text: t('alert.tamper.text', { vehicle }) };
     default: {
       const braking = alert.kind === 'harsh_braking';
       return {
@@ -124,5 +130,5 @@ export const GROUP_KINDS: Record<AlertKind, readonly ServerAlert['kind'][]> = {
   geofence: ['geofence_enter', 'geofence_exit'],
   overspeed: ['overspeed'],
   harsh: ['harsh_braking', 'harsh_acceleration'],
-  power: ['power_cut'],
+  power: ['power_cut', 'sos', 'tamper'],
 };

@@ -709,7 +709,9 @@ export type ServerAlertKind =
   | 'overspeed'
   | 'harsh_braking'
   | 'harsh_acceleration'
-  | 'power_cut';
+  | 'power_cut'
+  | 'sos'
+  | 'tamper';
 
 export interface ServerAlert {
   id: number;

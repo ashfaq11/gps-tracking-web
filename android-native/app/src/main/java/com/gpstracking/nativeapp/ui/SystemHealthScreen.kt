@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import com.gpstracking.core.SystemHealth
 import com.gpstracking.core.UsageReport
 import com.gpstracking.core.parseTime
-import com.gpstracking.core.relativeTime
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.CancellationException
 import java.time.Duration
@@ -68,13 +67,13 @@ fun SystemHealthScreen(app: App) {
                 parseTime(at)?.let { Duration.between(it, now) > limit } ?: true
             val rows = listOf(
                 Triple(tr("system.trackersReporting", "Trackers reporting (10 min)"), "${h.trackersReporting} / ${h.trackersKnown}", h.trackersKnown > 0 && h.trackersReporting == 0),
-                Triple(tr("system.lastFix", "Newest position"), h.lastFixAt?.let { relativeTime(parseTime(it)) } ?: "--", old(h.lastFixAt, STALE_FIX)),
+                Triple(tr("system.lastFix", "Newest position"), h.lastFixAt?.let { agoText(parseTime(it)) } ?: "--", old(h.lastFixAt, STALE_FIX)),
                 Triple(tr("system.fixesLastHour", "Positions in the last hour"), "${h.fixesLastHour}", false),
                 Triple(tr("system.totalFixes", "Positions stored"), "%,d".format(h.totalFixes), false),
                 Triple(tr("system.dbSize", "Database size"), bytes(h.dbBytes), false),
                 Triple(
                     tr("system.backup", "Last backup"),
-                    h.backupAt?.let { "${relativeTime(parseTime(it))} · ${bytes(h.backupBytes)} · ${h.backupCount}" } ?: "--",
+                    h.backupAt?.let { "${agoText(parseTime(it))} · ${bytes(h.backupBytes)} · ${h.backupCount}" } ?: "--",
                     old(h.backupAt, STALE_BACKUP),
                 ),
                 Triple(tr("system.errors", "Errors this week"), h.errorsThisWeek?.toString() ?: "--", (h.errorsThisWeek ?: 0) > 0),
@@ -107,7 +106,7 @@ fun SystemHealthScreen(app: App) {
                         }
                         Muted(
                             a.areas.entries.take(3).joinToString(" · ") { "${it.key} ${it.value}" } +
-                                (a.lastAt?.let { " — " + relativeTime(parseTime(it)) } ?: ""),
+                                (a.lastAt?.let { " — " + agoText(parseTime(it)) } ?: ""),
                         )
                     }
                 }

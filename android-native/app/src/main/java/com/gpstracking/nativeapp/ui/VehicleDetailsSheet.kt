@@ -46,7 +46,6 @@ import com.gpstracking.core.TrackerState
 import com.gpstracking.core.VEHICLE_ICONS
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.parseTime
-import com.gpstracking.core.relativeTime
 import com.gpstracking.core.signalIsFresh
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.BuildConfig
@@ -96,7 +95,7 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                 device?.let { d ->
                     KpiGrid(
                         listOf(
-                            Triple(tr("native.details.lastSeen", "Last seen"), relativeTime(parseTime(d.lastSeen)), parseTime(d.lastSeen)?.let { formatDateTime(it) }),
+                            Triple(tr("native.details.lastSeen", "Last seen"), agoText(parseTime(d.lastSeen)), parseTime(d.lastSeen)?.let { formatDateTime(it) }),
                             Triple(tr("native.details.owner", "Owner"), d.ownerUsername ?: "--", null),
                         ),
                     )
@@ -112,12 +111,12 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                             tr("signal.gsm", "Signal"),
                             d.gsmLevel?.let { word("signal.gsm.$it", gsmWords.getOrElse(it) { "?" }) } ?: notSent,
                             // A reading that is not current says how old it is.
-                            d.gsmLevel?.let { d.signalAt?.let(::parseTime)?.takeIf { !d.signalIsFresh() }?.let { t -> tr("signal.lastKnown", "last known {ago}", "ago" to relativeTime(t)) } },
+                            d.gsmLevel?.let { d.signalAt?.let(::parseTime)?.takeIf { !d.signalIsFresh() }?.let { t -> tr("signal.lastKnown", "last known {ago}", "ago" to agoText(t)) } },
                         ),
                         Triple(
                             tr("signal.battery", "Battery"),
                             d.batteryLevel?.let { word("signal.battery.$it", batteryWords.getOrElse(it) { "?" }) } ?: notSent,
-                            d.batteryLevel?.let { d.signalAt?.let(::parseTime)?.takeIf { !d.signalIsFresh() }?.let { t -> tr("signal.lastKnown", "last known {ago}", "ago" to relativeTime(t)) } },
+                            d.batteryLevel?.let { d.signalAt?.let(::parseTime)?.takeIf { !d.signalIsFresh() }?.let { t -> tr("signal.lastKnown", "last known {ago}", "ago" to agoText(t)) } },
                         ),
                         Triple(
                             tr("signal.gps", "GPS"),
