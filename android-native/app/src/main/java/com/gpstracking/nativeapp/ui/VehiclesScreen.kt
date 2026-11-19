@@ -1,5 +1,11 @@
 package com.gpstracking.nativeapp.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -239,9 +245,9 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                         }
                         // Quick actions on the last known position: the Maps app, or a link to send.
                         if (fix != null) {
-                            // Wraps on a narrow phone rather than squeezing three buttons into one line.
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                TextButton(onClick = {
+                            // One line whatever the phone's width: three equal buttons, icon over a short label.
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                QuickAction(Icons.Default.Place, tr("native.openMaps", "Open in Maps"), Modifier.weight(1f)) {
                                     val uri = android.net.Uri.parse(
                                         "geo:${fix.latitude},${fix.longitude}?q=${fix.latitude},${fix.longitude}(${android.net.Uri.encode(device.label)})",
                                     )
@@ -251,9 +257,9 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                                                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
                                         )
                                     }
-                                }) { Text(tr("native.openMaps", "Open in Maps")) }
+                                }
                                 // "Find my vehicle": walking directions from here to it, in the Maps app.
-                                TextButton(onClick = {
+                                QuickAction(Icons.AutoMirrored.Filled.ArrowForward, tr("devices.directions", "Directions"), Modifier.weight(1f)) {
                                     val uri = android.net.Uri.parse(
                                         "https://www.google.com/maps/dir/?api=1&destination=${fix.latitude},${fix.longitude}&travelmode=walking",
                                     )
@@ -263,19 +269,41 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                                                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
                                         )
                                     }
-                                }) { Text(tr("devices.directions", "Directions")) }
-                                if (account?.hasFeature("share") != false) TextButton(onClick = {
-                                    shareText(
-                                        context,
-                                        device.label,
-                                        "${device.label}\n${formatDateTime(fix.time())} · ${formatSpeed(fix.speedKmh ?: 0)}\n${mapsLink(fix.latitude, fix.longitude)}",
-                                    )
-                                }) { Text(tr("native.share.location", "Share location")) }
+                                }
+                                if (account?.hasFeature("share") != false) {
+                                    QuickAction(Icons.Default.Share, tr("native.share.location", "Share location"), Modifier.weight(1f)) {
+                                        shareText(
+                                            context,
+                                            device.label,
+                                            "${device.label}\n${formatDateTime(fix.time())} · ${formatSpeed(fix.speedKmh ?: 0)}\n${mapsLink(fix.latitude, fix.longitude)}",
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/** One of the vehicle card's quick actions: an icon over a short label, sharing the row equally. */
+@Composable
+private fun QuickAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        modifier = modifier,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 2,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
         }
     }
 }
