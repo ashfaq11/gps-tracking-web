@@ -773,3 +773,18 @@ export interface SystemHealth {
   uptime_seconds: number | null;
   checked_at: string;
 }
+
+/** GET /system/usage (admin): API requests per account today (IST). */
+export interface AccountUsage {
+  user_id: number;
+  username: string;
+  role: string;
+  requests: number;
+  writes: number;
+  last_at: string | null;
+  areas: Record<string, number>;
+}
+export interface UsageReport {
+  day: string;
+  accounts: AccountUsage[];
+}

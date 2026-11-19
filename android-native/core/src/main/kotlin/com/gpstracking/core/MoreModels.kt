@@ -525,3 +525,18 @@ data class SystemHealth(
     @SerialName("errors_this_week") val errorsThisWeek: Int? = null,
     @SerialName("uptime_seconds") val uptimeSeconds: Long? = null,
 )
+
+/** `GET /system/usage` (admin): API requests per account today (IST). */
+@Serializable
+data class AccountUsage(
+    @SerialName("user_id") val userId: Long,
+    val username: String,
+    val role: String = "user",
+    val requests: Int = 0,
+    val writes: Int = 0,
+    @SerialName("last_at") val lastAt: String? = null,
+    val areas: Map<String, Int> = emptyMap(),
+)
+
+@Serializable
+data class UsageReport(val day: String = "", val accounts: List<AccountUsage> = emptyList())

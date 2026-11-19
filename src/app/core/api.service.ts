@@ -58,6 +58,7 @@ import {
   ServerAlertKind,
   SpeedLimit,
   SystemHealth,
+  UsageReport,
 } from './models';
 
 /** Geofences change only when edited, and edits here clear the memory. */
@@ -108,6 +109,11 @@ export class ApiService {
   /** Admin: GET /system/health. */
   systemHealth(): Observable<SystemHealth> {
     return this.http.get<SystemHealth>(`${this.base}/system/health`);
+  }
+
+  /** Admin: GET /system/usage. */
+  systemUsage(): Observable<UsageReport> {
+    return this.http.get<UsageReport>(`${this.base}/system/usage`);
   }
 
   engineAudit(page: number, size: number, action: 'cut' | 'restore' | null): Observable<EngineAuditPage> {

@@ -26,6 +26,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -297,5 +299,35 @@ fun TrackerSignalIcons(gsmLevel: Int?, batteryLevel: Int?, modifier: Modifier = 
                 )
             }
         }
+    }
+}
+
+
+/**
+ * The current time, re-read every [periodMs], so "5m ago" text and status
+ * dots age while the screen is open instead of freezing at first draw.
+ */
+@Composable
+fun rememberNow(periodMs: Long = 30_000L): Instant {
+    var now by remember { mutableStateOf(Instant.now()) }
+    LaunchedEffect(periodMs) {
+        while (true) {
+            delay(periodMs)
+            now = Instant.now()
+        }
+    }
+    return now
+}
+
+/** "just now", "5m ago", "3h ago", "6d ago" -- in the app's language. */
+@Composable
+fun agoText(instant: Instant?, now: Instant = Instant.now()): String {
+    if (instant == null) return tr("time.never", "never")
+    val seconds = java.time.Duration.between(instant, now).seconds.coerceAtLeast(0)
+    return when {
+        seconds < 45 -> tr("time.justNow", "just now")
+        seconds < 3600 -> tr("time.minAgo", "{n}m ago", "n" to (seconds + 30) / 60)
+        seconds < 86_400 -> tr("time.hAgo", "{n}h ago", "n" to seconds / 3600)
+        else -> tr("time.dAgo", "{n}d ago", "n" to seconds / 86_400)
     }
 }
