@@ -42,5 +42,6 @@ The Android app is not built locally; CI builds it on merge.
 - Develop on branch `claude/gps-device-sample-data-tw1vve` in both repos; open a PR to `main` and
   merge only when the owner says "merge".
 - No co-author or model lines in commits. Keep replies short.
+- When a PR is ready, ask with a Merge / Not now button (AskUserQuestion) instead of asking the owner to type "merge".
 - Don't run test suites unless asked; build the web app to check it compiles.
 - Use only free services and APIs.
