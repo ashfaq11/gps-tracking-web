@@ -133,6 +133,8 @@ fun VehicleReportSheet(app: App, deviceId: String, day: LocalDate, onDismiss: ()
                     ),
                 )
             }
+            // Read here, in composition: a click handler is not a @Composable context.
+            val pdfHeader = tr("native.report.pdfHeader", "Report")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { shareText(context, "$label — $dayLabel", vehicleReportText(label, dayLabel, t, d, e)) }) {
                     Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -144,7 +146,7 @@ fun VehicleReportSheet(app: App, deviceId: String, day: LocalDate, onDismiss: ()
                     val safe = label.replace(Regex("[\\\\/:*?\"<>|]"), "").trim().ifEmpty { "Vehicle" }
                     shareFile(
                         context, "${safe}_$day.pdf", "application/pdf",
-                        buildPdf(label, dayLabel, listOf(tr("native.report.pdfHeader", "Report")), lines.drop(1).map { listOf(it) }),
+                        buildPdf(label, dayLabel, listOf(pdfHeader), lines.drop(1).map { listOf(it) }),
                     )
                 }) { Text(tr("native.report.sharePdf", "PDF")) }
             }

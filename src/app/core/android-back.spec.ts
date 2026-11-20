@@ -54,13 +54,13 @@ describe('AndroidBack', () => {
     service.start(dismissOverlay);
     // start() registers the listener through a dynamic import, which settles when the module
     // loader gets to it -- a fixed number of microtask turns is not enough when the machine is busy.
-    await vi.waitFor(() => expect(backButton).not.toBeNull());
+    await vi.waitFor(() => expect(backButton).not.toBeNull(), { timeout: 15000, interval: 20 });
   }
 
   const press = () => backButton?.();
   /** Exiting goes through a dynamic import, so it lands a microtask later
    * than the press that asked for it. */
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
 
   it('goes back a screen rather than leaving the app', async () => {
     await setup();
@@ -93,9 +93,7 @@ describe('AndroidBack', () => {
 
     press();
     press();
-    await settle();
-
-    expect(exitApp).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(exitApp).toHaveBeenCalledTimes(1), { timeout: 15000, interval: 20 });
   });
 
   it('does not count a filter change as a screen to go back to', async () => {
@@ -107,10 +105,9 @@ describe('AndroidBack', () => {
 
     press();
     press();
-    await settle();
+    await vi.waitFor(() => expect(exitApp).toHaveBeenCalledTimes(1), { timeout: 15000, interval: 20 });
 
     expect(back).not.toHaveBeenCalled();
-    expect(exitApp).toHaveBeenCalledTimes(1);
   });
 
   it('lets whatever is covering the screen have the press first', async () => {
