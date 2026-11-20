@@ -66,6 +66,10 @@ fun SettingsScreen(app: App) {
 
         AppLockCard(app)
 
+        SectionCard(tr("tour.title", "App tour")) {
+            TextButton(onClick = { app.tour.show() }) { Text(tr("tour.again", "Show the tour again")) }
+        }
+
         // After a crash: what happened, ready to send to support.
         var crash by remember { mutableStateOf(app.crashes.read()) }
         crash?.let { report ->

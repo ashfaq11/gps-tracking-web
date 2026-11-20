@@ -13,7 +13,7 @@ import { EngineHoursReport } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { CsvExportButton } from '../../shared/ui/csv-export-button';
-import { Loading } from '../../shared/ui/loading';
+import { Skeleton } from '../../shared/ui/skeleton';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
 import {
   REPORT_PERIODS,
@@ -32,7 +32,7 @@ import {
  */
 @Component({
   selector: 'app-engine-hours-report',
-  imports: [Loading, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
+  imports: [Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
   templateUrl: './engine-hours-report.html',
   styleUrl: './engine-hours-report.css',
   host: { '[class.absent]': 'absent()' },

@@ -10,7 +10,7 @@ import { Device, FEATURES, Feature, Role, User, UserCreate, UserUpdate } from '.
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
-import { Loading } from '../../shared/ui/loading';
+import { Skeleton } from '../../shared/ui/skeleton';
 
 type Filter = 'all' | 'active' | 'inactive';
 
@@ -59,7 +59,7 @@ const EMPTY: Draft = {
 
 @Component({
   selector: 'app-users',
-  imports: [Loading, FormsModule, RelativeTimePipe, TranslatePipe],
+  imports: [Skeleton, FormsModule, RelativeTimePipe, TranslatePipe],
   templateUrl: './users.html',
   styleUrl: './users.css',
 })

@@ -21,7 +21,7 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
 import { ReportPeriod, pickableDays, pickedDayWindow, reportWindow } from './report-window';
 import { CsvExportButton } from '../../shared/ui/csv-export-button';
-import { Loading } from '../../shared/ui/loading';
+import { Skeleton } from '../../shared/ui/skeleton';
 
 const LIMIT_KEY = 'gps.driving.speedLimit';
 const IDLE_RATE_KEY = 'gps.driving.idleRate';
@@ -57,7 +57,7 @@ interface Factor {
  */
 @Component({
   selector: 'app-driving-report',
-  imports: [Loading, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
+  imports: [Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
   templateUrl: './driving-report.html',
   styleUrl: './driving-report.css',
   host: { '[class.absent]': 'absent()' },

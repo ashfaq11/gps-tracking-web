@@ -113,7 +113,7 @@ fun GeofencesScreen(app: App, onEdit: (Long?) -> Unit) {
             ErrorText(error)
             val list = fences
             when {
-                list == null && error == null -> Loading()
+                list == null && error == null -> SkeletonRows(3)
                 list.isNullOrEmpty() -> Muted(tr("geofence.empty", "No geofences yet."))
                 else -> list.forEach { fence ->
                     HorizontalDivider()

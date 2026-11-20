@@ -13,6 +13,7 @@ import { Lang } from '../../core/i18n-en';
 import { isStrongPassword } from '../../core/password-rule';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { LANGS, Language } from '../../core/language.service';
+import { TourService } from '../../core/tour.service';
 import { MapEngine } from '../../core/map-engine.service';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
 import {
@@ -39,6 +40,8 @@ import { Loading } from '../../shared/ui/loading';
   styleUrl: './settings.css',
 })
 export class Settings {
+  /** "Show the tour again" (account tab). */
+  protected readonly tour = inject(TourService);
   protected readonly notifications = inject(VehicleNotifications);
   protected readonly alertSound = inject(AlertSound);
   protected readonly alerts = inject(AlertCenter);

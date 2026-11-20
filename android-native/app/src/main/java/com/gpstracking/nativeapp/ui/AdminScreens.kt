@@ -82,7 +82,7 @@ fun UsersScreen(app: App) {
             )
         }
         val list = users
-        if (list == null) Loading()
+        if (list == null) SkeletonRows()
         list.orEmpty().forEach { u ->
             SectionCard(null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -353,7 +353,7 @@ fun TrackersScreen(app: App) {
                 OutlinedButton(enabled = imei.length >= 10, onClick = { act { app.api.allowTracker(imei); imei = "" } }) { Text(tr("native.trackers.add", "Add")) }
             }
             val list = allowed
-            if (list == null) Loading()
+            if (list == null) SkeletonRows()
             list.orEmpty().forEach { t ->
                 HorizontalDivider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -399,7 +399,7 @@ fun OrdersAdminScreen(app: App) {
         }
         SectionCard(tr("nav.orders", "Orders")) {
             val list = orders
-            if (list == null) Loading()
+            if (list == null) SkeletonRows()
             list.orEmpty().filter {
                 when (filter) {
                     "all" -> true

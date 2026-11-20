@@ -102,7 +102,7 @@ private const val PAGE_SIZE = 50
  * badge counts the unread ones). The gear shows the alert settings.
  */
 @Composable
-fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
+fun AlertsScreen(app: App, onOpen: (String) -> Unit, refreshTick: Int = 0) {
     val context = LocalContext.current
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
     val kinds = alertKinds(app)
@@ -138,21 +138,31 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
     }
 
     LaunchedEffect(Unit) { seenOnOpen = runCatching { app.api.alertsUnread().seenId }.getOrDefault(0L) }
-    LaunchedEffect(day, filter, vehicle, reload) {
+    LaunchedEffect(day, filter, vehicle, reload, refreshTick) {
         loading = true
         error = null
         entries = emptyList()
         page = 1
+        // Today, every kind, every vehicle: the view that is also kept for when there is no connection.
+        val defaultView = filter == null && vehicle == null && day == today.toString()
         try {
             val first = fetch(1)
             entries = first.entries
             total = first.total
+            if (defaultView) app.fleet.cacheAlerts(first.entries, first.total)
             // Looking at the newest, unfiltered: that much is read, here and on the web.
             if (filter == null && vehicle == null) first.entries.firstOrNull()?.let { app.fleet.markAlertsSeen(it.id) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = messageFor(e)
+            // The server could not be reached (not refused): the last list stays, under the offline banner.
+            val saved = if (defaultView && e !is com.gpstracking.core.ApiException) app.fleet.cachedAlerts() else null
+            if (saved != null) {
+                entries = saved.entries
+                total = saved.total
+            } else {
+                error = messageFor(e)
+            }
         }
         loading = false
     }
@@ -197,7 +207,7 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
                 Muted(tr("notifications.count", "{count} notification(s)", "count" to total))
             }
         }
-        if (loading) item { Loading() }
+        if (loading) item { SkeletonRows(3) }
         error?.let { message -> item { ErrorText(message); TextButton(onClick = { reload++ }) { Text(tr("trackers.refresh", "Refresh")) } } }
         if (!loading && error == null && entries.isEmpty()) {
             item {

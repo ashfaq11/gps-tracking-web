@@ -159,6 +159,6 @@
       <p class="empty muted">{{ 'report.empty' | translate }}</p>
     }
   } @else if (loading()) {
-    <p class="empty muted"><app-loading>{{ 'report.loading' | translate }}</app-loading></p>
+    <app-skeleton [rows]="4" [label]="'report.loading' | translate" />
   }
 </section>

@@ -24,7 +24,7 @@ import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { MapView } from '../../shared/map/map';
 import { MapMarker } from '../../shared/map/map.types';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
-import { Loading } from '../../shared/ui/loading';
+import { Skeleton } from '../../shared/ui/skeleton';
 import { shiftDate } from '../geofence-report/day-window';
 import { pickableDays, pickedDayWindow } from './report-window';
 
@@ -125,7 +125,7 @@ export function findHalts(
  */
 @Component({
   selector: 'app-halts-report',
-  imports: [Loading, TranslatePipe, MapView],
+  imports: [Skeleton, TranslatePipe, MapView],
   templateUrl: './halts-report.html',
   styleUrl: './halts-report.css',
 })

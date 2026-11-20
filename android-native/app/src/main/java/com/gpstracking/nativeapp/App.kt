@@ -63,6 +63,10 @@ class App : Application() {
     lateinit var addresses: com.gpstracking.nativeapp.data.AddressRepository
         private set
 
+    /** The first-run tour (shown once per account, again from Settings). */
+    lateinit var tour: com.gpstracking.nativeapp.data.TourPrefs
+        private set
+
     override fun onCreate() {
         super.onCreate()
         crashes = CrashLog(this).also { it.install() }
@@ -92,6 +96,7 @@ class App : Application() {
         updates = com.gpstracking.nativeapp.data.UpdateChecker(this, ApiClient.defaultHttp())
         announcements = com.gpstracking.nativeapp.data.AnnouncementFeed(this)
         addresses = com.gpstracking.nativeapp.data.AddressRepository(this, api, scope)
+        tour = com.gpstracking.nativeapp.data.TourPrefs(this)
 
         // The home-screen widget, redrawn from the list the app loads anyway: no extra request.
         scope.launch {

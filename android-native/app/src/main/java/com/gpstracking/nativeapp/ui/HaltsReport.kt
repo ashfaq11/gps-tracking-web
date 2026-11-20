@@ -100,7 +100,7 @@ fun HaltsReportView(app: App, deviceId: String?, day: LocalDate, modifier: Modif
         when {
             deviceId == null -> Muted(tr("native.vehicles.empty", "No vehicles yet."), Modifier.padding(16.dp))
             error != null -> ErrorText(error)
-            stops == null -> Loading()
+            stops == null -> SkeletonRows(3)
             halts.isEmpty() -> Muted(tr("native.halts.empty", "No halts on this day."), Modifier.padding(16.dp))
             else -> LazyColumn(
                 Modifier.fillMaxSize(),

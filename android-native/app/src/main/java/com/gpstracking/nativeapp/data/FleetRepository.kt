@@ -423,6 +423,16 @@ class FleetRepository(
         }
     }
 
+    /** The alerts list's first page as last loaded for this account, for when the server cannot be reached. */
+    fun cachedAlerts(): FleetCache.AlertsSnapshot? = cache?.loadAlerts(session.user.value?.id)
+
+    fun cacheAlerts(entries: List<com.gpstracking.core.ServerAlert>, total: Int) {
+        val cache = cache ?: return
+        val userId = session.user.value?.id ?: return
+        val snapshot = FleetCache.AlertsSnapshot(userId, System.currentTimeMillis(), total, entries)
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) { cache.saveAlerts(snapshot) }
+    }
+
     /** Forget everything -- on sign-out, so the next account starts empty. */
     fun clear() {
         stopLive()

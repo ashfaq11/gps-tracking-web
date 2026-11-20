@@ -422,6 +422,14 @@ class ApiClient(
 
     suspend fun devices(): List<Device> = get(url("devices"), ListSerializer(Device.serializer()))
 
+    /** Admin: the vehicles that were archived (hidden from the lists and the map), to restore one. */
+    suspend fun archivedDevices(): List<Device> =
+        get(url("devices") { addQueryParameter("archived", "true") }, ListSerializer(Device.serializer()))
+
+    /** Admin: hide a vehicle from the lists and the map (`archived = true`), or bring it back. */
+    suspend fun setDeviceArchived(deviceId: String, archived: Boolean): DeviceArchived =
+        send("PUT", "devices/$deviceId/archived", body(DeviceArchivedIn.serializer(), DeviceArchivedIn(archived)), DeviceArchived.serializer())
+
     /** Every visible vehicle's newest fix, keyed by device id. */
     suspend fun latestAll(): Map<String, Fix> =
         get(url("devices/latest"), MapSerializer(String.serializer(), Fix.serializer()))

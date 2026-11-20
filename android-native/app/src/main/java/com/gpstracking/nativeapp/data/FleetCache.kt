@@ -3,6 +3,7 @@ package com.gpstracking.nativeapp.data
 import android.content.Context
 import com.gpstracking.core.Device
 import com.gpstracking.core.Fix
+import com.gpstracking.core.ServerAlert
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -35,7 +36,25 @@ class FleetCache(context: Context) {
         runCatching { file.writeText(json.encodeToString(Snapshot.serializer(), snapshot)) }
     }
 
+    /** The first page of the alerts list (newest, no filter), for the same offline reason. */
+    @Serializable
+    class AlertsSnapshot(val userId: Long, val savedAtMillis: Long, val total: Int, val entries: List<ServerAlert>)
+
+    private val alertsFile = File(context.filesDir, "alerts-cache.json")
+
+    fun loadAlerts(userId: Long?): AlertsSnapshot? {
+        if (userId == null) return null
+        return runCatching { json.decodeFromString(AlertsSnapshot.serializer(), alertsFile.readText()) }
+            .getOrNull()?.takeIf { it.userId == userId }
+    }
+
+    fun saveAlerts(snapshot: AlertsSnapshot) {
+        runCatching { alertsFile.writeText(json.encodeToString(AlertsSnapshot.serializer(), snapshot)) }
+    }
+
+    /** Sign-out: this account's saved vehicles and alerts both go. */
     fun delete() {
         runCatching { file.delete() }
+        runCatching { alertsFile.delete() }
     }
 }

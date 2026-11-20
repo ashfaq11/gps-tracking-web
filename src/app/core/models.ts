@@ -45,6 +45,8 @@ export interface Device {
   ignition?: boolean | null;
   /** When ignition last switched on or off. */
   ignition_changed_at?: string | null;
+  /** An admin hid this vehicle from the lists and the map (it is only returned by GET /devices?archived=true). */
+  archived?: boolean;
 }
 
 /** PATCH /devices/{id}. Any account that can see the device may call this --
@@ -848,6 +850,10 @@ export interface Announcement {
   created_at: string;
   starts_at: string;
   ends_at: string;
+  /** The accounts it is for; null means everyone. */
+  user_ids?: number[] | null;
+  /** Their usernames, filled in by GET /announcements/all. */
+  audience?: string[] | null;
 }
 
 /** POST /announcements (admin). `ends_at` defaults to 7 days, at most 60. */
@@ -857,6 +863,8 @@ export interface AnnouncementCreate {
   level: AnnouncementLevel;
   ends_at?: string;
   push?: boolean;
+  /** Only these accounts see it (and get the push). Omit for everyone. */
+  user_ids?: number[];
 }
 
 /** Failed sign-ins from one address for one account (GET /audit/failed-logins). */
