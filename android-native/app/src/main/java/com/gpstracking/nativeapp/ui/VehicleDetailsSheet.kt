@@ -88,6 +88,9 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
             ) {
                 Text(device?.label ?: deviceId, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Text(deviceId, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Where it is, in words (its last position).
+                val spot = app.fleet.latest.value[deviceId]
+                placeName(app, spot?.latitude, spot?.longitude, spot?.gpsFixed)?.let { Muted(it) }
                 message?.let { Muted(it) }
 
                 // Subscription first: the question an owner opens this for.

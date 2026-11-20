@@ -130,6 +130,11 @@
                     <app-device-name [deviceId]="entry.device.device_id" [editable]="!auth.isReadOnly()" />
                   </a>
                   <app-tracker-signal [device]="entry.device" />
+                  @if (entry.latest; as fix) {
+                    @if (addresses.addressFor(fix.latitude, fix.longitude, fix.gps_fixed); as place) {
+                      <div class="addr faint" [title]="place">{{ place }}</div>
+                    }
+                  }
                   @if (attentionText(entry.device); as warning) {
                     <div class="attention">{{ warning }}</div>
                   }

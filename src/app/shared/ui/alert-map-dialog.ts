@@ -2,6 +2,7 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { Router } from '@angular/router';
 
 import { describeAlert } from '../../core/alert-text';
+import { AddressService } from '../../core/address.service';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DeviceIcons } from '../../core/device-icons.service';
@@ -41,7 +42,10 @@ export function alertHasPlace(alert: ServerAlert): boolean {
           <div class="dialog-map"></div>
         }
         <p class="faint">{{ when() }}</p>
-        @if (place()) {
+        @if (place(); as p) {
+          @if (addresses.addressFor(p.lat, p.lng); as address) {
+            <p class="faint">{{ address }}</p>
+          }
           <p class="faint mono">{{ coords() }}</p>
         }
         <div class="actions">
@@ -90,6 +94,7 @@ export class AlertMapDialog {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly names = inject(DeviceNames);
+  protected readonly addresses = inject(AddressService);
   private readonly icons = inject(DeviceIcons);
   private readonly language = inject(Language);
   private readonly router = inject(Router);

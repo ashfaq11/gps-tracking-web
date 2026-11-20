@@ -71,6 +71,9 @@
         >
           <button type="button" class="text" (click)="open(row.alert)">{{ row.view.text }}</button>
           <span class="when faint">{{ formatTimestamp(row.alert.occurred_at) }}</span>
+          @if (addresses.addressFor(row.alert.latitude, row.alert.longitude); as place) {
+            <span class="when faint place">{{ place }}</span>
+          }
           @if (isLate(row.alert)) {
             <span class="when faint">{{ 'alerts.late' | translate: { time: formatTimestamp(row.alert.recorded_at) } }}</span>
           }

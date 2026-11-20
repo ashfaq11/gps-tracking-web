@@ -218,6 +218,15 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit) {
                 Column(Modifier.padding(14.dp)) {
                     Text(title, fontWeight = FontWeight.SemiBold)
                     Muted("$text · ${parseTime(e.occurredAt)?.let { formatDateTime(it) }.orEmpty()}")
+                    placeName(app, e.latitude, e.longitude)?.let { address ->
+                        Text(
+                            address,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                    }
                     // The tracker was offline and uploaded this later: the alert is late, the event is not.
                     val happened = parseTime(e.occurredAt)
                     val learned = parseTime(e.recordedAt)

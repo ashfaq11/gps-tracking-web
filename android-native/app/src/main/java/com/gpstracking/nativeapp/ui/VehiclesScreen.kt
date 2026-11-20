@@ -186,6 +186,16 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        // Where it is, in words: one line, cut off with an ellipsis.
+                        placeName(app, fix?.latitude, fix?.longitude, fix?.gpsFixed)?.let { place ->
+                            Text(
+                                place,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(agoText(parseTime(device.lastSeen), now), style = MaterialTheme.typography.bodyMedium)
                             Text(formatSpeed(fix?.speedKmh), style = MaterialTheme.typography.bodyMedium)

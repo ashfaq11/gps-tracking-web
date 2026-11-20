@@ -635,6 +635,7 @@ private fun DayPicker(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> 
 @Composable
 internal fun HaltCard(vehicle: String, stop: Stop, modifier: Modifier = Modifier, onClose: () -> Unit) {
     val context = LocalContext.current
+    val app = context.applicationContext as com.gpstracking.nativeapp.App
     val from = stop.from
     val to = stop.shownEnd
     val place = stop.midpoint
@@ -652,6 +653,9 @@ internal fun HaltCard(vehicle: String, stop: Stop, modifier: Modifier = Modifier
                 TextButton(onClick = onClose) { Text("✕") }
             }
             Text(period, style = MaterialTheme.typography.bodyMedium)
+            placeName(app, place.latitude, place.longitude)?.let { address ->
+                Text(address, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
             Text(coords, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(onClick = {
                 shareText(context, "$vehicle · $halted", "$vehicle\n$halted\n$period\n$coords\n$link")

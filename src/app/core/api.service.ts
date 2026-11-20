@@ -5,6 +5,7 @@ import { Observable, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ApiCache } from './api-cache';
 import {
+  AddressAnswer,
   AllowedTracker,
   Announcement,
   AnnouncementCreate,
@@ -114,6 +115,13 @@ export class ApiService {
   /** Admin: GET /system/health. */
   systemHealth(): Observable<SystemHealth> {
     return this.http.get<SystemHealth>(`${this.base}/system/health`);
+  }
+
+  /** GET /addresses -- street addresses for up to 20 `lat,lng` points, in order (null: not known yet). */
+  addresses(points: string[]): Observable<AddressAnswer[]> {
+    return this.http.get<AddressAnswer[]>(`${this.base}/addresses`, {
+      params: new HttpParams().set('points', points.join('|')),
+    });
   }
 
   /** GET /announcements -- the notices showing now, critical first (any signed-in account). */

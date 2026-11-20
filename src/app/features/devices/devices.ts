@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 
+import { AddressService } from '../../core/address.service';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { digitsOnly, formatNumber, formatSpeed, needsAttention, parseTime, statusOf } from '../../core/format';
@@ -47,6 +48,7 @@ type SortKey = 'device' | 'lastSeen' | 'fixes' | 'speed';
 export class Devices {
   protected readonly store = inject(TrackingStore);
   protected readonly names = inject(DeviceNames);
+  protected readonly addresses = inject(AddressService);
   protected readonly language = inject(Language);
   protected readonly formatSpeed = formatSpeed;
 
