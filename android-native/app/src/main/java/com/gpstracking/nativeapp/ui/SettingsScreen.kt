@@ -40,8 +40,7 @@ import com.gpstracking.core.LANGUAGES
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.BuildConfig
 import com.gpstracking.nativeapp.data.UpdateChecker
-import android.content.Intent
-import android.net.Uri
+import com.gpstracking.nativeapp.data.UpdateInstaller
 import androidx.fragment.app.FragmentActivity
 
 @Composable
@@ -123,10 +122,11 @@ fun SettingsScreen(app: App) {
  */
 @Composable
 private fun UpdateCard(app: App) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
     var outcome by remember { mutableStateOf<UpdateChecker.Outcome?>(null) }
+    val installStatus by app.installer.status.collectAsStateWithLifecycle()
+    val installBusy = installStatus != UpdateInstaller.State.Idle && installStatus != UpdateInstaller.State.NeedsPermission
     SectionCard(tr("native.update.title", "App updates")) {
         Muted(tr("native.update.current", "Installed version {version}", "version" to BuildConfig.VERSION_NAME))
         when (val result = outcome) {
@@ -150,12 +150,14 @@ private fun UpdateCard(app: App) {
                     }
                 },
             ) { Text(if (checking) tr("native.update.checking", "Checking...") else tr("native.update.check", "Check for updates")) }
-            if (outcome is UpdateChecker.Outcome.Newer) {
-                Button(onClick = {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.updates.downloadUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }) { Text(tr("native.update.action", "Update")) }
+            if (outcome is UpdateChecker.Outcome.Newer && !installBusy) {
+                Button(onClick = { app.installer.start(app.updates.downloadUrl) }) { Text(tr("native.update.action", "Update")) }
             }
         }
+        if (outcome is UpdateChecker.Outcome.Newer && !installBusy) {
+            Muted(tr("native.update.confirmHint", "Android asks you to confirm once."))
+        }
+        if (installBusy) UpdateStatus(app, installStatus)
     }
 }
 

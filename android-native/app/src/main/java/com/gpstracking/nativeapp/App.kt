@@ -58,9 +58,16 @@ class App : Application() {
         private set
     lateinit var updates: com.gpstracking.nativeapp.data.UpdateChecker
         private set
+    /** The Update button: downloads the APK in the app and installs it. */
+    lateinit var installer: com.gpstracking.nativeapp.data.UpdateInstaller
+        private set
     lateinit var announcements: com.gpstracking.nativeapp.data.AnnouncementFeed
         private set
     lateinit var addresses: com.gpstracking.nativeapp.data.AddressRepository
+        private set
+
+    /** Vehicles pinned to the top of the list, per account, on this phone. */
+    lateinit var pins: com.gpstracking.nativeapp.data.PinnedVehicles
         private set
 
     /** The first-run tour (shown once per account, again from Settings). */
@@ -94,9 +101,11 @@ class App : Application() {
         Notifier.createChannels(this)
         // Its own plain client: this one talks to the web site, not the API.
         updates = com.gpstracking.nativeapp.data.UpdateChecker(this, ApiClient.defaultHttp())
+        installer = com.gpstracking.nativeapp.data.UpdateInstaller(this, ApiClient.defaultHttp(), scope).also { it.cleanup() }
         announcements = com.gpstracking.nativeapp.data.AnnouncementFeed(this)
         addresses = com.gpstracking.nativeapp.data.AddressRepository(this, api, scope)
         tour = com.gpstracking.nativeapp.data.TourPrefs(this)
+        pins = com.gpstracking.nativeapp.data.PinnedVehicles(this)
 
         // The home-screen widget, redrawn from the list the app loads anyway: no extra request.
         scope.launch {

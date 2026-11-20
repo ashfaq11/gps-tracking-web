@@ -248,6 +248,21 @@
         </div>
       }
 
+      @if (notifications.active() && !notifications.onNative) {
+        <div class="row">
+          <div class="row-text">
+            <p class="row-title">{{ 'settings.test.title' | translate }}</p>
+            <p class="row-hint">{{ 'settings.test.hint' | translate }}</p>
+          </div>
+          <button type="button" [disabled]="testing()" (click)="sendTest()">
+            {{ (testing() ? 'settings.test.sending' : 'settings.test.button') | translate }}
+          </button>
+        </div>
+        @if (testResult(); as result) {
+          <p class="notice muted" role="status">{{ result }}</p>
+        }
+      }
+
       @if (!notifications.supported) {
         <p class="notice muted" role="status">
           This browser does not support push notifications, so the switch

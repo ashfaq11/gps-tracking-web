@@ -21,7 +21,9 @@
         <span class="seen" [class.bracketed]="named()">{{ latest()?.received_at ?? deviceRow()?.last_seen | relativeTime }}@if (auth.isAdmin() && deviceRow(); as device) {&nbsp;· {{ 'detail.positions' | translate: { count: formatNumber(device.fix_count) } }}}</span>
       </p>
       @if (latest(); as fix) {
-        @if (addresses.addressFor(fix.latitude, fix.longitude, fix.gps_fixed); as place) {
+        @if (!hasGpsLock(fix)) {
+          <p class="nolock">{{ 'gps.noLock.note' | translate }}</p>
+        } @else if (addresses.addressFor(fix.latitude, fix.longitude, fix.gps_fixed); as place) {
           <p class="faint place-line" [title]="place">{{ place }}</p>
         }
       }

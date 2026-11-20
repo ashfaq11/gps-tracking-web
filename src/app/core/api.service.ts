@@ -563,6 +563,11 @@ export class ApiService {
     return this.http.post<void>(`${this.base}/push/subscribe`, body);
   }
 
+  /** Sends a test notification to this account's own browsers (POST /push/test). */
+  pushTest(): Observable<{ subscriptions: number; sent: number; failed: number }> {
+    return this.http.post<{ subscriptions: number; sent: number; failed: number }>(`${this.base}/push/test`, {});
+  }
+
   pushUnsubscribe(endpoint: string): Observable<void> {
     return this.http.post<void>(`${this.base}/push/unsubscribe`, { endpoint });
   }

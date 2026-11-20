@@ -6,7 +6,7 @@ import { forkJoin, of } from 'rxjs';
 import { AddressService } from '../../core/address.service';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { digitsOnly, formatNumber, formatSpeed, needsAttention, parseTime, statusOf } from '../../core/format';
+import { digitsOnly, formatNumber, formatSpeed, hasGpsLock, needsAttention, parseTime, statusOf } from '../../core/format';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceSubscriptionPanel } from '../device-detail/device-subscription';
 import { Language } from '../../core/language.service';
@@ -51,6 +51,8 @@ export class Devices {
   protected readonly addresses = inject(AddressService);
   protected readonly language = inject(Language);
   protected readonly formatSpeed = formatSpeed;
+  /** A position with no GPS lock is an old one the tracker kept: the row says so instead of naming a place. */
+  protected readonly hasGpsLock = hasGpsLock;
 
   private readonly api = inject(ApiService);
   protected readonly auth = inject(AuthService);
@@ -59,6 +61,38 @@ export class Devices {
   /** The device whose subscription drawer is open, or null. Only one is
    * mounted at a time so a 200-row table does not fetch 200 subscriptions. */
   protected readonly subscriptionTarget = signal<string | null>(null);
+
+  // --- pinned vehicles ---------------------------------------------------
+  //
+  // The star on a row pins that vehicle to the top of the list. Kept in this browser, per account, no server
+  // involved; another account signing in here has its own pins.
+
+  private readonly pinKey = computed(() => `gps.pinned.${this.auth.userId() ?? 0}`);
+  private readonly pins = signal<ReadonlySet<string>>(new Set());
+
+  protected isPinned(deviceId: string): boolean {
+    return this.pins().has(deviceId);
+  }
+
+  protected togglePin(deviceId: string): void {
+    const next = new Set(this.pins());
+    if (!next.delete(deviceId)) next.add(deviceId);
+    this.pins.set(next);
+    try {
+      localStorage.setItem(this.pinKey(), JSON.stringify([...next]));
+    } catch {
+      /* Private mode or no storage: the pin lasts until the page is closed. */
+    }
+  }
+
+  private loadPins(): ReadonlySet<string> {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(this.pinKey()) ?? '[]');
+      return new Set(Array.isArray(saved) ? saved.filter((x): x is string => typeof x === 'string') : []);
+    } catch {
+      return new Set();
+    }
+  }
 
   protected editSubscription(deviceId: string): void {
     this.subscriptionTarget.set(deviceId);
@@ -243,9 +277,12 @@ export class Devices {
 
     // Sorting by "device" means sorting by what is on screen, which is the
     // name where one is set.
+    const pins = this.pins();
     return filtered
       .map((entry) => ({ ...entry, label: this.names.labelFor(entry.device.device_id) }))
-      .sort((a, b) => direction * compare(a, b, key));
+      .sort((a, b) => direction * compare(a, b, key))
+      // Pinned first; the sort above is kept within each group (Array.sort is stable).
+      .sort((a, b) => Number(pins.has(b.device.device_id)) - Number(pins.has(a.device.device_id)));
   });
 
   // Off by default -- a plain browse should not keep polling in the
@@ -257,6 +294,7 @@ export class Devices {
   );
 
   constructor() {
+    this.pins.set(this.loadPins());
     this.store.refreshIfStale();
   }
 

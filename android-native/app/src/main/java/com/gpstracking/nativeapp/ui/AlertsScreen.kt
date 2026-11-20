@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.AlertKind
 import com.gpstracking.core.ServerAlert
@@ -351,7 +352,25 @@ fun AlertSettingsCard(app: App) {
                     Switch(checked = k in kinds, onCheckedChange = { app.alerts.setKind(k, it) })
                 }
             }
-            OutlinedButton(onClick = { Notifier.showTest(context) }) { Text(tr("settings.sound.test", "Play test sound")) }
+            var testBlocked by remember { mutableStateOf<Boolean?>(null) }
+            OutlinedButton(onClick = {
+                // Posts through the same channel the real alerts use; says so if Android will not show it.
+                testBlocked = !Notifier.canNotify(context) || !NotificationManagerCompat.from(context).areNotificationsEnabled()
+                Notifier.showTest(context)
+            }) { Text(tr("settings.sound.test", "Play test sound")) }
+            when (testBlocked) {
+                true -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        tr("native.alerts.test.blocked", "Android is blocking notifications for this app, so nothing was shown."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { notificationSettings(context) }) { Text(tr("native.alerts.blocked.open", "Open settings")) }
+                }
+                false -> Muted(tr("native.alerts.test.sent", "Test notification sent. Look at your notification bar."))
+                null -> Unit
+            }
             Text(
                 "Keep the phone's alarm volume up. While alerts are on, Android shows a small \"Watching your vehicles\" notification.",
                 style = MaterialTheme.typography.bodySmall,
