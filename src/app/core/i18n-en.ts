@@ -845,6 +845,8 @@ export const EN: Record<string, string> = {
   'native.report.pickDate': 'Date',
   'native.report.score': 'Driving score',
   'native.report.share': 'Share report',
+  'native.report.sharePdf': 'PDF',
+  'native.report.pdfHeader': 'Report',
   'native.report.short': 'Report',
   'native.reports.drivingHint': 'Score, overspeed, sudden stops',
   'native.reports.geofenceHint': 'Entries and exits',

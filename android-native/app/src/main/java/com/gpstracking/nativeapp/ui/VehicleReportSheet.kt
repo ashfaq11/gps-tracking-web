@@ -2,6 +2,7 @@ package com.gpstracking.nativeapp.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -12,6 +13,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -131,9 +133,20 @@ fun VehicleReportSheet(app: App, deviceId: String, day: LocalDate, onDismiss: ()
                     ),
                 )
             }
-            Button(onClick = { shareText(context, "$label — $dayLabel", vehicleReportText(label, dayLabel, t, d, e)) }) {
-                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text("  " + tr("native.report.share", "Share report"))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { shareText(context, "$label — $dayLabel", vehicleReportText(label, dayLabel, t, d, e)) }) {
+                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("  " + tr("native.report.share", "Share report"))
+                }
+                // The same report as a PDF named after the vehicle and the day: "Shop van_2026-11-20.pdf".
+                OutlinedButton(onClick = {
+                    val lines = vehicleReportText(label, dayLabel, t, d, e).lines()
+                    val safe = label.replace(Regex("[\\\\/:*?\"<>|]"), "").trim().ifEmpty { "Vehicle" }
+                    shareFile(
+                        context, "${safe}_$day.pdf", "application/pdf",
+                        buildPdf(label, dayLabel, listOf(tr("native.report.pdfHeader", "Report")), lines.drop(1).map { listOf(it) }),
+                    )
+                }) { Text(tr("native.report.sharePdf", "PDF")) }
             }
         }
     }
