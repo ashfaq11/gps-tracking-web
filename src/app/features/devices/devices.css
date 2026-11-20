@@ -59,6 +59,29 @@ td.actions {
   white-space: nowrap;
 }
 
+/* Open in Maps / Directions / Share location: icons on a wide screen (five labelled buttons ran
+   off the edge of the table), labels again on a phone, where each row is a card. */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (min-width: 601px) {
+  .icon-btn {
+    padding: 6px 8px;
+  }
+  .icon-btn .lbl {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .icon-btn svg {
+    display: none;
+  }
+}
+
 .tiny {
   padding: 2px 7px;
   font-size: 0.6875rem;
