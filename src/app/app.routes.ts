@@ -100,6 +100,13 @@ export const routes: Routes = [
         loadComponent: () => import('./features/audit/audit-log').then((m) => m.AuditLog),
       },
       {
+        path: 'archive-vehicles',
+        canActivate: [adminGuard],
+        title: 'Archive vehicles - GPS Tracking',
+        loadComponent: () =>
+          import('./features/archive/archive-vehicles').then((m) => m.ArchiveVehicles),
+      },
+      {
         path: 'announcements',
         canActivate: [adminGuard],
         title: 'Announcements - GPS Tracking',
