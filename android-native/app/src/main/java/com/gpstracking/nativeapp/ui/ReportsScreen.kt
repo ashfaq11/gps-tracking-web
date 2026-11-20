@@ -636,7 +636,17 @@ internal fun ExportCsvButton(app: App, kind: String, span: ReportSpan, extra: Ma
             try {
                 val (since, until) = span.window()
                 val bytes = app.api.csv(kind, since, until, extra)
-                val name = "${kind}_${span.key.replace("..", "_").replace(" ", "")}"
+                // The real dates, in India time: "Trips_2026-11-20", or "Trips_2026-11-14_to_2026-11-20".
+                // (The span's own key says "today", which names nothing a week later.)
+                val from = since.atZone(com.gpstracking.core.IST).toLocalDate()
+                val to = until.minusSeconds(1).atZone(com.gpstracking.core.IST).toLocalDate()
+                val dates = if (to.isAfter(from)) "${from}_to_$to" else "$from"
+                val base = when (kind) {
+                    "driving" -> "Driving"
+                    "engine-hours" -> "Engine-hours"
+                    else -> "Trips"
+                }
+                val name = "${base}_$dates"
                 if (pdf) {
                     val rows = csvRows(bytes)
                     // The IMEI in the first column becomes the vehicle's name, as on screen.

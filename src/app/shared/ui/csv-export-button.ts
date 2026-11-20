@@ -99,20 +99,32 @@ export class CsvExportButton {
     return rows;
   }
 
+  /** The window's first and last day as shown in India, not the UTC dates of its ISO strings. */
+  private dayRange(since: string, until: string): { from: string; to: string; name: string } {
+    const ist = (iso: string, shiftMs: number) =>
+      new Date(new Date(iso).getTime() + shiftMs + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+    const from = ist(since, 0);
+    const to = ist(until, -1000);
+    return { from, to, name: to > from ? `${from}_to_${to}` : from };
+  }
+
   private printTable(csv: string, since: string, until: string): void {
     const [head = [], ...body] = this.parseCsv(csv);
     const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const titleKey = { report: 'report.title.mine', driving: 'driving.title', 'engine-hours': 'enghrs.title' }[this.kind()];
     const title = this.language.t(titleKey);
+    const days = this.dayRange(since, until);
+    // "Save as PDF" names the file after the page title, so the dates go in it.
+    const fileTitle = `${title} ${days.name.replace('_to_', ' to ')}`;
     const pretty = (h: string) => h.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
     // The IMEI in the first column becomes the vehicle's name, as on screen.
     const rows = body.map((r) => [this.names.labelFor(r[0] ?? ''), ...r.slice(1)]);
     const html =
-      `<!doctype html><meta charset="utf-8"><title>${esc(title)}</title>` +
+      `<!doctype html><meta charset="utf-8"><title>${esc(fileTitle)}</title>` +
       `<style>body{font:12px system-ui,sans-serif;margin:24px}h1{font-size:18px;margin:0}p{color:#64748b;margin:4px 0 16px}` +
       `table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:4px 8px;border-bottom:1px solid #cbd5e1}` +
       `th{font-weight:600}@page{size:A4 landscape;margin:12mm}</style>` +
-      `<h1>${esc(title)}</h1><p>${esc(since.slice(0, 10))} – ${esc(until.slice(0, 10))}</p>` +
+      `<h1>${esc(title)}</h1><p>${esc(days.from)} – ${esc(days.to)}</p>` +
       `<table><thead><tr>${head.map((h) => `<th>${esc(pretty(h))}</th>`).join('')}</tr></thead>` +
       `<tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     const win = window.open('', '_blank');
@@ -144,7 +156,7 @@ export class CsvExportButton {
         }
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
-        link.download = `${this.kind()}_${since.slice(0, 10)}_${until.slice(0, 10)}.csv`;
+        link.download = `${this.kind()}_${this.dayRange(since, until).name}.csv`;
         link.click();
         URL.revokeObjectURL(link.href);
         this.busy.set(false);
