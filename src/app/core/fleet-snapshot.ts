@@ -1,4 +1,4 @@
-import { Device, Fix } from './models';
+import { Device, Fix, ServerAlert } from './models';
 
 /**
  * The last fleet the dashboard loaded, kept on the device so the next start
@@ -57,12 +57,47 @@ export function loadFleetSnapshot(userId: number, now = Date.now()): FleetSnapsh
   }
 }
 
+const ALERTS_PREFIX = 'gps.alertsSnapshot.';
+/** The first page of the alerts list is small (30 rows); a bigger one is not kept. */
+const ALERTS_MAX_CHARS = 200_000;
+
+/** The bell's alerts (newest first), kept so they still show with no connection. */
+export function saveAlertsSnapshot(userId: number, alerts: readonly ServerAlert[]): void {
+  try {
+    const json = JSON.stringify({ savedAt: Date.now(), alerts });
+    if (json.length <= ALERTS_MAX_CHARS) {
+      localStorage.setItem(ALERTS_PREFIX + userId, json);
+    } else {
+      localStorage.removeItem(ALERTS_PREFIX + userId);
+    }
+  } catch {
+    /* storage unavailable or full: they just load live */
+  }
+}
+
+export function loadAlertsSnapshot(userId: number, now = Date.now()): ServerAlert[] | null {
+  try {
+    const raw = localStorage.getItem(ALERTS_PREFIX + userId);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as { savedAt?: unknown; alerts?: unknown };
+    if (typeof parsed.savedAt !== 'number' || now - parsed.savedAt > MAX_AGE_MS || !Array.isArray(parsed.alerts)) {
+      return null;
+    }
+    return parsed.alerts as ServerAlert[];
+  } catch {
+    return null;
+  }
+}
+
+/** Sign-out: the saved fleet and the saved alerts of every account on this browser go. */
 export function clearFleetSnapshots(): void {
   try {
     // Backwards, so removing an item does not shift the ones still to visit.
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const key = localStorage.key(i);
-      if (key?.startsWith(PREFIX)) {
+      if (key?.startsWith(PREFIX) || key?.startsWith(ALERTS_PREFIX)) {
         localStorage.removeItem(key);
       }
     }

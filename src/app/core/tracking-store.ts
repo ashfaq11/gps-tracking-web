@@ -97,6 +97,9 @@ export class TrackingStore {
   private readonly loadingState = signal(false);
   private readonly errorState = signal<string | null>(null);
   private readonly loadedAt = signal<number | null>(null);
+  /** The last refresh never reached the server (no connection, API down): what is shown is the
+   * last known fleet, kept on screen rather than replaced by an error. Cleared by the next answer. */
+  private readonly offlineState = signal(false);
   private readonly motionEventsState = signal<MotionEvent[]>([]);
   private readonly ignitionEventsState = signal<IgnitionEvent[]>([]);
   /** True from restoring a saved fleet until the first live refresh lands. */
@@ -159,6 +162,7 @@ export class TrackingStore {
   readonly loading = this.loadingState.asReadonly();
   readonly error = this.errorState.asReadonly();
   readonly lastLoadedAt = this.loadedAt.asReadonly();
+  readonly offline = this.offlineState.asReadonly();
   readonly hasLoaded = computed(() => this.loadedAt() !== null);
   /** The devices that just crossed stopped/moving on the most recent poll.
    * Replaced (not accumulated) each time -- a consumer wanting a running
@@ -269,6 +273,7 @@ export class TrackingStore {
         map((result) => result),
         catchError((error: unknown) => {
           this.errorState.set(messageFor(error));
+          this.offlineState.set(error instanceof ApiFailure && error.isOffline);
           this.loadingState.set(false);
           // Failed, so nothing on screen is fresh: the next page or poll
           // should try again rather than wait out FRESH_MS. Health too --
@@ -306,6 +311,7 @@ export class TrackingStore {
           this.healthState.set(result.health);
         }
         this.errorState.set(null);
+        this.offlineState.set(false);
         this.loadedAt.set(Date.now());
         this.loadFixes(result.devices);
       });
@@ -364,6 +370,7 @@ export class TrackingStore {
         // The positions could not be read: say so rather than leave the map
         // quietly showing old ones as if they were current.
         this.errorState.set(messageFor(error));
+        this.offlineState.set(error instanceof ApiFailure && error.isOffline);
         this.loadingState.set(false);
       },
     });
@@ -514,6 +521,7 @@ export class TrackingStore {
     this.summaryState.set(null);
     this.healthState.set(null);
     this.errorState.set(null);
+    this.offlineState.set(false);
     this.loadedAt.set(null);
     this.loadingState.set(false);
     this.fetchedAt = 0;

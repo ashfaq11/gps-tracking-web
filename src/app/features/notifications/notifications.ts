@@ -12,7 +12,7 @@ import { AlertPage, ServerAlert } from '../../core/models';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { AlertMapDialog } from '../../shared/ui/alert-map-dialog';
-import { Loading } from '../../shared/ui/loading';
+import { Skeleton } from '../../shared/ui/skeleton';
 import { shiftDate } from '../geofence-report/day-window';
 import { pickableDays, pickedDayWindow } from '../reports/report-window';
 
@@ -27,7 +27,7 @@ const GROUPS: readonly AlertKind[] = ['motion', 'ignition', 'overspeed', 'harsh'
  */
 @Component({
   selector: 'app-notifications',
-  imports: [AlertMapDialog, Loading, TranslatePipe],
+  imports: [AlertMapDialog, Skeleton, TranslatePipe],
   templateUrl: './notifications.html',
   styleUrl: './notifications.css',
 })

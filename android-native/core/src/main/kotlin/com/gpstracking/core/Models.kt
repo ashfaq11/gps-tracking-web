@@ -39,6 +39,8 @@ data class Device(
     @SerialName("battery_level") val batteryLevel: Int? = null,
     @SerialName("gsm_level") val gsmLevel: Int? = null,
     @SerialName("signal_at") val signalAt: String? = null,
+    /** An admin hid this vehicle; only `GET /devices?archived=true` returns it. */
+    val archived: Boolean = false,
 ) {
     /** What to call it: the name an owner gave it, else the IMEI. */
     val label: String get() = name?.takeIf { it.isNotBlank() } ?: deviceId

@@ -183,7 +183,9 @@
 
 <main [class.with-panel]="signedIn()" [class.nav-collapsed]="navCollapsed()">
   @if (signedIn()) {
+    <app-offline-banner />
     <app-announcement-banner />
+    <app-first-run-tour />
   }
   <router-outlet />
 </main>

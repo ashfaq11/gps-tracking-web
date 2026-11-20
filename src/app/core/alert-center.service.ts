@@ -2,6 +2,8 @@ import { Injectable, inject, signal } from '@angular/core';
 
 import { AlertKind } from './alert-text';
 import { ApiService } from './api.service';
+import { AuthService } from './auth.service';
+import { loadAlertsSnapshot, saveAlertsSnapshot } from './fleet-snapshot';
 import { ServerAlert } from './models';
 
 const KINDS_KEY = 'gps.alerts.kinds';
@@ -26,7 +28,8 @@ export type { AlertKind } from './alert-text';
 @Injectable({ providedIn: 'root' })
 export class AlertCenter {
   private readonly api = inject(ApiService);
-  private readonly rows = signal<ServerAlert[]>([]);
+  private readonly auth = inject(AuthService);
+  private readonly rows = signal<ServerAlert[]>(this.restoredAlerts());
   private readonly seenId = signal(0);
   private readonly unreadCount = signal(0);
   private readonly kinds = signal<Record<AlertKind, boolean>>(restoreKinds());
@@ -46,10 +49,23 @@ export class AlertCenter {
     write(KINDS_KEY, this.kinds());
   }
 
+  /** The last alerts this account loaded (see fleet-snapshot.ts), so the bell is not empty with no connection. */
+  private restoredAlerts(): ServerAlert[] {
+    const userId = this.auth.current()?.userId;
+    return (userId === undefined ? null : loadAlertsSnapshot(userId)) ?? [];
+  }
+
   /** Re-reads the newest alerts and the unread count. */
   refresh(): void {
     this.api.alerts({ size: PANEL_SIZE }).subscribe({
-      next: (page) => this.rows.set(page.entries),
+      next: (page) => {
+        this.rows.set(page.entries);
+        const userId = this.auth.current()?.userId;
+        if (userId !== undefined) {
+          saveAlertsSnapshot(userId, page.entries);
+        }
+      },
+      // Offline or failing: the alerts already shown (or restored) stay.
       error: () => {},
     });
     this.refreshUnread();

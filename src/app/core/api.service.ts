@@ -212,8 +212,19 @@ export class ApiService {
     return this.http.get<FixBucket[]>(`${this.base}/stats/fixes`, { params });
   }
 
-  devices(): Observable<Device[]> {
-    return this.http.get<Device[]>(`${this.base}/devices`);
+  /** The vehicles this account can see; with `archived`, only the ones an admin has hidden. */
+  devices(archived = false): Observable<Device[]> {
+    return archived
+      ? this.http.get<Device[]>(`${this.base}/devices`, { params: new HttpParams().set('archived', 'true') })
+      : this.http.get<Device[]>(`${this.base}/devices`);
+  }
+
+  /** Admin: hide a vehicle from the lists and the map (archive), or bring it back. */
+  setDeviceArchived(deviceId: string, archived: boolean): Observable<{ device_id: string; archived: boolean }> {
+    return this.http.put<{ device_id: string; archived: boolean }>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/archived`,
+      { archived },
+    );
   }
 
   /**

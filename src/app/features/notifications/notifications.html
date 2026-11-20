@@ -87,9 +87,7 @@
         <button type="button" [disabled]="page.page >= page.pages || loading()" (click)="goTo(page.page + 1)">{{ 'logs.older' | translate }} ›</button>
       </nav>
     }
-  } @else if (!error()) {
-    <app-loading>{{ 'notifications.loading' | translate }}</app-loading>
-  }
+  } @else if (!error()) {<app-skeleton [rows]="4" [label]="'notifications.loading' | translate" />}
 </div>
 
 @if (shown(); as alert) {

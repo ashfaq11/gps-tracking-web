@@ -90,7 +90,7 @@ fun ShopScreen(app: App) {
         Muted(tr("native.shop.tagline", "Delivered to your door. Pay cash on delivery."))
         SectionCard(tr("native.shop.choose", "Choose a tracker")) {
             val list = products
-            if (list == null) Loading() else if (list.isEmpty()) Muted(tr("native.shop.none", "No trackers on sale right now."))
+            if (list == null) SkeletonRows(3) else if (list.isEmpty()) Muted(tr("native.shop.none", "No trackers on sale right now."))
             list.orEmpty().forEach { p ->
                 Card(
                     Modifier.fillMaxWidth().clickable { selected = p },

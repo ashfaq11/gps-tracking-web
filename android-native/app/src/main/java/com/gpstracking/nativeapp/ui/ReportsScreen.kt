@@ -288,7 +288,7 @@ private fun ReportsSummary(
     ErrorText(error)
     SectionCard(spanLabel) {
         if (report == null) {
-            if (error == null) Loading()
+            if (error == null) SkeletonRows(3)
         } else {
             val t = report.totals
             KpiGrid(
@@ -384,7 +384,7 @@ private fun TripReportView(app: App, span: ReportSpan, deviceId: String?) {
     ExportCsvButton(app, "report", span)
     ErrorText(error)
     if (fleet == null) {
-        if (error == null) Loading()
+        if (error == null) SkeletonRows(3)
         return
     }
     val report = fleet.only(deviceId)
@@ -436,7 +436,7 @@ private fun EngineHoursView(app: App, span: ReportSpan, deviceId: String?) {
     ExportCsvButton(app, "engine-hours", span)
     ErrorText(error)
     if (report == null) {
-        if (error == null) Loading()
+        if (error == null) SkeletonRows(3)
         return
     }
     val shown = report.devices.filter { deviceId == null || it.deviceId == deviceId }
@@ -508,7 +508,7 @@ private fun DrivingView(app: App, span: ReportSpan, deviceId: String?) {
     SpeedLimitPicker(limit, app.session.user.collectAsStateWithLifecycle().value?.isAdmin == true, 5..200) { limit = it }
     ErrorText(error)
     if (report == null) {
-        if (error == null) Loading()
+        if (error == null) SkeletonRows(3)
         return
     }
     val shown = report.devices.filter { deviceId == null || it.deviceId == deviceId }
@@ -658,7 +658,7 @@ private fun TrendView(app: App) {
     val (report, error) = rememberReport<TrendReport>(ReportSpan(Period.TODAY, null)) { app.api.trend(8) }
     ErrorText(error)
     if (report == null) {
-        if (error == null) Loading()
+        if (error == null) SkeletonRows(3)
         return
     }
     val max = report.weeks.maxOfOrNull { it.distanceKm }?.takeIf { it > 0 } ?: 1.0

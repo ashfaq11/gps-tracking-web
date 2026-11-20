@@ -46,7 +46,7 @@
       <app-geofence-summary [report]="data" [stale]="loading()" />
     }
   } @else if (loading() && !error()) {
-    <p class="empty muted"><app-loading>{{ 'report.loading' | translate }}</app-loading></p>
+    <app-skeleton [rows]="4" [label]="'report.loading' | translate" />
   }
 
   <!-- The live feed: shown whatever the period, and even when the period

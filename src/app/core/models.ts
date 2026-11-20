@@ -45,6 +45,8 @@ export interface Device {
   ignition?: boolean | null;
   /** When ignition last switched on or off. */
   ignition_changed_at?: string | null;
+  /** An admin hid this vehicle from the lists and the map (it is only returned by GET /devices?archived=true). */
+  archived?: boolean;
 }
 
 /** PATCH /devices/{id}. Any account that can see the device may call this --

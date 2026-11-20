@@ -85,6 +85,6 @@
       <p class="empty faint" [class.stale]="loading()">{{ 'enghrs.empty' | translate }}</p>
     }
   } @else if (loading()) {
-    <p class="empty faint"><app-loading>{{ 'report.loading' | translate }}</app-loading></p>
+    <app-skeleton [rows]="4" [label]="'report.loading' | translate" />
   }
 </section>

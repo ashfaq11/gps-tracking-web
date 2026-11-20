@@ -71,7 +71,7 @@ fun DevicesScreen(app: App, onOpen: (String) -> Unit, onAddVehicle: () -> Unit) 
         }
         if (devices.isEmpty()) {
             item {
-                if (loadedAt == null || loading) Loading() else Muted(tr("dash.empty.title", "No devices yet"))
+                if (loadedAt == null || loading) SkeletonRows(3) else Muted(tr("dash.empty.title", "No devices yet"))
             }
         }
         items(devices, key = { it.deviceId }) { device ->

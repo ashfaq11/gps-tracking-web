@@ -297,6 +297,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
         val open: (String) -> Unit = { nav.navigate("vehicle/$it") }
         Column(Modifier.padding(padding)) {
         OfflineBanner(app)
+        FirstRunTour(app)
         UpdateBanner(app)
         AnnouncementBanner(app)
         NotificationsBlockedBanner(app)
@@ -320,7 +321,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
                 }
             }
             composable("map") { key(reloads["map"]) { LiveMapScreen(app, open) } }
-            composable("history") { HistoryScreen(app) { id, day -> nav.navigate("vehicle/$id?day=$day") } }
+            composable("history") { PullRefresh({ scope.launch { app.fleet.refresh() } }) { HistoryScreen(app) { id, day -> nav.navigate("vehicle/$id?day=$day") } } }
             composable("reports") { PullRefresh({ reload("reports") }) { key(reloads["reports"]) { ReportsScreen(app) } } }
             composable("more") { key(reloads["more"]) { MoreScreen(app) { nav.navigate(it) } } }
             composable("geofences") { GeofencesScreen(app) { id -> nav.navigate(if (id == null) "geofence/new" else "geofence/$id") } }
@@ -328,7 +329,11 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             composable("geofence/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                 GeofenceEditScreen(app, entry.arguments?.getLong("id")) { nav.popBackStack() }
             }
-            composable("alerts") { AlertsScreen(app, open) }
+            composable("alerts") {
+                // Pulling re-reads the list (keeping the chosen day, kind and vehicle) and the fleet.
+                var tick by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+                PullRefresh({ tick++; scope.launch { app.fleet.refresh() } }) { AlertsScreen(app, open, refreshTick = tick) }
+            }
             composable("shop") { ShopScreen(app) }
             composable("logs") { LogsScreen(app) }
             composable("enginelog") { EngineLogScreen(app) }

@@ -22,7 +22,7 @@ import {
   reportWindow,
 } from './report-window';
 import { CsvExportButton } from '../../shared/ui/csv-export-button';
-import { Loading } from '../../shared/ui/loading';
+import { Skeleton } from '../../shared/ui/skeleton';
 
 /** A heavier query than the headline counts, so a fast dashboard poll does
  * not re-run it more often than this; changing the period always does. */
@@ -40,7 +40,7 @@ const MIN_RELOAD_MS = 60_000;
  */
 @Component({
   selector: 'app-trip-report',
-  imports: [Loading, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
+  imports: [Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
   templateUrl: './trip-report.html',
   styleUrl: './trip-report.css',
 })

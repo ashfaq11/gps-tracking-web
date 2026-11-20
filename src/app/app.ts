@@ -40,6 +40,8 @@ import { VehicleNotifications } from './core/vehicle-notifications.service';
 import { TranslatePipe } from './shared/pipes/translate.pipe';
 import { AlertsBell } from './shared/ui/alerts-bell';
 import { AnnouncementBanner } from './shared/ui/announcement-banner';
+import { OfflineBanner } from './shared/ui/offline-banner';
+import { FirstRunTour } from './shared/ui/first-run-tour';
 import { AlertMapDialog } from './shared/ui/alert-map-dialog';
 import { AlertsPanel } from './shared/ui/alerts-panel';
 
@@ -208,7 +210,7 @@ const NAV: NavSection[] = [
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, TranslatePipe, AlertsBell, AlertsPanel, AlertMapDialog, AnnouncementBanner],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, TranslatePipe, AlertsBell, AlertsPanel, AlertMapDialog, AnnouncementBanner, OfflineBanner, FirstRunTour],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

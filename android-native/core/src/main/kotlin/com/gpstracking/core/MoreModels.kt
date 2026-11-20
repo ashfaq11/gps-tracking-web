@@ -626,3 +626,11 @@ data class AddressAnswer(
     val longitude: Double,
     val address: String? = null,
 )
+
+
+/** `PUT /devices/{id}/archived` (admin). */
+@Serializable
+data class DeviceArchivedIn(val archived: Boolean)
+
+@Serializable
+data class DeviceArchived(@SerialName("device_id") val deviceId: String, val archived: Boolean)

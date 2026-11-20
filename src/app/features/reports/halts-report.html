@@ -41,7 +41,7 @@
   @if (!deviceId()) {
     <p class="faint">{{ 'halts.noVehicle' | translate }}</p>
   } @else if (loading()) {
-    <p><app-loading>{{ 'halts.loading' | translate }}</app-loading></p>
+    <app-skeleton [rows]="4" [label]="'halts.loading' | translate" />
   } @else if (halts(); as list) {
     @if (list.length) {
       <p class="summary">{{ 'halts.count' | translate: { count: list.length, duration: formatDurationMin(totalMinutes()) } }}</p>

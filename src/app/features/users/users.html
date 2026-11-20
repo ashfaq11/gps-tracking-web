@@ -49,7 +49,7 @@
     @if (!rows().length) {
       <div class="empty">
         @if (loading()) {
-          <p><app-loading>{{ 'users.empty.loading' | translate }}</app-loading></p>
+          <app-skeleton [rows]="4" [label]="'users.empty.loading' | translate" />
         } @else if (users().length) {
           <h3>{{ 'users.empty.noMatch.title' | translate }}</h3>
           <p>{{ 'users.empty.noMatch.body' | translate }}</p>
