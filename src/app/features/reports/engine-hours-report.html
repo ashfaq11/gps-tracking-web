@@ -56,6 +56,9 @@
         <span class="label">{{ 'enghrs.total' | translate }}</span>
         <span class="value">{{ total() }}</span>
         <span class="hint">{{ 'enghrs.hint' | translate }}</span>
+        @if (checkCount() > 0) {
+          <span class="hint warn">{{ 'enghrs.checkTotal' | translate: { count: checkCount() } }}</span>
+        }
       </div>
       <ul class="vehicles" [class.stale]="loading()">
         @for (row of rows(); track row.device_id) {
@@ -71,6 +74,9 @@
               {{ 'enghrs.sessions' | translate }}: {{ row.sessions }} ·
               {{ 'enghrs.longest' | translate }}: {{ row.longest }}
             </div>
+            @if (row.check_ignition) {
+              <p class="check-note">{{ 'enghrs.check' | translate }}</p>
+            }
             @if (row.perDay.length > 1) {
               <ul class="per-day">
                 @for (entry of row.perDay; track entry.day) {

@@ -28,6 +28,7 @@ import { MapEngine } from '../../core/map-engine.service';
 import { MapFallback } from '../../core/map-fallback.service';
 import { Theme } from '../../core/theme.service';
 import { COMPACT_SCALE, effectiveMarkerScale } from './marker-zoom-scale';
+import { haltBadgeText } from './halt-clusters';
 import { haltLabelFontSize } from './halt-label-size';
 import { Geofence } from '../../core/models';
 import { ENGINE_CHAIN, TileFallback } from './tile-fallback';
@@ -685,6 +686,8 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
 
   readonly markerClick = output<string>();
   readonly pointClick = output<number>();
+  /** The zoom level (on Leaflet's scale) whenever it changes, and once at the start. */
+  readonly zoomChange = output<number>();
 
   private readonly canvas = viewChild.required<ElementRef<HTMLDivElement>>('canvas');
   private readonly theme = inject(Theme);
@@ -1074,7 +1077,10 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     // Vehicles shrink as the view widens, same rule as the Leaflet engine.
     // MapLibre's zoom runs one below Leaflet's for the same view (512px vs
     // 256px tiles), hence the +1.
-    const updateZoomLevel = () => this.zoomLevel.set(map.getZoom() + 1);
+    const updateZoomLevel = () => {
+      this.zoomLevel.set(map.getZoom() + 1);
+      this.zoomChange.emit(map.getZoom() + 1);
+    };
     map.on('zoomend', updateZoomLevel);
     updateZoomLevel();
     map.on('rotatestart', onMove);
@@ -1835,7 +1841,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       }
       const element = document.createElement('span');
       element.className = 'halt-label';
-      const text = formatDurationMin(point.haltedMinutes);
+      const text = haltBadgeText(formatDurationMin(point.haltedMinutes), point.haltedCount);
       element.textContent = text;
       element.style.fontSize = `${haltLabelFontSize(map.getZoom(), text.length)}rem`;
       this.pointOverlays.push(

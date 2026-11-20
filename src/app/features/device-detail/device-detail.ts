@@ -50,6 +50,15 @@ import { LiveSocket } from '../../core/live-socket.service';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { environment } from '../../../environments/environment';
 import { MapView } from '../../shared/map/map';
+import {
+  HALT_CLUSTER_FAR_M,
+  HALT_CLUSTER_NEAR_M,
+  HALT_CLUSTER_ZOOM,
+  HaltCluster,
+  HaltInput,
+  clusterHalts,
+  haltClusterRadius,
+} from '../../shared/map/halt-clusters';
 import { MapMarker, MapPin, MapPoint, MapTrack } from '../../shared/map/map.types';
 import { unrecordedCorners } from '../../shared/map/unrecorded-corners';
 import { DEFAULT_VEHICLE_ICON } from '../../shared/map/vehicle-icons';
@@ -705,48 +714,68 @@ export class DeviceDetail {
     });
   });
 
-  protected readonly points = computed<MapPoint[]>(() => {
-    const halted = new Set<number>();
-    // Only a stop past the same threshold the live map badges gets a
-    // permanent label -- one per stop, on its middle fix, so a long stop's
-    // dozen stationary points do not each print their own copy of it.
-    //
-    // The one exception is the stop still going on right now: the device's
-    // own marker already sits at that position with its own "Halted for" label
-    // (map.ts's syncHaltedLabel), extended live to this instant. A stop that
-    // hasn't moved gives every one of its fixes the same coordinates, so a
-    // second permanent label from a trail dot would render right on top of
-    // the marker's -- two tooltips for one fact, reading as a duplicate.
-    const labelMinutes = new Map<number, number>();
+  /** The map's zoom is below the level where halt badges collide over a wider circle (see halt-clusters.ts). */
+  private readonly zoomedOut = signal(true);
+
+  protected onMapZoom(zoom: number): void {
+    this.zoomedOut.set(haltClusterRadius(zoom) > haltClusterRadius(HALT_CLUSTER_ZOOM));
+  }
+
+  private haltInput(stop: { fixes: Fix[]; minutes: number; midpoint: Fix }): HaltInput {
+    const from = parseTime(fixTime(stop.fixes[0])) ?? 0;
+    return {
+      id: stop.midpoint.id,
+      lat: stop.midpoint.latitude,
+      lng: stop.midpoint.longitude,
+      minutes: stop.minutes,
+      from,
+      to: from + stop.minutes * 60_000,
+    };
+  }
+
+  /**
+   * The halts that get a permanent badge, merged where they sit close together. Only a stop past
+   * the same threshold the live map badges gets one, and the stop still going on right now is left
+   * to the vehicle's own marker -- which shows it with its own "Halted for" label (map.ts's
+   * syncHaltedLabel) -- when the marker really does; a second badge from a trail dot would sit right
+   * on top of it. Older than two days gets none (the dots remain clickable).
+   */
+  private readonly haltClusters = computed<HaltCluster[]>(() => {
     const latestId = this.latest()?.id;
     const latestHistoryTime = this.latest() ? parseTime(fixTime(this.latest()!)) : null;
     const recentHaltCutoff =
       latestHistoryTime === null ? null : latestHistoryTime - RECENT_HALT_LABEL_WINDOW_MS;
-    const latestLabelByLocation = new Map<string, { id: number; minutes: number; receivedAt: number }>();
-    // The ongoing stop is left to the marker only when the marker really
-    // shows it -- otherwise (no live halt known yet, say) the halt would be
-    // labelled nowhere.
     const markerShowsHalt =
       (this.store.haltedMinutes(this.deviceId()) ?? -1) >= HALTED_THRESHOLD_MIN;
+    const halts: HaltInput[] = [];
+    for (const stop of this.stops()) {
+      const isOngoing = stop.fixes[stop.fixes.length - 1]?.id === latestId && markerShowsHalt;
+      if (stop.minutes >= HISTORY_HALT_MIN && !isOngoing) {
+        if (recentHaltCutoff !== null && Date.parse(stop.midpoint.received_at) < recentHaltCutoff) {
+          continue;
+        }
+        halts.push(this.haltInput(stop));
+      }
+    }
+    return clusterHalts(halts, this.zoomedOut() ? HALT_CLUSTER_FAR_M : HALT_CLUSTER_NEAR_M);
+  });
+
+  protected readonly points = computed<MapPoint[]>(() => {
+    const halted = new Set<number>();
+    // Every fix of a stop is coloured as halted; only one of them -- the longest halt's middle fix,
+    // standing for every halt merged into it -- carries the permanent label.
+    const labelMinutes = new Map<number, number>();
+    const labelCount = new Map<number, number>();
     for (const stop of this.stops()) {
       for (const fix of stop.fixes) {
         halted.add(fix.id);
       }
-      const isOngoing = stop.fixes[stop.fixes.length - 1]?.id === latestId && markerShowsHalt;
-      if (stop.minutes >= HISTORY_HALT_MIN && !isOngoing) {
-        const key = `${stop.midpoint.latitude.toFixed(5)},${stop.midpoint.longitude.toFixed(5)}`;
-        const receivedAt = Date.parse(stop.midpoint.received_at);
-        if (recentHaltCutoff !== null && receivedAt < recentHaltCutoff) {
-          continue;
-        }
-        const current = latestLabelByLocation.get(key);
-        if (!current || receivedAt > current.receivedAt) {
-          latestLabelByLocation.set(key, { id: stop.midpoint.id, minutes: stop.minutes, receivedAt });
-        }
-      }
     }
-    for (const entry of latestLabelByLocation.values()) {
-      labelMinutes.set(entry.id, entry.minutes);
+    for (const cluster of this.haltClusters()) {
+      labelMinutes.set(cluster.id, cluster.totalMinutes);
+      if (cluster.count > 1) {
+        labelCount.set(cluster.id, cluster.count);
+      }
     }
 
     // Thinned evenly across the window rather than sliced off one end.
@@ -776,6 +805,7 @@ export class DeviceDetail {
         label: `${formatClock(fixTime(fix))} · ${formatSpeed(fix.speed_kmh)}`,
         halted: halted.has(fix.id),
         haltedMinutes: labelMinutes.get(fix.id) ?? null,
+        haltedCount: labelCount.get(fix.id) ?? null,
         courseDeg: fix.course_deg,
       }));
   });
@@ -795,6 +825,26 @@ export class DeviceDetail {
     // the page that showed a stationary fix without saying so.
     const stop = this.stops().find((s) => s.fixes.some((f) => f.id === fix.id));
     const haltedMinutes = stop && stop.minutes >= HISTORY_HALT_MIN ? stop.minutes : null;
+    // The badge of several merged halts: its popup lists them, each with when and for how long.
+    const cluster = this.haltClusters().find((c) => c.id === fix.id && c.count > 1);
+    if (cluster) {
+      return {
+        id: fix.id,
+        lat: fix.latitude,
+        lng: fix.longitude,
+        label: `${this.language.t('detail.stat.halts')} · ${cluster.count} · ${formatDurationMin(cluster.totalMinutes)}`,
+        details: [
+          ...cluster.members.map(
+            (m) =>
+              [
+                `${formatClock(new Date(m.from).toISOString())} – ${formatClock(new Date(m.to).toISOString())}`,
+                formatDurationMin(m.minutes),
+              ] as const,
+          ),
+          ...this.positionRow(fix),
+        ],
+      };
+    }
     return {
       id: fix.id,
       lat: fix.latitude,

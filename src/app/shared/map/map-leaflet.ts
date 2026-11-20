@@ -19,6 +19,7 @@ import { formatDurationMin } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { MapFallback } from '../../core/map-fallback.service';
 import { Theme } from '../../core/theme.service';
+import { haltBadgeText } from './halt-clusters';
 import { haltLabelFontSize } from './halt-label-size';
 import { cachedTileLayer } from './cached-tile-layer';
 import { COMPACT_SCALE, effectiveMarkerScale } from './marker-zoom-scale';
@@ -708,6 +709,8 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
 
   readonly markerClick = output<string>();
   readonly pointClick = output<number>();
+  /** The map's zoom level whenever it changes (and once at the start), for drawing that depends on it. */
+  readonly zoomChange = output<number>();
 
   private readonly canvas = viewChild.required<ElementRef<HTMLDivElement>>('canvas');
   private readonly theme = inject(Theme);
@@ -1059,7 +1062,10 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     map.on('zoom', updateHaltLabelSizes);
     // Vehicles shrink as the view widens (and grow back going in); only a
     // change of step rebuilds the icons, via the scale in syncMarkers' key.
-    const updateZoomScale = () => this.zoomLevel.set(map.getZoom());
+    const updateZoomScale = () => {
+      this.zoomLevel.set(map.getZoom());
+      this.zoomChange.emit(map.getZoom());
+    };
     map.on('zoomend', updateZoomScale);
     updateZoomScale();
 
@@ -1590,7 +1596,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
           keyboard: false,
           zIndexOffset: 500,
         });
-        const text = formatDurationMin(point.haltedMinutes);
+        const text = haltBadgeText(formatDurationMin(point.haltedMinutes), point.haltedCount);
         const tooltipOptions = { permanent: true, direction: 'top' as const, className: 'halt-label' as const };
         stop.bindTooltip(text, tooltipOptions);
         const el = stop.getTooltip()?.getElement();

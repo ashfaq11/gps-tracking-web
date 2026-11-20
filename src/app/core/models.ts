@@ -440,6 +440,8 @@ export interface DeviceEngineHours {
   engine_hours: number;
   sessions: number;
   longest_session_hours: number;
+  /** One unbroken stretch with the engine on lasted 24 h or more: check the ignition wire. */
+  check_ignition?: boolean;
   days: EngineDay[];
 }
 

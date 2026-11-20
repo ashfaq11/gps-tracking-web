@@ -80,11 +80,13 @@ import com.gpstracking.core.byFixTime
 import com.gpstracking.core.cleanRoute
 import com.gpstracking.core.dayWindow
 import com.gpstracking.core.findStops
+import com.gpstracking.core.HALT_CLUSTER_ZOOM
 import com.gpstracking.core.formatClock
 import com.gpstracking.core.formatDate
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.formatDurationMin
+import com.gpstracking.core.haltClusterRadius
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.haltedMinutesAt
 import com.gpstracking.core.time
@@ -122,6 +124,10 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     if (showDetails) VehicleDetailsSheet(app, deviceId, onDetailsClosed)
     var showReport by remember { mutableStateOf(false) }
     var selectedStop by remember { mutableStateOf<Int?>(null) }
+    // The halts a merged badge stands for (indexes into `stops`), while its list is open.
+    var clusterStops by remember { mutableStateOf<List<Int>>(emptyList()) }
+    // Zoomed out the merge circle is wider (haltClusterRadius).
+    var lowZoom by remember { mutableStateOf(true) }
     val context = LocalContext.current
     val padding = with(LocalDensity.current) { 56.dp.roundToPx() }
     val today = remember { todayIst() }
@@ -146,6 +152,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     LaunchedEffect(deviceId, day) {
         fixes = null
         selectedStop = null
+        clusterStops = emptyList()
         route = emptyList()
         stops = emptyList()
         error = null
@@ -223,11 +230,11 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
         val s = style ?: return@LaunchedEffect
         MapLayers.setAllPoints(s, if (allShown) all else emptyList(), drawingRoute(route).mapTo(HashSet()) { it.id })
     }
-    LaunchedEffect(style, route, stops) {
+    LaunchedEffect(style, route, stops, lowZoom) {
         val s = style ?: return@LaunchedEffect
         // The line skips weak-satellite fixes, impossible jumps and the drift around a
         // halt (drawingRoute); replay, distance and stops keep the full cleaned route.
-        MapLayers.setRoute(s, drawingRoute(route), stops)
+        MapLayers.setRoute(s, drawingRoute(route), stops, haltClusterRadius(if (lowZoom) 0.0 else HALT_CLUSTER_ZOOM))
         map?.let { m -> MapLayers.fit(m, route.map { LatLng(it.latitude, it.longitude) }, padding) }
     }
 
@@ -414,11 +421,22 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                     // The replay marker follows the map as it pans and zooms.
                     // (While playing it is the replay that moves the camera.)
                     readyMap.addOnCameraMoveListener { if (!playing) cameraMoves++ }
-                    readyMap.addOnCameraIdleListener { if (!playing) cameraMoves++ }
+                    readyMap.addOnCameraIdleListener {
+                        if (!playing) cameraMoves++
+                        lowZoom = readyMap.cameraPosition.zoom < HALT_CLUSTER_ZOOM
+                    }
                     readyMap.addOnMapClickListener { point ->
                         val screen = readyMap.projection.toScreenLocation(point)
                         val hit = runCatching { readyMap.queryRenderedFeatures(screen, MapLayers.STOPS, MapLayers.STOPS_LONG) }.getOrNull()?.firstOrNull()
-                        selectedStop = hit?.getNumberProperty("stop")?.toInt()
+                        val members = hit?.getStringProperty("members")?.split(",")?.mapNotNull { it.toIntOrNull() }.orEmpty()
+                        if (members.size > 1) {
+                            // A merged badge: list its halts; a row opens that halt's card.
+                            selectedStop = null
+                            clusterStops = members
+                        } else {
+                            clusterStops = emptyList()
+                            selectedStop = hit?.getNumberProperty("stop")?.toInt()
+                        }
                         hit != null
                     }
                 }
@@ -453,6 +471,13 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             }
             // Maximized, the day picker is gone: its day, with a way to change it, floats here.
             if (maximized) DayPill(date, today, { day = it.toString() }, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+            if (clusterStops.isNotEmpty() && selectedStop == null) {
+                HaltListCard(
+                    clusterStops.mapNotNull { i -> stops.getOrNull(i)?.let { i to it } },
+                    Modifier.align(Alignment.TopCenter).padding(top = if (maximized) 52.dp else 0.dp),
+                    onPick = { selectedStop = it },
+                ) { clusterStops = emptyList() }
+            }
             stops.getOrNull(selectedStop ?: -1)?.let { stop ->
                 HaltCard(app.fleet.labelFor(deviceId), stop, Modifier.align(Alignment.TopCenter).padding(top = if (maximized) 52.dp else 0.dp)) { selectedStop = null }
             }
@@ -629,6 +654,33 @@ private fun DayPicker(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> 
         }
     }
     if (open) DayPickerDialog(date, earliest, today, onPick) { open = false }
+}
+
+/** The halts one merged badge stands for, oldest first; a row opens that halt's card. */
+@Composable
+internal fun HaltListCard(halts: List<Pair<Int, Stop>>, modifier: Modifier = Modifier, onPick: (Int) -> Unit, onClose: () -> Unit) {
+    val total = halts.sumOf { it.second.minutes }
+    val title = tr("native.halt.cluster", "{count} halts here · {duration} in all", "count" to halts.size.toString(), "duration" to formatDurationMin(total))
+    Card(
+        modifier.fillMaxWidth().padding(8.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                TextButton(onClick = onClose) { Text("✕") }
+            }
+            halts.forEach { (index, stop) ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { onPick(index) }.padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("${formatClock(stop.from)} – ${formatClock(stop.shownEnd)}", style = MaterialTheme.typography.bodyMedium)
+                    Text(formatDurationMin(stop.minutes), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
 }
 
 /** One halt's details -- when, how long, where -- with a way to share them. */

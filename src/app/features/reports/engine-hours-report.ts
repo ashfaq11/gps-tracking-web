@@ -69,6 +69,8 @@ export class EngineHoursReportCard {
       perDay: device.days.map((d) => ({ day: d.day, text: hours(d.hours) })),
     })),
   );
+  /** Vehicles with an unbroken 24 h+ engine-on stretch, for the summary line. */
+  protected readonly checkCount = computed(() => this.rows().filter((r) => r.check_ignition).length);
   protected readonly total = computed(() => hours(this.report()?.total_hours ?? 0));
 
   constructor() {

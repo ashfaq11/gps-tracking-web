@@ -454,6 +454,14 @@ private fun EngineHoursView(app: App, span: ReportSpan, deviceId: String?) {
                 ),
             ),
         )
+        val checks = shown.count { it.checkIgnition }
+        if (checks > 0) {
+            Text(
+                tr("enghrs.checkTotal", "Vehicles with a very long engine-on stretch: {count}. See the list below.", "count" to checks),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFFB45309),
+            )
+        }
     }
     shown.forEach { d ->
         SectionCard(app.fleet.labelFor(d.deviceId)) {
@@ -464,6 +472,13 @@ private fun EngineHoursView(app: App, span: ReportSpan, deviceId: String?) {
                     Triple(tr("enghrs.longest", "Longest"), formatDurationMin(d.longestSessionHours * 60), null),
                 ),
             )
+            if (d.checkIgnition) {
+                Text(
+                    tr("enghrs.check", "Engine on for 24 hours or more in one stretch. If this is a vehicle, check the tracker's ignition wire. If it is a generator or machine, you can ignore this."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFB45309),
+                )
+            }
             if (d.days.size > 1) {
                 d.days.forEach { day ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

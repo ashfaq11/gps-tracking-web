@@ -103,3 +103,13 @@
 .empty {
   padding: 16px;
 }
+
+.warn,
+.check-note {
+  color: #b45309;
+}
+
+.check-note {
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+}
