@@ -303,6 +303,22 @@ class ApiClient(
     /** Admin: `GET /system/usage`. */
     suspend fun systemUsage(): UsageReport = get(url("system/usage"), UsageReport.serializer())
 
+    /** The notices showing now, critical first (any signed-in account). */
+    suspend fun announcements(): List<Announcement> =
+        get(url("announcements"), ListSerializer(Announcement.serializer()))
+
+    /** Every notice, ended or not, newest first (admin only). */
+    suspend fun allAnnouncements(): List<Announcement> =
+        get(url("announcements/all"), ListSerializer(Announcement.serializer()))
+
+    /** Writes a notice (admin only). */
+    suspend fun createAnnouncement(notice: AnnouncementIn): Announcement =
+        send("POST", "announcements", body(AnnouncementIn.serializer(), notice), Announcement.serializer())
+
+    /** Ends a notice now (admin only); it stays in the admin's list. */
+    suspend fun endAnnouncement(id: Long): Announcement =
+        send("DELETE", "announcements/$id", null, Announcement.serializer())
+
     /** The admin audit log, newest first (admin only): `action` is an exact action or a family with a trailing dot ("user."). */
     suspend fun auditEvents(page: Int = 1, size: Int = 50, action: String? = null): AuditPage =
         get(

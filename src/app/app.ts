@@ -39,6 +39,7 @@ import { TrackingStore } from './core/tracking-store';
 import { VehicleNotifications } from './core/vehicle-notifications.service';
 import { TranslatePipe } from './shared/pipes/translate.pipe';
 import { AlertsBell } from './shared/ui/alerts-bell';
+import { AnnouncementBanner } from './shared/ui/announcement-banner';
 import { AlertMapDialog } from './shared/ui/alert-map-dialog';
 import { AlertsPanel } from './shared/ui/alerts-panel';
 
@@ -171,6 +172,7 @@ const NAV: NavSection[] = [
       { path: '/orders', labelKey: 'nav.orders', icon: 'box', hintKey: 'nav.orders.hint' },
       { path: '/system', labelKey: 'nav.system', icon: 'grid', hintKey: 'nav.system.hint' },
       { path: '/audit', labelKey: 'nav.audit', icon: 'shield', hintKey: 'nav.audit.hint' },
+      { path: '/announcements', labelKey: 'nav.announcements', icon: 'bell', hintKey: 'nav.announcements.hint' },
       { path: '/engine-log', labelKey: 'nav.engineLog', icon: 'shield', hintKey: 'nav.engineLog.hint' },
       { path: '/logs', labelKey: 'nav.logs', icon: 'list', hintKey: 'nav.logs.hint' },
     ],
@@ -206,7 +208,7 @@ const NAV: NavSection[] = [
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, TranslatePipe, AlertsBell, AlertsPanel, AlertMapDialog],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, TranslatePipe, AlertsBell, AlertsPanel, AlertMapDialog, AnnouncementBanner],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

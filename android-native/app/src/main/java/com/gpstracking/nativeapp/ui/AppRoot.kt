@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -110,6 +111,7 @@ private val TITLES = mapOf(
     "logs" to ("native.nav.logs" to "Server logs"),
     "enginelog" to ("nav.engineLog" to "Engine log"),
     "audit" to ("nav.audit" to "Audit log"),
+    "announcements" to ("nav.announcements" to "Announcements"),
     "system" to ("nav.system" to "System health"),
     "account" to ("settings.account.title" to "My account"),
     "settings" to ("nav.settings" to "Settings"),
@@ -174,6 +176,21 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
     // it (switched geofences on or off, say) since this phone signed in.
     // A newer APK on the web site? (once every 12 hours at most; silent on any failure)
     LaunchedEffect(user?.id) { app.updates.check() }
+    // The admin's announcements: on signing in, on every return to the app, and every 5 minutes
+    // while it is in front. A failure is silent -- a notice is never worth an error.
+    val announceLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(user?.id, announceLifecycle) {
+        if (user == null) {
+            app.announcements.clear()
+            return@LaunchedEffect
+        }
+        announceLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                app.announcements.refresh(app.api)
+                kotlinx.coroutines.delay(5 * 60_000L)
+            }
+        }
+    }
     LaunchedEffect(user?.id) {
         app.fleet.startLive()
         // Alerts are still switched on but the service stopped with the last session.
@@ -281,6 +298,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
         Column(Modifier.padding(padding)) {
         OfflineBanner(app)
         UpdateBanner(app)
+        AnnouncementBanner(app)
         NotificationsBlockedBanner(app)
         // On a tablet or a phone on its side, lists and forms stay a readable width in the middle;
         // maps and the vehicle page use the whole screen.
@@ -315,6 +333,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             composable("logs") { LogsScreen(app) }
             composable("enginelog") { EngineLogScreen(app) }
             composable("audit") { AuditLogScreen(app) }
+            composable("announcements") { AnnouncementsScreen(app) }
             composable("system") { SystemHealthScreen(app) }
             composable("users") { UsersScreen(app) }
             composable("trackers") { TrackersScreen(app) }

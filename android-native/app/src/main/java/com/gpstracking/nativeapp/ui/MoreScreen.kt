@@ -54,6 +54,7 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
             Item(tr("nav.trackers", "Trackers"), tr("nav.trackers.hint", "Approve trackers, auto-approve or hold")) { onOpen("trackers") }
             Item(tr("nav.orders", "Orders"), tr("nav.orders.hint", "Customer orders and products on sale")) { onOpen("orders") }
             Item(tr("nav.system", "System health"), tr("nav.system.hint", "Trackers, database, backups and errors at a glance")) { onOpen("system") }
+            Item(tr("nav.announcements", "Announcements"), tr("nav.announcements.hint", "Notices every account sees as a banner")) { onOpen("announcements") }
             Item(tr("nav.audit", "Audit log"), tr("nav.audit.hint", "Sign-ins, failed sign-ins and admin changes")) { onOpen("audit") }
             Item(tr("nav.engineLog", "Engine log"), tr("nav.engineLog.hint", "Who cut or restored an engine, and when")) { onOpen("enginelog") }
             Item(tr("native.nav.logs", "Server logs"), tr("native.nav.logsHint", "Errors and warnings, week by week")) { onOpen("logs") }
