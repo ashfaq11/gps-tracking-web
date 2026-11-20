@@ -235,6 +235,11 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
         // The line skips weak-satellite fixes, impossible jumps and the drift around a
         // halt (drawingRoute); replay, distance and stops keep the full cleaned route.
         MapLayers.setRoute(s, drawingRoute(route), stops, haltClusterRadius(if (lowZoom) 0.0 else HALT_CLUSTER_ZOOM))
+    }
+    // Fitting the route is separate from redrawing the halts: merging or splitting the halt badges
+    // as the viewer crosses a zoom level must never move the camera (it used to re-fit and zoom out).
+    LaunchedEffect(style, route, stops) {
+        if (style == null) return@LaunchedEffect
         map?.let { m -> MapLayers.fit(m, route.map { LatLng(it.latitude, it.longitude) }, padding) }
     }
 
