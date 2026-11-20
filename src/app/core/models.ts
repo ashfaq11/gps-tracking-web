@@ -848,6 +848,10 @@ export interface Announcement {
   created_at: string;
   starts_at: string;
   ends_at: string;
+  /** The accounts it is for; null means everyone. */
+  user_ids?: number[] | null;
+  /** Their usernames, filled in by GET /announcements/all. */
+  audience?: string[] | null;
 }
 
 /** POST /announcements (admin). `ends_at` defaults to 7 days, at most 60. */
@@ -857,6 +861,8 @@ export interface AnnouncementCreate {
   level: AnnouncementLevel;
   ends_at?: string;
   push?: boolean;
+  /** Only these accounts see it (and get the push). Omit for everyone. */
+  user_ids?: number[];
 }
 
 /** Failed sign-ins from one address for one account (GET /audit/failed-logins). */

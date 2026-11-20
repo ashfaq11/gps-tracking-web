@@ -592,6 +592,10 @@ data class Announcement(
     @SerialName("created_at") val createdAt: String = "",
     @SerialName("starts_at") val startsAt: String = "",
     @SerialName("ends_at") val endsAt: String = "",
+    /** The accounts it is for; null means everyone. */
+    @SerialName("user_ids") val userIds: List<Long>? = null,
+    /** Their usernames -- filled in by `GET /announcements/all`. */
+    val audience: List<String>? = null,
 )
 
 /** `POST /announcements` (admin). `endsAt` is an ISO instant: 7 days by default on the server, at most 60. */
@@ -602,6 +606,8 @@ data class AnnouncementIn(
     val level: String = "info",
     @SerialName("ends_at") val endsAt: String? = null,
     val push: Boolean = false,
+    /** Only these accounts see it (and get the push); null for everyone. */
+    @SerialName("user_ids") val userIds: List<Long>? = null,
 )
 
 /** Failed sign-ins from one address for one account -- `GET /audit/failed-logins`. `username` is null when the account does not exist. */
