@@ -51,6 +51,9 @@
             <button type="button" class="halt" (click)="opened.set(h)">
               <span class="title">{{ n + 1 }}. {{ 'halts.halted' | translate: { duration: formatDurationMin(h.minutes) } }}</span>
               <span class="faint">{{ clock(h.from) }} – {{ clock(h.shownTo) }}</span>
+              @if (addresses.addressFor(h.lat, h.lng); as place) {
+                <span class="faint place">{{ place }}</span>
+              }
             </button>
             <button type="button" class="ghost icon" (click)="opened.set(h)" [title]="'halts.showOnMap' | translate" [attr.aria-label]="'halts.showOnMap' | translate">📍</button>
             <button type="button" class="ghost icon" (click)="share(h)" [title]="'halts.shareOne' | translate" [attr.aria-label]="'halts.shareOne' | translate">⤴</button>
@@ -74,6 +77,9 @@
         <app-map [markers]="openedMarkers()" [zoom]="16" />
       </div>
       <p class="faint">{{ when(h.from) }} – {{ clock(h.shownTo) }}</p>
+      @if (addresses.addressFor(h.lat, h.lng); as place) {
+        <p class="faint">{{ place }}</p>
+      }
       <p class="faint mono">{{ formatCoords(h.lat, h.lng) }}</p>
       <div class="actions">
         <button type="button" (click)="share(h)">{{ 'halts.share' | translate }}</button>

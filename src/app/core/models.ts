@@ -867,3 +867,10 @@ export interface FailedLogin {
   attempts: number;
   last_at: string;
 }
+
+/** One answer of GET /addresses: "Road, area, city", or null while not known yet. */
+export interface AddressAnswer {
+  latitude: number;
+  longitude: number;
+  address: string | null;
+}

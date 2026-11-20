@@ -114,3 +114,11 @@ section > p {
   gap: 8px;
   margin-top: 8px;
 }
+
+.halt .place {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

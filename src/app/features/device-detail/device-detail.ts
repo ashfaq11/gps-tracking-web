@@ -11,6 +11,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { EMPTY, Observable, Subscription, expand, forkJoin, map, reduce } from 'rxjs';
 
+import { AddressService } from '../../core/address.service';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import {
@@ -410,6 +411,7 @@ export class DeviceDetail {
   protected readonly latest = computed(
     () => this.newestInWindow() ?? this.store.latestFor(this.deviceId()),
   );
+  protected readonly addresses = inject(AddressService);
   protected readonly error = signal<string | null>(null);
   protected readonly loading = signal(false);
   protected readonly loadedAt = signal<number | null>(null);

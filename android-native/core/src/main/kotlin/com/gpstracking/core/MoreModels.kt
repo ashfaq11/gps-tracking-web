@@ -612,3 +612,11 @@ data class FailedLogin(
     val attempts: Int = 0,
     @SerialName("last_at") val lastAt: String,
 )
+
+/** One answer of `GET /addresses`: "Road, area, city", or null while the spot is not known yet. */
+@Serializable
+data class AddressAnswer(
+    val latitude: Double,
+    val longitude: Double,
+    val address: String? = null,
+)

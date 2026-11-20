@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 
 import { AlertCenter } from '../../core/alert-center.service';
 import { AlertKind, GROUP_KINDS, describeAlert } from '../../core/alert-text';
+import { AddressService } from '../../core/address.service';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DeviceNames } from '../../core/device-names.service';
@@ -34,6 +35,7 @@ export class Notifications {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   protected readonly names = inject(DeviceNames);
+  protected readonly addresses = inject(AddressService);
   private readonly language = inject(Language);
   private readonly center = inject(AlertCenter);
   protected readonly store = inject(TrackingStore);

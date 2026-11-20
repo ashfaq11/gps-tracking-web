@@ -426,3 +426,14 @@ tr.pinned td:first-child {
   display: inline-block;
   margin-top: 8px;
 }
+
+/* Where the vehicle is, in words: one line under the id, cut off with an ellipsis. */
+.place-line {
+  margin: 2px 0 0;
+  max-width: 100%;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

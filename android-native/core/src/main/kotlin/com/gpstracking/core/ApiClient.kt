@@ -303,6 +303,13 @@ class ApiClient(
     /** Admin: `GET /system/usage`. */
     suspend fun systemUsage(): UsageReport = get(url("system/usage"), UsageReport.serializer())
 
+    /** Street addresses for up to 20 `lat,lng` points, in order (null: not known yet). */
+    suspend fun addresses(points: List<String>): List<AddressAnswer> =
+        get(
+            url("addresses") { addQueryParameter("points", points.joinToString("|")) },
+            ListSerializer(AddressAnswer.serializer()),
+        )
+
     /** The notices showing now, critical first (any signed-in account). */
     suspend fun announcements(): List<Announcement> =
         get(url("announcements"), ListSerializer(Announcement.serializer()))

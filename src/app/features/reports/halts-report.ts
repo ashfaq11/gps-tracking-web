@@ -1,6 +1,7 @@
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { EMPTY, Observable, Subscription, expand, reduce } from 'rxjs';
 
+import { AddressService } from '../../core/address.service';
 import { ApiService } from '../../core/api.service';
 import {
   HALTED_THRESHOLD_MIN,
@@ -132,6 +133,7 @@ export class HaltsReportCard {
   private readonly api = inject(ApiService);
   protected readonly store = inject(TrackingStore);
   protected readonly names = inject(DeviceNames);
+  protected readonly addresses = inject(AddressService);
   private readonly icons = inject(DeviceIcons);
 
   protected readonly days = pickableDays(new Date());
