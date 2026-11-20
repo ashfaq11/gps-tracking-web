@@ -717,6 +717,7 @@ export type ServerAlertKind =
   | 'sos'
   | 'tamper'
   | 'low_battery'
+  | 'anti_theft'
   | 'idle';
 
 export interface ServerAlert {

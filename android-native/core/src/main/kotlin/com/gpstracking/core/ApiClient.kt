@@ -443,6 +443,14 @@ class ApiClient(
     suspend fun setDeviceArchived(deviceId: String, archived: Boolean): DeviceArchived =
         send("PUT", "devices/$deviceId/archived", body(DeviceArchivedIn.serializer(), DeviceArchivedIn(archived)), DeviceArchived.serializer())
 
+    /** The vehicles in anti-theft mode that this account can see (404 on an older server). */
+    suspend fun antiTheftIds(): List<String> =
+        get(url("anti-theft"), AntiTheftList.serializer()).deviceIds
+
+    /** Arm or disarm one vehicle: it alerts when it moves with its ignition off. */
+    suspend fun setAntiTheft(deviceId: String, enabled: Boolean): AntiTheftOut =
+        send("PUT", "devices/$deviceId/anti-theft", body(AntiTheftIn.serializer(), AntiTheftIn(enabled)), AntiTheftOut.serializer())
+
     /** One vehicle's insurance / PUC / service dates, soonest first. */
     suspend fun vehicleDocuments(deviceId: String): List<VehicleDocument> =
         get(url("devices/$deviceId/documents"), ListSerializer(VehicleDocument.serializer()))

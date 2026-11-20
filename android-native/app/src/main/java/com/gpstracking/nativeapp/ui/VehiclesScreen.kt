@@ -74,6 +74,8 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
     val error by app.fleet.error.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val last24h by app.fleet.last24h.collectAsStateWithLifecycle()
+    val armedVehicles by app.antiTheft.armed.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { app.antiTheft.load() }
     val day = last24h?.devices.orEmpty().associateBy { it.deviceId }
     var query by rememberSaveable { mutableStateOf("") }
 
@@ -222,6 +224,14 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                        }
+                        if (device.deviceId in armedVehicles) {
+                            Text(
+                                "\uD83D\uDEE1 " + tr("antitheft.chip", "Anti-theft ON"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = StatusColors.live,
+                                fontWeight = FontWeight.Medium,
+                            )
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(agoText(parseTime(device.lastSeen), now), style = MaterialTheme.typography.bodyMedium)
