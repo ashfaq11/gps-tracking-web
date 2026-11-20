@@ -587,6 +587,7 @@
  "native.geofence.latestOnly": "تازہ ترین {count} دکھائے جا رہے ہیں۔ باقی دیکھنے کے لیے دن منتخب کریں۔",
  "native.geofence.noneInPeriod": "اس مدت میں کسی گاڑی نے جیو فینس عبور نہیں کیا۔",
  "native.geofence.tapCorners": "کونے شامل کرنے کے لیے نقشے پر ٹیپ کریں۔",
+ "native.halt.cluster": "{count} پڑاؤ یہاں · کل {duration}",
  "native.halt.share": "شیئر کریں",
  "native.halt.shareOne": "ٹھہراؤ شیئر کریں",
  "native.halt.title": "{duration} رکا رہا",

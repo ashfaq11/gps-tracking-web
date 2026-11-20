@@ -587,6 +587,7 @@
  "native.geofence.latestOnly": "नवीनतम {count} दाखवत आहे. बाकीचे पाहण्यासाठी दिवस निवडा.",
  "native.geofence.noneInPeriod": "या कालावधीत कोणत्याही वाहनाने जिओफेन्स ओलांडले नाही.",
  "native.geofence.tapCorners": "कोपरे जोडण्यासाठी नकाशावर टॅप करा.",
+ "native.halt.cluster": "{count} थांबे येथे · एकूण {duration}",
  "native.halt.share": "शेअर करा",
  "native.halt.shareOne": "थांबा शेअर करा",
  "native.halt.title": "{duration} थांबले",

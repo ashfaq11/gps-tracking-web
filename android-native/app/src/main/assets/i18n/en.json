@@ -591,6 +591,7 @@
  "native.geofence.latestOnly": "Showing the latest {count}. Pick a day to see the rest.",
  "native.geofence.noneInPeriod": "No vehicle crossed a geofence in this period.",
  "native.geofence.tapCorners": "Tap the map to add corners.",
+ "native.halt.cluster": "{count} halts here · {duration} in all",
  "native.halt.share": "Share",
  "native.halt.shareOne": "Share halt",
  "native.halt.title": "Halted {duration}",

@@ -531,6 +531,7 @@
  "native.geofence.latestOnly": "नवीनतम {count} दिख रहे हैं। बाकी देखने के लिए दिन चुनें।",
  "native.geofence.noneInPeriod": "इस अवधि में किसी वाहन ने जियोफेंस पार नहीं किया।",
  "native.geofence.tapCorners": "कोने जोड़ने के लिए मानचित्र पर टैप करें।",
+ "native.halt.cluster": "{count} ठहराव यहाँ · कुल {duration}",
  "native.halt.share": "साझा करें",
  "native.halt.shareOne": "ठहराव साझा करें",
  "native.halt.title": "ठहराव {duration}",

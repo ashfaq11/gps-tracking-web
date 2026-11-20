@@ -587,6 +587,7 @@
  "native.geofence.latestOnly": "சமீபத்திய {count} காட்டப்படுகிறது. மீதியைக் காண நாளைத் தேர்ந்தெடுக்கவும்.",
  "native.geofence.noneInPeriod": "இந்தக் காலத்தில் எந்த வாகனமும் ஜியோஃபென்ஸைக் கடக்கவில்லை.",
  "native.geofence.tapCorners": "முனைகளைச் சேர்க்க வரைபடத்தில் தட்டவும்.",
+ "native.halt.cluster": "{count} நிறுத்தங்கள் இங்கே · மொத்தம் {duration}",
  "native.halt.share": "பகிர்",
  "native.halt.shareOne": "நிறுத்தத்தைப் பகிர்",
  "native.halt.title": "{duration} நின்றது",

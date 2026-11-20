@@ -8,9 +8,12 @@ import android.graphics.Paint
 import android.graphics.Path
 import com.gpstracking.core.DeviceStatus
 import com.gpstracking.core.Fix
+import com.gpstracking.core.HALT_CLUSTER_NEAR_M
 import com.gpstracking.core.Stop
+import com.gpstracking.core.clusterHalts
 import com.gpstracking.core.gapIndices
 import com.gpstracking.core.formatDurationMin
+import com.gpstracking.core.haltBadgeText
 import com.gpstracking.nativeapp.R
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -480,7 +483,7 @@ object MapLayers {
         )
     }
 
-    fun setRoute(style: Style, route: List<Fix>, stops: List<Stop>) {
+    fun setRoute(style: Style, route: List<Fix>, stops: List<Stop>, haltRadiusM: Double = HALT_CLUSTER_NEAR_M) {
         // One solid line per stretch the tracker reported through; the breaks between
         // them are the dashed gap connectors.
         val breaks = gapIndices(route)
@@ -503,12 +506,15 @@ object MapLayers {
             )
         }
         source(style, GAPS)?.setGeoJson(FeatureCollection.fromFeatures(connectors))
-        val halts = stops.withIndex().filter { it.value.isHalt }.map { (index, stop) ->
-            Feature.fromGeometry(Point.fromLngLat(stop.midpoint.longitude, stop.midpoint.latitude)).apply {
-                addStringProperty("label", formatDurationMin(stop.minutes))
-                addStringProperty("capsule", "P · " + formatDurationMin(stop.minutes))
-                addBooleanProperty("long", stop.minutes >= LONG_HALT_MIN)
-                addNumberProperty("stop", index)
+        // Halts a few metres apart are one badge ("P × 3 · 6h 20m"); `members` lists the stops it stands for.
+        val halts = clusterHalts(stops, haltRadiusM).map { cluster ->
+            Feature.fromGeometry(Point.fromLngLat(cluster.lng, cluster.lat)).apply {
+                val total = formatDurationMin(cluster.totalMinutes)
+                addStringProperty("label", total)
+                addStringProperty("capsule", haltBadgeText(total, cluster.count))
+                addBooleanProperty("long", cluster.count > 1 || cluster.totalMinutes >= LONG_HALT_MIN)
+                addNumberProperty("stop", cluster.longest)
+                addStringProperty("members", cluster.members.joinToString(","))
             }
         }
         source(style, STOPS)?.setGeoJson(FeatureCollection.fromFeatures(halts))

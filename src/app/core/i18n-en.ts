@@ -739,6 +739,7 @@ export const EN: Record<string, string> = {
   'native.geofence.tapCorners': 'Tap the map to add corners.',
   'native.halt.share': 'Share',
   'native.halt.shareOne': 'Share halt',
+  'native.halt.cluster': '{count} halts here · {duration} in all',
   'native.halt.title': 'Halted {duration}',
   'native.halts.count': '{count} halt(s) · {duration} halted',
   'native.halts.empty': 'No halts on this day.',

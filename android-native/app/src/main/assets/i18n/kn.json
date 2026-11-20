@@ -531,6 +531,7 @@
  "native.geofence.latestOnly": "ಇತ್ತೀಚಿನ {count} ತೋರಿಸಲಾಗುತ್ತಿದೆ. ಉಳಿದವು ನೋಡಲು ದಿನ ಆರಿಸಿ.",
  "native.geofence.noneInPeriod": "ಈ ಅವಧಿಯಲ್ಲಿ ಯಾವುದೇ ವಾಹನ ಜಿಯೋಫೆನ್ಸ್ ದಾಟಿಲ್ಲ.",
  "native.geofence.tapCorners": "ಮೂಲೆಗಳನ್ನು ಸೇರಿಸಲು ನಕ್ಷೆಯ ಮೇಲೆ ಟ್ಯಾಪ್ ಮಾಡಿ.",
+ "native.halt.cluster": "{count} ನಿಲುಗಡೆಗಳು ಇಲ್ಲಿ · ಒಟ್ಟು {duration}",
  "native.halt.share": "ಹಂಚಿಕೊಳ್ಳಿ",
  "native.halt.shareOne": "ನಿಲುಗಡೆ ಹಂಚಿಕೊಳ್ಳಿ",
  "native.halt.title": "ನಿಲುಗಡೆ {duration}",

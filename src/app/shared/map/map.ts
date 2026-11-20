@@ -63,6 +63,7 @@ interface MapCamera {
         [geofences]="geofences()"
         (markerClick)="markerClick.emit($event)"
         (pointClick)="pointClick.emit($event)"
+        (zoomChange)="onZoom('maplibre', $event)"
       />
     </div>
     }
@@ -87,6 +88,7 @@ interface MapCamera {
         [geofences]="geofences()"
         (markerClick)="markerClick.emit($event)"
         (pointClick)="pointClick.emit($event)"
+        (zoomChange)="onZoom('leaflet', $event)"
       />
     </div>
 
@@ -332,6 +334,7 @@ export class MapView {
 
   readonly markerClick = output<string>();
   readonly pointClick = output<number>();
+  readonly zoomChange = output<number>();
 
   private readonly leafletChild = viewChild(MapLeaflet);
   private readonly maplibreChild = viewChild(MapMaplibre);
@@ -367,6 +370,14 @@ export class MapView {
         }
       });
     });
+  }
+
+  /** Both engines stay mounted; only the one on show speaks for the zoom. */
+  protected onZoom(from: 'leaflet' | 'maplibre', zoom: number): void {
+    const active = this.engine.current() === 'maplibre' ? 'maplibre' : 'leaflet';
+    if (from === active) {
+      this.zoomChange.emit(zoom);
+    }
   }
 
   switchEngine(kind: MapEngineKind): void {
