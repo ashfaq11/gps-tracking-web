@@ -451,25 +451,6 @@ class ApiClient(
     suspend fun setAntiTheft(deviceId: String, enabled: Boolean): AntiTheftOut =
         send("PUT", "devices/$deviceId/anti-theft", body(AntiTheftIn.serializer(), AntiTheftIn(enabled)), AntiTheftOut.serializer())
 
-    /** One vehicle's insurance / PUC / service dates, soonest first. */
-    suspend fun vehicleDocuments(deviceId: String): List<VehicleDocument> =
-        get(url("devices/$deviceId/documents"), ListSerializer(VehicleDocument.serializer()))
-
-    suspend fun putVehicleDocument(deviceId: String, kind: String, input: VehicleDocumentIn): VehicleDocument =
-        send("PUT", "devices/$deviceId/documents/$kind", body(VehicleDocumentIn.serializer(), input), VehicleDocument.serializer())
-
-    /** Service done: the date moves `repeat_days` ahead. */
-    suspend fun vehicleServiceDone(deviceId: String, kind: String): VehicleDocument =
-        send("POST", "devices/$deviceId/documents/$kind/done", "{}", VehicleDocument.serializer())
-
-    suspend fun deleteVehicleDocument(deviceId: String, kind: String) {
-        send<Unit>("DELETE", "devices/$deviceId/documents/$kind", null, null)
-    }
-
-    /** Dates past or within `withinDays`, over the vehicles this account sees. */
-    suspend fun documentsDue(withinDays: Int = 30): List<VehicleDocument> =
-        get(url("documents/due") { addQueryParameter("within_days", withinDays.toString()) }, ListSerializer(VehicleDocument.serializer()))
-
     /** Every visible vehicle's newest fix, keyed by device id. */
     suspend fun latestAll(): Map<String, Fix> =
         get(url("devices/latest"), MapSerializer(String.serializer(), Fix.serializer()))

@@ -89,8 +89,6 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
             return@Column
         }
 
-        DocumentsDueCard(app, onOpen)
-
         SectionCard(null) {
             KpiGrid(
                 listOf(

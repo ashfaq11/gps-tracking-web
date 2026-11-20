@@ -108,7 +108,6 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                     DeviceSubscription(it.deviceId, it.subscriptionEndDate, it.subscriptionStatus ?: "active", it.installedAt, it.simExpiryDate)
                 }, isAdmin) { subscription = it }
                 AntiTheftSection(app, deviceId)
-                DocumentsSection(app, deviceId)
                 device?.let { d ->
                     KpiGrid(
                         listOf(

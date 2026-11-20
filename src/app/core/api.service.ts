@@ -14,7 +14,6 @@ import {
   DeviceCommand,
   DeviceProfile,
   DeviceProfileUpdate,
-  DocumentKind,
   DeviceSubscription,
   DeviceSubscriptionHistoryEntry,
   DeviceSubscriptionUpdate,
@@ -68,8 +67,6 @@ import {
   SystemHealth,
   SlowReport,
   UsageReport,
-  VehicleDocument,
-  VehicleDocumentInput,
 } from './models';
 
 /** Geofences change only when edited, and edits here clear the memory. */
@@ -361,36 +358,6 @@ export class ApiService {
     return this.http.get<DeviceSubscription>(
       `${this.base}/devices/${encodeURIComponent(deviceId)}/subscription`,
     );
-  }
-
-  // --- vehicle documents and service dates (api/routers/documents.py) ---
-
-  vehicleDocuments(deviceId: string): Observable<VehicleDocument[]> {
-    return this.http.get<VehicleDocument[]>(`${this.base}/devices/${encodeURIComponent(deviceId)}/documents`);
-  }
-
-  setVehicleDocument(deviceId: string, kind: DocumentKind, body: VehicleDocumentInput): Observable<VehicleDocument> {
-    return this.http.put<VehicleDocument>(
-      `${this.base}/devices/${encodeURIComponent(deviceId)}/documents/${kind}`,
-      body,
-    );
-  }
-
-  vehicleServiceDone(deviceId: string, kind: DocumentKind): Observable<VehicleDocument> {
-    return this.http.post<VehicleDocument>(
-      `${this.base}/devices/${encodeURIComponent(deviceId)}/documents/${kind}/done`,
-      {},
-    );
-  }
-
-  deleteVehicleDocument(deviceId: string, kind: DocumentKind): Observable<void> {
-    return this.http.delete<void>(`${this.base}/devices/${encodeURIComponent(deviceId)}/documents/${kind}`);
-  }
-
-  documentsDue(withinDays = 30): Observable<VehicleDocument[]> {
-    return this.http.get<VehicleDocument[]>(`${this.base}/documents/due`, {
-      params: new HttpParams().set('within_days', withinDays),
-    });
   }
 
   // --- anti-theft mode (api/routers/antitheft.py) ---

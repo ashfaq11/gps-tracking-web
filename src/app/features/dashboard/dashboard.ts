@@ -24,7 +24,6 @@ import { StatTile } from '../../shared/ui/stat-tile';
 import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { TrackerSignal } from '../../shared/ui/tracker-signal';
 import { StatusBadge } from '../../shared/ui/status-badge';
-import { DocumentsDue } from './documents-due';
 import { DrivingSummary } from './driving-summary';
 import { Loading } from '../../shared/ui/loading';
 
@@ -52,7 +51,6 @@ const RANGES: Range[] = [
     IgnitionBadge,
     TrackerSignal,
     DrivingSummary,
-    DocumentsDue,
     FixesChart,
     RefreshBar,
     RelativeTimePipe,
