@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.gpstracking.core.formatDateTime
+import com.gpstracking.core.hasGpsLock
 import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.vehicleGlyph
 import com.gpstracking.core.formatSpeed
@@ -94,10 +96,12 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
     // Trackers whose battery is very low or whose signal is very weak: a filter appears when there are any.
     var onlyAttention by rememberSaveable { mutableStateOf(false) }
     val attention = devices.count { it.needsAttention() }
+    // Pinned vehicles first (the star on a card), the existing order within each group.
+    var pinned by remember(account?.id) { mutableStateOf(app.pins.load(account?.id)) }
     val shown = devices.filter {
         (query.isBlank() || it.label.contains(query, ignoreCase = true) || it.deviceId.contains(query)) &&
             (!onlyAttention || it.needsAttention())
-    }
+    }.sortedByDescending { it.deviceId in pinned }
 
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -177,6 +181,18 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                             device.signalIsFresh().let { fresh ->
                                 TrackerSignalIcons(device.gsmLevel.takeIf { fresh }, device.batteryLevel.takeIf { fresh })
                             }
+                            // The star: pins the vehicle to the top of this list.
+                            val isPinned = device.deviceId in pinned
+                            androidx.compose.material3.IconButton(onClick = {
+                                pinned = if (isPinned) pinned - device.deviceId else pinned + device.deviceId
+                                app.pins.save(account?.id, pinned)
+                            }) {
+                                Icon(
+                                    Icons.Default.Star,
+                                    contentDescription = if (isPinned) tr("pin.remove", "Unpin") else tr("pin.add", "Pin to the top"),
+                                    tint = if (isPinned) androidx.compose.ui.graphics.Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                )
+                            }
                         }
                         // The id under a name; not twice when the vehicle has no name of its own.
                         if (device.label != device.deviceId) {
@@ -187,15 +203,25 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        // Where it is, in words: one line, cut off with an ellipsis.
-                        placeName(app, fix?.latitude, fix?.longitude, fix?.gpsFixed)?.let { place ->
+                        // Where it is, in words: one line, cut off with an ellipsis. A position with no GPS lock
+                        // is an old one the tracker kept: say so instead of naming a place.
+                        if (fix != null && !fix.hasGpsLock()) {
                             Text(
-                                place,
+                                tr("gps.noLock.note", "No GPS lock - this position may be old"),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                color = androidx.compose.ui.graphics.Color(0xFFD97706),
+                                fontWeight = FontWeight.Medium,
                             )
+                        } else {
+                            placeName(app, fix?.latitude, fix?.longitude, fix?.gpsFixed)?.let { place ->
+                                Text(
+                                    place,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(agoText(parseTime(device.lastSeen), now), style = MaterialTheme.typography.bodyMedium)

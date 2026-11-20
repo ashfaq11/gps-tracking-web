@@ -152,3 +152,28 @@ td.actions {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* The star that pins a vehicle to the top of the list: dim until pinned. */
+.pin {
+  border: 0;
+  background: none;
+  padding: 0 6px 0 0;
+  font-size: 1rem;
+  line-height: 1;
+  color: var(--text-muted);
+  opacity: 0.45;
+  cursor: pointer;
+}
+
+.pin.on {
+  color: #f59e0b;
+  opacity: 1;
+}
+
+/* A position with no GPS lock: an old one the tracker kept. */
+.nolock {
+  margin-top: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #d97706;
+}

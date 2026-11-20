@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.DeviceProfileUpdate
 import com.gpstracking.core.DeviceSubscription
+import com.gpstracking.core.hasGpsLock
 import com.gpstracking.core.DeviceSubscriptionUpdate
 import com.gpstracking.core.RelayState
 import com.gpstracking.core.TrackerState
@@ -90,7 +91,16 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                 Text(deviceId, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // Where it is, in words (its last position).
                 val spot = app.fleet.latest.value[deviceId]
-                placeName(app, spot?.latitude, spot?.longitude, spot?.gpsFixed)?.let { Muted(it) }
+                if (spot != null && !spot.hasGpsLock()) {
+                    Text(
+                        tr("gps.noLock.note", "No GPS lock - this position may be old"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = androidx.compose.ui.graphics.Color(0xFFD97706),
+                        fontWeight = FontWeight.Medium,
+                    )
+                } else {
+                    placeName(app, spot?.latitude, spot?.longitude, spot?.gpsFixed)?.let { Muted(it) }
+                }
                 message?.let { Muted(it) }
 
                 // Subscription first: the question an owner opens this for.

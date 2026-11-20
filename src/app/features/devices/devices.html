@@ -126,12 +126,23 @@
             @for (entry of shownRows(); track entry.device.device_id) {
               <tr>
                 <td>
+                  <button
+                    type="button"
+                    class="pin"
+                    [class.on]="isPinned(entry.device.device_id)"
+                    [attr.aria-pressed]="isPinned(entry.device.device_id)"
+                    [title]="(isPinned(entry.device.device_id) ? 'pin.remove' : 'pin.add') | translate"
+                    [attr.aria-label]="(isPinned(entry.device.device_id) ? 'pin.remove' : 'pin.add') | translate"
+                    (click)="togglePin(entry.device.device_id)"
+                  >&#9733;</button>
                   <a [routerLink]="['/devices', entry.device.device_id]">
                     <app-device-name [deviceId]="entry.device.device_id" [editable]="!auth.isReadOnly()" />
                   </a>
                   <app-tracker-signal [device]="entry.device" />
                   @if (entry.latest; as fix) {
-                    @if (addresses.addressFor(fix.latitude, fix.longitude, fix.gps_fixed); as place) {
+                    @if (!hasGpsLock(fix)) {
+                      <div class="nolock">{{ 'gps.noLock.note' | translate }}</div>
+                    } @else if (addresses.addressFor(fix.latitude, fix.longitude, fix.gps_fixed); as place) {
                       <div class="addr faint" [title]="place">{{ place }}</div>
                     }
                   }

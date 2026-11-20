@@ -113,6 +113,7 @@ private val TITLES = mapOf(
     "audit" to ("nav.audit" to "Audit log"),
     "announcements" to ("nav.announcements" to "Announcements"),
     "archivevehicles" to ("nav.archive" to "Archive vehicles"),
+    "renewals" to ("nav.renewals" to "Renewals"),
     "system" to ("nav.system" to "System health"),
     "account" to ("settings.account.title" to "My account"),
     "settings" to ("nav.settings" to "Settings"),
@@ -341,6 +342,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             composable("audit") { AuditLogScreen(app) }
             composable("announcements") { AnnouncementsScreen(app) }
             composable("archivevehicles") { ArchiveVehiclesScreen(app) }
+            composable("renewals") { RenewalsScreen(app) }
             composable("system") { SystemHealthScreen(app) }
             composable("users") { UsersScreen(app) }
             composable("trackers") { TrackersScreen(app) }

@@ -207,6 +207,39 @@ export class Settings {
     this.api.setSummaryPush(next).subscribe({ error: () => this.summaryOn.set(!next) });
   }
 
+  /** The "Send a test notification" button: proves alerts reach this browser. */
+  protected readonly testing = signal(false);
+  protected readonly testResult = signal<string | null>(null);
+
+  protected sendTest(): void {
+    if (this.testing()) return;
+    this.testing.set(true);
+    this.testResult.set(null);
+    this.api.pushTest().subscribe({
+      next: (r) => {
+        this.testing.set(false);
+        this.testResult.set(
+          r.sent > 0
+            ? this.language.t('settings.test.sent')
+            : r.subscriptions === 0
+              ? this.language.t('settings.test.none')
+              : this.language.t('settings.test.failed', { error: this.language.t('settings.test.refused') }),
+        );
+      },
+      error: (error: unknown) => {
+        this.testing.set(false);
+        const status = (error as { status?: number }).status;
+        this.testResult.set(
+          status === 429
+            ? this.language.t('settings.test.wait')
+            : status === 503
+              ? this.language.t('settings.test.off')
+              : this.language.t('settings.test.failed', { error: messageFor(error) }),
+        );
+      },
+    });
+  }
+
   protected claimDevice(): void {
     const deviceId = this.claimDeviceId().trim();
     if (!deviceId || this.claiming()) {

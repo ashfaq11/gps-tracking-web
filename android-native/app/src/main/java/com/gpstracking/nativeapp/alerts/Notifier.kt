@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import com.gpstracking.core.VehicleEvent
 import com.gpstracking.core.formatClock
 import com.gpstracking.nativeapp.App
+import com.gpstracking.nativeapp.BuildConfig
 import com.gpstracking.nativeapp.MainActivity
 import com.gpstracking.nativeapp.R
 
@@ -181,6 +182,19 @@ object Notifier {
         NotificationManagerCompat.from(context).notify(TEST_ID, notification)
     }
 
+    /** "Updated to 1.2.99 - tap to open", after the app was replaced by an update. */
+    fun updated(context: Context) {
+        if (!canNotify(context)) return
+        val app = context.applicationContext as App
+        val notification = NotificationCompat.Builder(context, CHANNEL_SERVICE)
+            .setSmallIcon(R.drawable.ic_stat_vehicle)
+            .setContentTitle(app.i18n.t("native.update.done", "Updated to {version} - tap to open", "version" to BuildConfig.VERSION_NAME))
+            .setAutoCancel(true)
+            .setContentIntent(openApp(context, null, UPDATED_ID))
+            .build()
+        NotificationManagerCompat.from(context).notify(UPDATED_ID, notification)
+    }
+
     fun canNotify(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -195,4 +209,5 @@ object Notifier {
     }
 
     private const val TEST_ID = 999
+    private const val UPDATED_ID = 998
 }

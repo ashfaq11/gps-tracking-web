@@ -9,6 +9,8 @@ import com.gpstracking.nativeapp.App
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as App
+        // Replaced by an update (the Update button or a manual install): say so, tap to open.
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) runCatching { Notifier.updated(context) }
         if (app.alerts.enabled.value && app.session.token != null) {
             runCatching { AlertService.start(context) }
         }
