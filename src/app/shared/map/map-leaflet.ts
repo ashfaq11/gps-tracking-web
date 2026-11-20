@@ -17,12 +17,14 @@ import type { CircleMarker, Layer, LayerGroup, Map as LeafletMap, Marker, Polyli
 import { environment } from '../../../environments/environment';
 import { formatDurationMin } from '../../core/format';
 import { Language } from '../../core/language.service';
+import { MapFallback } from '../../core/map-fallback.service';
 import { Theme } from '../../core/theme.service';
 import { haltLabelFontSize } from './halt-label-size';
 import { cachedTileLayer } from './cached-tile-layer';
 import { COMPACT_SCALE, effectiveMarkerScale } from './marker-zoom-scale';
 import { Geofence } from '../../core/models';
 import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
+import { TileEvent, TileFallback, leafletChain, rememberSource, rememberedSource } from './tile-fallback';
 import { trailArrows } from './trail-arrows';
 import { DEFAULT_VEHICLE_ICON, vehicleSvg } from './vehicle-icons';
 import { Loading } from '../ui/loading';
@@ -710,6 +712,11 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
   private readonly canvas = viewChild.required<ElementRef<HTMLDivElement>>('canvas');
   private readonly theme = inject(Theme);
   private readonly language = inject(Language);
+  private readonly mapFallback = inject(MapFallback);
+  /** Decides when the basemap on screen has failed for good; reset whenever the basemap changes. */
+  private fallback: TileFallback | null = null;
+  /** Set while the fallback itself switches basemaps, so it is not read as the viewer's choice. */
+  private fallbackSwitching = false;
   protected readonly ready = signal(false);
 
   private leaflet?: typeof import('leaflet');
@@ -989,24 +996,12 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       });
       // Streets is raw tile.openstreetmap.org, which actively blocks
       // traffic it flags (confirmed "Access denied" from it directly while
-      // testing this app's own deployment) -- a run of failed tiles while
-      // it's the active basemap falls back to Light (Esri, key-less, no
-      // such policy) rather than leaving the map showing broken/missing
-      // tiles with no way out short of the layer switcher. One blip alone
-      // doesn't trigger it; a real block fails many tiles in a row.
-      if (basemap.name === 'Streets') {
-        let failures = 0;
-        tiles.on('tileerror', () => {
-          failures++;
-          if (failures >= 5 && this.currentBase === 'Streets') {
-            console.warn('Streets basemap tiles failing to load (likely blocked) -- falling back to Light.');
-            this.forceBasemap('Light');
-          }
-        });
-        tiles.on('tileload', () => {
-          failures = 0;
-        });
-      }
+      // testing this app's own deployment); any free provider can do the
+      // same one day. A run of failed tiles on the basemap on screen moves
+      // on to the next source in its chain (see tile-fallback.ts) instead
+      // of leaving broken tiles with no way out short of the layer switcher.
+      tiles.on('tileload', () => this.onTile(basemap.name, 'ok'));
+      tiles.on('tileerror', () => this.onTile(basemap.name, 'fail'));
       // Esri's Canvas basemaps ship their place names as a separate
       // transparent layer, so the two travel together as one choice.
       this.baseLayers[basemap.name] = basemap.labels
@@ -1022,6 +1017,10 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     }
     this.currentBase = this.basemapForTheme();
     this.baseLayers[this.currentBase].addTo(map);
+    // The chain of the basemap we would have opened on, carried on from where we did open (a remembered
+    // fallback must not hand over to the very source that just failed).
+    const openingChain = leafletChain(this.preferredBase(), this.customName());
+    this.fallback = new TileFallback(openingChain, Math.max(openingChain.indexOf(this.currentBase), 0));
     const layersControl = L.control.layers(this.baseLayers, undefined, { position: 'topright' }).addTo(map);
     // Say what the maps cost: nothing, but satellite and terrain use more mobile data.
     const list = layersControl.getContainer()?.querySelector('.leaflet-control-layers-list');
@@ -1067,6 +1066,13 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     map.on('baselayerchange', (event: { name?: string }) => {
       if (event.name) {
         this.currentBase = event.name;
+      }
+      if (this.fallbackSwitching) {
+        // Our own switch along the chain: not a choice, and the chain carries on from here.
+        return;
+      }
+      if (event.name) {
+        this.resetFallback(event.name);
       }
       // A basemap the user picked themselves is theirs to keep: after this,
       // switching the app between light and dark leaves the map alone.
@@ -1153,12 +1159,47 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
   private basemapForTheme(): string {
     // A configured basemap wins over theme matching: it is the one the
     // operator chose, and there is only one of it.
-    if (environment.mapTile.url) {
-      return AVAILABLE_BASEMAPS[0].name;
+    // Otherwise Streets in either theme, by request: its road and place
+    // names are what people navigate by, and Dark stays one tap away in the
+    // switcher. Unless it failed in the last 30 minutes: then whatever
+    // worked instead, so a reload does not open on the blocked source.
+    const preferred = this.preferredBase();
+    const chain = leafletChain(preferred, this.customName());
+    return rememberedSource(this.mapFallback.store, preferred, Date.now(), chain) ?? preferred;
+  }
+
+  private preferredBase(): string {
+    return environment.mapTile.url ? AVAILABLE_BASEMAPS[0].name : DEFAULT_BASEMAP;
+  }
+
+  private customName(): string | null {
+    return environment.mapTile.url ? AVAILABLE_BASEMAPS[0].name : null;
+  }
+
+  /** A fresh chain starting at `name` (the basemap now on screen). */
+  private resetFallback(name: string): void {
+    const chain = leafletChain(name, this.customName());
+    this.fallback = new TileFallback(chain);
+  }
+
+  /** One tile of the basemap `name` loaded or failed. Only the basemap on screen counts. */
+  private onTile(name: string, event: TileEvent): void {
+    // Not a blocked source: the phone is simply offline. Nothing to switch to.
+    if (name !== this.currentBase || !this.fallback || (event !== 'ok' && navigator.onLine === false)) {
+      return;
     }
-    // Streets in either theme, by request: its road and place names are
-    // what people navigate by, and Dark stays one tap away in the switcher.
-    return DEFAULT_BASEMAP;
+    const next = this.fallback.report(event, Date.now());
+    if (next && this.baseLayers[next]) {
+      console.warn(`Basemap ${name} is not loading (likely blocked) -- switching to ${next}.`);
+      rememberSource(this.mapFallback.store, this.fallback.chain[0], next, Date.now());
+      this.fallbackSwitching = true;
+      try {
+        this.forceBasemap(next);
+      } finally {
+        this.fallbackSwitching = false;
+      }
+      this.mapFallback.announce(next);
+    }
   }
 
   /**

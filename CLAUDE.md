@@ -32,6 +32,14 @@ The Android app is not built locally; CI builds it on merge.
 - Bump `version` in `package.json` (1.2.x) with each user-visible change; the app's update prompt reads it.
 - Do a feature in the web app and in `android-native/` together; iOS gets it from the web build.
 - New UI text goes in `i18n-en.ts`; other languages fall back to English until translated.
+- Map sources are free, key-less providers (OpenFreeMap, Esri, OpenTopoMap, OpenStreetMap's own tiles),
+  and any of them can start refusing us (OSM already blocks traffic it flags). The app switches by
+  itself: `src/app/shared/map/tile-fallback.ts` (web) and `core/.../TileFallback.kt` (Android) hold the
+  one rule -- 8 failed tiles in 10 s with no success, or a style that will not load, moves to the next
+  source in the chain; the chain only moves forward, the last source stays, and the switch is
+  remembered for 30 minutes without touching the saved choice. When you add a provider, add it to the
+  chains in both files and LOOK at its tiles, not only the status code: a provider can answer 200 with a
+  placeholder image ("API KEY REQUIRED", "Map data not yet available"), which no failure rule sees.
 - Per-account switches: `auth.hasFeature(name)` / `User.hasFeature(name)` for everyday features
   (trend, reports, history, shop, share; on by default); `canUseGeofences/Driving/EngineHours/Halts`
   (off by default); `isReadOnly` for the `viewer` role. Admins always have everything.
