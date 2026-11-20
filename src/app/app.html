@@ -162,6 +162,9 @@
           <span class="name" [title]="username()">{{ displayName() }}</span>
           <span class="role">{{ role() }}</span>
         </span>
+        @if (saver.active()) {
+          <span class="saver-chip" [title]="'native.saver.hint' | translate">🔋 {{ 'native.saver.chip' | translate }}</span>
+        }
         <button
           type="button"
           class="ghost icon-button"

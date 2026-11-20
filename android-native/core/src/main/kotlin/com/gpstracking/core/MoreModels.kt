@@ -668,6 +668,17 @@ data class AddressAnswer(
 @Serializable
 data class AntiTheftList(@SerialName("device_ids") val deviceIds: List<String> = emptyList())
 
+/** One spot a vehicle stood at for 10+ minutes, every visit added up (`GET /devices/{id}/top-places`). */
+@Serializable
+data class TopPlace(
+    val latitude: Double,
+    val longitude: Double,
+    val visits: Int,
+    @SerialName("total_minutes") val totalMinutes: Double,
+    @SerialName("longest_minutes") val longestMinutes: Double,
+    @SerialName("last_visit") val lastVisit: String,
+)
+
 @Serializable
 data class AntiTheftIn(val enabled: Boolean)
 

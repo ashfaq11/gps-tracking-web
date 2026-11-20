@@ -9,6 +9,7 @@ import com.gpstracking.nativeapp.alerts.AlertService
 import com.gpstracking.nativeapp.alerts.Notifier
 import com.gpstracking.nativeapp.data.AlertsSettings
 import com.gpstracking.nativeapp.data.AppLock
+import com.gpstracking.nativeapp.data.BatterySaver
 import com.gpstracking.nativeapp.data.AppI18n
 import com.gpstracking.nativeapp.data.CrashLog
 import com.gpstracking.nativeapp.data.FleetCache
@@ -46,6 +47,8 @@ class App : Application() {
     lateinit var map: MapPrefs
         private set
     lateinit var theme: ThemePrefs
+        private set
+    lateinit var saver: BatterySaver
         private set
     lateinit var lock: AppLock
         private set
@@ -86,6 +89,7 @@ class App : Application() {
         network = NetworkMonitor(this)
         map = MapPrefs(this)
         theme = ThemePrefs(this)
+        saver = BatterySaver(this)
         lock = AppLock(this)
         notices = SavedNotice(this)
         api = ApiClient(
@@ -98,7 +102,7 @@ class App : Application() {
                 .cache(okhttp3.Cache(java.io.File(cacheDir, "http"), 10L * 1024 * 1024))
                 .build(),
         )
-        fleet = FleetRepository(api, session, scope, FleetCache(this))
+        fleet = FleetRepository(api, session, scope, FleetCache(this)) { saver.factor() }
         Notifier.createChannels(this)
         // Its own plain client: this one talks to the web site, not the API.
         updates = com.gpstracking.nativeapp.data.UpdateChecker(this, ApiClient.defaultHttp())

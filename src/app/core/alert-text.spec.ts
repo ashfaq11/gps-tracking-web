@@ -24,6 +24,7 @@ describe('alerts', () => {
     const all: ServerAlertKind[] = [
       'moving', 'stopped', 'ignition_on', 'ignition_off', 'geofence_enter', 'geofence_exit',
       'overspeed', 'harsh_braking', 'harsh_acceleration',
+      'power_cut', 'sos', 'tamper', 'low_battery', 'anti_theft', 'idle',
     ];
     for (const kind of all) {
       expect(GROUP_KINDS[alertGroup(kind)]).toContain(kind);

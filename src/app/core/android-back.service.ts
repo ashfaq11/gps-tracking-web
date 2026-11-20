@@ -1,7 +1,25 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, InjectionToken, inject, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
+
+/**
+ * What the Back handling needs from the outside: whether this is the APK, and how to load the Android-only
+ * @capacitor/app plugin (dynamically -- the web build should not carry it). A token so a test can supply both
+ * without mocking modules, whose mocks do not hold across spec files bundled together.
+ */
+export interface BackPlatform {
+  native: boolean;
+  loadApp: () => Promise<{ App: { addListener: (event: string, handler: () => void) => unknown; exitApp: () => unknown } }>;
+}
+
+export const BACK_PLATFORM = new InjectionToken<BackPlatform>('BACK_PLATFORM', {
+  providedIn: 'root',
+  factory: () => ({
+    native: Capacitor.isNativePlatform(),
+    loadApp: () => import('@capacitor/app') as unknown as ReturnType<BackPlatform['loadApp']>,
+  }),
+});
 
 /** How long the second press has to arrive to confirm leaving the app. */
 const CONFIRM_EXIT_MS = 2500;
@@ -35,7 +53,8 @@ export class AndroidBack {
   private readonly router = inject(Router);
   private readonly location = inject(Location);
 
-  readonly supported = Capacitor.isNativePlatform();
+  private readonly platform = inject(BACK_PLATFORM);
+  readonly supported = this.platform.native;
 
   /**
    * True while a second Back would leave the app, so the shell can say so.
@@ -78,7 +97,8 @@ export class AndroidBack {
 
     // Dynamically imported, exactly as NativeNotifications does: the plugin
     // is Android-only, and the web build should not carry it.
-    void import('@capacitor/app')
+    void this.platform
+      .loadApp()
       .then(({ App }) => App.addListener('backButton', () => this.onBack()))
       .catch(() => {
         /* No plugin, no handler -- Back keeps Android's own behaviour
@@ -124,7 +144,7 @@ export class AndroidBack {
 
     const now = Date.now();
     if (this.confirmingExit() && now - this.lastPressAt < CONFIRM_EXIT_MS) {
-      void import('@capacitor/app').then(({ App }) => App.exitApp());
+      void this.platform.loadApp().then(({ App }) => App.exitApp());
       return;
     }
 

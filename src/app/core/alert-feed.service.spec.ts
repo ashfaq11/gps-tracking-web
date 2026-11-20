@@ -43,7 +43,7 @@ describe('AlertFeed', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: AuthService, useValue: { isAuthenticated: signedIn } },
+        { provide: AuthService, useValue: { isAuthenticated: signedIn, current: () => null } },
         { provide: LiveSocket, useValue: { fixes$: new Subject<Fix>().asObservable(), connected: signal(false) } },
       ],
     });

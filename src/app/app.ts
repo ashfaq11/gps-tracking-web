@@ -33,6 +33,7 @@ import { Language } from './core/language.service';
 import { MapEngine } from './core/map-engine.service';
 import { NativeChrome } from './core/native-chrome.service';
 import { createPoller } from './core/polling';
+import { BatterySaver } from './core/battery-saver.service';
 import { NativeNotifications } from './core/native-notifications.service';
 import { Theme } from './core/theme.service';
 import { TrackingStore } from './core/tracking-store';
@@ -223,6 +224,7 @@ export class App {
   private readonly store = inject(TrackingStore);
   private readonly router = inject(Router);
   protected readonly theme = inject(Theme);
+  protected readonly saver = inject(BatterySaver);
   protected readonly language = inject(Language);
   // Injected here, not just on the Settings page, so the watcher starts at
   // app boot rather than waiting for someone to open a lazy-loaded route --

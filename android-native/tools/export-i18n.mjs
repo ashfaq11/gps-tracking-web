@@ -27,7 +27,8 @@ function load(file, localRequire) {
   return sandbox.module.exports;
 }
 const en = load('i18n-en.ts', require);
-const dicts = load('i18n.ts', (id) => (id === './i18n-en' ? en : require(id))).DICTS;
+const te = load('i18n-te.ts', require);
+const dicts = load('i18n.ts', (id) => (id === './i18n-en' ? en : id === './i18n-te' ? te : require(id))).DICTS;
 if (!dicts) throw new Error('DICTS not exported from i18n.ts');
 
 const out = path.join(root, 'android-native/app/src/main/assets/i18n');

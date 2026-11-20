@@ -2,6 +2,10 @@ package com.gpstracking.nativeapp.ui.map
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gpstracking.nativeapp.App
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -20,9 +24,11 @@ import org.maplibre.android.maps.Style
 @Composable
 fun VehiclePulse(style: Style?, active: Boolean = true) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(style, active, lifecycle) {
+    // Battery saver: the map is not redrawn 20 times a second for a decoration.
+    val saving by ((LocalContext.current.applicationContext as App).saver.active).collectAsStateWithLifecycle()
+    LaunchedEffect(style, active, lifecycle, saving) {
         val st = style ?: return@LaunchedEffect
-        if (!active) return@LaunchedEffect
+        if (!active || saving) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             val start = System.nanoTime()
             while (true) {

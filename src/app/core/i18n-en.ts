@@ -5,7 +5,7 @@
  * (language.service.ts). Edit English strings here, translations there.
  */
 
-export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
+export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur' | 'te';
 
 export const EN: Record<string, string> = {
   'native.nav.reportsHint': 'Trips, halts, driving, engine hours, trend',
@@ -163,6 +163,12 @@ export const EN: Record<string, string> = {
   'alert.sos.text': '{vehicle}: the SOS button on the tracker was pressed.',
   'alert.antiTheft.title': 'Moving while locked',
   'alert.antiTheft.text': '{vehicle}: anti-theft mode is on and the vehicle moved with its ignition off.',
+  'places.title': 'Top places',
+  'places.days': 'days',
+  'places.empty': 'No halts of 10+ minutes in this period.',
+  'places.loading': 'Loading…',
+  'places.summary': '{visits} visits · total {total} · longest {longest} · last {last}',
+  'places.open': 'Open in maps',
   'antitheft.title': 'Anti-theft',
   'antitheft.on': 'On',
   'antitheft.off': 'Off',
@@ -511,6 +517,7 @@ export const EN: Record<string, string> = {
   'settings.language.tamil': 'தமிழ் (Tamil)',
   'settings.language.malayalam': 'മലയാളം (Malayalam)',
   'settings.language.urdu': 'اردو (Urdu)',
+  'settings.language.telugu': 'తెలుగు (Telugu)',
 
   'device.positionRecorded': 'Time',
   // --- Users screen ---
@@ -845,6 +852,14 @@ export const EN: Record<string, string> = {
   'native.report.pickDate': 'Date',
   'native.report.score': 'Driving score',
   'native.report.share': 'Share report',
+  'native.saver.title': 'Battery saver',
+  'native.saver.auto': 'Auto',
+  'native.saver.on': 'On',
+  'native.saver.off': 'Off',
+  'native.saver.chip': 'Battery saver on',
+  'native.saver.hint': 'Refreshes lists and the map three times less often and stops decorative animation when the battery is low or the phone is in power-saving mode. Live positions and alerts are not affected.',
+  'native.report.sharePdf': 'PDF',
+  'native.report.pdfHeader': 'Report',
   'native.report.short': 'Report',
   'native.reports.drivingHint': 'Score, overspeed, sudden stops',
   'native.reports.geofenceHint': 'Entries and exits',

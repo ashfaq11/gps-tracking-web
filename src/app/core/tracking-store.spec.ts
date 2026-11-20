@@ -11,6 +11,8 @@ import { PARKED_DRIFT_KMH, TrackingStore, haltAfter, haltedMinutesOf } from './t
 import { environment } from '../../environments/environment';
 
 const API = `${environment.apiBaseUrl}/api/v1`;
+/** TrackingStore's live batch window (LIVE_BATCH_MS, not exported). */
+const LIVE_BATCH_MS = 250;
 
 function fix(overrides: Partial<Fix> = {}): Fix {
   return {
@@ -51,6 +53,9 @@ describe('TrackingStore, live fixes', () => {
   let liveFixes: Subject<Fix>;
 
   beforeEach(() => {
+    // The store applies live fixes in 250 ms batches (queueLiveFix), so each `emit` below moves the clock
+    // past one batch; a test then sees the fix applied, one fix per batch like the socket delivers them.
+    vi.useFakeTimers();
     liveFixes = new Subject<Fix>();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -72,7 +77,15 @@ describe('TrackingStore, live fixes', () => {
     store = TestBed.inject(TrackingStore);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
+
+  function emit(next: Fix): void {
+    liveFixes.next(next);
+    vi.advanceTimersByTime(LIVE_BATCH_MS + 50);
+  }
 
   function signIn(overrides: Partial<User> = {}): void {
     auth.signIn('admin', 'password').subscribe();
@@ -83,7 +96,7 @@ describe('TrackingStore, live fixes', () => {
 
   it('adds a device that has never been polled', () => {
     signIn();
-    liveFixes.next(fix({ device_id: 'brand-new' }));
+    emit(fix({ device_id: 'brand-new' }));
 
     const entry = store.fleet().find((e) => e.device.device_id === 'brand-new');
     expect(entry?.latest?.device_id).toBe('brand-new');
@@ -92,8 +105,8 @@ describe('TrackingStore, live fixes', () => {
 
   it('bumps fix_count and replaces the position for a device seen again', () => {
     signIn();
-    liveFixes.next(fix({ device_id: 'dev-a', received_at: '2026-09-09T00:00:00Z', latitude: 1 }));
-    liveFixes.next(fix({ device_id: 'dev-a', received_at: '2026-09-09T00:01:00Z', latitude: 5 }));
+    emit(fix({ device_id: 'dev-a', received_at: '2026-09-09T00:00:00Z', latitude: 1 }));
+    emit(fix({ device_id: 'dev-a', received_at: '2026-09-09T00:01:00Z', latitude: 5 }));
 
     const entry = store.fleet().find((e) => e.device.device_id === 'dev-a');
     expect(entry?.device.fix_count).toBe(2);
@@ -104,8 +117,8 @@ describe('TrackingStore, live fixes', () => {
   it('never shows a scoped account a device outside its assignment', () => {
     signIn({ id: 2, username: 'dispatcher', role: 'user', devices: ['mine'] });
 
-    liveFixes.next(fix({ device_id: 'mine' }));
-    liveFixes.next(fix({ device_id: 'not-mine' }));
+    emit(fix({ device_id: 'mine' }));
+    emit(fix({ device_id: 'not-mine' }));
 
     const ids = store.fleet().map((entry) => entry.device.device_id);
     expect(ids).toContain('mine');
@@ -116,42 +129,42 @@ describe('TrackingStore, live fixes', () => {
     signIn();
     const device = () => store.fleet().find((e) => e.device.device_id === 'dev-a')?.device;
 
-    liveFixes.next(fix({ ignition: true, received_at: '2026-09-09T00:00:00Z' }));
+    emit(fix({ ignition: true, received_at: '2026-09-09T00:00:00Z' }));
     expect(device()?.ignition).toBe(true);
     expect(device()?.ignition_changed_at).toBe('2026-09-09T00:00:00Z');
 
-    liveFixes.next(fix({ ignition: true, received_at: '2026-09-09T00:01:00Z' }));
+    emit(fix({ ignition: true, received_at: '2026-09-09T00:01:00Z' }));
     expect(device()?.ignition_changed_at).toBe('2026-09-09T00:00:00Z');
 
-    liveFixes.next(fix({ ignition: false, received_at: '2026-09-09T00:02:00Z' }));
+    emit(fix({ ignition: false, received_at: '2026-09-09T00:02:00Z' }));
     expect(device()?.ignition).toBe(false);
     expect(device()?.ignition_changed_at).toBe('2026-09-09T00:02:00Z');
   });
 
   it('announces a start off a live fix, once, without waiting for a poll', () => {
     signIn();
-    liveFixes.next(fix({ speed_kmh: 0, received_at: '2026-09-09T00:00:00Z' }));
+    emit(fix({ speed_kmh: 0, received_at: '2026-09-09T00:00:00Z' }));
     expect(store.motionEvents()).toEqual([]);
 
-    liveFixes.next(fix({ speed_kmh: 22, received_at: '2026-09-09T00:00:10Z' }));
+    emit(fix({ speed_kmh: 22, received_at: '2026-09-09T00:00:10Z' }));
     expect(store.motionEvents().map((e) => e.moving)).toEqual([true]);
     const announced = store.motionEvents();
 
     // Speed dithering at a junction ten seconds later is not a new alert.
-    liveFixes.next(fix({ speed_kmh: 0, received_at: '2026-09-09T00:00:20Z' }));
+    emit(fix({ speed_kmh: 0, received_at: '2026-09-09T00:00:20Z' }));
     expect(store.motionEvents()).toBe(announced);
   });
 
   it('announces ignition only when it actually switches', () => {
     signIn();
-    liveFixes.next(fix({ ignition: true, received_at: '2026-09-09T00:00:00Z' }));
+    emit(fix({ ignition: true, received_at: '2026-09-09T00:00:00Z' }));
     // Unknown to on is the tracker's first report, not a switch.
     expect(store.ignitionEvents()).toEqual([]);
 
-    liveFixes.next(fix({ ignition: true, received_at: '2026-09-09T00:01:00Z' }));
+    emit(fix({ ignition: true, received_at: '2026-09-09T00:01:00Z' }));
     expect(store.ignitionEvents()).toEqual([]);
 
-    liveFixes.next(fix({ ignition: false, received_at: '2026-09-09T00:02:00Z' }));
+    emit(fix({ ignition: false, received_at: '2026-09-09T00:02:00Z' }));
     expect(store.ignitionEvents()).toEqual([
       { deviceId: fix({}).device_id, on: false, at: Date.parse('2026-09-09T00:02:00Z') },
     ]);
@@ -160,9 +173,9 @@ describe('TrackingStore, live fixes', () => {
   it('leaves ignition alone when a live fix does not report it', () => {
     // Most GT06 fixes carry no ignition; "not reported" must never read as off.
     signIn();
-    liveFixes.next(fix({ ignition: true, received_at: '2026-09-09T00:00:00Z' }));
-    liveFixes.next(fix({ ignition: null, received_at: '2026-09-09T00:05:00Z' }));
-    liveFixes.next(fix({ received_at: '2026-09-09T00:06:00Z' }));
+    emit(fix({ ignition: true, received_at: '2026-09-09T00:00:00Z' }));
+    emit(fix({ ignition: null, received_at: '2026-09-09T00:05:00Z' }));
+    emit(fix({ received_at: '2026-09-09T00:06:00Z' }));
 
     const device = store.fleet().find((e) => e.device.device_id === 'dev-a')?.device;
     expect(device?.ignition).toBe(true);
@@ -171,7 +184,7 @@ describe('TrackingStore, live fixes', () => {
 
   it('treats a moving fix as not halted, even if halted_since is stale from before it moved', () => {
     signIn();
-    liveFixes.next(fix({ device_id: 'dev-a', speed_kmh: 40 }));
+    emit(fix({ device_id: 'dev-a', speed_kmh: 40 }));
 
     expect(store.haltedMinutes('dev-a')).toBeNull();
   });
@@ -183,18 +196,18 @@ describe('TrackingStore, live fixes', () => {
     // once a refresh does answer, it is right even for a device nobody has
     // had this tab open to watch, or after a reload.
     signIn();
-    liveFixes.next(fix({ device_id: 'dev-a', speed_kmh: 0 }));
+    emit(fix({ device_id: 'dev-a', speed_kmh: 0 }));
 
     expect(store.haltedMinutes('dev-a')).toBeNull();
   });
 
   it('keeps a late backlog fix out of "latest", so its old speed cannot blank the halt', () => {
     signIn();
-    liveFixes.next(
+    emit(
       fix({ speed_kmh: 0, fixed_at: '2026-09-09T00:10:00Z', received_at: '2026-09-09T00:10:00Z' }),
     );
     // Taken at 00:02 while still driving, uploaded after the stop.
-    liveFixes.next(
+    emit(
       fix({ speed_kmh: 35, fixed_at: '2026-09-09T00:02:00Z', received_at: '2026-09-09T00:11:00Z' }),
     );
     expect(store.latestFor('dev-a')?.speed_kmh).toBe(0);

@@ -34,6 +34,7 @@ import com.gpstracking.core.DeviceProfileUpdate
 import com.gpstracking.core.VEHICLE_ICONS
 import com.gpstracking.core.vehicleGlyph
 import com.gpstracking.nativeapp.data.MapEngine
+import com.gpstracking.nativeapp.data.SaverMode
 import com.gpstracking.nativeapp.data.MapStyle
 import kotlinx.coroutines.launch
 import com.gpstracking.core.LANGUAGES
@@ -64,6 +65,8 @@ fun SettingsScreen(app: App) {
         AlertSettingsCard(app)
 
         AppLockCard(app)
+
+        BatterySaverCard(app)
 
         SectionCard(tr("tour.title", "App tour")) {
             TextButton(onClick = { app.tour.show() }) { Text(tr("tour.again", "Show the tour again")) }
@@ -238,6 +241,34 @@ private tailrec fun android.content.Context.findActivity(): FragmentActivity? = 
     is FragmentActivity -> this
     is android.content.ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+/** Battery saver: Auto follows the phone's power-saving mode and a battery of 20% or less. */
+@Composable
+private fun BatterySaverCard(app: App) {
+    val mode by app.saver.mode.collectAsStateWithLifecycle()
+    val active by app.saver.active.collectAsStateWithLifecycle()
+    SectionCard(tr("native.saver.title", "Battery saver")) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(SaverMode.entries.toList()) { m ->
+                FilterChip(
+                    selected = mode == m,
+                    onClick = { app.saver.set(m) },
+                    label = {
+                        Text(
+                            when (m) {
+                                SaverMode.AUTO -> tr("native.saver.auto", "Auto")
+                                SaverMode.ON -> tr("native.saver.on", "On")
+                                SaverMode.OFF -> tr("native.saver.off", "Off")
+                            },
+                        )
+                    },
+                )
+            }
+        }
+        if (active) Muted(tr("native.saver.chip", "Battery saver on"))
+        Muted(tr("native.saver.hint", "Refreshes lists and the map three times less often and stops decorative animation when the battery is low or the phone is in power-saving mode. Live positions and alerts are not affected."))
+    }
 }
 
 /**

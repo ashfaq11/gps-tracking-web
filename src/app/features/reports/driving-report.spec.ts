@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 import { ApiFailure } from '../../core/api-error.interceptor';
 
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { DrivingReport } from '../../core/models';
@@ -56,6 +57,9 @@ describe('DrivingReportCard', () => {
         { provide: ApiService, useValue: { drivingReport } },
         { provide: DeviceNames, useValue: { labelFor: (id: string) => `Truck ${id}` } },
         { provide: DeviceIcons, useValue: { iconFor: () => 'car' } },
+        // Not the real service: it restores whatever session an earlier spec left in localStorage,
+        // and an admin session there decides whether a missing report is hidden.
+        { provide: AuthService, useValue: { isAdmin: () => false } },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(DrivingReportCard);
@@ -101,6 +105,9 @@ describe('DrivingReportCard', () => {
         { provide: ApiService, useValue: { drivingReport } },
         { provide: DeviceNames, useValue: { labelFor: (id: string) => id } },
         { provide: DeviceIcons, useValue: { iconFor: () => 'car' } },
+        // Not the real service: it restores whatever session an earlier spec left in localStorage,
+        // and an admin session there decides whether a missing report is hidden.
+        { provide: AuthService, useValue: { isAdmin: () => false } },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(DrivingReportCard);

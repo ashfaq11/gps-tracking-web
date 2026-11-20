@@ -22,6 +22,7 @@ import {
   VehicleIcon,
 } from '../../shared/map/vehicle-icons';
 import { createPoller } from '../../core/polling';
+import { BatterySaver } from '../../core/battery-saver.service';
 import { digitsOnly, formatTimestamp } from '../../core/format';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { VehicleNotifications } from '../../core/vehicle-notifications.service';
@@ -65,6 +66,8 @@ export class Settings {
   );
   protected readonly store = inject(TrackingStore);
   protected readonly language = inject(Language);
+  protected readonly saver = inject(BatterySaver);
+  protected readonly saverModes = ['auto', 'on', 'off'] as const;
   protected readonly names = inject(DeviceNames);
   protected readonly mapEngine = inject(MapEngine);
 
@@ -125,6 +128,7 @@ export class Settings {
     ta: 'settings.language.tamil',
     ml: 'settings.language.malayalam',
     ur: 'settings.language.urdu',
+    te: 'settings.language.telugu',
   };
   protected languageLabelKey(lang: Lang): string {
     return Settings.LANGUAGE_LABEL_KEYS[lang];

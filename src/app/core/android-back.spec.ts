@@ -3,27 +3,31 @@ import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
-import { AndroidBack } from './android-back.service';
+import { AndroidBack, BACK_PLATFORM } from './android-back.service';
 
-// Inside the APK, which is the only place any of this runs.
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true } }));
-
+// Inside the APK, which is the only place any of this runs. The platform is supplied through
+// BACK_PLATFORM rather than by mocking modules (a module mock does not hold across spec files
+// that are bundled together, which made this suite pass alone and fail in a full cold run).
 const exitApp = vi.fn();
 let backButton: (() => void) | null = null;
-vi.mock('@capacitor/app', () => ({
-  App: {
-    addListener: (event: string, handler: () => void) => {
-      if (event === 'backButton') {
-        backButton = handler;
-      }
-      return Promise.resolve({ remove: () => {} });
-    },
-    exitApp: () => {
-      exitApp();
-      return Promise.resolve();
-    },
-  },
-}));
+const fakePlatform = {
+  native: true,
+  loadApp: () =>
+    Promise.resolve({
+      App: {
+        addListener: (event: string, handler: () => void) => {
+          if (event === 'backButton') {
+            backButton = handler;
+          }
+          return Promise.resolve({ remove: () => {} });
+        },
+        exitApp: () => {
+          exitApp();
+          return Promise.resolve();
+        },
+      },
+    }),
+};
 
 @Component({ selector: 'app-blank', template: '', standalone: true })
 class Blank {}
@@ -40,6 +44,7 @@ describe('AndroidBack', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
+        { provide: BACK_PLATFORM, useValue: fakePlatform },
         provideRouter([
           { path: 'dashboard', component: Blank },
           { path: 'devices/:id', component: Blank },
@@ -52,16 +57,15 @@ describe('AndroidBack', () => {
     back = vi.spyOn(TestBed.inject(Location), 'back').mockImplementation(() => {});
 
     service.start(dismissOverlay);
-    // start() registers the listener through a dynamic import.
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    // start() registers the listener through a dynamic import, which settles when the module
+    // loader gets to it -- a fixed number of microtask turns is not enough when the machine is busy.
+    await vi.waitFor(() => expect(backButton).not.toBeNull(), { timeout: 15000, interval: 20 });
   }
 
   const press = () => backButton?.();
   /** Exiting goes through a dynamic import, so it lands a microtask later
    * than the press that asked for it. */
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
 
   it('goes back a screen rather than leaving the app', async () => {
     await setup();
@@ -94,9 +98,7 @@ describe('AndroidBack', () => {
 
     press();
     press();
-    await settle();
-
-    expect(exitApp).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(exitApp).toHaveBeenCalledTimes(1), { timeout: 15000, interval: 20 });
   });
 
   it('does not count a filter change as a screen to go back to', async () => {
@@ -108,10 +110,9 @@ describe('AndroidBack', () => {
 
     press();
     press();
-    await settle();
+    await vi.waitFor(() => expect(exitApp).toHaveBeenCalledTimes(1), { timeout: 15000, interval: 20 });
 
     expect(back).not.toHaveBeenCalled();
-    expect(exitApp).toHaveBeenCalledTimes(1);
   });
 
   it('lets whatever is covering the screen have the press first', async () => {

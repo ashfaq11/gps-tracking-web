@@ -13,6 +13,7 @@ val LANGUAGES = listOf(
     "ta" to "தமிழ்",
     "ml" to "മലയാളം",
     "ur" to "اردو",
+    "te" to "తెలుగు",
 )
 
 /**

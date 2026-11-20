@@ -8,7 +8,10 @@ import { TripReport } from '../../core/models';
 import { DrivingSummary } from './driving-summary';
 
 describe('DrivingSummary', () => {
-  it('shows the last 24 hours as five headline figures', async () => {
+  it('shows today since midnight IST as five headline figures', async () => {
+    // Only the clock is frozen: 10:00 UTC is 15:30 in India, so today began at 18:30 UTC the day before.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
     const calls: Array<{ since: string; until: string }> = [];
     const report = {
       since: '',
@@ -45,8 +48,8 @@ describe('DrivingSummary', () => {
     fixture.detectChanges();
 
     expect(calls.length).toBe(1);
-    const span = Date.parse(calls[0].until) - Date.parse(calls[0].since);
-    expect(span).toBe(24 * 3_600_000);
+    expect(calls[0].since).toBe('2026-11-19T18:30:00.000Z');
+    expect(calls[0].until).toBe('2026-11-20T10:00:00.000Z');
 
     const page = fixture.nativeElement as HTMLElement;
     expect(page.querySelectorAll('.kpi').length).toBe(5);
@@ -55,4 +58,6 @@ describe('DrivingSummary', () => {
     // Links to the full reports, which now live on their own page.
     expect(page.querySelector('a.all')?.getAttribute('href')).toBe('/reports');
   });
+
+  afterEach(() => vi.useRealTimers());
 });
