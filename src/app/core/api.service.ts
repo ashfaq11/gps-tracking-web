@@ -18,6 +18,7 @@ import {
   DeviceSubscriptionHistoryEntry,
   DeviceSubscriptionUpdate,
   DrivingReport,
+  CrashGroup,
   EngineAuditPage,
   TrendReport,
   EngineHoursReport,
@@ -155,6 +156,11 @@ export class ApiService {
       }
     }
     return this.http.get<AuditPage>(`${this.base}/audit/events`, { params });
+  }
+
+  /** Admin: GET /crashes -- each kind of app crash once, newest first. */
+  crashes(): Observable<CrashGroup[]> {
+    return this.http.get<CrashGroup[]>(`${this.base}/crashes`);
   }
 
   /** Admin: GET /audit/failed-logins -- failed sign-ins by account and address. */

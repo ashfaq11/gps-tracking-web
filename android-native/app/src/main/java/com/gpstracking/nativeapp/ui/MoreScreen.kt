@@ -59,6 +59,7 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
             Item(tr("nav.archive", "Archive vehicles"), tr("nav.archive.hint", "Hide sold or retired vehicles")) { onOpen("archivevehicles") }
             Item(tr("nav.trackerRate", "Tracker report rate"), tr("nav.trackerRate.hint", "How often trackers send positions")) { onOpen("trackerrate") }
             Item(tr("nav.audit", "Audit log"), tr("nav.audit.hint", "Sign-ins, failed sign-ins and admin changes")) { onOpen("audit") }
+            Item(tr("nav.crashes", "App crashes"), tr("nav.crashes.hint", "Errors the Android app crashed with")) { onOpen("crashes") }
             Item(tr("nav.engineLog", "Engine log"), tr("nav.engineLog.hint", "Who cut or restored an engine, and when")) { onOpen("enginelog") }
             Item(tr("native.nav.logs", "Server logs"), tr("native.nav.logsHint", "Errors and warnings, week by week")) { onOpen("logs") }
         }
