@@ -135,6 +135,7 @@ data class DeviceEngineHours(
     @SerialName("engine_hours") val engineHours: Double,
     val sessions: Int,
     @SerialName("longest_session_hours") val longestSessionHours: Double,
+    @SerialName("check_ignition") val checkIgnition: Boolean = false,
     val days: List<EngineDay> = emptyList(),
 )
 
