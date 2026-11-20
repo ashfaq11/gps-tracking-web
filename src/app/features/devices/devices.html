@@ -29,9 +29,6 @@
   @if (store.error(); as message) {
     <p class="alert" role="alert">{{ message }}</p>
   }
-  @if (archiveError(); as message) {
-    <p class="alert" role="alert">{{ message }}</p>
-  }
 
   <div class="controls">
     <input
@@ -53,13 +50,6 @@
       </div>
     }
     @if (isAdmin()) {
-      <div class="segmented">
-        <button type="button" [class.active]="showArchived()" (click)="toggleArchived()">
-          {{ 'devices.archived.filter' | translate }}
-        </button>
-      </div>
-    }
-    @if (isAdmin()) {
     <div class="segmented">
       @for (option of filters; track option) {
         <button
@@ -77,13 +67,7 @@
   <section class="card">
     @if (!rows().length) {
       <div class="empty">
-        @if (showArchived()) {
-          @if (archivedLoading()) {
-            <app-skeleton [rows]="3" [label]="'devices.loading' | translate" />
-          } @else {
-            <p>{{ 'devices.archived.empty' | translate }}</p>
-          }
-        } @else if (!store.hasLoaded() && store.error()) {
+        @if (!store.hasLoaded() && store.error()) {
           <!-- The first load failed: say so and offer a retry, not an endless spinner. -->
           <h3>{{ 'common.loadFailed' | translate }}</h3>
           <p><button type="button" class="primary" (click)="store.refresh()">{{ 'track.retry' | translate }}</button></p>
@@ -145,9 +129,6 @@
                   <a [routerLink]="['/devices', entry.device.device_id]">
                     <app-device-name [deviceId]="entry.device.device_id" [editable]="!auth.isReadOnly()" />
                   </a>
-                  @if (showArchived()) {
-                    <span class="badge status-offline">{{ 'devices.archived.badge' | translate }}</span>
-                  }
                   <app-tracker-signal [device]="entry.device" />
                   @if (entry.latest; as fix) {
                     @if (addresses.addressFor(fix.latitude, fix.longitude, fix.gps_fixed); as place) {
@@ -208,11 +189,6 @@
                   </td>
                 }
                 <td class="num actions">
-                  @if (isAdmin() && showArchived()) {
-                    <button type="button" class="btn" (click)="setArchived(entry.device.device_id, false)">
-                      {{ 'devices.archive.restore' | translate }}
-                    </button>
-                  }
                   @if (isAdmin()) {
                     <button
                       type="button"
@@ -261,16 +237,6 @@
                   <a class="btn" [routerLink]="['/devices', entry.device.device_id]">
                     {{ 'devices.track' | translate }}
                   </a>
-                  @if (isAdmin() && !showArchived()) {
-                    <button
-                      type="button"
-                      class="ghost"
-                      (click)="setArchived(entry.device.device_id, true)"
-                      [title]="'devices.archive.title' | translate"
-                    >
-                      {{ 'devices.archive.button' | translate }}
-                    </button>
-                  }
                 </td>
               </tr>
             }

@@ -75,42 +75,6 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
     val day = last24h?.devices.orEmpty().associateBy { it.deviceId }
     var query by rememberSaveable { mutableStateOf("") }
 
-    // Archive (admin): a sold or returned vehicle is hidden from the lists and the map, not deleted.
-    val isAdmin = account?.isAdmin == true
-    var showArchived by rememberSaveable { mutableStateOf(false) }
-    var archived by remember { mutableStateOf<List<com.gpstracking.core.Device>?>(null) }
-    var archiveError by remember { mutableStateOf<String?>(null) }
-    var confirmArchive by remember { mutableStateOf<com.gpstracking.core.Device?>(null) }
-    suspend fun loadArchived() {
-        archiveError = null
-        try {
-            archived = app.api.archivedDevices()
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            archiveError = messageFor(e)
-        }
-    }
-    fun setArchived(device: com.gpstracking.core.Device, value: Boolean) {
-        scope.launch {
-            archiveError = null
-            try {
-                app.api.setDeviceArchived(device.deviceId, value)
-                app.fleet.refresh()
-                if (showArchived) {
-                    loadArchived()
-                } else {
-                    archived = null
-                }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                archiveError = messageFor(e)
-            }
-        }
-    }
-    LaunchedEffect(showArchived, isAdmin) { if (showArchived && isAdmin) loadArchived() }
-
     // Fresh on opening, then every minute while on screen; positions
     // arrive in between over the live socket.
     // Only while the app is in front: it stops in the background and refreshes at
@@ -150,61 +114,6 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                 label = { Text(tr("signal.attention", "Needs attention ({count})", "count" to attention)) },
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
-        }
-        if (isAdmin) {
-            androidx.compose.material3.FilterChip(
-                selected = showArchived,
-                onClick = { showArchived = !showArchived },
-                label = { Text(tr("devices.archived.filter", "Archived")) },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-        archiveError?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp))
-        }
-        if (showArchived && isAdmin) {
-            val list = archived
-            when {
-                list == null -> SkeletonRows(3)
-                list.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Text(tr("devices.archived.empty", "No archived vehicles."), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                else -> LazyColumn(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(list, key = { it.deviceId }) { device ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        vehicleGlyph(device.icon) + "  " + device.label,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    if (device.label != device.deviceId) {
-                                        Text(
-                                            device.deviceId,
-                                            fontFamily = FontFamily.Monospace,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    Text(
-                                        tr("devices.archived.badge", "Archived"),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                TextButton(onClick = { setArchived(device, false) }) { Text(tr("devices.archive.restore", "Restore")) }
-                            }
-                        }
-                    }
-                }
-            }
-            return@Column
         }
         error?.let {
             Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp))
@@ -383,26 +292,10 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                                 }
                             }
                         }
-                        if (isAdmin) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                TextButton(onClick = { confirmArchive = device }) {
-                                    Text(tr("devices.archive.button", "Archive"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
                     }
                 }
             }
         }
-    }
-    confirmArchive?.let { device ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirmArchive = null },
-            title = { Text(device.label) },
-            text = { Text(tr("devices.archive.confirm", "Hide this vehicle from the lists and the map? You can restore it.")) },
-            confirmButton = { TextButton(onClick = { confirmArchive = null; setArchived(device, true) }) { Text(tr("devices.archive.button", "Archive")) } },
-            dismissButton = { TextButton(onClick = { confirmArchive = null }) { Text(tr("common.cancel", "Cancel")) } },
-        )
     }
 }
 

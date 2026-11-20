@@ -10,7 +10,7 @@ import { digitsOnly, formatNumber, formatSpeed, needsAttention, parseTime, statu
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceSubscriptionPanel } from '../device-detail/device-subscription';
 import { Language } from '../../core/language.service';
-import { Device, DeviceStatus, DeviceWithFix, User } from '../../core/models';
+import { DeviceStatus, DeviceWithFix, User } from '../../core/models';
 import { createPoller } from '../../core/polling';
 import { DeviceNames } from '../../core/device-names.service';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
@@ -158,64 +158,8 @@ export class Devices {
 
   protected readonly formatNumber = formatNumber;
 
-  // --- archive (admin) ----------------------------------------------------
-  //
-  // A vehicle that is sold or returned is hidden from the lists and the map
-  // rather than deleted: its history stays, and "Archived" brings it back.
-
-  /** Showing the archived vehicles instead of the normal list. */
-  protected readonly showArchived = signal(false);
-  private readonly archivedDevices = signal<Device[] | null>(null);
-  protected readonly archivedLoading = signal(false);
-  protected readonly archiveError = signal<string | null>(null);
-
-  protected toggleArchived(): void {
-    const on = !this.showArchived();
-    this.showArchived.set(on);
-    this.archiveError.set(null);
-    if (on) {
-      this.loadArchived();
-    }
-  }
-
-  private loadArchived(): void {
-    this.archivedLoading.set(true);
-    this.api.devices(true).subscribe({
-      next: (devices) => {
-        this.archivedDevices.set(devices);
-        this.archivedLoading.set(false);
-      },
-      error: (error: unknown) => {
-        this.archiveError.set(messageFor(error));
-        this.archivedLoading.set(false);
-      },
-    });
-  }
-
-  protected setArchived(deviceId: string, archived: boolean): void {
-    if (archived && !window.confirm(this.language.t('devices.archive.confirm'))) {
-      return;
-    }
-    this.archiveError.set(null);
-    this.api.setDeviceArchived(deviceId, archived).subscribe({
-      next: () => {
-        this.store.refresh();
-        if (this.showArchived()) {
-          this.loadArchived();
-        } else {
-          this.archivedDevices.set(null);
-        }
-      },
-      error: (error: unknown) => this.archiveError.set(messageFor(error)),
-    });
-  }
-
-  /** What the table lists: the fleet, or (admin, "Archived") the hidden vehicles, which have no live position. */
-  private readonly source = computed<DeviceWithFix[]>(() =>
-    this.showArchived()
-      ? (this.archivedDevices() ?? []).map((device) => ({ device, latest: null }))
-      : this.store.fleet(),
-  );
+  /** What the table lists: the fleet (archived vehicles are not in it; an admin manages them on the Archive vehicles page). */
+  private readonly source = computed<DeviceWithFix[]>(() => this.store.fleet());
 
   /** Google Maps walking directions from wherever the viewer is to the vehicle
    * ("find my vehicle"): a free link, no API key, opens the Maps app on a phone. */
