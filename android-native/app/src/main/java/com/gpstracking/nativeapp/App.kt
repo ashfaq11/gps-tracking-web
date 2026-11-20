@@ -68,6 +68,7 @@ class App : Application() {
 
     /** Vehicles pinned to the top of the list, per account, on this phone. */
     lateinit var pins: com.gpstracking.nativeapp.data.PinnedVehicles
+    lateinit var antiTheft: com.gpstracking.nativeapp.data.AntiTheftState
         private set
 
     /** The first-run tour (shown once per account, again from Settings). */
@@ -106,6 +107,7 @@ class App : Application() {
         addresses = com.gpstracking.nativeapp.data.AddressRepository(this, api, scope)
         tour = com.gpstracking.nativeapp.data.TourPrefs(this)
         pins = com.gpstracking.nativeapp.data.PinnedVehicles(this)
+        antiTheft = com.gpstracking.nativeapp.data.AntiTheftState(api)
 
         // The home-screen widget, redrawn from the list the app loads anyway: no extra request.
         scope.launch {

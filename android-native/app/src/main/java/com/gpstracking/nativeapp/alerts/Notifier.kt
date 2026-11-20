@@ -119,6 +119,8 @@ object Notifier {
                         i18n.t("alert.sos.text", "{vehicle}: the SOS button on the tracker was pressed.", "vehicle" to label)
                     "tamper" -> i18n.t("alert.tamper.title", "Vehicle disturbed") + ": $label" to
                         i18n.t("alert.tamper.text", "{vehicle}: the parked vehicle was shaken or moved.", "vehicle" to label)
+                    "anti_theft" -> i18n.t("alert.antiTheft.title", "Moving while locked") + ": $label" to
+                        i18n.t("alert.antiTheft.text", "{vehicle}: anti-theft mode is on and the vehicle moved with its ignition off.", "vehicle" to label)
                     "low_battery" -> i18n.t("alert.lowBattery.title", "Tracker battery low") + ": $label" to
                         i18n.t("alert.lowBattery.text", "{vehicle}: the tracker battery is almost empty; it may stop reporting soon.", "vehicle" to label)
                     else -> i18n.t("alert.power.title", "Tracker power cut") + ": $label" to

@@ -666,6 +666,15 @@ data class AddressAnswer(
 
 /** `PUT /devices/{id}/archived` (admin). */
 @Serializable
+data class AntiTheftList(@SerialName("device_ids") val deviceIds: List<String> = emptyList())
+
+@Serializable
+data class AntiTheftIn(val enabled: Boolean)
+
+@Serializable
+data class AntiTheftOut(@SerialName("device_id") val deviceId: String, val enabled: Boolean)
+
+@Serializable
 data class DeviceArchivedIn(val archived: Boolean)
 
 @Serializable

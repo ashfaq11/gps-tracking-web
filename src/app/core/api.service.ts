@@ -360,6 +360,19 @@ export class ApiService {
     );
   }
 
+  // --- anti-theft mode (api/routers/antitheft.py) ---
+
+  antiTheftIds(): Observable<{ device_ids: string[] }> {
+    return this.http.get<{ device_ids: string[] }>(`${this.base}/anti-theft`);
+  }
+
+  setAntiTheft(deviceId: string, enabled: boolean): Observable<{ device_id: string; enabled: boolean }> {
+    return this.http.put<{ device_id: string; enabled: boolean }>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/anti-theft`,
+      { enabled },
+    );
+  }
+
   // --- server logs (admin only) ---
   //
   // The weekly warning/error files the API and the gateway write; see

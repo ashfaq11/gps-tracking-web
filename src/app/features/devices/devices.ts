@@ -13,6 +13,7 @@ import { Language } from '../../core/language.service';
 import { DeviceStatus, DeviceWithFix, User } from '../../core/models';
 import { createPoller } from '../../core/polling';
 import { DeviceNames } from '../../core/device-names.service';
+import { AntiTheftStore } from '../../core/anti-theft-store';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { environment } from '../../../environments/environment';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
@@ -47,6 +48,7 @@ type SortKey = 'device' | 'lastSeen' | 'fixes' | 'speed';
 })
 export class Devices {
   protected readonly store = inject(TrackingStore);
+  protected readonly antiTheft = inject(AntiTheftStore);
   protected readonly names = inject(DeviceNames);
   protected readonly addresses = inject(AddressService);
   protected readonly language = inject(Language);
@@ -296,6 +298,7 @@ export class Devices {
   constructor() {
     this.pins.set(this.loadPins());
     this.store.refreshIfStale();
+    this.antiTheft.ensureLoaded();
   }
 
   protected sortBy(key: SortKey): void {

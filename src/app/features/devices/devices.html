@@ -139,6 +139,9 @@
                     <app-device-name [deviceId]="entry.device.device_id" [editable]="!auth.isReadOnly()" />
                   </a>
                   <app-tracker-signal [device]="entry.device" />
+                  @if (antiTheft.isArmed(entry.device.device_id)) {
+                    <span class="armed-chip" [title]="'antitheft.hint' | translate">&#128737; {{ 'antitheft.chip' | translate }}</span>
+                  }
                   @if (entry.latest; as fix) {
                     @if (!hasGpsLock(fix)) {
                       <div class="nolock">{{ 'gps.noLock.note' | translate }}</div>

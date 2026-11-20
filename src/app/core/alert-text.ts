@@ -34,6 +34,7 @@ export function alertGroup(kind: ServerAlert['kind']): AlertKind {
     case 'sos':
     case 'tamper':
     case 'low_battery':
+    case 'anti_theft':
       return 'power';
     default:
       return 'harsh';
@@ -109,6 +110,8 @@ export function describeAlert(alert: ServerAlert, vehicle: string, t: Translate)
       return { group, tone: 'warn', title: t('alert.sos.title'), text: t('alert.sos.text', { vehicle }) };
     case 'tamper':
       return { group, tone: 'warn', title: t('alert.tamper.title'), text: t('alert.tamper.text', { vehicle }) };
+    case 'anti_theft':
+      return { group, tone: 'warn', title: t('alert.antiTheft.title'), text: t('alert.antiTheft.text', { vehicle }) };
     case 'low_battery':
       return { group, tone: 'warn', title: t('alert.lowBattery.title'), text: t('alert.lowBattery.text', { vehicle }) };
     case 'idle':
@@ -136,5 +139,5 @@ export const GROUP_KINDS: Record<AlertKind, readonly ServerAlert['kind'][]> = {
   geofence: ['geofence_enter', 'geofence_exit'],
   overspeed: ['overspeed'],
   harsh: ['harsh_braking', 'harsh_acceleration'],
-  power: ['power_cut', 'sos', 'tamper', 'low_battery'],
+  power: ['power_cut', 'sos', 'tamper', 'low_battery', 'anti_theft'],
 };
