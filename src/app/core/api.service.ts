@@ -6,6 +6,7 @@ import { environment } from '../../environments/environment';
 import { ApiCache } from './api-cache';
 import {
   AddressAnswer,
+  TopPlace,
   AllowedTracker,
   Announcement,
   AnnouncementCreate,
@@ -377,6 +378,14 @@ export class ApiService {
       `${this.base}/devices/${encodeURIComponent(deviceId)}/anti-theft`,
       { enabled },
     );
+  }
+
+  // --- top places (api/routers/places.py) ---
+
+  topPlaces(deviceId: string, days: number): Observable<TopPlace[]> {
+    return this.http.get<TopPlace[]>(`${this.base}/devices/${encodeURIComponent(deviceId)}/top-places`, {
+      params: new HttpParams().set('days', days),
+    });
   }
 
   // --- server logs (admin only) ---

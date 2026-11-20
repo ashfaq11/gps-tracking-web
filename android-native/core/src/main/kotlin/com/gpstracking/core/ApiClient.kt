@@ -452,6 +452,10 @@ class ApiClient(
     suspend fun setDeviceArchived(deviceId: String, archived: Boolean): DeviceArchived =
         send("PUT", "devices/$deviceId/archived", body(DeviceArchivedIn.serializer(), DeviceArchivedIn(archived)), DeviceArchived.serializer())
 
+    /** Where a vehicle stood 10+ minutes over the last `days` (1..30), longest total first (404 on an older server). */
+    suspend fun topPlaces(deviceId: String, days: Int): List<TopPlace> =
+        get(url("devices/$deviceId/top-places") { addQueryParameter("days", days.toString()) }, ListSerializer(TopPlace.serializer()))
+
     /** The vehicles in anti-theft mode that this account can see (404 on an older server). */
     suspend fun antiTheftIds(): List<String> =
         get(url("anti-theft"), AntiTheftList.serializer()).deviceIds

@@ -880,6 +880,16 @@ export interface FailedLogin {
 }
 
 /** One answer of GET /addresses: "Road, area, city", or null while not known yet. */
+/** One spot a vehicle stood at for 10+ minutes, every visit added up (GET /devices/{id}/top-places). */
+export interface TopPlace {
+  latitude: number;
+  longitude: number;
+  visits: number;
+  total_minutes: number;
+  longest_minutes: number;
+  last_visit: string;
+}
+
 export interface AddressAnswer {
   latitude: number;
   longitude: number;
