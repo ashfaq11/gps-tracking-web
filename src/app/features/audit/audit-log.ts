@@ -17,7 +17,7 @@ const FILTER_ACTION: Record<Filter, string | undefined> = {
   changes: undefined,
 };
 /** The change families -- fetched as one request each and merged, newest first. */
-const CHANGE_FAMILIES = ['user.', 'subscription.', 'relay.', 'product.', 'order.'];
+const CHANGE_FAMILIES = ['user.', 'subscription.', 'relay.', 'product.', 'order.', 'announcement.'];
 const PAGE_SIZE = 50;
 /** From this many failed attempts, a line is shown red. */
 const ALARMING_ATTEMPTS = 5;

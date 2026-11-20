@@ -58,6 +58,8 @@ class App : Application() {
         private set
     lateinit var updates: com.gpstracking.nativeapp.data.UpdateChecker
         private set
+    lateinit var announcements: com.gpstracking.nativeapp.data.AnnouncementFeed
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -86,6 +88,7 @@ class App : Application() {
         Notifier.createChannels(this)
         // Its own plain client: this one talks to the web site, not the API.
         updates = com.gpstracking.nativeapp.data.UpdateChecker(this, ApiClient.defaultHttp())
+        announcements = com.gpstracking.nativeapp.data.AnnouncementFeed(this)
 
         // The home-screen widget, redrawn from the list the app loads anyway: no extra request.
         scope.launch {

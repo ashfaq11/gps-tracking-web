@@ -823,7 +823,8 @@ export interface AuditEvent {
   actor_id: number | null;
   actor: string;
   /** login, login_failed, user.create, user.update, subscription.set, subscription.clear,
-   * relay.enable, relay.password_failed, product.update, order.update. */
+   * relay.enable, relay.password_failed, product.update, order.update, announcement.create,
+   * announcement.end. */
   action: string;
   target: string | null;
   detail: string | null;
@@ -833,6 +834,29 @@ export interface AuditEvent {
 export interface AuditPage {
   total: number;
   entries: AuditEvent[];
+}
+
+export type AnnouncementLevel = 'info' | 'warning' | 'critical';
+
+/** A notice an admin wrote for every account (GET /announcements). */
+export interface Announcement {
+  id: number;
+  title: string;
+  body: string;
+  level: AnnouncementLevel;
+  author: string;
+  created_at: string;
+  starts_at: string;
+  ends_at: string;
+}
+
+/** POST /announcements (admin). `ends_at` defaults to 7 days, at most 60. */
+export interface AnnouncementCreate {
+  title: string;
+  body: string;
+  level: AnnouncementLevel;
+  ends_at?: string;
+  push?: boolean;
 }
 
 /** Failed sign-ins from one address for one account (GET /audit/failed-logins). */

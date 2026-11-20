@@ -6,6 +6,8 @@ import { environment } from '../../environments/environment';
 import { ApiCache } from './api-cache';
 import {
   AllowedTracker,
+  Announcement,
+  AnnouncementCreate,
   Device,
   DeviceClaimRequest,
   DeviceCommand,
@@ -112,6 +114,26 @@ export class ApiService {
   /** Admin: GET /system/health. */
   systemHealth(): Observable<SystemHealth> {
     return this.http.get<SystemHealth>(`${this.base}/system/health`);
+  }
+
+  /** GET /announcements -- the notices showing now, critical first (any signed-in account). */
+  announcements(): Observable<Announcement[]> {
+    return this.http.get<Announcement[]>(`${this.base}/announcements`);
+  }
+
+  /** Admin: GET /announcements/all -- every notice, ended or not, newest first. */
+  allAnnouncements(): Observable<Announcement[]> {
+    return this.http.get<Announcement[]>(`${this.base}/announcements/all`);
+  }
+
+  /** Admin: POST /announcements. */
+  createAnnouncement(body: AnnouncementCreate): Observable<Announcement> {
+    return this.http.post<Announcement>(`${this.base}/announcements`, body);
+  }
+
+  /** Admin: DELETE /announcements/{id} -- ends it now; it stays in the list. */
+  endAnnouncement(id: number): Observable<Announcement> {
+    return this.http.delete<Announcement>(`${this.base}/announcements/${id}`);
   }
 
   /** Admin: GET /audit/events -- sign-ins and admin changes, newest first. */

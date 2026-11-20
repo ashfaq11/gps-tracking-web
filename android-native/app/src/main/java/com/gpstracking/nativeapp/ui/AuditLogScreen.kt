@@ -44,7 +44,7 @@ private const val PAGE = 50
 private const val ALARMING_ATTEMPTS = 5
 
 /** The change families, each fetched as one request and merged, newest first. */
-private val CHANGE_FAMILIES = listOf("user.", "subscription.", "relay.", "product.", "order.")
+private val CHANGE_FAMILIES = listOf("user.", "subscription.", "relay.", "product.", "order.", "announcement.")
 
 /** What each filter asks the API for; "changes" is the families above instead. */
 private fun actionFor(filter: String): String? = when (filter) {

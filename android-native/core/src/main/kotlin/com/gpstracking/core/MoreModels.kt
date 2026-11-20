@@ -581,6 +581,29 @@ data class AuditEvent(
 @Serializable
 data class AuditPage(val total: Int = 0, val entries: List<AuditEvent> = emptyList())
 
+/** A notice an admin wrote for every account -- `GET /announcements`. `level` is info, warning or critical. */
+@Serializable
+data class Announcement(
+    val id: Long,
+    val title: String,
+    val body: String = "",
+    val level: String = "info",
+    val author: String = "",
+    @SerialName("created_at") val createdAt: String = "",
+    @SerialName("starts_at") val startsAt: String = "",
+    @SerialName("ends_at") val endsAt: String = "",
+)
+
+/** `POST /announcements` (admin). `endsAt` is an ISO instant: 7 days by default on the server, at most 60. */
+@Serializable
+data class AnnouncementIn(
+    val title: String,
+    val body: String = "",
+    val level: String = "info",
+    @SerialName("ends_at") val endsAt: String? = null,
+    val push: Boolean = false,
+)
+
 /** Failed sign-ins from one address for one account -- `GET /audit/failed-logins`. `username` is null when the account does not exist. */
 @Serializable
 data class FailedLogin(
