@@ -1,4 +1,5 @@
 import { DestroyRef, Signal, computed, effect, inject, signal } from '@angular/core';
+import { BatterySaver } from './battery-saver.service';
 
 export interface Poller {
   /** False while the tab is hidden or polling is switched off. */
@@ -38,6 +39,7 @@ export function createPoller(
   const enabled = signal(initialEnabled);
   const visible = signal(!document.hidden);
   const destroyRef = inject(DestroyRef);
+  const saver = inject(BatterySaver);
 
   const onVisibility = () => {
     const nowVisible = !document.hidden;
@@ -66,7 +68,8 @@ export function createPoller(
   destroyRef.onDestroy(stop);
 
   effect(() => {
-    period = intervalMs();
+    // The battery saver stretches every poll in the app by one factor, here and nowhere else.
+    period = intervalMs() * saver.factor();
     // Read both so the effect re-runs when either changes.
     enabled();
     visible();

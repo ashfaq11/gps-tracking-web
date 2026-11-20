@@ -29,7 +29,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -62,12 +64,19 @@ fun ReplayMarker(
     parked: () -> Boolean = { false },
 ) {
     val density = LocalDensity.current
-    val phase by rememberInfiniteTransition(label = "pulse").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart),
-        label = "pulse-phase",
-    )
+    // Battery saver: no endless animation, the rings stand still.
+    val saving by ((LocalContext.current.applicationContext as com.gpstracking.nativeapp.App).saver.active).collectAsStateWithLifecycle()
+    val animated = if (saving) {
+        remember { androidx.compose.runtime.mutableStateOf(0.35f) }
+    } else {
+        rememberInfiniteTransition(label = "pulse").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart),
+            label = "pulse-phase",
+        )
+    }
+    val phase by animated
     val halo = remember(density.density) { MapLayers.replayHalo(density.density).asImageBitmap() }
     val art = painterResource(MapLayers.vehicleArt(vehicleType))
     val half = with(density) { (WIDTH / 2).roundToPx() }

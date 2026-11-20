@@ -487,3 +487,12 @@ main.with-panel.nav-collapsed {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
   pointer-events: none;
 }
+
+.saver-chip {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2, rgba(100, 116, 139, 0.15));
+  color: inherit;
+  white-space: nowrap;
+}

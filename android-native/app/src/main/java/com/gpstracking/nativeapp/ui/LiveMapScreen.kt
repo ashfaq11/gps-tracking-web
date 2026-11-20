@@ -1,6 +1,8 @@
 package com.gpstracking.nativeapp.ui
 
 import android.graphics.PointF
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,6 +72,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     val padding = with(LocalDensity.current) { 64.dp.roundToPx() }
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
     val latest by app.fleet.latest.collectAsStateWithLifecycle()
+    val saving by app.saver.active.collectAsStateWithLifecycle()
     val last24h by app.fleet.last24h.collectAsStateWithLifecycle()
     val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
     val fleetLoading by app.fleet.loading.collectAsStateWithLifecycle()
@@ -230,6 +233,17 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                 // A tap on empty map leaves the selection alone; the card's ✕ clears it.
                 hit != null
             }
+        }
+
+        if (saving) {
+            Text(
+                tr("native.saver.chip", "Battery saver on"),
+                modifier = Modifier.align(Alignment.TopStart).padding(12.dp)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
 
         Column(Modifier.align(Alignment.TopEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

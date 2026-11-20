@@ -61,6 +61,8 @@ class FleetRepository(
     private val session: Session,
     private val scope: CoroutineScope,
     private val cache: FleetCache? = null,
+    /** 3 while the battery saver is on, else 1: the one multiplier on every refresh delay. */
+    private val slowFactor: () -> Int = { 1 },
 ) {
     // Open on the last saved list (if it is this account's) while the real one loads.
     private val saved = if (session.token != null) cache?.load(session.user.value?.id) else null
@@ -161,7 +163,7 @@ class FleetRepository(
             (fix.speedKmh ?: 0) > 0 &&
                 parseTime(fix.receivedAt)?.let { java.time.Duration.between(it, now).toMinutes() < 5 } == true
         }
-        return if (moving) 30_000L else 180_000L
+        return (if (moving) 30_000L else 180_000L) * slowFactor().coerceAtLeast(1)
     }
 
     private val liveFixesFlow = MutableSharedFlow<Fix>(extraBufferCapacity = 64)
