@@ -39,6 +39,9 @@ import kotlinx.coroutines.launch
 import com.gpstracking.core.LANGUAGES
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.BuildConfig
+import com.gpstracking.nativeapp.data.UpdateChecker
+import android.content.Intent
+import android.net.Uri
 import androidx.fragment.app.FragmentActivity
 
 @Composable
@@ -94,6 +97,8 @@ fun SettingsScreen(app: App) {
             }
         }
 
+        UpdateCard(app)
+
         TextButton(
             onClick = {
                 app.signOut()
@@ -105,6 +110,48 @@ fun SettingsScreen(app: App) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * "Check for updates": looks for a newer APK now instead of waiting for the automatic look (at most
+ * every 12 hours), and says what it found. A newer version offers the same download as the banner.
+ */
+@Composable
+private fun UpdateCard(app: App) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var outcome by remember { mutableStateOf<UpdateChecker.Outcome?>(null) }
+    SectionCard(tr("native.update.title", "App updates")) {
+        Muted(tr("native.update.current", "Installed version {version}", "version" to BuildConfig.VERSION_NAME))
+        when (val result = outcome) {
+            is UpdateChecker.Outcome.Newer ->
+                Text(
+                    tr("native.update.available", "New version {version} is available", "version" to result.latest.versionName),
+                    fontWeight = FontWeight.SemiBold,
+                )
+            UpdateChecker.Outcome.UpToDate -> Muted(tr("native.update.latest", "You have the latest version."))
+            UpdateChecker.Outcome.Failed -> ErrorText(tr("native.update.failed", "Could not check. Try again when you are online."))
+            null -> Unit
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                enabled = !checking,
+                onClick = {
+                    checking = true
+                    scope.launch {
+                        outcome = app.updates.checkNow()
+                        checking = false
+                    }
+                },
+            ) { Text(if (checking) tr("native.update.checking", "Checking...") else tr("native.update.check", "Check for updates")) }
+            if (outcome is UpdateChecker.Outcome.Newer) {
+                Button(onClick = {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.updates.downloadUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }) { Text(tr("native.update.action", "Update")) }
+            }
+        }
     }
 }
 
