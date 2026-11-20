@@ -3,27 +3,31 @@ import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
-import { AndroidBack } from './android-back.service';
+import { AndroidBack, BACK_PLATFORM } from './android-back.service';
 
-// Inside the APK, which is the only place any of this runs.
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true } }));
-
+// Inside the APK, which is the only place any of this runs. The platform is supplied through
+// BACK_PLATFORM rather than by mocking modules (a module mock does not hold across spec files
+// that are bundled together, which made this suite pass alone and fail in a full cold run).
 const exitApp = vi.fn();
 let backButton: (() => void) | null = null;
-vi.mock('@capacitor/app', () => ({
-  App: {
-    addListener: (event: string, handler: () => void) => {
-      if (event === 'backButton') {
-        backButton = handler;
-      }
-      return Promise.resolve({ remove: () => {} });
-    },
-    exitApp: () => {
-      exitApp();
-      return Promise.resolve();
-    },
-  },
-}));
+const fakePlatform = {
+  native: true,
+  loadApp: () =>
+    Promise.resolve({
+      App: {
+        addListener: (event: string, handler: () => void) => {
+          if (event === 'backButton') {
+            backButton = handler;
+          }
+          return Promise.resolve({ remove: () => {} });
+        },
+        exitApp: () => {
+          exitApp();
+          return Promise.resolve();
+        },
+      },
+    }),
+};
 
 @Component({ selector: 'app-blank', template: '', standalone: true })
 class Blank {}
@@ -40,6 +44,7 @@ describe('AndroidBack', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
+        { provide: BACK_PLATFORM, useValue: fakePlatform },
         provideRouter([
           { path: 'dashboard', component: Blank },
           { path: 'devices/:id', component: Blank },
