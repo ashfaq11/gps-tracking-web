@@ -52,10 +52,9 @@ describe('AndroidBack', () => {
     back = vi.spyOn(TestBed.inject(Location), 'back').mockImplementation(() => {});
 
     service.start(dismissOverlay);
-    // start() registers the listener through a dynamic import.
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    // start() registers the listener through a dynamic import, which settles when the module
+    // loader gets to it -- a fixed number of microtask turns is not enough when the machine is busy.
+    await vi.waitFor(() => expect(backButton).not.toBeNull());
   }
 
   const press = () => backButton?.();

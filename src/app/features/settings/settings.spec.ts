@@ -47,7 +47,8 @@ function setup(devices: ReturnType<typeof signal<Device[]>>) {
         last_login_at: null,
       }),
   };
-  const fakeAuth = { applyUser: () => {}, signOut: () => of(undefined) };
+  // AlertCenter (built by the page) reads the signed-in user's id to restore its saved alerts.
+  const fakeAuth = { applyUser: () => {}, signOut: () => of(undefined), current: () => null, isReadOnly: () => false };
   const fakeNotifications = {
     supported: false,
     busy: () => false,
@@ -105,7 +106,7 @@ describe('Settings — my account', () => {
       },
     };
     let appliedUser: unknown;
-    const fakeAuth = { applyUser: (u: unknown) => (appliedUser = u), signOut: () => of(undefined) };
+    const fakeAuth = { applyUser: (u: unknown) => (appliedUser = u), signOut: () => of(undefined), current: () => null, isReadOnly: () => false };
     const fakeNotifications = {
       supported: false,
       busy: () => false,

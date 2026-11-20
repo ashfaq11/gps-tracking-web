@@ -26,6 +26,12 @@ describe('VehicleNotifications', () => {
 
   beforeEach(() => {
     TestBed.resetTestingModule();
+    // "On" is remembered in localStorage; a test that turned it on must not decide the next one's start.
+    try {
+      localStorage.removeItem('gps.notifications.startStop');
+    } catch {
+      /* no usable storage here: nothing is remembered either */
+    }
     subscribeCalls = [];
     unsubscribeCalls = [];
 

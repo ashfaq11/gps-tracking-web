@@ -27,7 +27,9 @@ class StubMap {
   readonly followId = input<string | null>(null);
   readonly follow = input(false);
   readonly rotateToHeading = input(false);
+  readonly tripEnds = input(false);
   readonly pointClick = output<number>();
+  readonly zoomChange = output<number>();
 }
 
 @Component({ selector: 'app-tracker-panel', template: '', standalone: true })
@@ -82,6 +84,8 @@ describe('DeviceDetail — custom range', () => {
   } = {}): Promise<Harness> {
     const historyCalls: Array<{ since?: string; until?: string }> = [];
     const fakeApi = {
+      antiTheftIds: () => of({ device_ids: [] as string[] }),
+      addresses: () => of([]),
       history: (_id: string, _limit: number, since?: string, until?: string) => {
         historyCalls.push({ since, until });
         return of(fixes);
@@ -91,7 +95,7 @@ describe('DeviceDetail — custom range', () => {
     const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
-    const fakeAuth = { isAdmin: () => admin };
+    const fakeAuth = { isAdmin: () => admin, isReadOnly: () => false, token: () => null };
 
     await TestBed.configureTestingModule({
       imports: [DeviceDetail],
@@ -176,7 +180,9 @@ describe('DeviceDetail — custom range', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(historyCalls.length).toBe(1);
+    // A day is fetched in pieces fetched together (historyPieces), and how many depends on the hour,
+    // so what matters is that the route was asked for at all.
+    expect(historyCalls.length).toBeGreaterThan(0);
     expect(historyCalls[0].since).toBeDefined();
     expect(historyCalls[0].until).toBeDefined();
     expect((fixture.nativeElement as HTMLElement).querySelector('.replay')).not.toBeNull();
@@ -197,14 +203,17 @@ describe('DeviceDetail — custom range', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
+    const before = historyCalls.length;
     component.dayLocal.set('2026-09-10');
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const last = historyCalls[historyCalls.length - 1];
-    // IST midnight to midnight, whatever timezone the test runner is in.
-    expect(last.since).toBe('2026-09-09T18:30:00.000Z');
-    expect(last.until).toBe('2026-09-10T18:30:00.000Z');
+    // The day is fetched in pieces; together they run IST midnight to midnight, whatever
+    // timezone the test runner is in.
+    const pieces = historyCalls.slice(before);
+    expect(pieces.length).toBeGreaterThan(0);
+    expect(pieces.map((c) => c.since).sort()[0]).toBe('2026-09-09T18:30:00.000Z');
+    expect(pieces.map((c) => c.until).sort().reverse()[0]).toBe('2026-09-10T18:30:00.000Z');
     expect(component.rangeError()).toBeNull();
   });
 
@@ -258,7 +267,9 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
   /** `storeHalted`: what the live store says about the current halt, which
    * decides whether the device's own marker carries its label. */
   async function setupWithHistory(history: Fix[], storeHalted: number | null = null) {
-    const fakeApi = { history: () => of(history), latest: () => of(history[0] ?? null) };
+    const fakeApi = {
+      antiTheftIds: () => of({ device_ids: [] as string[] }),
+      addresses: () => of([]), history: () => of(history), latest: () => of(history[0] ?? null) };
     const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => storeHalted, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
@@ -526,7 +537,9 @@ describe('DeviceDetail — the device\'s own marker shows halted state', () => {
       fixed_at: null,
       received_at: '2026-09-10T10:00:00Z',
     };
-    const fakeApi = { history: () => of([latest]), latest: () => of(latest) };
+    const fakeApi = {
+      antiTheftIds: () => of({ device_ids: [] as string[] }),
+      addresses: () => of([]), history: () => of([latest]), latest: () => of(latest) };
     // This is the exact bug reported: the fleet map already derives this
     // from TrackingStore.haltedMinutes, but this page's own marker never
     // called it at all, so it showed no halted state no matter how long a
@@ -583,7 +596,9 @@ describe('DeviceDetail — populates the shared store when opened directly', () 
     // state, halted duration) silently read as "unknown" instead of this
     // device's real values.
     let refreshCalls = 0;
-    const fakeApi = { history: () => of([]), latest: () => of(null) };
+    const fakeApi = {
+      antiTheftIds: () => of({ device_ids: [] as string[] }),
+      addresses: () => of([]), history: () => of([]), latest: () => of(null) };
     const fakeStore = {
       devices: signal([]),
       hasLoaded: () => false, // nothing else has loaded the store yet
@@ -640,7 +655,9 @@ describe('DeviceDetail — halted stat tile', () => {
       fixed_at: null,
       received_at: '2026-09-10T10:00:00Z',
     };
-    const fakeApi = { history: () => of([latest]), latest: () => of(latest) };
+    const fakeApi = {
+      antiTheftIds: () => of({ device_ids: [] as string[] }),
+      addresses: () => of([]), history: () => of([latest]), latest: () => of(latest) };
     const fakeStore = {
       devices: signal([]),
       hasLoaded: () => true,
@@ -708,7 +725,9 @@ describe('DeviceDetail — halted note in the history table', () => {
   }
 
   async function setupWithHistory(history: Fix[]) {
-    const fakeApi = { history: () => of(history), latest: () => of(history[0] ?? null) };
+    const fakeApi = {
+      antiTheftIds: () => of({ device_ids: [] as string[] }),
+      addresses: () => of([]), history: () => of(history), latest: () => of(history[0] ?? null) };
     const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string, params?: Record<string, string | number>) =>
@@ -788,7 +807,9 @@ describe('DeviceDetail — a stop collapses to one row in the history table', ()
   }
 
   async function setupWithHistory(history: Fix[]) {
-    const fakeApi = { history: () => of(history), latest: () => of(history[0] ?? null) };
+    const fakeApi = {
+      antiTheftIds: () => of({ device_ids: [] as string[] }),
+      addresses: () => of([]), history: () => of(history), latest: () => of(history[0] ?? null) };
     const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
@@ -863,7 +884,9 @@ describe('DeviceDetail — pinning a row far from the current position', () => {
       received_at: '2026-09-08T04:02:57.739123Z',
     };
     const current: Fix = { ...distant, id: 1, latitude: 12.9721, longitude: 77.5951, speed_kmh: 0 };
-    const fakeApi = { history: () => of([current, distant]), latest: () => of(current) };
+    const fakeApi = {
+      antiTheftIds: () => of({ device_ids: [] as string[] }),
+      addresses: () => of([]), history: () => of([current, distant]), latest: () => of(current) };
     const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
@@ -963,7 +986,9 @@ describe('DeviceDetail — playback over a halt', () => {
   }
 
   async function setup(fixes: Fix[]) {
-    const fakeApi = { history: () => of(fixes), latest: () => of(null) };
+    const fakeApi = {
+      antiTheftIds: () => of({ device_ids: [] as string[] }),
+      addresses: () => of([]), history: () => of(fixes), latest: () => of(null) };
     const fakeStore = {
       devices: signal([]),
       hasLoaded: () => true,
@@ -1128,7 +1153,15 @@ describe('DeviceDetail — trail gaps', () => {
       imports: [DeviceDetail],
       providers: [
         provideRouter([]),
-        { provide: ApiService, useValue: { history: () => of([...fixes].reverse()), latest: () => of(null) } },
+        {
+          provide: ApiService,
+          useValue: {
+            antiTheftIds: () => of({ device_ids: [] as string[] }),
+      addresses: () => of([]),
+            history: () => of([...fixes].reverse()),
+            latest: () => of(null),
+          },
+        },
         {
           provide: TrackingStore,
           useValue: {
@@ -1265,7 +1298,15 @@ describe('DeviceDetail — the trail is straight lines, not a routed guess', () 
       imports: [DeviceDetail],
       providers: [
         provideRouter([]),
-        { provide: ApiService, useValue: { history: () => of([...fixes].reverse()), latest: () => of(null) } },
+        {
+          provide: ApiService,
+          useValue: {
+            antiTheftIds: () => of({ device_ids: [] as string[] }),
+      addresses: () => of([]),
+            history: () => of([...fixes].reverse()),
+            latest: () => of(null),
+          },
+        },
         {
           provide: TrackingStore,
           useValue: {
@@ -1315,8 +1356,9 @@ describe('DeviceDetail — the trail is straight lines, not a routed guess', () 
     expect(track.points).toEqual(fixes.map((f) => [f.latitude, f.longitude]));
   });
 
-  it('collapses nothing: a parked cluster keeps every one of its points', async () => {
-    // A router treats a run of near-identical heartbeats as one waypoint --
+  it('draws a parked cluster as its first point only (the wander is dropped), and keeps the moving ones', async () => {
+    // The line leaves out GPS wander at a stop (drawingRoute: at most 3 km/h within 30 m of the last
+    // fix drawn); the rest of the trail stays exactly as reported. Older text: a router treats a run of near-identical heartbeats as one waypoint --
     // routing "from a place back to itself" is meaningless to it -- and a
     // one-way network can turn even that into an invented lap around the
     // block. A straight-line trail has no such degenerate case: every fix
@@ -1332,8 +1374,10 @@ describe('DeviceDetail — the trail is straight lines, not a routed guess', () 
 
     const track = await trackFor(fixes);
 
-    expect(track.points.length).toBe(fixes.length);
-    expect(track.points).toEqual(fixes.map((f) => [f.latitude, f.longitude]));
+    // Fixes 2-4 are wander around the first; 5 and 6 are the vehicle driving away.
+    const drawn = [fixes[0], fixes[4], fixes[5]];
+    expect(track.points.length).toBe(drawn.length);
+    expect(track.points).toEqual(drawn.map((f) => [f.latitude, f.longitude]));
   });
 
   it('draws straight across a gap rather than asking anything for a route', async () => {
@@ -1373,6 +1417,8 @@ describe('DeviceDetail — changing the date', () => {
   async function setup() {
     const answers: Array<{ since?: string; reply: Subject<Fix[]> }> = [];
     const fakeApi = {
+      antiTheftIds: () => of({ device_ids: [] as string[] }),
+      addresses: () => of([]),
       history: (_id: string, _limit: number, since?: string) => {
         const reply = new Subject<Fix[]>();
         answers.push({ since, reply });
@@ -1389,7 +1435,7 @@ describe('DeviceDetail — changing the date', () => {
         { provide: TrackingStore, useValue: fakeStore },
         { provide: DeviceNames, useValue: { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null } },
         { provide: Language, useValue: { t: (key: string) => key } },
-        { provide: AuthService, useValue: { isAdmin: () => false } },
+        { provide: AuthService, useValue: { isAdmin: () => false, isReadOnly: () => false, token: () => null } },
       ],
     })
       .overrideComponent(DeviceDetail, {
@@ -1420,12 +1466,17 @@ describe('DeviceDetail — changing the date', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const tenth = answers.find((a) => a.since === '2026-10-09T18:30:00.000Z')!;
-    const eleventh = answers.find((a) => a.since === '2026-10-10T18:30:00.000Z')!;
-    eleventh.reply.next([fix(11, '2026-10-11T05:00:00Z')]);
-    eleventh.reply.complete();
-    tenth.reply.next([fix(10, '2026-10-10T05:00:00Z')]); // late, stale
-    tenth.reply.complete();
+    // Each day is fetched in pieces fetched together; a day answers once all of its pieces have.
+    const dayStart = (iso: string) => Date.parse(iso);
+    const piecesOf = (start: string) =>
+      answers.filter((a) => dayStart(a.since!) >= dayStart(start) && dayStart(a.since!) < dayStart(start) + 86_400_000);
+    const answerDay = (start: string, onFirst: Fix) =>
+      piecesOf(start).forEach((piece, i) => {
+        piece.reply.next(i === 0 ? [onFirst] : []);
+        piece.reply.complete();
+      });
+    answerDay('2026-10-10T18:30:00.000Z', fix(11, '2026-10-11T05:00:00Z'));
+    answerDay('2026-10-09T18:30:00.000Z', fix(10, '2026-10-10T05:00:00Z')); // late, stale
     fixture.detectChanges();
 
     expect(page.history().map((f) => f.id)).toEqual([11]);

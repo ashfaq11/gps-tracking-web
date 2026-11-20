@@ -200,6 +200,8 @@ describe('App alert announcements', () => {
             hasLoaded: signal(true),
             health: signal(null),
             live: signal(false),
+            // The offline banner reads it.
+            offline: signal(false),
           },
         },
         {
