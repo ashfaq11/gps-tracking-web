@@ -5,7 +5,7 @@
  * (language.service.ts). Edit English strings here, translations there.
  */
 
-export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur';
+export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur' | 'te';
 
 export const EN: Record<string, string> = {
   'native.nav.reportsHint': 'Trips, halts, driving, engine hours, trend',
@@ -517,6 +517,7 @@ export const EN: Record<string, string> = {
   'settings.language.tamil': 'தமிழ் (Tamil)',
   'settings.language.malayalam': 'മലയാളം (Malayalam)',
   'settings.language.urdu': 'اردو (Urdu)',
+  'settings.language.telugu': 'తెలుగు (Telugu)',
 
   'device.positionRecorded': 'Time',
   // --- Users screen ---

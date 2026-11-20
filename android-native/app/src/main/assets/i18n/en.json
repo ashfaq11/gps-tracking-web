@@ -1007,6 +1007,7 @@
  "settings.language.malayalam": "മലയാളം (Malayalam)",
  "settings.language.marathi": "मराठी (Marathi)",
  "settings.language.tamil": "தமிழ் (Tamil)",
+ "settings.language.telugu": "తెలుగు (Telugu)",
  "settings.language.title": "Language",
  "settings.language.urdu": "اردو (Urdu)",
  "settings.mapEngine.hint": "Choose between Leaflet (classic, proven) and MapLibre (modern, with rotation and vector tiles). Your choice is saved and remembered.",

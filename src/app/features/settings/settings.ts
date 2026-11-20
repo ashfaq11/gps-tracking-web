@@ -128,6 +128,7 @@ export class Settings {
     ta: 'settings.language.tamil',
     ml: 'settings.language.malayalam',
     ur: 'settings.language.urdu',
+    te: 'settings.language.telugu',
   };
   protected languageLabelKey(lang: Lang): string {
     return Settings.LANGUAGE_LABEL_KEYS[lang];

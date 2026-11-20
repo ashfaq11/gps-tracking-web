@@ -21,6 +21,7 @@
  */
 
 import { EN, Lang } from './i18n-en';
+import { TE } from './i18n-te';
 
 export { EN };
 export type { Lang };
@@ -8382,4 +8383,5 @@ export const DICTS: Record<Lang, Record<string, string>> = {
   ta: TA,
   ml: ML,
   ur: UR,
+  te: TE,
 };

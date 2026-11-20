@@ -98,7 +98,7 @@ export async function preloadSavedLanguage(): Promise<void> {
 /** Every language the UI ships, and the single source of truth for the
  * settings switcher -- adding a dictionary to i18n.ts means adding it here
  * once, not in each place that enumerates languages. */
-export const LANGS: readonly Lang[] = ['en', 'hi', 'kn', 'mr', 'ta', 'ml', 'ur'];
+export const LANGS: readonly Lang[] = ['en', 'hi', 'kn', 'mr', 'ta', 'ml', 'ur', 'te'];
 
 function restore(): Lang {
   try {

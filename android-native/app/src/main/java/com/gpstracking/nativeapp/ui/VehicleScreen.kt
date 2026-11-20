@@ -240,7 +240,14 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     // as the viewer crosses a zoom level must never move the camera (it used to re-fit and zoom out).
     LaunchedEffect(style, route, stops) {
         if (style == null) return@LaunchedEffect
-        map?.let { m -> MapLayers.fit(m, route.map { LatLng(it.latitude, it.longitude) }, padding) }
+        val m = map ?: return@LaunchedEffect
+        // Opened from the Vehicles or the History tab, the camera goes to the vehicle itself at street
+        // level: where it is now today, where it ended up on a past day. (The route stays drawn, and the
+        // focus button / maximize give the wider view.)
+        val last = route.lastOrNull()
+        if (last != null) {
+            MapLayers.fit(m, listOf(LatLng(last.latitude, last.longitude)), padding)
+        }
     }
 
     // The day's top speed: marked on the route, and its stat jumps the
