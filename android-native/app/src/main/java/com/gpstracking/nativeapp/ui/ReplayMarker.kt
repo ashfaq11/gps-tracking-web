@@ -7,6 +7,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,7 +53,14 @@ private val WIDTH = 120.dp
  * `speed` is the label above it, empty for none.
  */
 @Composable
-fun ReplayMarker(vehicleType: String, position: () -> Offset?, rotation: () -> Float, speed: () -> String, live: Boolean = false) {
+fun ReplayMarker(
+    vehicleType: String,
+    position: () -> Offset?,
+    rotation: () -> Float,
+    speed: () -> String,
+    live: Boolean = false,
+    parked: () -> Boolean = { false },
+) {
     val density = LocalDensity.current
     val phase by rememberInfiniteTransition(label = "pulse").animateFloat(
         initialValue = 0f,
@@ -102,6 +112,21 @@ fun ReplayMarker(vehicleType: String, position: () -> Offset?, rotation: () -> F
             }
             Image(halo, contentDescription = null, modifier = Modifier.size(MARKER).graphicsLayer { rotationZ = rotation() })
             Image(art, contentDescription = null, modifier = Modifier.size(30.dp).graphicsLayer { rotationZ = rotation() })
+            // The halt's own P pin sits on this very spot, under the car. At a halt the car carries
+            // a small P badge on its corner instead, so the halt is never hidden by the vehicle.
+            if (parked()) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 4.dp, y = (-2).dp)
+                        .size(18.dp)
+                        .background(Color(0xFF4F46E5), CircleShape)
+                        .border(1.5.dp, Color.White, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("P", style = TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold))
+                }
+            }
         }
     }
 }

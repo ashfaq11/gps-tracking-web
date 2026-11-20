@@ -235,6 +235,11 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
         // The line skips weak-satellite fixes, impossible jumps and the drift around a
         // halt (drawingRoute); replay, distance and stops keep the full cleaned route.
         MapLayers.setRoute(s, drawingRoute(route), stops, haltClusterRadius(if (lowZoom) 0.0 else HALT_CLUSTER_ZOOM))
+    }
+    // Fitting the route is separate from redrawing the halts: merging or splitting the halt badges
+    // as the viewer crosses a zoom level must never move the camera (it used to re-fit and zoom out).
+    LaunchedEffect(style, route, stops) {
+        if (style == null) return@LaunchedEffect
         map?.let { m -> MapLayers.fit(m, route.map { LatLng(it.latitude, it.longitude) }, padding) }
     }
 
@@ -284,6 +289,10 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 ""
             }
         }
+    }
+    // The vehicle reads 0 km/h here: it is at a halt, whose P pin lies under the car.
+    val parkedHere by remember(replay) {
+        derivedStateOf { replay.point(at)?.let { route.getOrNull(it.fixIndex) }?.let { (it.speedKmh ?: 0) == 0 } == true }
     }
     LaunchedEffect(map, replay) {
         val m = map ?: return@LaunchedEffect
@@ -443,7 +452,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 map = readyMap
                 style = readyStyle
             }
-            if (route.isNotEmpty()) ReplayMarker(vehicleType, { headPos }, { headTurn }, { speedLabel }, live = liveNow)
+            if (route.isNotEmpty()) ReplayMarker(vehicleType, { headPos }, { headTurn }, { speedLabel }, live = liveNow, parked = { parkedHere })
             // The map's buttons: focus on the vehicle (where the replay is, or where it is now), and maximize.
             val allPointsLabel = tr("native.map.allPoints", "Show all points")
             Column(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
