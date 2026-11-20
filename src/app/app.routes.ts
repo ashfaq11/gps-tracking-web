@@ -113,6 +113,12 @@ export const routes: Routes = [
           import('./features/archive/archive-vehicles').then((m) => m.ArchiveVehicles),
       },
       {
+        path: 'tracker-rate',
+        canActivate: [adminGuard],
+        title: 'Tracker report rate - GPS Tracking',
+        loadComponent: () => import('./features/tracker-rate/tracker-rate').then((m) => m.TrackerRate),
+      },
+      {
         path: 'announcements',
         canActivate: [adminGuard],
         title: 'Announcements - GPS Tracking',

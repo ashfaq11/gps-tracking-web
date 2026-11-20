@@ -882,3 +882,30 @@ export interface AddressAnswer {
   longitude: number;
   address: string | null;
 }
+
+/** One tracker's report-interval setting, as the server knows it (GET /tracker-intervals). */
+export interface TrackerIntervalSetting {
+  /** Seconds between positions while the ignition is on. */
+  moving_s: number;
+  /** Seconds between positions while the ignition is off. */
+  parked_s: number;
+  status: string;
+  at: string;
+}
+
+export interface TrackerIntervalRow {
+  device_id: string;
+  name: string | null;
+  last_seen: string | null;
+  /** What the tracker confirmed; null = never set, it runs its own default. */
+  current: TrackerIntervalSetting | null;
+  /** Asked for and not confirmed yet (queued or sent). */
+  pending: TrackerIntervalSetting | null;
+  /** Why the newest request did not go through ("no_reply", "expired", ...), if it did not. */
+  last_error: string | null;
+}
+
+export interface TrackerIntervalsResult {
+  queued: number;
+  device_ids: string[];
+}

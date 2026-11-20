@@ -176,6 +176,7 @@ const NAV: NavSection[] = [
       { path: '/audit', labelKey: 'nav.audit', icon: 'shield', hintKey: 'nav.audit.hint' },
       { path: '/renewals', labelKey: 'nav.renewals', icon: 'report', hintKey: 'nav.renewals.hint' },
       { path: '/archive-vehicles', labelKey: 'nav.archive', icon: 'box', hintKey: 'nav.archive.hint' },
+      { path: '/tracker-rate', labelKey: 'nav.trackerRate', icon: 'list', hintKey: 'nav.trackerRate.hint' },
       { path: '/announcements', labelKey: 'nav.announcements', icon: 'bell', hintKey: 'nav.announcements.hint' },
       { path: '/engine-log', labelKey: 'nav.engineLog', icon: 'shield', hintKey: 'nav.engineLog.hint' },
       { path: '/logs', labelKey: 'nav.logs', icon: 'list', hintKey: 'nav.logs.hint' },

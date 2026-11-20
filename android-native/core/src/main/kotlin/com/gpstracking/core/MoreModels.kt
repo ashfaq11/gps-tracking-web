@@ -375,6 +375,41 @@ data class RelayEnabledIn(val enabled: Boolean)
 @Serializable
 data class TrackerIntervalIn(@SerialName("moving_s") val movingS: Int, @SerialName("parked_s") val parkedS: Int)
 
+/** One tracker's report interval as the server knows it (`GET /tracker-intervals`). */
+@Serializable
+data class TrackerIntervalSetting(
+    /** Seconds between positions while the ignition is on. */
+    @SerialName("moving_s") val movingS: Int,
+    /** Seconds between positions while the ignition is off. */
+    @SerialName("parked_s") val parkedS: Int,
+    val status: String = "",
+    val at: String? = null,
+)
+
+@Serializable
+data class TrackerIntervalRow(
+    @SerialName("device_id") val deviceId: String,
+    val name: String? = null,
+    @SerialName("last_seen") val lastSeen: String? = null,
+    /** What the tracker confirmed; null = never set, it runs its own default. */
+    val current: TrackerIntervalSetting? = null,
+    /** Asked for and not confirmed yet (queued or sent). */
+    val pending: TrackerIntervalSetting? = null,
+    /** Why the newest request did not go through ("no_reply", "expired", ...), if it did not. */
+    @SerialName("last_error") val lastError: String? = null,
+)
+
+@Serializable
+data class TrackerIntervalsIn(
+    @SerialName("device_ids") val deviceIds: List<String>,
+    @SerialName("moving_s") val movingS: Int,
+    /** Omitted (null) keeps each tracker's own confirmed engine-off interval. */
+    @SerialName("parked_s") val parkedS: Int? = null,
+)
+
+@Serializable
+data class TrackerIntervalsResult(val queued: Int = 0, @SerialName("device_ids") val deviceIds: List<String> = emptyList())
+
 @Serializable
 data class AllowedTracker(
     @SerialName("device_id") val deviceId: String,

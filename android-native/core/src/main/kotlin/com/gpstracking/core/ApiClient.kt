@@ -422,6 +422,19 @@ class ApiClient(
 
     suspend fun devices(): List<Device> = get(url("devices"), ListSerializer(Device.serializer()))
 
+    /** Admin: `GET /tracker-intervals` -- every tracker's report interval: confirmed, waiting, or failed. */
+    suspend fun trackerIntervals(): List<TrackerIntervalRow> =
+        get(url("tracker-intervals"), ListSerializer(TrackerIntervalRow.serializer()))
+
+    /** Admin: `POST /tracker-intervals` -- queue one driving interval for several trackers. */
+    suspend fun setTrackerIntervals(deviceIds: List<String>, movingS: Int): TrackerIntervalsResult =
+        send(
+            "POST",
+            "tracker-intervals",
+            body(TrackerIntervalsIn.serializer(), TrackerIntervalsIn(deviceIds, movingS)),
+            TrackerIntervalsResult.serializer(),
+        )
+
     /** Admin: the vehicles that were archived (hidden from the lists and the map), to restore one. */
     suspend fun archivedDevices(): List<Device> =
         get(url("devices") { addQueryParameter("archived", "true") }, ListSerializer(Device.serializer()))

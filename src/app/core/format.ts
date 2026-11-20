@@ -201,6 +201,20 @@ export function formatDurationMin(minutes: number): string {
   return parts.join(' ');
 }
 
+/** A whole number of seconds as people say it: 10 -> "10 s", 300 -> "5 min", 3600 -> "1 h",
+ * 5400 -> "1 h 30 min". Zero-valued units are left out. */
+export function formatInterval(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const parts: string[] = [];
+  if (h) parts.push(`${h} h`);
+  if (m) parts.push(`${m} min`);
+  if (s || parts.length === 0) parts.push(`${s} s`);
+  return parts.join(' ');
+}
+
 /** Strips everything but digits, live as someone types an IMEI -- these
  * fields are never anything else, and rejecting a pasted dash or space
  * beats a claim/signup round-trip failing on it later. */

@@ -50,6 +50,8 @@ import {
   SignupRequest,
   StatsSummary,
   TrackerSettings,
+  TrackerIntervalRow,
+  TrackerIntervalsResult,
   TrackerState,
   TripReport,
   User,
@@ -477,6 +479,20 @@ export class ApiService {
       `${this.base}/devices/${encodeURIComponent(deviceId)}/tracker/interval`,
       { moving_s: movingS, parked_s: parkedS },
     );
+  }
+
+  /** Admin: every tracker's report interval -- confirmed, waiting, or failed. */
+  trackerIntervals(): Observable<TrackerIntervalRow[]> {
+    return this.http.get<TrackerIntervalRow[]>(`${this.base}/tracker-intervals`);
+  }
+
+  /** Admin: queue one interval for several trackers; `parkedS` omitted keeps each one's own. */
+  setTrackerIntervals(deviceIds: string[], movingS: number, parkedS?: number): Observable<TrackerIntervalsResult> {
+    return this.http.post<TrackerIntervalsResult>(`${this.base}/tracker-intervals`, {
+      device_ids: deviceIds,
+      moving_s: movingS,
+      ...(parkedS === undefined ? {} : { parked_s: parkedS }),
+    });
   }
 
   /** Queues PARAM#; the tracker's answer arrives as the command's reply. */
