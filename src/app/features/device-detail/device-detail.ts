@@ -68,6 +68,7 @@ import { DeviceName } from '../../shared/ui/device-name';
 import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { DeviceSubscriptionPanel } from './device-subscription';
+import { VehicleDocuments } from './vehicle-documents';
 import { EnginePanel } from './engine-panel';
 import { TrackerPanel } from './tracker-panel';
 import { dayWindow, shiftDate, toDateInput } from '../geofence-report/day-window';
@@ -180,6 +181,7 @@ const DIM = 'rgba(148, 163, 184, 0.45)';
     RelativeTimePipe,
     DeviceName,
     DeviceSubscriptionPanel,
+    VehicleDocuments,
     EnginePanel,
     TrackerPanel,
     IgnitionBadge,

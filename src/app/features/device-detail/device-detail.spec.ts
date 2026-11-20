@@ -6,6 +6,7 @@ import { Subject, of } from 'rxjs';
 import { DeviceDetail } from './device-detail';
 import { MapView } from '../../shared/map/map';
 import { DeviceSubscriptionPanel } from './device-subscription';
+import { VehicleDocuments } from './vehicle-documents';
 import { EnginePanel } from './engine-panel';
 import { TrackerPanel } from './tracker-panel';
 import { ApiService } from '../../core/api.service';
@@ -40,6 +41,11 @@ class StubEngine {
   readonly deviceId = input.required<string>();
   readonly ignition = input<boolean | null | undefined>(null);
   readonly label = input('');
+}
+
+@Component({ selector: 'app-vehicle-documents', template: '', standalone: true })
+class StubDocuments {
+  readonly deviceId = input.required<string>();
 }
 
 @Component({ selector: 'app-device-subscription', template: '', standalone: true })
@@ -105,8 +111,8 @@ describe('DeviceDetail — custom range', () => {
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel, VehicleDocuments] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker, StubDocuments] },
       })
       .compileComponents();
 
@@ -274,8 +280,8 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel, VehicleDocuments] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker, StubDocuments] },
       })
       .compileComponents();
 
@@ -552,8 +558,8 @@ describe('DeviceDetail — the device\'s own marker shows halted state', () => {
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel, VehicleDocuments] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker, StubDocuments] },
       })
       .compileComponents();
 
@@ -611,8 +617,8 @@ describe('DeviceDetail — populates the shared store when opened directly', () 
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel, VehicleDocuments] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker, StubDocuments] },
       })
       .compileComponents();
 
@@ -662,8 +668,8 @@ describe('DeviceDetail — halted stat tile', () => {
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel, VehicleDocuments] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker, StubDocuments] },
       })
       .compileComponents();
 
@@ -725,8 +731,8 @@ describe('DeviceDetail — halted note in the history table', () => {
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel, VehicleDocuments] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker, StubDocuments] },
       })
       .compileComponents();
 
@@ -804,8 +810,8 @@ describe('DeviceDetail — a stop collapses to one row in the history table', ()
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel, VehicleDocuments] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker, StubDocuments] },
       })
       .compileComponents();
 
@@ -879,8 +885,8 @@ describe('DeviceDetail — pinning a row far from the current position', () => {
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel, VehicleDocuments] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker, StubDocuments] },
       })
       .compileComponents();
 
@@ -983,8 +989,8 @@ describe('DeviceDetail — playback over a halt', () => {
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel, VehicleDocuments] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker, StubDocuments] },
       })
       .compileComponents();
 
@@ -1144,8 +1150,8 @@ describe('DeviceDetail — trail gaps', () => {
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel, VehicleDocuments] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker, StubDocuments] },
       })
       .compileComponents();
 
@@ -1281,8 +1287,8 @@ describe('DeviceDetail — the trail is straight lines, not a routed guess', () 
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel, VehicleDocuments] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker, StubDocuments] },
       })
       .compileComponents();
 
@@ -1393,8 +1399,8 @@ describe('DeviceDetail — changing the date', () => {
       ],
     })
       .overrideComponent(DeviceDetail, {
-        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel] },
-        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker] },
+        remove: { imports: [MapView, DeviceSubscriptionPanel, EnginePanel, TrackerPanel, VehicleDocuments] },
+        add: { imports: [StubMap, StubSubscription, StubEngine, StubTracker, StubDocuments] },
       })
       .compileComponents();
     const fixture = TestBed.createComponent(DeviceDetail);

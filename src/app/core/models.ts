@@ -911,3 +911,23 @@ export interface TrackerIntervalsResult {
   queued: number;
   device_ids: string[];
 }
+
+export type DocumentKind = 'insurance' | 'puc' | 'rc' | 'fitness' | 'permit' | 'service' | 'other';
+
+/** An insurance / PUC / RC / fitness / permit / next-service date of one vehicle. */
+export interface VehicleDocument {
+  device_id: string;
+  kind: DocumentKind;
+  /** YYYY-MM-DD */
+  expires_on: string;
+  note: string | null;
+  repeat_days: number | null;
+  /** Negative once the date has passed. */
+  days_left: number;
+}
+
+export interface VehicleDocumentInput {
+  expires_on: string;
+  note?: string | null;
+  repeat_days?: number | null;
+}

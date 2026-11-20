@@ -103,3 +103,26 @@ data class LoginResponse(
 /** The API's error body: `{"detail": "...", "request_id": "..."}`. */
 @Serializable
 internal data class ErrorBody(val detail: kotlinx.serialization.json.JsonElement? = null)
+
+/** An insurance / PUC / RC / fitness / permit / next-service date, as `GET /devices/{id}/documents` sends it. */
+@Serializable
+data class VehicleDocument(
+    @SerialName("device_id") val deviceId: String,
+    val kind: String,
+    /** YYYY-MM-DD */
+    @SerialName("expires_on") val expiresOn: String,
+    val note: String? = null,
+    @SerialName("repeat_days") val repeatDays: Int? = null,
+    /** Negative once the date has passed. */
+    @SerialName("days_left") val daysLeft: Int = 0,
+)
+
+@Serializable
+data class VehicleDocumentIn(
+    @SerialName("expires_on") val expiresOn: String,
+    val note: String? = null,
+    @SerialName("repeat_days") val repeatDays: Int? = null,
+)
+
+/** The kinds the server accepts, in the order the pickers list them. */
+val DOCUMENT_KINDS = listOf("insurance", "puc", "rc", "fitness", "permit", "service", "other")
