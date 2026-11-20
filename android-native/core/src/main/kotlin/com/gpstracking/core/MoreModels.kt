@@ -679,3 +679,29 @@ data class DeviceArchivedIn(val archived: Boolean)
 
 @Serializable
 data class DeviceArchived(@SerialName("device_id") val deviceId: String, val archived: Boolean)
+
+/** What the app sends after it crashed -- `POST /crashes`. Never anything typed or shown on screen. */
+@Serializable
+data class CrashIn(
+    @SerialName("app_version") val appVersion: String,
+    @SerialName("android_version") val androidVersion: String,
+    @SerialName("device_model") val deviceModel: String,
+    val screen: String? = null,
+    val error: String,
+    val trace: String? = null,
+)
+
+/** One kind of app crash -- `GET /crashes` (admin): the newest report of it and how often it happened. */
+@Serializable
+data class CrashGroup(
+    val fingerprint: String,
+    val count: Int = 1,
+    @SerialName("first_at") val firstAt: String = "",
+    @SerialName("last_at") val lastAt: String = "",
+    val error: String,
+    val trace: String? = null,
+    val screen: String? = null,
+    @SerialName("app_version") val appVersion: String = "",
+    @SerialName("android_version") val androidVersion: String = "",
+    @SerialName("device_model") val deviceModel: String = "",
+)

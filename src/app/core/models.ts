@@ -912,3 +912,17 @@ export interface TrackerIntervalsResult {
   queued: number;
   device_ids: string[];
 }
+
+/** One kind of app crash -- GET /crashes (admin): the newest report of it and how often it happened. */
+export interface CrashGroup {
+  fingerprint: string;
+  count: number;
+  first_at: string;
+  last_at: string;
+  error: string;
+  trace: string | null;
+  screen: string | null;
+  app_version: string;
+  android_version: string;
+  device_model: string;
+}

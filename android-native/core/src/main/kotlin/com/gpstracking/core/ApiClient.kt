@@ -326,6 +326,15 @@ class ApiClient(
     suspend fun endAnnouncement(id: Long): Announcement =
         send("DELETE", "announcements/$id", null, Announcement.serializer())
 
+    /** Tell the server the app crashed (any signed-in account; 204, or 429 from a phone in a crash loop). */
+    suspend fun reportCrash(report: CrashIn) {
+        send<Unit>("POST", "crashes", body(CrashIn.serializer(), report), null)
+    }
+
+    /** Admin: each kind of app crash once, newest first. */
+    suspend fun crashReports(): List<CrashGroup> =
+        get(url("crashes"), ListSerializer(CrashGroup.serializer()))
+
     /** The admin audit log, newest first (admin only): `action` is an exact action or a family with a trailing dot ("user."). */
     suspend fun auditEvents(page: Int = 1, size: Int = 50, action: String? = null): AuditPage =
         get(

@@ -111,6 +111,7 @@ private val TITLES = mapOf(
     "logs" to ("native.nav.logs" to "Server logs"),
     "enginelog" to ("nav.engineLog" to "Engine log"),
     "audit" to ("nav.audit" to "Audit log"),
+    "crashes" to ("nav.crashes" to "App crashes"),
     "announcements" to ("nav.announcements" to "Announcements"),
     "archivevehicles" to ("nav.archive" to "Archive vehicles"),
     "trackerrate" to ("nav.trackerRate" to "Tracker report rate"),
@@ -341,6 +342,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             composable("logs") { LogsScreen(app) }
             composable("enginelog") { EngineLogScreen(app) }
             composable("audit") { AuditLogScreen(app) }
+            composable("crashes") { CrashesScreen(app) }
             composable("announcements") { AnnouncementsScreen(app) }
             composable("archivevehicles") { ArchiveVehiclesScreen(app) }
             composable("trackerrate") { TrackerRateScreen(app) }

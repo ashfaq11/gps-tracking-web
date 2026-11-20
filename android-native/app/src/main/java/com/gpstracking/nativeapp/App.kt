@@ -110,8 +110,14 @@ class App : Application() {
         antiTheft = com.gpstracking.nativeapp.data.AntiTheftState(api)
 
         // The home-screen widget, redrawn from the list the app loads anyway: no extra request.
+        var crashSent = false
         scope.launch {
             fleet.devices.collect { devices ->
+                // Signed in and online (the list just loaded): send the crash the last run saved.
+                if (!crashSent && devices.isNotEmpty()) {
+                    crashSent = true
+                    crashes.sendPending(api)
+                }
                 if (devices.isNotEmpty() && com.gpstracking.nativeapp.widget.FleetWidget.isPlaced(this@App)) {
                     com.gpstracking.nativeapp.widget.FleetWidget.render(this@App, devices, signedIn = session.token != null)
                 }
