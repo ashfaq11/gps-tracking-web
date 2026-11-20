@@ -38,6 +38,7 @@ export const EN: Record<string, string> = {
   'native.update.available': 'New version {version} is available',
   'native.update.action': 'Update',
   'native.update.later': 'Later',
+  'map.fallback.notice': 'Map source unavailable. Switched to {name}.',
   'native.update.title': 'App updates',
   'native.update.current': 'Installed version {version}',
   'native.update.check': 'Check for updates',

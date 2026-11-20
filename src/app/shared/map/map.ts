@@ -2,6 +2,7 @@ import { Component, DestroyRef, effect, inject, input, output, signal, untracked
 
 import { AuthService } from '../../core/auth.service';
 import { MapEngine, MapEngineKind } from '../../core/map-engine.service';
+import { MapFallback } from '../../core/map-fallback.service';
 import { TranslatePipe } from '../pipes/translate.pipe';
 import { Loading } from '../ui/loading';
 import { Geofence } from '../../core/models';
@@ -110,6 +111,11 @@ interface MapCamera {
     </div>
     }
 
+    <!-- A tile source failed and the map moved to the next one (see tile-fallback.ts). -->
+    @if (fallback.notice(); as text) {
+      <div class="source-notice" role="status">{{ text }}</div>
+    }
+
     <!-- The page is still fetching what goes on the map. -->
     @if (loading()) {
       <div class="map-loading">
@@ -150,6 +156,23 @@ interface MapCamera {
     </button>
   `,
   styles: `
+    .source-notice {
+      position: absolute;
+      left: 50%;
+      bottom: 34px;
+      transform: translateX(-50%);
+      z-index: 805;
+      max-width: calc(100% - 24px);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.8125rem;
+      text-align: center;
+      color: #fff;
+      background: rgba(15, 23, 42, 0.88);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+      pointer-events: none;
+    }
+
     /* Mirrors what the single app-map host used to carry, so the extra
        wrapper element does not collapse a map whose parent has no definite
        height. */
@@ -276,6 +299,7 @@ interface MapCamera {
 })
 export class MapView {
   protected readonly engine = inject(MapEngine);
+  protected readonly fallback = inject(MapFallback);
   protected readonly isAdmin = inject(AuthService).isAdmin;
 
   /** Both are product names, so they read the same in every language. */

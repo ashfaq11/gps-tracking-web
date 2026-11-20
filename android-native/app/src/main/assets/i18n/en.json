@@ -493,6 +493,7 @@
  "logs.warnings": "Warnings",
  "logs.week": "Week",
  "map.empty": "No device has a position to plot yet.",
+ "map.fallback.notice": "Map source unavailable. Switched to {name}.",
  "map.follow": "Follow selected",
  "map.follow.short": "Follow",
  "map.follow.title": "Keep the selected device centred as it moves",

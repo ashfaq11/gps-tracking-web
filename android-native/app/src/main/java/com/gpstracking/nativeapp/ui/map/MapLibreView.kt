@@ -1,6 +1,8 @@
 package com.gpstracking.nativeapp.ui.map
 
+import android.content.Context
 import android.view.Gravity
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -34,6 +37,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gpstracking.core.SourceStore
+import com.gpstracking.core.TileEvent
+import com.gpstracking.core.TileFallback
+import com.gpstracking.core.forgetSource
+import com.gpstracking.core.rasterChain
+import com.gpstracking.core.rememberSource
+import com.gpstracking.core.rememberedSource
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.data.MapEngine
 import com.gpstracking.nativeapp.data.MapStyle
@@ -51,14 +61,56 @@ const val STYLE_STREETS = "$OFM/bright"
 const val STYLE_POSITRON = "$OFM/positron"
 
 private const val ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services"
-private const val ESRI_CREDIT = "Tiles © Esri, HERE, Garmin, © OpenStreetMap contributors"
+private const val OSM_CREDIT = "© OpenStreetMap contributors"
 
-/** How long a vector map may take to load before the raster fallback replaces it. */
+/** How long a vector map may take to load before the next source in its chain replaces it. */
 private const val VECTOR_TIMEOUT_MS = 12_000L
 
-/** The raster map shown when the vector server cannot be reached. */
-private fun fallbackStyle(dark: Boolean): String =
-    if (dark) MapStyle.ESRI_DARK.url(true) else MapStyle.ESRI_LIGHT.url(false)
+/**
+ * One map source in a fallback chain (see core TileFallback): its id, what the notice calls it, its style
+ * and the credit its tiles ask for.
+ */
+private class MapSource(val id: String, val label: String, val style: String, val credit: String?)
+
+/** A raster source by its chain name (the web's basemap names); "Streets" is OpenStreetMap's own tiles. */
+private fun rasterSource(name: String, dark: Boolean): MapSource? = when (name) {
+    "Light" -> MapSource(name, "Esri", MapStyle.ESRI_LIGHT.url(false), MapStyle.ESRI_LIGHT.attribution())
+    "Dark" -> MapSource(name, "Esri", MapStyle.ESRI_DARK.url(true), MapStyle.ESRI_DARK.attribution())
+    "Satellite" -> MapSource(name, "Esri Satellite", MapStyle.SATELLITE.url(dark), MapStyle.SATELLITE.attribution())
+    "Terrain" -> MapSource(name, "OpenTopoMap", MapStyle.TERRAIN.url(dark), MapStyle.TERRAIN.attribution())
+    "Streets" -> MapSource(
+        name, "OpenStreetMap",
+        rasterStyle("https://tile.openstreetmap.org/{z}/{x}/{y}.png", 19, OSM_CREDIT), OSM_CREDIT,
+    )
+    else -> null
+}
+
+/**
+ * The chain for the chosen map, preferred first. Every source is free and key-less, and each can start
+ * refusing us one day, so a vector style falls back to Esri's gray raster map, then OpenStreetMap's; a
+ * raster basemap to the same ordering as the web's.
+ */
+private fun sourcesFor(selected: MapStyle, dark: Boolean): List<MapSource> {
+    if (selected.engine == MapEngine.MAPLIBRE) {
+        val vector = MapSource("vector:${selected.name}", "OpenFreeMap", selected.url(dark), null)
+        return listOf(vector) + listOfNotNull(rasterSource(if (dark) "Dark" else "Light", dark), rasterSource("Streets", dark))
+    }
+    val name = when (selected) {
+        MapStyle.ESRI_DARK -> "Dark"
+        MapStyle.SATELLITE -> "Satellite"
+        MapStyle.TERRAIN -> "Terrain"
+        else -> "Light"
+    }
+    return rasterChain(name).mapNotNull { rasterSource(it, dark) }
+}
+
+/** Where the 30-minute memory of a switch lives. */
+private class PrefsSourceStore(context: Context) : SourceStore {
+    private val prefs = context.getSharedPreferences("map_fallback", Context.MODE_PRIVATE)
+    override fun get(key: String): String? = prefs.getString(key, null)
+    override fun set(key: String, value: String) = prefs.edit().putString(key, value).apply()
+    override fun remove(key: String) = prefs.edit().remove(key).apply()
+}
 
 /** Who a Leaflet basemap's tiles come from, as each provider asks to be credited; null for MapLibre's. */
 fun MapStyle.attribution(): String? = when (this) {
@@ -131,16 +183,39 @@ fun MapLibreView(
     val mapStyle by prefs.style.collectAsStateWithLifecycle()
     val extras by prefs.extras.collectAsStateWithLifecycle()
     val dark = LocalDarkTheme.current
-    val wanted = mapStyle.url(dark)
-    // The free vector server is down or unreachable: after VECTOR_TIMEOUT_MS
-    // without a style, fall back to Esri's gray raster map so the screen is
-    // never an empty grey box. Reset whenever the chosen map changes.
-    var fellBack by remember(wanted) { mutableStateOf(false) }
-    val styleUrl = if (fellBack) fallbackStyle(dark) else wanted
+    val app = context.applicationContext as App
+    // A map source that is blocked or down is replaced by the next in its chain, so the screen is never an
+    // empty grey box and nobody has to do anything. Temporary: the saved choice is untouched, the switch is
+    // remembered for 30 minutes, and picking a map yourself starts that map's chain afresh.
+    val store = remember { PrefsSourceStore(context) }
+    val sources = remember(mapStyle, dark) { sourcesFor(mapStyle, dark) }
+    val ids = remember(sources) { sources.map { it.id } }
+    val startAt = remember(sources) {
+        rememberedSource(store, ids.first(), System.currentTimeMillis(), ids)?.let { ids.indexOf(it) } ?: 0
+    }
+    val fallback = remember(sources) { TileFallback(ids, startAt) }
+    var activeIndex by remember(sources) { mutableIntStateOf(startAt) }
+    val active = sources[activeIndex]
+    val styleUrl = active.style
     val mapView = remember { MapView(context).apply { onCreate(null) } }
     val ready by rememberUpdatedState(onReady)
     var styleReady by remember { mutableStateOf(false) }
     val density = LocalDensity.current
+    val styleReadyNow by rememberUpdatedState(styleReady)
+    val report: (TileEvent) -> Unit = { event ->
+        val next = fallback.report(event, System.currentTimeMillis())
+        val index = if (next == null) -1 else sources.indexOfFirst { it.id == next }
+        if (index >= 0) {
+            rememberSource(store, ids.first(), next!!, System.currentTimeMillis())
+            activeIndex = index
+            Toast.makeText(
+                context,
+                app.i18n.t("map.fallback.notice", "Map source unavailable. Switched to {name}.", "name" to sources[index].label),
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+    val reportNow by rememberUpdatedState(report)
 
     DisposableEffect(lifecycle, mapView) {
         var state = Lifecycle.State.CREATED
@@ -162,10 +237,26 @@ fun MapLibreView(
         }
     }
 
-    LaunchedEffect(wanted) {
-        if (!wanted.startsWith("{")) {
+    // The map's own signals: a failed load before the style is ready is fatal to this source; after it,
+    // each failure counts toward the rule (8 in 10 s with no success); a source that changed is a success.
+    DisposableEffect(mapView) {
+        val failed = MapView.OnDidFailLoadingMapListener { _ ->
+            reportNow(if (styleReadyNow) TileEvent.FAIL else TileEvent.FATAL)
+        }
+        val changed = MapView.OnSourceChangedListener { _ -> reportNow(TileEvent.OK) }
+        mapView.addOnDidFailLoadingMapListener(failed)
+        mapView.addOnSourceChangedListener(changed)
+        onDispose {
+            mapView.removeOnDidFailLoadingMapListener(failed)
+            mapView.removeOnSourceChangedListener(changed)
+        }
+    }
+
+    // A vector style that has not loaded after VECTOR_TIMEOUT_MS: the server is down or unreachable.
+    LaunchedEffect(styleUrl) {
+        if (!styleUrl.startsWith("{")) {
             delay(VECTOR_TIMEOUT_MS)
-            if (!styleReady) fellBack = true
+            if (!styleReady) reportNow(TileEvent.FATAL)
         }
     }
 
@@ -200,12 +291,24 @@ fun MapLibreView(
         if (loading || !styleReady) {
             AppLoadingMark(Modifier.align(Alignment.Center))
         }
-        StylePicker(mapStyle, extras, prefs::set, { prefs.setExtras(true) }, Modifier.align(Alignment.TopStart).padding(8.dp))
+        StylePicker(
+            mapStyle, extras,
+            { picked ->
+                // Your own pick is shown as chosen: forget any fallback remembered for it.
+                forgetSource(store, sourcesFor(picked, dark).first().id)
+                prefs.set(picked)
+            },
+            { prefs.setExtras(true) },
+            Modifier.align(Alignment.TopStart).padding(8.dp),
+        )
         // The Leaflet maps' mark, where the MapLibre logo sits on the others,
-        // and their tile credit bottom-right, as Leaflet shows it on the web.
+        // and their tile credit bottom-right, as Leaflet shows it on the web --
+        // also on a raster map a failed vector source fell back to.
         if (mapStyle.engine == MapEngine.LEAFLET) {
             LeafletMark(Modifier.align(Alignment.BottomStart).padding(4.dp))
-            (mapStyle.attribution() ?: if (fellBack) ESRI_CREDIT else null)?.let { TileCredit(it, Modifier.align(Alignment.BottomEnd)) }
+        }
+        if (styleUrl.startsWith("{")) {
+            active.credit?.let { TileCredit(it, Modifier.align(Alignment.BottomEnd)) }
         }
     }
 }

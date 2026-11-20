@@ -24,10 +24,13 @@ import type { Feature, FeatureCollection } from 'geojson';
 import { environment } from '../../../environments/environment';
 import { formatDurationMin } from '../../core/format';
 import { Language } from '../../core/language.service';
+import { MapEngine } from '../../core/map-engine.service';
+import { MapFallback } from '../../core/map-fallback.service';
 import { Theme } from '../../core/theme.service';
 import { COMPACT_SCALE, effectiveMarkerScale } from './marker-zoom-scale';
 import { haltLabelFontSize } from './halt-label-size';
 import { Geofence } from '../../core/models';
+import { ENGINE_CHAIN, TileFallback } from './tile-fallback';
 import { geofenceFeatures } from './geofence-shapes';
 import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
 import { trailArrows } from './trail-arrows';
@@ -686,6 +689,10 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
   private readonly canvas = viewChild.required<ElementRef<HTMLDivElement>>('canvas');
   private readonly theme = inject(Theme);
   private readonly language = inject(Language);
+  private readonly engineService = inject(MapEngine);
+  private readonly mapFallback = inject(MapFallback);
+  /** OpenFreeMap's vector tiles, then Leaflet's raster ones (see tile-fallback.ts). */
+  private readonly sourceFallback = new TileFallback(ENGINE_CHAIN);
   protected readonly ready = signal(false);
 
   private gl?: typeof import('maplibre-gl');
@@ -944,6 +951,21 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     this.haltLabels.clear();
   }
 
+  /**
+   * A vector tile or the style loaded or failed. Past the failure rule the map hands over to Leaflet
+   * (its raster providers are separate hosts), for 30 minutes and without touching the saved choice.
+   */
+  private reportSource(event: 'ok' | 'fail' | 'fatal' | null): void {
+    if (!event || !this.active() || (event !== 'ok' && navigator.onLine === false)) {
+      return;
+    }
+    if (this.sourceFallback.report(event, Date.now()) === 'leaflet') {
+      console.warn('[map] vector tiles are not loading (likely blocked) -- switching to Leaflet.');
+      this.engineService.fallbackTo('leaflet');
+      this.mapFallback.announce('Leaflet');
+    }
+  }
+
   private async init(): Promise<void> {
     const gl = await import('maplibre-gl');
     this.gl = gl;
@@ -967,7 +989,19 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     // event rather than throwing -- silently, if nothing is listening. Left
     // unheard, the map component sits on "Loading map…" forever with no clue
     // why, which is exactly what happened here once before this existed.
-    map.on('error', (e) => console.error('[map] failed to load:', e.error?.message ?? e));
+    map.on('error', (e) => {
+      console.error('[map] failed to load:', e.error?.message ?? e);
+      // A tile or source that would not load counts toward the fallback rule; the style itself (or
+      // anything else before the style is ready) failing is fatal at once -- see tile-fallback.ts.
+      const detail = e as unknown as { sourceId?: string; tile?: unknown };
+      this.reportSource(detail.sourceId || detail.tile ? 'fail' : this.styleReady ? null : 'fatal');
+    });
+    // A vector tile that arrived: the source is alive.
+    map.on('data', (e) => {
+      if ((e as unknown as { tile?: unknown }).tile) {
+        this.reportSource('ok');
+      }
+    });
 
     map.addControl(
       new gl.NavigationControl({ visualizePitch: false, showZoom: true, showCompass: true }),

@@ -1,5 +1,7 @@
 import { Injectable, effect, signal } from '@angular/core';
 
+import { ENGINE_CHAIN, browserStore, forgetSource, rememberSource, rememberedSource } from '../shared/map/tile-fallback';
+
 /**
  * v2: MapLibre became the default. The old key cannot tell a deliberate
  * choice from the default this service wrote back on every start, so every
@@ -21,20 +23,49 @@ export type MapEngineKind = 'leaflet' | 'maplibre';
  */
 @Injectable({ providedIn: 'root' })
 export class MapEngine {
-  readonly current = signal<MapEngineKind>(restore());
+  /** What the person chose (or the default): the only thing that is saved. */
+  private readonly preferred = signal<MapEngineKind>(restore());
+  /**
+   * What is drawing now. Normally the preferred engine; for up to 30 minutes after MapLibre's
+   * tile source failed it is Leaflet instead (see fallbackTo), without touching the saved choice.
+   */
+  readonly current = signal<MapEngineKind>(this.startingEngine());
 
   constructor() {
     effect(() => {
       try {
-        localStorage.setItem(STORAGE_KEY, this.current());
+        localStorage.setItem(STORAGE_KEY, this.preferred());
       } catch {
         /* private browsing; the choice lasts for this tab */
       }
     });
   }
 
+  /** The person's own choice (Settings, the engine switch): saved, and it ends any fallback. */
   set(engine: MapEngineKind): void {
+    forgetSource(browserStore(), ENGINE_CHAIN[0]);
+    this.preferred.set(engine);
     this.current.set(engine);
+  }
+
+  /**
+   * MapLibre's tile source is blocked or down: draw with Leaflet for now. Temporary -- the saved
+   * preference stays MapLibre, and it is tried again after 30 minutes or the next choice.
+   */
+  fallbackTo(engine: MapEngineKind): void {
+    if (this.preferred() === 'maplibre' && engine === 'leaflet') {
+      rememberSource(browserStore(), ENGINE_CHAIN[0], engine, Date.now());
+    }
+    this.current.set(engine);
+  }
+
+  private startingEngine(): MapEngineKind {
+    const preferred = this.preferred();
+    if (preferred !== 'maplibre') {
+      return preferred;
+    }
+    const remembered = rememberedSource(browserStore(), ENGINE_CHAIN[0], Date.now(), ENGINE_CHAIN);
+    return remembered === 'leaflet' ? 'leaflet' : preferred;
   }
 
   /**
