@@ -474,6 +474,10 @@ class ApiClient(
         send<Unit>("DELETE", "saved-places/$id", null, null)
     }
 
+    /** Does this tracker's ignition wire look connected? "ok", "unknown", "stuck_off" or "stuck_on" (404 on an older server). */
+    suspend fun ignitionHealth(deviceId: String): String =
+        get(url("devices/$deviceId/ignition-health"), IgnitionHealthOut.serializer()).status
+
     /** Arm or disarm one vehicle: it alerts when it moves with its ignition off. */
     suspend fun setAntiTheft(deviceId: String, enabled: Boolean): AntiTheftOut =
         send("PUT", "devices/$deviceId/anti-theft", body(AntiTheftIn.serializer(), AntiTheftIn(enabled)), AntiTheftOut.serializer())

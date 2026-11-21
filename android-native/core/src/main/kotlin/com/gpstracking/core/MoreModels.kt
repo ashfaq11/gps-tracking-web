@@ -668,6 +668,10 @@ data class AddressAnswer(
 @Serializable
 data class AntiTheftList(@SerialName("device_ids") val deviceIds: List<String> = emptyList())
 
+/** `GET /devices/{id}/ignition-health`: ok, unknown, stuck_off or stuck_on (does the ignition wire look connected?). */
+@Serializable
+data class IgnitionHealthOut(@SerialName("device_id") val deviceId: String = "", val status: String = "ok")
+
 /** One spot a vehicle stood at for 10+ minutes, every visit added up (`GET /devices/{id}/top-places`). */
 @Serializable
 data class TopPlace(

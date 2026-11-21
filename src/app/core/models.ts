@@ -958,3 +958,6 @@ export interface CrashGroup {
   android_version: string;
   device_model: string;
 }
+
+/** Whether a tracker's ignition wire looks connected: ok, never reported (unknown), always off although the vehicle drove (stuck_off), or on for days (stuck_on). */
+export type IgnitionHealthStatus = 'ok' | 'unknown' | 'stuck_off' | 'stuck_on';

@@ -7,6 +7,7 @@ import { ApiCache } from './api-cache';
 import {
   AddressAnswer,
   TopPlace,
+  IgnitionHealthStatus,
   AllowedTracker,
   Announcement,
   AnnouncementCreate,
@@ -379,6 +380,13 @@ export class ApiService {
     return this.http.put<{ device_id: string; enabled: boolean }>(
       `${this.base}/devices/${encodeURIComponent(deviceId)}/anti-theft`,
       { enabled },
+    );
+  }
+
+  /** Does the tracker's ignition wire look connected? (api/ignition_health.py) */
+  ignitionHealth(deviceId: string): Observable<{ device_id: string; status: IgnitionHealthStatus }> {
+    return this.http.get<{ device_id: string; status: IgnitionHealthStatus }>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/ignition-health`,
     );
   }
 
