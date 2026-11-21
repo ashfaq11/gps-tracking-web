@@ -46,11 +46,15 @@ export class SavedPlacesService {
   readonly loaded = signal(false);
   private requested = false;
 
-  /** Loads the list the first time it is asked for; later calls do nothing. */
+  /**
+   * Loads the list the first time it is asked for; later calls do nothing. Called from templates (through
+   * AddressService.addressFor), so the request starts on a microtask: an answer that comes back at once (a
+   * cache, a test's `of([])`) must not write `places` while Angular renders the template (NG0600).
+   */
   ensureLoaded(): void {
     if (this.requested) return;
     this.requested = true;
-    this.reload();
+    queueMicrotask(() => this.reload());
   }
 
   reload(): void {
