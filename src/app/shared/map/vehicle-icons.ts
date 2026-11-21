@@ -34,28 +34,26 @@ export function isVehicleIcon(value: unknown): value is VehicleIcon {
 }
 
 const SHAPES: Record<VehicleIcon, string> = {
-  // 1. CAR: drawn as a Cybertruck-style electric pickup from directly
-  // above -- an angular brushed-steel body with chamfered corners and a dark
-  // outline (clear on light and dark basemaps), a big dark windscreen, the
-  // flat roof panel, a slatted cargo cover, a full-width light bar at the
-  // nose and a red one at the tail, so the nose and tail read when rotated.
-  // The Android app's veh_car.png is this drawing, rendered.
+  // 1. CAR: a modern sedan from directly above -- a pearl body with a
+  // rounded, tapered nose and tail and a dark outline (clear on light and
+  // dark basemaps), a dark windscreen, a pale roof panel and a rear window,
+  // two side mirrors, wheels peeking out at the corners, warm headlights at
+  // the nose and red tail lights at the back, so the front and rear read
+  // when it rotates. The Android app's veh_car.png is this drawing, rendered.
   car:
-    '<rect class="wheel" x="4.6" y="3.6" width="1.9" height="4.4" rx="0.4" fill="#111827"/>' +
-    '<rect class="wheel" x="17.5" y="3.6" width="1.9" height="4.4" rx="0.4" fill="#111827"/>' +
-    '<rect class="wheel" x="4.6" y="15.8" width="1.9" height="4.4" rx="0.4" fill="#111827"/>' +
-    '<rect class="wheel" x="17.5" y="15.8" width="1.9" height="4.4" rx="0.4" fill="#111827"/>' +
-    '<path d="M5.3 8.6l-0.9 0.5 0.2 0.8 1.1-0.2z" fill="#9aa3ad" stroke="#0f172a" stroke-width="0.3"/>' +
-    '<path d="M18.7 8.6l0.9 0.5-0.2 0.8-1.1-0.2z" fill="#9aa3ad" stroke="#0f172a" stroke-width="0.3"/>' +
-    '<path class="shell" d="M7.6 1.4h8.8l1.9 1.6v18.6l-1.3 1.2H7l-1.3-1.2V3z" fill="#c3c9d0" stroke="#0f172a" stroke-width="0.55"/>' +
-    '<path d="M6.6 2.4h10.8" stroke="#f8fafc" stroke-width="0.6" stroke-linecap="round"/>' +
-    '<path class="glass" d="M7.4 5.2h9.2l-0.9 4.3H8.3z" fill="#0b1120" stroke="#0f172a" stroke-width="0.3"/>' +
-    '<path d="M8.3 9.5h7.4l0.5 3.1H7.8z" fill="#d6dbe0" stroke="#7b848e" stroke-width="0.25"/>' +
-    '<path d="M7.8 12.6h8.4" stroke="#7b848e" stroke-width="0.25"/>' +
-    '<path class="glass" d="M7.8 12.6h8.4l-0.3 1.3H8.1z" fill="#1f2937"/>' +
-    '<rect x="7.5" y="14.3" width="9" height="7.1" rx="0.3" fill="#b4bbc3" stroke="#7b848e" stroke-width="0.3"/>' +
-    '<path d="M7.7 15.8h8.6M7.7 17.2h8.6M7.7 18.6h8.6M7.7 20h8.6" stroke="#9aa3ad" stroke-width="0.22"/>' +
-    '<path d="M6.9 22.3h10.2" stroke="#dc2626" stroke-width="0.6" stroke-linecap="round"/>',
+    '<rect class="wheel" x="4.5" y="4.4" width="2" height="4.2" rx="0.7" fill="#0b1120"/>' +
+    '<rect class="wheel" x="17.5" y="4.4" width="2" height="4.2" rx="0.7" fill="#0b1120"/>' +
+    '<rect class="wheel" x="4.5" y="14.8" width="2" height="4.4" rx="0.7" fill="#0b1120"/>' +
+    '<rect class="wheel" x="17.5" y="14.8" width="2" height="4.4" rx="0.7" fill="#0b1120"/>' +
+    '<path class="shell" d="M5.5 8.2l-1.5 0.9c-0.3 0.2-0.3 0.7 0.1 0.8l1.5 0.4z" fill="#cbd5e1" stroke="#0f172a" stroke-width="0.4"/>' +
+    '<path class="shell" d="M18.5 8.2l1.5 0.9c0.3 0.2 0.3 0.7-0.1 0.8l-1.5 0.4z" fill="#cbd5e1" stroke="#0f172a" stroke-width="0.4"/>' +
+    '<path class="shell" d="M12 1.1c3 0 5 0.9 5.5 3.3l0.7 5.1 0.2 8.3c0 2.9-1.9 4.9-6.4 4.9s-6.4-2-6.4-4.9l0.2-8.3 0.7-5.1C7 2 9 1.1 12 1.1z" fill="#e5e7eb" stroke="#0f172a" stroke-width="0.55"/>' +
+    '<path d="M9.3 2.6c1.8-0.5 3.6-0.5 5.4 0" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-linecap="round"/>' +
+    '<path class="glass" d="M8.1 7.4c2.6-0.7 5.2-0.7 7.8 0l-0.9 3.5H9z" fill="#0b1120" stroke="#0f172a" stroke-width="0.3"/>' +
+    '<path d="M9 10.9h6l0.4 3.4H8.6z" fill="#f8fafc" stroke="#94a3b8" stroke-width="0.3"/>' +
+    '<path class="glass" d="M8.6 14.3h6.8l0.7 2.6c-2.6 0.8-5.6 0.8-8.2 0z" fill="#1e293b" stroke="#0f172a" stroke-width="0.3"/>' +
+    '<path d="M7.2 3.9l2.3-0.9M16.8 3.9l-2.3-0.9" stroke="#fde68a" stroke-width="0.8" stroke-linecap="round"/>' +
+    '<path d="M7.9 21l2.4 0.3M16.1 21l-2.4 0.3" stroke="#dc2626" stroke-width="0.8" stroke-linecap="round"/>',
 
   // 2. BIKE: a Ducati-style superbike from directly above -- narrow front
   // wheel under a pointed red fairing with twin headlight slits and a
