@@ -212,6 +212,8 @@ export interface User {
   devices: string[];
   created_at: string;
   last_login_at: string | null;
+  /** When the account last used the app (to within a few minutes); absent on an older server. */
+  last_active_at?: string | null;
 }
 
 export interface UserCreate {

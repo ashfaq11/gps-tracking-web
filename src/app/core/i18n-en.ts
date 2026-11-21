@@ -555,6 +555,7 @@ export const EN: Record<string, string> = {
   'users.col.status': 'Status',
   'users.col.devices': 'Devices',
   'users.col.lastSignIn': 'Last sign-in',
+  'users.col.lastActive': 'Last active',
   'users.you': 'you',
   'users.role.admin': 'Admin',
   'users.role.user': 'User',

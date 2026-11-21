@@ -64,6 +64,7 @@ data class User(
     val devices: List<String> = emptyList(),
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("last_login_at") val lastLoginAt: String? = null,
+    @SerialName("last_active_at") val lastActiveAt: String? = null,
 ) {
     val isAdmin: Boolean get() = role == "admin"
 

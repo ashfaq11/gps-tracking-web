@@ -90,6 +90,8 @@ fun UsersScreen(app: App) {
                         Text(u.displayName, fontWeight = FontWeight.SemiBold)
                         Muted("${u.username} · ${u.role}${if (!u.isActive) " · " + tr("native.users.off", "switched off") else ""}")
                         Muted("${u.devices.size} vehicle(s) · last sign-in ${agoText(parseTime(u.lastLoginAt))}")
+                        // Sign-in only moves at sign-in; this moves while the person keeps using the app.
+                        Muted("${tr("users.col.lastActive", "Last active")} ${agoText(parseTime(u.lastActiveAt))}")
                     }
                     TextButton(onClick = { editing = u; creating = false }) { Text(tr("geofence.edit", "Edit")) }
                 }

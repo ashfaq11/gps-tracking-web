@@ -68,6 +68,7 @@
               <th>{{ 'users.col.status' | translate }}</th>
               <th>{{ 'users.col.devices' | translate }}</th>
               <th>{{ 'users.col.lastSignIn' | translate }}</th>
+              <th>{{ 'users.col.lastActive' | translate }}</th>
               <th></th>
             </tr>
           </thead>
@@ -126,6 +127,13 @@
                 <td>
                   @if (user.last_login_at) {
                     {{ user.last_login_at | relativeTime }}
+                  } @else {
+                    <span class="faint">{{ 'users.never' | translate }}</span>
+                  }
+                </td>
+                <td>
+                  @if (user.last_active_at) {
+                    {{ user.last_active_at | relativeTime }}
                   } @else {
                     <span class="faint">{{ 'users.never' | translate }}</span>
                   }
