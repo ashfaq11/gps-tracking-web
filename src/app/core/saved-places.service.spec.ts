@@ -1,5 +1,9 @@
+import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+
+import { ApiService } from './api.service';
 import { SavedPlace } from './models';
-import { distanceMetres, nearestSavedPlace } from './saved-places.service';
+import { SavedPlacesService, distanceMetres, nearestSavedPlace } from './saved-places.service';
 
 function place(id: number, name: string, latitude: number, longitude: number, radius_m = 150): SavedPlace {
   return { id, name, latitude, longitude, radius_m, shared: false, owner_id: 1 };
@@ -25,5 +29,21 @@ describe('saved places matcher', () => {
 
   it('finds nothing in an empty list', () => {
     expect(nearestSavedPlace([], 12.9, 77.6)).toBeNull();
+  });
+});
+
+describe('SavedPlacesService loading', () => {
+  it('does not write its signal while the caller (a template) is still running', async () => {
+    const home = place(1, 'Home', 12.97, 77.59);
+    // A response that arrives at once, as a cached or test response does.
+    TestBed.configureTestingModule({ providers: [{ provide: ApiService, useValue: { savedPlaces: () => of([home]) } }] });
+    const service = TestBed.inject(SavedPlacesService);
+
+    service.ensureLoaded();
+    expect(service.places()).toEqual([]); // not synchronously: that is what NG0600 forbids during rendering
+
+    await Promise.resolve();
+    expect(service.places()).toEqual([home]);
+    expect(service.nameFor(12.9702, 77.59)).toBe('Home');
   });
 });
