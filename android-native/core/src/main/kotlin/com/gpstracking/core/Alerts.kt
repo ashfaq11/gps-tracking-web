@@ -24,6 +24,10 @@ sealed class VehicleEvent {
     abstract val at: Instant
     abstract val kind: AlertKind
 
+    /** Where it happened, when the server's alert row says (set by [toEvent]); kept out of the data classes' equality. */
+    var latitude: Double? = null
+    var longitude: Double? = null
+
     data class Motion(override val deviceId: String, val moving: Boolean, val speedKmh: Int?, override val at: Instant) : VehicleEvent() {
         override val kind get() = AlertKind.MOTION
     }
@@ -74,6 +78,8 @@ sealed class VehicleEvent {
  */
 fun ServerAlert.toEvent(): VehicleEvent? {
     val at = parseTime(occurredAt) ?: return null
+    val lat = latitude
+    val lng = longitude
     return when (kind) {
         "moving" -> VehicleEvent.Motion(deviceId, true, speedKmh, at)
         "stopped" -> VehicleEvent.Motion(deviceId, false, speedKmh, at)
@@ -87,6 +93,9 @@ fun ServerAlert.toEvent(): VehicleEvent? {
         "geofence_enter", "geofence_exit" ->
             VehicleEvent.Geofence(deviceId, kind == "geofence_enter", geofenceId ?: 0, geofenceName.orEmpty(), at)
         else -> null
+    }?.also {
+        it.latitude = lat
+        it.longitude = lng
     }
 }
 

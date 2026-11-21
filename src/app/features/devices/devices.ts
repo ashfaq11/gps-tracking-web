@@ -20,6 +20,7 @@ import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
 import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { IgnitionBadge } from '../../shared/ui/ignition-badge';
+import { IgnitionChip } from '../../shared/ui/ignition-chip';
 import { TrackerSignal } from '../../shared/ui/tracker-signal';
 import { STATUS_KEYS, StatusBadge } from '../../shared/ui/status-badge';
 import { Skeleton } from '../../shared/ui/skeleton';
@@ -36,6 +37,7 @@ type SortKey = 'device' | 'lastSeen' | 'fixes' | 'speed';
     FormsModule,
     StatusBadge,
     IgnitionBadge,
+    IgnitionChip,
     TrackerSignal,
     RefreshBar,
     RelativeTimePipe,

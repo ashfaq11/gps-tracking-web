@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 
 /** Administrators: accounts, roles, vehicle access, switching an account off. */
 @Composable
-fun UsersScreen(app: App) {
+fun UsersScreen(app: App, onViewing: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
     var users by remember { mutableStateOf<List<User>?>(null) }
@@ -92,6 +92,19 @@ fun UsersScreen(app: App) {
                         Muted("${u.devices.size} vehicle(s) · last sign-in ${agoText(parseTime(u.lastLoginAt))}")
                         // Sign-in only moves at sign-in; this moves while the person keeps using the app.
                         Muted("${tr("users.col.lastActive", "Last active")} ${agoText(parseTime(u.lastActiveAt))}")
+                    }
+                    if (u.isActive && !u.isAdmin) {
+                        // Support: see the app as this account sees it, read-only, for 30 minutes.
+                        TextButton(onClick = {
+                            scope.launch {
+                                runCatching { app.api.viewAs(u.id) }
+                                    .onSuccess {
+                                        app.startView(it)
+                                        onViewing()
+                                    }
+                                    .onFailure { error = messageFor(it) }
+                            }
+                        }) { Text(tr("viewas.button", "View as")) }
                     }
                     TextButton(onClick = { editing = u; creating = false }) { Text(tr("geofence.edit", "Edit")) }
                 }

@@ -96,6 +96,10 @@ class ApiClient(
 
     suspend fun me(): User = get(url("auth/me"), User.serializer())
 
+    /** Admin support: a 30-minute read-only session that shows the app as this account sees it. */
+    suspend fun viewAs(userId: Long): LoginResponse =
+        send("POST", "users/$userId/view-as", "{}", LoginResponse.serializer())
+
     suspend fun signup(request: SignupRequest): LoginResponse =
         send("POST", "auth/signup", body(SignupRequest.serializer(), request), LoginResponse.serializer())
 
@@ -473,6 +477,14 @@ class ApiClient(
     suspend fun deleteSavedPlace(id: Long) {
         send<Unit>("DELETE", "saved-places/$id", null, null)
     }
+
+    /** The account's vehicles whose ignition wire looks wrong (healthy ones are absent); 404 on an older server. */
+    suspend fun ignitionProblems(): List<IgnitionHealthOut> =
+        get(url("ignition-health"), ListSerializer(IgnitionHealthOut.serializer()))
+
+    /** Admin: every tracker with something to fix (ignition wire, battery, SIM). */
+    suspend fun trackersAttention(): List<TrackerAttention> =
+        get(url("trackers/attention"), ListSerializer(TrackerAttention.serializer()))
 
     /** Does this tracker's ignition wire look connected? "ok", "unknown", "stuck_off" or "stuck_on" (404 on an older server). */
     suspend fun ignitionHealth(deviceId: String): String =

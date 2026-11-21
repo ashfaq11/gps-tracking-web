@@ -119,7 +119,12 @@ fun PeriodChips(selected: Period, onSelect: (Period) -> Unit, periods: List<Peri
 
 /** A user-facing message for any failure. */
 fun messageFor(e: Throwable): String = when (e) {
-    is com.gpstracking.core.ApiException -> e.message ?: UiText.t("native.err.request", "Request failed.")
+    is com.gpstracking.core.ApiException ->
+        if (e.status == 403 && e.message?.startsWith("Viewing as another account") == true) {
+            UiText.t("viewas.readOnly", "This is a read-only view: nothing can be changed here.")
+        } else {
+            e.message ?: UiText.t("native.err.request", "Request failed.")
+        }
     else -> offlineMessage()
 }
 

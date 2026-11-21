@@ -116,6 +116,7 @@ private val TITLES = mapOf(
     "archivevehicles" to ("nav.archive" to "Archive vehicles"),
     "trackerrate" to ("nav.trackerRate" to "Tracker report rate"),
     "renewals" to ("nav.renewals" to "Renewals"),
+    "attention" to ("nav.attention" to "Trackers needing attention"),
     "system" to ("nav.system" to "System health"),
     "account" to ("settings.account.title" to "My account"),
     "savedplaces" to ("nav.savedPlaces" to "Saved places"),
@@ -302,6 +303,10 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
     ) { padding ->
         val open: (String) -> Unit = { nav.navigate("vehicle/$it") }
         Column(Modifier.padding(padding)) {
+        ViewBanner(app) {
+            app.exitView()
+            nav.navigate("users")
+        }
         OfflineBanner(app)
         FirstRunTour(app)
         UpdateBanner(app)
@@ -349,8 +354,9 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             composable("archivevehicles") { ArchiveVehiclesScreen(app) }
             composable("trackerrate") { TrackerRateScreen(app) }
             composable("renewals") { RenewalsScreen(app) }
+            composable("attention") { AttentionScreen(app) { id -> open(id) } }
             composable("system") { SystemHealthScreen(app) }
-            composable("users") { UsersScreen(app) }
+            composable("users") { UsersScreen(app, onViewing = { nav.openTab("dashboard") }) }
             composable("trackers") { TrackersScreen(app) }
             composable("orders") { OrdersAdminScreen(app) }
             composable("account") { AccountScreen(app) }

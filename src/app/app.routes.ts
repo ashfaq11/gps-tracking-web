@@ -112,6 +112,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/renewals/renewals').then((m) => m.Renewals),
       },
       {
+        path: 'attention',
+        canActivate: [adminGuard],
+        title: 'Trackers needing attention - GPS Tracking',
+        loadComponent: () => import('./features/attention/attention').then((m) => m.Attention),
+      },
+      {
         path: 'archive-vehicles',
         canActivate: [adminGuard],
         title: 'Archive vehicles - GPS Tracking',

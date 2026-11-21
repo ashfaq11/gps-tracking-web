@@ -30,6 +30,31 @@ class Session(context: Context) {
     val user: StateFlow<User?> = current.asStateFlow()
 
     /**
+     * An admin looking in as another account (read-only): the view's token lives in memory only, and the
+     * admin's own account is kept aside. Nothing of the view is ever written to storage, so a view cannot
+     * become the saved sign-in -- if the app is killed during one, the admin simply comes back as themselves.
+     */
+    private var viewToken: String? = null
+    private var asideUser: User? = null
+    private val viewingState = MutableStateFlow(false)
+    val viewing: StateFlow<Boolean> = viewingState.asStateFlow()
+
+    fun startView(login: LoginResponse) {
+        if (viewToken == null) asideUser = current.value
+        viewToken = login.token
+        current.value = login.user
+        viewingState.value = true
+    }
+
+    /** Back to the admin's own account. */
+    fun endView() {
+        viewToken = null
+        current.value = asideUser ?: restore()
+        asideUser = null
+        viewingState.value = false
+    }
+
+    /**
      * An "alerts read up to here" mark that could not reach the server (offline):
      * kept on the phone and sent with the next successful refresh, so reading
      * alerts in a tunnel still clears the badge everywhere once back online.
@@ -39,7 +64,7 @@ class Session(context: Context) {
         set(value) = prefs.edit().putLong(KEY_PENDING_SEEN, value ?: 0L).apply()
 
     /** The sign-in token, decrypted; null when signed out (or when it can no longer be read, which means the same). */
-    val token: String? get() = prefs.getString(KEY_TOKEN, null)?.let(TokenVault::decrypt)
+    val token: String? get() = viewToken ?: prefs.getString(KEY_TOKEN, null)?.let(TokenVault::decrypt)
 
     fun save(login: LoginResponse) {
         prefs.edit()
@@ -53,11 +78,20 @@ class Session(context: Context) {
     /** The account as the server has it now -- after an admin changed it, say. */
     fun update(user: User) {
         if (current.value?.id != user.id || token == null) return
+        if (viewToken != null) {
+            current.value = user // a view never writes to storage
+            return
+        }
         prefs.edit().putString(KEY_USER, json.encodeToString(User.serializer(), user)).apply()
         current.value = user
     }
 
     fun clear() {
+        // Signing out of (or losing) a view only ends the view; the admin stays signed in as themselves.
+        if (viewToken != null) {
+            endView()
+            return
+        }
         prefs.edit().clear().apply()
         current.value = null
     }

@@ -3,6 +3,12 @@
     <span></span>
   </div>
 }
+@if (viewing()) {
+  <div class="view-banner" role="status">
+    <span>{{ 'viewas.banner' | translate: { name: displayName() ?? '' } }}</span>
+    <button type="button" (click)="exitView()">{{ 'viewas.exit' | translate }}</button>
+  </div>
+}
 @if (signedIn()) {
   <!-- Only rendered on narrow screens, where the panel is a drawer. -->
   <header class="topbar">

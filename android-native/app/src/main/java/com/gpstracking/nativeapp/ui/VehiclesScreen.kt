@@ -75,7 +75,10 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val last24h by app.fleet.last24h.collectAsStateWithLifecycle()
     val armedVehicles by app.antiTheft.armed.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { app.antiTheft.load() }
+    LaunchedEffect(Unit) {
+        app.antiTheft.load()
+        app.ignitionHealth.load()
+    }
     val day = last24h?.devices.orEmpty().associateBy { it.deviceId }
     var query by rememberSaveable { mutableStateOf("") }
 
@@ -233,6 +236,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                                 fontWeight = FontWeight.Medium,
                             )
                         }
+                        IgnitionChip(app, device.deviceId)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(agoText(parseTime(device.lastSeen), now), style = MaterialTheme.typography.bodyMedium)
                             Text(formatSpeed(fix?.speedKmh), style = MaterialTheme.typography.bodyMedium)

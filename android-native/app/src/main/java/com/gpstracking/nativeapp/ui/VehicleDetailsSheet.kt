@@ -78,6 +78,7 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
     // "Name this place" for the vehicle's live position.
     var namingLive by remember { mutableStateOf(false) }
 
+    LaunchedEffect(deviceId) { app.ignitionHealth.load() }
     LaunchedEffect(deviceId) {
         subscription = runCatching { app.api.subscription(deviceId) }.getOrNull()
     }
@@ -115,6 +116,7 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                     DeviceSubscription(it.deviceId, it.subscriptionEndDate, it.subscriptionStatus ?: "active", it.installedAt, it.simExpiryDate)
                 }, isAdmin) { subscription = it }
                 TopPlacesSection(app, deviceId)
+                IgnitionChip(app, deviceId)
                 AntiTheftSection(app, deviceId)
                 device?.let { d ->
                     KpiGrid(

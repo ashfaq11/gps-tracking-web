@@ -72,6 +72,7 @@ class App : Application() {
     /** Vehicles pinned to the top of the list, per account, on this phone. */
     lateinit var pins: com.gpstracking.nativeapp.data.PinnedVehicles
     lateinit var antiTheft: com.gpstracking.nativeapp.data.AntiTheftState
+    lateinit var ignitionHealth: com.gpstracking.nativeapp.data.IgnitionHealthState
         private set
     lateinit var savedPlaces: com.gpstracking.nativeapp.data.SavedPlacesState
         private set
@@ -114,6 +115,7 @@ class App : Application() {
         tour = com.gpstracking.nativeapp.data.TourPrefs(this)
         pins = com.gpstracking.nativeapp.data.PinnedVehicles(this)
         antiTheft = com.gpstracking.nativeapp.data.AntiTheftState(api)
+        ignitionHealth = com.gpstracking.nativeapp.data.IgnitionHealthState(api)
         savedPlaces = com.gpstracking.nativeapp.data.SavedPlacesState(api)
 
         // The home-screen widget, redrawn from the list the app loads anyway: no extra request.
@@ -154,6 +156,26 @@ class App : Application() {
      * sign in does not see them. The server is told afterwards, in the
      * background, so a slow connection never holds up the sign-in screen.
      */
+    /** Admin support: show the app as another account sees it (read-only), from a session the API opened. */
+    fun startView(login: com.gpstracking.core.LoginResponse) {
+        fleet.clear()
+        savedPlaces.clear()
+        session.startView(login)
+        scope.launch { fleet.refresh() }
+    }
+
+    /** Leave the view: end its server session and go back to the admin's own account. */
+    fun exitView() {
+        val viewToken = session.token
+        fleet.clear()
+        savedPlaces.clear()
+        session.endView()
+        scope.launch {
+            api.logout(viewToken)
+            fleet.refresh()
+        }
+    }
+
     fun signOut() {
         val token = session.token
         // The switch stays on for the next sign-in; only this account's place in the history goes.
