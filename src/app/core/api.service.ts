@@ -7,6 +7,7 @@ import { ApiCache } from './api-cache';
 import {
   AddressAnswer,
   TopPlace,
+  IgnitionHealthStatus,
   AllowedTracker,
   Announcement,
   AnnouncementCreate,
@@ -69,6 +70,8 @@ import {
   SystemHealth,
   SlowReport,
   UsageReport,
+  SavedPlace,
+  SavedPlaceInput,
 } from './models';
 
 /** Geofences change only when edited, and edits here clear the memory. */
@@ -380,12 +383,37 @@ export class ApiService {
     );
   }
 
+  /** Does the tracker's ignition wire look connected? (api/ignition_health.py) */
+  ignitionHealth(deviceId: string): Observable<{ device_id: string; status: IgnitionHealthStatus }> {
+    return this.http.get<{ device_id: string; status: IgnitionHealthStatus }>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/ignition-health`,
+    );
+  }
+
   // --- top places (api/routers/places.py) ---
 
   topPlaces(deviceId: string, days: number): Observable<TopPlace[]> {
     return this.http.get<TopPlace[]>(`${this.base}/devices/${encodeURIComponent(deviceId)}/top-places`, {
       params: new HttpParams().set('days', days),
     });
+  }
+
+  // --- saved places (api/routers/saved_places.py) ---
+
+  savedPlaces(): Observable<SavedPlace[]> {
+    return this.http.get<SavedPlace[]>(`${this.base}/saved-places`);
+  }
+
+  addSavedPlace(body: SavedPlaceInput): Observable<SavedPlace> {
+    return this.http.post<SavedPlace>(`${this.base}/saved-places`, body);
+  }
+
+  updateSavedPlace(id: number, body: SavedPlaceInput): Observable<SavedPlace> {
+    return this.http.put<SavedPlace>(`${this.base}/saved-places/${id}`, body);
+  }
+
+  deleteSavedPlace(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/saved-places/${id}`);
   }
 
   // --- server logs (admin only) ---

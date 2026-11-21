@@ -668,6 +668,10 @@ data class AddressAnswer(
 @Serializable
 data class AntiTheftList(@SerialName("device_ids") val deviceIds: List<String> = emptyList())
 
+/** `GET /devices/{id}/ignition-health`: ok, unknown, stuck_off or stuck_on (does the ignition wire look connected?). */
+@Serializable
+data class IgnitionHealthOut(@SerialName("device_id") val deviceId: String = "", val status: String = "ok")
+
 /** One spot a vehicle stood at for 10+ minutes, every visit added up (`GET /devices/{id}/top-places`). */
 @Serializable
 data class TopPlace(
@@ -715,4 +719,26 @@ data class CrashGroup(
     @SerialName("app_version") val appVersion: String = "",
     @SerialName("android_version") val androidVersion: String = "",
     @SerialName("device_model") val deviceModel: String = "",
+)
+
+/** A name for a spot ("Home", "Depot"): the account's own, or one an admin shared (`GET /saved-places`). */
+@Serializable
+data class SavedPlace(
+    val id: Long,
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    @SerialName("radius_m") val radiusM: Int = 150,
+    val shared: Boolean = false,
+    @SerialName("owner_id") val ownerId: Long = 0,
+)
+
+/** The body of `POST /saved-places` and `PUT /saved-places/{id}`. `shared` is an admin's alone. */
+@Serializable
+data class SavedPlaceIn(
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    @SerialName("radius_m") val radiusM: Int = 150,
+    val shared: Boolean = false,
 )

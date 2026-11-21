@@ -69,6 +69,7 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
         }
         Heading(tr("nav.section.preferences", "Preferences"))
         Item(tr("settings.account.title", "My account"), tr("native.nav.accountHint", "Name, password, add a vehicle")) { onOpen("account") }
+        Item(tr("nav.savedPlaces", "Saved places"), tr("nav.savedPlaces.hint", "Names for spots, shown instead of addresses")) { onOpen("savedplaces") }
         Item(tr("nav.settings", "Settings"), tr("nav.settings.hint", "Account, vehicles, alerts, language")) { onOpen("settings") }
         Heading(tr("nav.section.help", "Help and updates"))
         Item(tr("nav.tour", "App tour"), tr("nav.tour.hint", "A short walk through the app")) { app.tour.show() }

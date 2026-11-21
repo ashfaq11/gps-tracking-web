@@ -118,6 +118,7 @@ private val TITLES = mapOf(
     "renewals" to ("nav.renewals" to "Renewals"),
     "system" to ("nav.system" to "System health"),
     "account" to ("settings.account.title" to "My account"),
+    "savedplaces" to ("nav.savedPlaces" to "Saved places"),
     "settings" to ("nav.settings" to "Settings"),
     "updates" to ("nav.updates" to "Check for updates"),
     "devices" to ("native.nav.devices" to "Devices"),
@@ -353,6 +354,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             composable("trackers") { TrackersScreen(app) }
             composable("orders") { OrdersAdminScreen(app) }
             composable("account") { AccountScreen(app) }
+            composable("savedplaces") { SavedPlacesScreen(app) }
             composable("settings") { SettingsScreen(app) }
             composable("updates") { UpdatesScreen(app) }
             composable("devices") { DevicesScreen(app, open, onAddVehicle = { nav.navigate("account") }) }

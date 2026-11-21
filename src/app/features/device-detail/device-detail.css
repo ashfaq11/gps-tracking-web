@@ -445,3 +445,4 @@ tr.pinned td:first-child {
   font-weight: 600;
   color: #d97706;
 }
+.link-button { background: none; border: 0; padding: 0; color: var(--accent, #4f46e5); font: inherit; cursor: pointer; justify-self: start; }

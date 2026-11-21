@@ -892,6 +892,26 @@ export interface TopPlace {
   last_visit: string;
 }
 
+/** A name for a spot ("Home", "Depot"): your own, or one an admin shared with everybody. */
+export interface SavedPlace {
+  id: number;
+  name: string;
+  latitude: number;
+  longitude: number;
+  radius_m: number;
+  shared: boolean;
+  owner_id: number;
+}
+
+export interface SavedPlaceInput {
+  name: string;
+  latitude: number;
+  longitude: number;
+  radius_m: number;
+  /** Admin only; ignored for anyone else. */
+  shared: boolean;
+}
+
 export interface AddressAnswer {
   latitude: number;
   longitude: number;
@@ -938,3 +958,6 @@ export interface CrashGroup {
   android_version: string;
   device_model: string;
 }
+
+/** Whether a tracker's ignition wire looks connected: ok, never reported (unknown), always off although the vehicle drove (stuck_off), or on for days (stuck_on). */
+export type IgnitionHealthStatus = 'ok' | 'unknown' | 'stuck_off' | 'stuck_on';

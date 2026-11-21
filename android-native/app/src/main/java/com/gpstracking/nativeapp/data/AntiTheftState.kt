@@ -28,6 +28,15 @@ class AntiTheftState(private val api: ApiClient) {
         }
     }
 
+    /** Whether the vehicle's ignition wire looks connected; "ok" when the server cannot say (an older one). */
+    suspend fun ignitionHealth(deviceId: String): String = try {
+        api.ignitionHealth(deviceId)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        "ok"
+    }
+
     /** True when the server accepted the change. */
     suspend fun set(deviceId: String, enabled: Boolean): Boolean = try {
         api.setAntiTheft(deviceId, enabled)

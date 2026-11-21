@@ -85,6 +85,8 @@ describe('DeviceDetail — custom range', () => {
     const historyCalls: Array<{ since?: string; until?: string }> = [];
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
+      ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]),
       history: (_id: string, _limit: number, since?: string, until?: string) => {
@@ -270,6 +272,8 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
   async function setupWithHistory(history: Fix[], storeHalted: number | null = null) {
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
+      ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]), history: () => of(history), latest: () => of(history[0] ?? null) };
     const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => storeHalted, latestFor: () => null };
@@ -541,6 +545,8 @@ describe('DeviceDetail — the device\'s own marker shows halted state', () => {
     };
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
+      ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]), history: () => of([latest]), latest: () => of(latest) };
     // This is the exact bug reported: the fleet map already derives this
@@ -601,6 +607,8 @@ describe('DeviceDetail — populates the shared store when opened directly', () 
     let refreshCalls = 0;
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
+      ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]), history: () => of([]), latest: () => of(null) };
     const fakeStore = {
@@ -661,6 +669,8 @@ describe('DeviceDetail — halted stat tile', () => {
     };
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
+      ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]), history: () => of([latest]), latest: () => of(latest) };
     const fakeStore = {
@@ -732,6 +742,8 @@ describe('DeviceDetail — halted note in the history table', () => {
   async function setupWithHistory(history: Fix[]) {
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
+      ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]), history: () => of(history), latest: () => of(history[0] ?? null) };
     const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
@@ -815,6 +827,8 @@ describe('DeviceDetail — a stop collapses to one row in the history table', ()
   async function setupWithHistory(history: Fix[]) {
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
+      ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]), history: () => of(history), latest: () => of(history[0] ?? null) };
     const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
@@ -893,6 +907,8 @@ describe('DeviceDetail — pinning a row far from the current position', () => {
     const current: Fix = { ...distant, id: 1, latitude: 12.9721, longitude: 77.5951, speed_kmh: 0 };
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
+      ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]), history: () => of([current, distant]), latest: () => of(current) };
     const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
@@ -996,6 +1012,8 @@ describe('DeviceDetail — playback over a halt', () => {
   async function setup(fixes: Fix[]) {
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
+      ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]), history: () => of(fixes), latest: () => of(null) };
     const fakeStore = {
@@ -1166,6 +1184,8 @@ describe('DeviceDetail — trail gaps', () => {
           provide: ApiService,
           useValue: {
             antiTheftIds: () => of({ device_ids: [] as string[] }),
+      ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+            savedPlaces: () => of([]),
             topPlaces: () => of([] as never[]),
       addresses: () => of([]),
             history: () => of([...fixes].reverse()),
@@ -1312,6 +1332,8 @@ describe('DeviceDetail — the trail is straight lines, not a routed guess', () 
           provide: ApiService,
           useValue: {
             antiTheftIds: () => of({ device_ids: [] as string[] }),
+      ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+            savedPlaces: () => of([]),
             topPlaces: () => of([] as never[]),
       addresses: () => of([]),
             history: () => of([...fixes].reverse()),
@@ -1429,6 +1451,8 @@ describe('DeviceDetail — changing the date', () => {
     const answers: Array<{ since?: string; reply: Subject<Fix[]> }> = [];
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
+      ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]),
       history: (_id: string, _limit: number, since?: string) => {

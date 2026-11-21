@@ -189,6 +189,7 @@ const NAV: NavSection[] = [
     adminOnly: false,
     items: [
       { path: '/order', labelKey: 'nav.order', icon: 'cart', hintKey: 'nav.order.hint', feature: 'shop' },
+      { path: '/saved-places', labelKey: 'nav.savedPlaces', icon: 'pin', hintKey: 'nav.savedPlaces.hint' },
       {
         path: '/settings',
         labelKey: 'nav.settings',
