@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -69,6 +70,8 @@ export class Users {
   protected readonly store = inject(TrackingStore);
   protected readonly names = inject(DeviceNames);
   private readonly language = inject(Language);
+  private readonly router = inject(Router);
+  protected readonly viewingId = signal<number | null>(null);
 
   protected readonly users = signal<User[]>([]);
   protected readonly loading = signal(false);
@@ -157,6 +160,25 @@ export class Users {
     this.manualDeviceId.set('');
     this.formError.set(null);
     this.editing.set('new');
+  }
+
+  /** Support: look at the app as this account sees it, read-only, for 30 minutes. */
+  protected viewAs(user: User): void {
+    if (this.viewingId() !== null) {
+      return;
+    }
+    this.viewingId.set(user.id);
+    this.api.viewAs(user.id).subscribe({
+      next: (response) => {
+        this.viewingId.set(null);
+        this.auth.startView(response);
+        void this.router.navigate(['/dashboard']);
+      },
+      error: (error: unknown) => {
+        this.viewingId.set(null);
+        this.error.set(messageFor(error));
+      },
+    });
   }
 
   protected startEdit(user: User): void {

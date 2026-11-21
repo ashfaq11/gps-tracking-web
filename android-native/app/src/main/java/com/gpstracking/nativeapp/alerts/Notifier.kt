@@ -150,23 +150,46 @@ object Notifier {
     }
 
     fun show(context: Context, event: VehicleEvent, label: String) {
+        // An admin looking in as someone else is not that account: their alerts are not announced on this phone.
+        if ((context.applicationContext as App).session.viewing.value) return
         val (title, text) = record(context, event, label) ?: return
         if (!canNotify(context)) return
         // One notification per vehicle and kind (a start replaces the stop),
         // and per geofence: leaving one does not hide entering another.
         val base = event.deviceId.hashCode() * 31 + event.javaClass.simpleName.hashCode()
         val id = (if (event is VehicleEvent.Geofence) base * 31 + event.geofenceId.hashCode() else base) and 0x7fffffff
-        val silent = (context.applicationContext as App).alerts.silent.value
-        val notification = NotificationCompat.Builder(context, if (silent) CHANNEL_ALERTS_SILENT else CHANNEL_ALERTS)
+        val app = context.applicationContext as App
+        val silent = app.alerts.silent.value
+        val builder = NotificationCompat.Builder(context, if (silent) CHANNEL_ALERTS_SILENT else CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_stat_vehicle)
             .setContentTitle(title)
             .setContentText(text)
             .setPriority(if (silent) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
+            // Tapping it opens this vehicle's page (MainActivity turns the extra into the route).
             .setContentIntent(openApp(context, event.deviceId, id))
-            .build()
-        NotificationManagerCompat.from(context).notify(id, notification)
+        // An alert that knows where it happened also offers to share that spot.
+        val lat = event.latitude
+        val lng = event.longitude
+        if (lat != null && lng != null) {
+            builder.addAction(
+                android.R.drawable.ic_menu_share,
+                app.i18n.t("native.share.location", "Share location"),
+                shareLocation(context, label, lat, lng, (id xor SHARE_SALT) and 0x7fffffff),
+            )
+        }
+        NotificationManagerCompat.from(context).notify(id, builder.build())
+    }
+
+    /** The system share sheet with a map link for the alert's spot. */
+    private fun shareLocation(context: Context, label: String, lat: Double, lng: Double, requestCode: Int): PendingIntent {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "$label: https://maps.google.com/?q=$lat,$lng")
+        }
+        val chooser = Intent.createChooser(send, label).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        return PendingIntent.getActivity(context, requestCode, chooser, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
     /** A test alert, from Settings, so the sound and volume can be checked. */
@@ -211,5 +234,6 @@ object Notifier {
     }
 
     private const val TEST_ID = 999
+    private const val SHARE_SALT = 0x5a5a5a
     private const val UPDATED_ID = 998
 }

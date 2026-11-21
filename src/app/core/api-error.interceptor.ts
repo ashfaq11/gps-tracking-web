@@ -5,6 +5,7 @@ import { catchError, throwError } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
+import { Language } from './language.service';
 import { ApiError } from './models';
 
 /**
@@ -105,6 +106,12 @@ function handleExpiredSession(req: { url: string }, router: Router, auth: AuthSe
   if (isAuthEndpoint || !req.url.startsWith(API_ROOT) || !auth.isAuthenticated()) {
     return;
   }
+  if (auth.viewing()) {
+    // The 30-minute view ran out: back to the admin's own session, on the Users page.
+    auth.endView().subscribe();
+    void router.navigate(['/users']);
+    return;
+  }
   auth.signOut().subscribe();
   void router.navigate(['/login'], { queryParams: { returnUrl: router.url } });
 }
@@ -112,6 +119,7 @@ function handleExpiredSession(req: { url: string }, router: Router, auth: AuthSe
 export const apiErrorInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const auth = inject(AuthService);
+  const language = inject(Language);
 
   return next(req).pipe(
     catchError((error: unknown) => {
@@ -126,7 +134,10 @@ export const apiErrorInterceptor: HttpInterceptorFn = (req, next) => {
         body && typeof body === 'object' && typeof body.request_id === 'string'
           ? body.request_id
           : undefined;
-      return throwError(() => new ApiFailure(describe(error), error.status, requestId));
+      // Looking in as someone else is read-only: say so plainly rather than "Forbidden".
+      const message =
+        error.status === 403 && auth.viewing() ? language.t('viewas.readOnly') : describe(error);
+      return throwError(() => new ApiFailure(message, error.status, requestId));
     }),
   );
 };

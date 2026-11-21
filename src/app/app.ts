@@ -177,6 +177,7 @@ const NAV: NavSection[] = [
       { path: '/audit', labelKey: 'nav.audit', icon: 'shield', hintKey: 'nav.audit.hint' },
       { path: '/crashes', labelKey: 'nav.crashes', icon: 'shield', hintKey: 'nav.crashes.hint' },
       { path: '/renewals', labelKey: 'nav.renewals', icon: 'report', hintKey: 'nav.renewals.hint' },
+      { path: '/attention', labelKey: 'nav.attention', icon: 'shield', hintKey: 'nav.attention.hint' },
       { path: '/archive-vehicles', labelKey: 'nav.archive', icon: 'box', hintKey: 'nav.archive.hint' },
       { path: '/tracker-rate', labelKey: 'nav.trackerRate', icon: 'list', hintKey: 'nav.trackerRate.hint' },
       { path: '/announcements', labelKey: 'nav.announcements', icon: 'bell', hintKey: 'nav.announcements.hint' },
@@ -248,6 +249,12 @@ export class App {
   protected readonly alertsOpen = signal(false);
 
   protected readonly signedIn = this.auth.isAuthenticated;
+  /** An admin is looking in as another account (read-only). */
+  protected readonly viewing = this.auth.viewing;
+
+  protected exitView(): void {
+    this.auth.endView().subscribe(() => void this.router.navigate(['/users']));
+  }
 
   /** A screen's code still downloading -- the first visit, before the
    * background preload has fetched it. */

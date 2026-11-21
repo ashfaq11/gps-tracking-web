@@ -140,6 +140,16 @@
                 </td>
                 <td class="actions">
                   <button type="button" (click)="startEdit(user)">{{ 'users.edit' | translate }}</button>
+                  @if (user.is_active && user.role !== 'admin') {
+                    <button
+                      type="button"
+                      [disabled]="viewingId() !== null"
+                      [title]="'viewas.hint' | translate"
+                      (click)="viewAs(user)"
+                    >
+                      {{ 'viewas.button' | translate }}
+                    </button>
+                  }
                   @if (user.is_active) {
                     <button
                       type="button"

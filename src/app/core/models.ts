@@ -961,3 +961,29 @@ export interface CrashGroup {
 
 /** Whether a tracker's ignition wire looks connected: ok, never reported (unknown), always off although the vehicle drove (stuck_off), or on for days (stuck_on). */
 export type IgnitionHealthStatus = 'ok' | 'unknown' | 'stuck_off' | 'stuck_on';
+
+/** One vehicle whose ignition wire looks wrong (GET /ignition-health lists only those). */
+export interface IgnitionHealthEntry {
+  device_id: string;
+  status: IgnitionHealthStatus;
+}
+
+export type AttentionKind =
+  | 'ignition_unknown'
+  | 'ignition_stuck_off'
+  | 'ignition_stuck_on'
+  | 'battery_low'
+  | 'sim_expiring'
+  | 'sim_expired';
+
+/** One thing to fix on a tracker (GET /trackers/attention). `detail` is a date for the SIM kinds. */
+export interface AttentionIssue {
+  kind: AttentionKind;
+  detail: string | null;
+}
+
+export interface TrackerAttention {
+  device_id: string;
+  name: string | null;
+  issues: AttentionIssue[];
+}

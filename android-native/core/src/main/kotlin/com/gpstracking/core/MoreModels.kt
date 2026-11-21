@@ -672,6 +672,18 @@ data class AntiTheftList(@SerialName("device_ids") val deviceIds: List<String> =
 @Serializable
 data class IgnitionHealthOut(@SerialName("device_id") val deviceId: String = "", val status: String = "ok")
 
+/** One thing to fix on a tracker: kind is ignition_unknown, ignition_stuck_off, ignition_stuck_on, battery_low, sim_expiring or sim_expired. */
+@Serializable
+data class AttentionIssue(val kind: String = "", val detail: String? = null)
+
+/** `GET /trackers/attention` (admin): a tracker with something to fix, and what. */
+@Serializable
+data class TrackerAttention(
+    @SerialName("device_id") val deviceId: String = "",
+    val name: String? = null,
+    val issues: List<AttentionIssue> = emptyList(),
+)
+
 /** One spot a vehicle stood at for 10+ minutes, every visit added up (`GET /devices/{id}/top-places`). */
 @Serializable
 data class TopPlace(

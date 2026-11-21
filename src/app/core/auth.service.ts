@@ -19,6 +19,8 @@ import { Feature, SignupRequest, User } from './models';
 import { clearTileCache } from './tile-cache';
 
 const STORAGE_KEY = 'gps.session';
+/** The admin's own session while they look in as someone else: this tab only, never saved across visits. */
+const ASIDE_KEY = 'gps.view.aside';
 
 /**
  * Sign-in for the dashboard.
@@ -41,6 +43,10 @@ export class AuthService {
   private readonly session = signal<Session | null>(restore());
 
   readonly current = this.session.asReadonly();
+  /** The admin's own session, set aside while they view the app as another account (read-only). */
+  private readonly aside = signal<Session | null>(null);
+  /** True while an admin is looking in as another account. */
+  readonly viewing = computed(() => this.aside() !== null);
   readonly isAuthenticated = computed(() => this.session() !== null);
   readonly username = computed(() => this.session()?.username ?? null);
   readonly userId = computed(() => this.session()?.userId ?? null);
@@ -88,6 +94,12 @@ export class AuthService {
   readonly token = computed(() => this.session()?.token ?? null);
 
   constructor() {
+    // A view never outlives its tab's page: after a reload the saved (admin) session is what comes back.
+    try {
+      sessionStorage.removeItem(ASIDE_KEY);
+    } catch {
+      /* nothing to clean up */
+    }
     // Remembered API answers belong to one signed-in account: forget them
     // whenever that changes -- sign-in, sign-out, an expired session.
     const cache = inject(ApiCache);
@@ -133,6 +145,10 @@ export class AuthService {
    * on this machine.
    */
   signOut(): Observable<void> {
+    // Signing out of a view only ends the view: the admin stays signed in as themselves.
+    if (this.viewing()) {
+      return this.endView();
+    }
     const hadToken = this.session() !== null;
     this.session.set(null);
     safeRemove();
@@ -141,6 +157,46 @@ export class AuthService {
     clearFleetSnapshots();
     void clearTileCache().catch(() => undefined);
     return hadToken ? this.api.logout().pipe(catchError(() => of(void 0))) : of(void 0);
+  }
+
+  /**
+   * Look in as another account: swap in the read-only session the API opened and set the admin's own
+   * aside. Nothing about the view is written to localStorage, so it can never become the saved sign-in.
+   */
+  startView(response: { token: string; expires_at: string; user: User }): void {
+    const admin = this.aside() ?? this.session();
+    if (!admin) {
+      return;
+    }
+    this.aside.set(admin);
+    try {
+      sessionStorage.setItem(ASIDE_KEY, 'view');
+    } catch {
+      /* the marker is only a convenience */
+    }
+    this.session.set(sessionFrom(response.token, response.expires_at, response.user));
+  }
+
+  /** Leave the view: end its server session and go back to the admin's own. */
+  endView(): Observable<void> {
+    const admin = this.aside();
+    if (!admin) {
+      return of(void 0);
+    }
+    const restore$ = () => {
+      this.session.set(admin);
+      this.aside.set(null);
+      try {
+        sessionStorage.removeItem(ASIDE_KEY);
+      } catch {
+        /* nothing to clean up */
+      }
+    };
+    // The logout call carries the view token (still the current session), so it ends that session.
+    return this.api.logout().pipe(
+      catchError(() => of(void 0)),
+      tap(restore$),
+    );
   }
 
   /**
@@ -231,7 +287,10 @@ export class AuthService {
 
   private start(session: Session): void {
     this.session.set(session);
-    safeWrite(session);
+    // A view is never saved: only the admin's own session goes to storage.
+    if (!this.viewing()) {
+      safeWrite(session);
+    }
   }
 }
 

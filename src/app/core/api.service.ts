@@ -7,7 +7,9 @@ import { ApiCache } from './api-cache';
 import {
   AddressAnswer,
   TopPlace,
+  IgnitionHealthEntry,
   IgnitionHealthStatus,
+  TrackerAttention,
   AllowedTracker,
   Announcement,
   AnnouncementCreate,
@@ -309,6 +311,11 @@ export class ApiService {
     return this.http.post<LoginResponse>(`${this.base}/auth/login`, { username, password });
   }
 
+  /** Admin support: a 30-minute read-only session that shows the app as this account sees it. */
+  viewAs(userId: number): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>(`${this.base}/users/${userId}/view-as`, {});
+  }
+
   /**
    * Create an account and claim a device with it in one call -- see
    * api/routers/users.py's signup. Returns the same shape as login, so a
@@ -381,6 +388,16 @@ export class ApiService {
       `${this.base}/devices/${encodeURIComponent(deviceId)}/anti-theft`,
       { enabled },
     );
+  }
+
+  /** The account's vehicles whose ignition wire looks wrong; healthy ones are absent. */
+  ignitionHealthList(): Observable<IgnitionHealthEntry[]> {
+    return this.http.get<IgnitionHealthEntry[]>(`${this.base}/ignition-health`);
+  }
+
+  /** Admin: every tracker with something to fix (ignition wire, battery, SIM). */
+  trackersAttention(): Observable<TrackerAttention[]> {
+    return this.http.get<TrackerAttention[]>(`${this.base}/trackers/attention`);
   }
 
   /** Does the tracker's ignition wire look connected? (api/ignition_health.py) */

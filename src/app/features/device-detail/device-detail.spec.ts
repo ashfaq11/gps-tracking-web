@@ -86,6 +86,7 @@ describe('DeviceDetail — custom range', () => {
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      ignitionHealthList: () => of([]),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]),
@@ -273,6 +274,7 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      ignitionHealthList: () => of([]),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]), history: () => of(history), latest: () => of(history[0] ?? null) };
@@ -546,6 +548,7 @@ describe('DeviceDetail — the device\'s own marker shows halted state', () => {
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      ignitionHealthList: () => of([]),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]), history: () => of([latest]), latest: () => of(latest) };
@@ -608,6 +611,7 @@ describe('DeviceDetail — populates the shared store when opened directly', () 
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      ignitionHealthList: () => of([]),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]), history: () => of([]), latest: () => of(null) };
@@ -670,6 +674,7 @@ describe('DeviceDetail — halted stat tile', () => {
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      ignitionHealthList: () => of([]),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]), history: () => of([latest]), latest: () => of(latest) };
@@ -743,6 +748,7 @@ describe('DeviceDetail — halted note in the history table', () => {
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      ignitionHealthList: () => of([]),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]), history: () => of(history), latest: () => of(history[0] ?? null) };
@@ -828,6 +834,7 @@ describe('DeviceDetail — a stop collapses to one row in the history table', ()
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      ignitionHealthList: () => of([]),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]), history: () => of(history), latest: () => of(history[0] ?? null) };
@@ -908,6 +915,7 @@ describe('DeviceDetail — pinning a row far from the current position', () => {
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      ignitionHealthList: () => of([]),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]), history: () => of([current, distant]), latest: () => of(current) };
@@ -1013,6 +1021,7 @@ describe('DeviceDetail — playback over a halt', () => {
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      ignitionHealthList: () => of([]),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]), history: () => of(fixes), latest: () => of(null) };
@@ -1185,6 +1194,7 @@ describe('DeviceDetail — trail gaps', () => {
           useValue: {
             antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      ignitionHealthList: () => of([]),
             savedPlaces: () => of([]),
             topPlaces: () => of([] as never[]),
       addresses: () => of([]),
@@ -1333,6 +1343,7 @@ describe('DeviceDetail — the trail is straight lines, not a routed guess', () 
           useValue: {
             antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      ignitionHealthList: () => of([]),
             savedPlaces: () => of([]),
             topPlaces: () => of([] as never[]),
       addresses: () => of([]),
@@ -1452,6 +1463,7 @@ describe('DeviceDetail — changing the date', () => {
     const fakeApi = {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
+      ignitionHealthList: () => of([]),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]),

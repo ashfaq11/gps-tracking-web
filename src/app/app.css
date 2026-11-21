@@ -496,3 +496,29 @@ main.with-panel.nav-collapsed {
   color: inherit;
   white-space: nowrap;
 }
+
+/* Looking in as another account: always visible, on every page. */
+.view-banner {
+  position: sticky;
+  top: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 6px 12px;
+  background: #b45309;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.view-banner button {
+  background: #ffffff;
+  color: #7c2d12;
+  border: 0;
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-weight: 700;
+  cursor: pointer;
+}

@@ -66,6 +66,7 @@ import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
 import { IgnitionBadge } from '../../shared/ui/ignition-badge';
+import { IgnitionChip } from '../../shared/ui/ignition-chip';
 import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { DeviceSubscriptionPanel } from './device-subscription';
 import { AntiTheftCard } from './anti-theft-card';
@@ -189,6 +190,7 @@ const DIM = 'rgba(148, 163, 184, 0.45)';
     EnginePanel,
     TrackerPanel,
     IgnitionBadge,
+    IgnitionChip,
     TranslatePipe,
   ],
   templateUrl: './device-detail.html',

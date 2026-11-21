@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { apiErrorInterceptor } from './api-error.interceptor';
 import { authInterceptor } from './auth.interceptor';
+import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
 import { User } from './models';
 import { environment } from '../../environments/environment';
@@ -181,4 +182,57 @@ describe('AuthService', () => {
     expect(auth.visible([{ device_id: 'a' }])).toEqual([]);
     expect(auth.canSee('a')).toBe(false);
   });
+
+  describe('viewing as another account', () => {
+    const viewResponse = (): { token: string; expires_at: string; user: User } => ({
+      token: 'view-tok',
+      expires_at: '2099-01-01T00:00:00Z',
+      user: user({ id: 7, username: 'cust', role: 'viewer', devices: ['dev-a'] }),
+    });
+
+    it('swaps in the view without saving it, and puts the admin back on exit', () => {
+      signIn({}, 'admin-tok');
+      const saved = localStorage.getItem('gps.session');
+      expect(saved).toContain('admin-tok');
+
+      auth.startView(viewResponse());
+      expect(auth.viewing()).toBe(true);
+      expect(auth.token()).toBe('view-tok');
+      expect(auth.isAdmin()).toBe(false);
+      // Never saved: a reload would bring the admin's own session back, not the view.
+      expect(localStorage.getItem('gps.session')).toBe(saved);
+      // A refreshed account while viewing is not written to storage either.
+      auth.applyUser(user({ id: 7, username: 'cust', role: 'viewer', devices: ['dev-a', 'dev-b'] }));
+      expect(localStorage.getItem('gps.session')).toBe(saved);
+
+      auth.endView().subscribe();
+      http.expectOne(`${API}/auth/logout`).flush(null);
+      expect(auth.viewing()).toBe(false);
+      expect(auth.token()).toBe('admin-tok');
+      expect(auth.isAdmin()).toBe(true);
+    });
+
+    it('signing out of a view only ends the view', () => {
+      signIn({}, 'admin-tok');
+      auth.startView(viewResponse());
+      auth.signOut().subscribe();
+      http.expectOne(`${API}/auth/logout`).flush(null);
+      expect(auth.isAuthenticated()).toBe(true);
+      expect(auth.token()).toBe('admin-tok');
+    });
+
+    it('answers a write refused in a view with a friendly read-only message', () => {
+      signIn({}, 'admin-tok');
+      auth.startView(viewResponse());
+      let message = '';
+      const api = TestBed.inject(ApiService);
+      api.viewAs(9).subscribe({ error: (e: Error) => (message = e.message) });
+      http
+        .expectOne(`${API}/users/9/view-as`)
+        .flush({ detail: 'Viewing as another account is read-only' }, { status: 403, statusText: 'Forbidden' });
+      expect(message).not.toBe('');
+      expect(message).not.toContain('Forbidden');
+    });
+  });
 });
+
