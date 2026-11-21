@@ -69,6 +69,7 @@ import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { DeviceSubscriptionPanel } from './device-subscription';
 import { AntiTheftCard } from './anti-theft-card';
+import { SavePlaceForm } from '../../shared/ui/save-place-form';
 import { TopPlaces } from './top-places-card';
 import { EnginePanel } from './engine-panel';
 import { TrackerPanel } from './tracker-panel';
@@ -183,6 +184,7 @@ const DIM = 'rgba(148, 163, 184, 0.45)';
     DeviceName,
     DeviceSubscriptionPanel,
     AntiTheftCard,
+    SavePlaceForm,
     TopPlaces,
     EnginePanel,
     TrackerPanel,
@@ -720,6 +722,8 @@ export class DeviceDetail {
 
   /** The map's zoom is below the level where halt badges collide over a wider circle (see halt-clusters.ts). */
   private readonly zoomedOut = signal(true);
+  /** The "Name this place" form under the live position is open. */
+  protected readonly namingLive = signal(false);
 
   protected onMapZoom(zoom: number): void {
     this.zoomedOut.set(haltClusterRadius(zoom) > haltClusterRadius(HALT_CLUSTER_ZOOM));

@@ -716,3 +716,25 @@ data class CrashGroup(
     @SerialName("android_version") val androidVersion: String = "",
     @SerialName("device_model") val deviceModel: String = "",
 )
+
+/** A name for a spot ("Home", "Depot"): the account's own, or one an admin shared (`GET /saved-places`). */
+@Serializable
+data class SavedPlace(
+    val id: Long,
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    @SerialName("radius_m") val radiusM: Int = 150,
+    val shared: Boolean = false,
+    @SerialName("owner_id") val ownerId: Long = 0,
+)
+
+/** The body of `POST /saved-places` and `PUT /saved-places/{id}`. `shared` is an admin's alone. */
+@Serializable
+data class SavedPlaceIn(
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    @SerialName("radius_m") val radiusM: Int = 150,
+    val shared: Boolean = false,
+)

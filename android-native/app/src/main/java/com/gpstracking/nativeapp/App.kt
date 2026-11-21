@@ -73,6 +73,8 @@ class App : Application() {
     lateinit var pins: com.gpstracking.nativeapp.data.PinnedVehicles
     lateinit var antiTheft: com.gpstracking.nativeapp.data.AntiTheftState
         private set
+    lateinit var savedPlaces: com.gpstracking.nativeapp.data.SavedPlacesState
+        private set
 
     /** The first-run tour (shown once per account, again from Settings). */
     lateinit var tour: com.gpstracking.nativeapp.data.TourPrefs
@@ -112,6 +114,7 @@ class App : Application() {
         tour = com.gpstracking.nativeapp.data.TourPrefs(this)
         pins = com.gpstracking.nativeapp.data.PinnedVehicles(this)
         antiTheft = com.gpstracking.nativeapp.data.AntiTheftState(api)
+        savedPlaces = com.gpstracking.nativeapp.data.SavedPlacesState(api)
 
         // The home-screen widget, redrawn from the list the app loads anyway: no extra request.
         var crashSent = false
@@ -157,6 +160,7 @@ class App : Application() {
         alerts.alertCursor = null
         AlertService.stop(this)
         fleet.clear()
+        savedPlaces.clear()
         session.clear()
         // The home-screen widget must not keep showing this account's vehicles.
         com.gpstracking.nativeapp.widget.FleetWidget.render(this, null, signedIn = false)

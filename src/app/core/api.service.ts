@@ -69,6 +69,8 @@ import {
   SystemHealth,
   SlowReport,
   UsageReport,
+  SavedPlace,
+  SavedPlaceInput,
 } from './models';
 
 /** Geofences change only when edited, and edits here clear the memory. */
@@ -386,6 +388,24 @@ export class ApiService {
     return this.http.get<TopPlace[]>(`${this.base}/devices/${encodeURIComponent(deviceId)}/top-places`, {
       params: new HttpParams().set('days', days),
     });
+  }
+
+  // --- saved places (api/routers/saved_places.py) ---
+
+  savedPlaces(): Observable<SavedPlace[]> {
+    return this.http.get<SavedPlace[]>(`${this.base}/saved-places`);
+  }
+
+  addSavedPlace(body: SavedPlaceInput): Observable<SavedPlace> {
+    return this.http.post<SavedPlace>(`${this.base}/saved-places`, body);
+  }
+
+  updateSavedPlace(id: number, body: SavedPlaceInput): Observable<SavedPlace> {
+    return this.http.put<SavedPlace>(`${this.base}/saved-places/${id}`, body);
+  }
+
+  deleteSavedPlace(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/saved-places/${id}`);
   }
 
   // --- server logs (admin only) ---

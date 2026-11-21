@@ -892,6 +892,26 @@ export interface TopPlace {
   last_visit: string;
 }
 
+/** A name for a spot ("Home", "Depot"): your own, or one an admin shared with everybody. */
+export interface SavedPlace {
+  id: number;
+  name: string;
+  latitude: number;
+  longitude: number;
+  radius_m: number;
+  shared: boolean;
+  owner_id: number;
+}
+
+export interface SavedPlaceInput {
+  name: string;
+  latitude: number;
+  longitude: number;
+  radius_m: number;
+  /** Admin only; ignored for anyone else. */
+  shared: boolean;
+}
+
 export interface AddressAnswer {
   latitude: number;
   longitude: number;

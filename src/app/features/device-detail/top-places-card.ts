@@ -3,10 +3,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { AddressService } from '../../core/address.service';
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 import { formatCoords, formatDurationMin, formatShortTimestamp } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { TopPlace } from '../../core/models';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { SavePlaceForm } from '../../shared/ui/save-place-form';
 
 const PERIODS = [7, 14, 30] as const;
 
@@ -16,7 +18,7 @@ const PERIODS = [7, 14, 30] as const;
  */
 @Component({
   selector: 'app-top-places',
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, SavePlaceForm],
   template: `
     @if (available()) {
       <section class="card">
@@ -50,6 +52,20 @@ const PERIODS = [7, 14, 30] as const;
                 <span class="faint">
                   {{ summary(place) }}
                 </span>
+                @if (!auth.isReadOnly()) {
+                  @if (naming() === $index) {
+                    <app-save-place-form
+                      [latitude]="place.latitude"
+                      [longitude]="place.longitude"
+                      (saved)="naming.set(null)"
+                      (cancelled)="naming.set(null)"
+                    />
+                  } @else {
+                    <button type="button" class="link" (click)="naming.set($index)">
+                      {{ 'saved.nameThis' | translate }}
+                    </button>
+                  }
+                }
               </li>
             }
           </ol>
@@ -87,12 +103,22 @@ const PERIODS = [7, 14, 30] as const;
       color: inherit;
       text-decoration: none;
     }
+    .link {
+      justify-self: start;
+      background: none;
+      border: 0;
+      padding: 0;
+      color: var(--accent, #4f46e5);
+      font: inherit;
+      cursor: pointer;
+    }
   `,
 })
 export class TopPlaces {
   private readonly api = inject(ApiService);
   private readonly addresses = inject(AddressService);
   private readonly language = inject(Language);
+  protected readonly auth = inject(AuthService);
 
   readonly deviceId = input.required<string>();
   protected readonly periods = PERIODS;
@@ -100,6 +126,8 @@ export class TopPlaces {
   protected readonly places = signal<readonly TopPlace[]>([]);
   protected readonly loading = signal(true);
   protected readonly available = signal(true);
+  /** The row whose "Name this place" form is open. */
+  protected readonly naming = signal<number | null>(null);
 
   constructor() {
     effect(() => {

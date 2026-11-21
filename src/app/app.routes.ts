@@ -150,6 +150,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/shop/orders-admin').then((m) => m.OrdersAdmin),
       },
       {
+        path: 'saved-places',
+        title: 'Saved places - GPS Tracking',
+        loadComponent: () =>
+          import('./features/saved-places/saved-places-page').then((m) => m.SavedPlacesPage),
+      },
+      {
         path: 'settings',
         title: 'Settings - GPS Tracking',
         loadComponent: () => import('./features/settings/settings').then((m) => m.Settings),

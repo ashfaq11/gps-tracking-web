@@ -460,6 +460,20 @@ class ApiClient(
     suspend fun antiTheftIds(): List<String> =
         get(url("anti-theft"), AntiTheftList.serializer()).deviceIds
 
+    /** The account's saved places, plus the ones an admin shared (404 on an older server). */
+    suspend fun savedPlaces(): List<SavedPlace> =
+        get(url("saved-places"), ListSerializer(SavedPlace.serializer()))
+
+    suspend fun addSavedPlace(input: SavedPlaceIn): SavedPlace =
+        send("POST", "saved-places", body(SavedPlaceIn.serializer(), input), SavedPlace.serializer())
+
+    suspend fun updateSavedPlace(id: Long, input: SavedPlaceIn): SavedPlace =
+        send("PUT", "saved-places/$id", body(SavedPlaceIn.serializer(), input), SavedPlace.serializer())
+
+    suspend fun deleteSavedPlace(id: Long) {
+        send<Unit>("DELETE", "saved-places/$id", null, null)
+    }
+
     /** Arm or disarm one vehicle: it alerts when it moves with its ignition off. */
     suspend fun setAntiTheft(deviceId: String, enabled: Boolean): AntiTheftOut =
         send("PUT", "devices/$deviceId/anti-theft", body(AntiTheftIn.serializer(), AntiTheftIn(enabled)), AntiTheftOut.serializer())
