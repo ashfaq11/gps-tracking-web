@@ -1356,6 +1356,7 @@
  "users.cancel": "Cancel",
  "users.close": "Close",
  "users.col.devices": "Devices",
+ "users.col.lastActive": "Last active",
  "users.col.lastSignIn": "Last sign-in",
  "users.col.role": "Role",
  "users.col.status": "Status",

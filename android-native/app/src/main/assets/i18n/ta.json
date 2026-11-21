@@ -1333,6 +1333,7 @@
  "users.cancel": "ரத்துசெய்",
  "users.close": "மூடு",
  "users.col.devices": "சாதனங்கள்",
+ "users.col.lastActive": "கடைசியாகச் செயல்பட்டது",
  "users.col.lastSignIn": "கடைசி உள்நுழைவு",
  "users.col.role": "பங்கு",
  "users.col.status": "நிலை",

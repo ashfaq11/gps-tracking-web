@@ -1333,6 +1333,7 @@
  "users.cancel": "منسوخ کریں",
  "users.close": "بند کریں",
  "users.col.devices": "آلات",
+ "users.col.lastActive": "آخری سرگرمی",
  "users.col.lastSignIn": "آخری سائن ان",
  "users.col.role": "کردار",
  "users.col.status": "حیثیت",

@@ -1355,6 +1355,7 @@
  "users.cancel": "రద్దు చేయండి",
  "users.close": "మూసివేయి",
  "users.col.devices": "పరికరాలు",
+ "users.col.lastActive": "చివరిగా యాక్టివ్",
  "users.col.lastSignIn": "చివరి సైన్-ఇన్",
  "users.col.role": "పాత్ర",
  "users.col.status": "స్థితి",

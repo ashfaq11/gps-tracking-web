@@ -1439,4 +1439,5 @@ export const TE: Record<string, string> = {
   'nav.tour': 'యాప్ టూర్',
   'nav.tour.hint': 'యాప్‌కు చిన్న పరిచయం',
   'nav.updates': 'అప్‌డేట్‌లను తనిఖీ చేయండి',
+  'users.col.lastActive': 'చివరిగా యాక్టివ్',
 };

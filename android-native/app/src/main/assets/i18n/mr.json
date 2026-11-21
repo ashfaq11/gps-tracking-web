@@ -1333,6 +1333,7 @@
  "users.cancel": "रद्द करा",
  "users.close": "बंद करा",
  "users.col.devices": "डिव्हाइसेस",
+ "users.col.lastActive": "शेवटची सक्रियता",
  "users.col.lastSignIn": "शेवटचे साइन-इन",
  "users.col.role": "भूमिका",
  "users.col.status": "स्थिती",

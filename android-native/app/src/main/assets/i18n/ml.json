@@ -1333,6 +1333,7 @@
  "users.cancel": "റദ്ദാക്കുക",
  "users.close": "അടയ്ക്കുക",
  "users.col.devices": "ഉപകരണങ്ങൾ",
+ "users.col.lastActive": "അവസാനം സജീവമായത്",
  "users.col.lastSignIn": "അവസാന സൈൻ-ഇൻ",
  "users.col.role": "റോൾ",
  "users.col.status": "നില",
