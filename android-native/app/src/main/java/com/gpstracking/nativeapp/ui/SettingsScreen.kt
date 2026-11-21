@@ -68,10 +68,6 @@ fun SettingsScreen(app: App) {
 
         BatterySaverCard(app)
 
-        SectionCard(tr("tour.title", "App tour")) {
-            TextButton(onClick = { app.tour.show() }) { Text(tr("tour.again", "Show the tour again")) }
-        }
-
         // After a crash: what happened, ready to send to support.
         var crash by remember { mutableStateOf(app.crashes.read()) }
         crash?.let { report ->
@@ -103,14 +99,28 @@ fun SettingsScreen(app: App) {
             }
         }
 
-        UpdateCard(app)
-
         TextButton(
             onClick = {
                 app.signOut()
             },
         ) { Text(tr("nav.signOut", "Sign out"), color = MaterialTheme.colorScheme.error) }
 
+        Text(
+            "Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** The "Check for updates" page, opened from More > Help & updates. */
+@Composable
+fun UpdatesScreen(app: App) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        UpdateCard(app)
         Text(
             "Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
             style = MaterialTheme.typography.bodySmall,

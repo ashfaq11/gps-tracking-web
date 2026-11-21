@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.nativeapp.App
+import com.gpstracking.nativeapp.BuildConfig
 
 /** Everything not on the bottom bar, grouped like the web app's menu. */
 @Composable
@@ -50,22 +51,32 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
         }
         if (user?.isAdmin == true) {
             Heading(tr("nav.section.administration", "Administration"))
+            SubHeading(tr("nav.group.people", "People and sales"))
             Item(tr("nav.users", "Users"), tr("nav.users.hint", "Accounts and vehicle access")) { onOpen("users") }
             Item(tr("nav.trackers", "Trackers"), tr("nav.trackers.hint", "Approve trackers, auto-approve or hold")) { onOpen("trackers") }
             Item(tr("nav.orders", "Orders"), tr("nav.orders.hint", "Customer orders and products on sale")) { onOpen("orders") }
-            Item(tr("nav.system", "System health"), tr("nav.system.hint", "Trackers, database, backups and errors at a glance")) { onOpen("system") }
-            Item(tr("nav.announcements", "Announcements"), tr("nav.announcements.hint", "Notices every account sees as a banner")) { onOpen("announcements") }
+            SubHeading(tr("nav.group.operations", "Operations"))
             Item(tr("nav.renewals", "Renewals"), tr("nav.renewals.hint", "Subscriptions and SIMs ending soon")) { onOpen("renewals") }
             Item(tr("nav.archive", "Archive vehicles"), tr("nav.archive.hint", "Hide sold or retired vehicles")) { onOpen("archivevehicles") }
             Item(tr("nav.trackerRate", "Tracker report rate"), tr("nav.trackerRate.hint", "How often trackers send positions")) { onOpen("trackerrate") }
+            Item(tr("nav.announcements", "Announcements"), tr("nav.announcements.hint", "Notices every account sees as a banner")) { onOpen("announcements") }
+            SubHeading(tr("nav.group.diagnostics", "Diagnostics"))
+            Item(tr("nav.system", "System health"), tr("nav.system.hint", "Trackers, database, backups and errors at a glance")) { onOpen("system") }
             Item(tr("nav.audit", "Audit log"), tr("nav.audit.hint", "Sign-ins, failed sign-ins and admin changes")) { onOpen("audit") }
-            Item(tr("nav.crashes", "App crashes"), tr("nav.crashes.hint", "Errors the Android app crashed with")) { onOpen("crashes") }
             Item(tr("nav.engineLog", "Engine log"), tr("nav.engineLog.hint", "Who cut or restored an engine, and when")) { onOpen("enginelog") }
+            Item(tr("nav.crashes", "App crashes"), tr("nav.crashes.hint", "Errors the Android app crashed with")) { onOpen("crashes") }
             Item(tr("native.nav.logs", "Server logs"), tr("native.nav.logsHint", "Errors and warnings, week by week")) { onOpen("logs") }
         }
         Heading(tr("nav.section.preferences", "Preferences"))
         Item(tr("settings.account.title", "My account"), tr("native.nav.accountHint", "Name, password, add a vehicle")) { onOpen("account") }
         Item(tr("nav.settings", "Settings"), tr("nav.settings.hint", "Account, vehicles, alerts, language")) { onOpen("settings") }
+        Heading(tr("nav.section.help", "Help and updates"))
+        Item(tr("nav.tour", "App tour"), tr("nav.tour.hint", "A short walk through the app")) { app.tour.show() }
+        // Last, as asked: the version, and a check for a newer one (it opens its own small page).
+        Item(
+            tr("nav.updates", "Check for updates"),
+            tr("native.update.current", "Installed version {version}", "version" to BuildConfig.VERSION_NAME),
+        ) { onOpen("updates") }
         Item(
             tr("nav.signOut", "Sign out"),
             user?.let { tr("native.signedInAs", "Signed in as {name}", "name" to it.displayName) }.orEmpty(),
@@ -96,6 +107,16 @@ private fun Heading(text: String) {
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 6.dp),
+    )
+}
+
+@Composable
+private fun SubHeading(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp),
     )
 }
 
