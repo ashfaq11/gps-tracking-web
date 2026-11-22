@@ -330,6 +330,14 @@ class ApiClient(
     suspend fun endAnnouncement(id: Long): Announcement =
         send("DELETE", "announcements/$id", null, Announcement.serializer())
 
+    /**
+     * "The app is open": the only thing besides signing in that moves the account's last-active time (the
+     * server ignores ordinary requests, which include the background polling). 204; 403 in a view-as session.
+     */
+    suspend fun markActive() {
+        send<Unit>("POST", "auth/active", "{}", null)
+    }
+
     /** Tell the server the app crashed (any signed-in account; 204, or 429 from a phone in a crash loop). */
     suspend fun reportCrash(report: CrashIn) {
         send<Unit>("POST", "crashes", body(CrashIn.serializer(), report), null)

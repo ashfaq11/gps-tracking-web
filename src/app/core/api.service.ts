@@ -311,6 +311,11 @@ export class ApiService {
     return this.http.post<LoginResponse>(`${this.base}/auth/login`, { username, password });
   }
 
+  /** "The app is open": the only thing besides signing in that moves the account's last-active time. */
+  markActive(): Observable<void> {
+    return this.http.post<void>(`${this.base}/auth/active`, {});
+  }
+
   /** Admin support: a 30-minute read-only session that shows the app as this account sees it. */
   viewAs(userId: number): Observable<LoginResponse> {
     return this.http.post<LoginResponse>(`${this.base}/users/${userId}/view-as`, {});
