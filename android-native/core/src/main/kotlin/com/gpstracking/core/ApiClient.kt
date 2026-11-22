@@ -41,10 +41,15 @@ import java.util.concurrent.TimeUnit
 fun apiErrorDetail(detail: JsonElement?): String? {
     if (detail is JsonPrimitive) return detail.contentOrNull?.takeIf { it.isNotBlank() }
     val first = (detail as? JsonArray)?.firstOrNull() as? JsonObject ?: return null
-    val msg = (first["msg"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
-    val field = (first["loc"] as? JsonArray).orEmpty()
+    // Two shapes: stock FastAPI ({loc: [...], msg}) and this API's own 422 body (api/errors.py:
+    // {field: "body.parked_s", error, type}). Without the second, a refused value showed only
+    // "Not saved. Please try again."
+    val msg = ((first["msg"] ?: first["error"]) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+    val places = (first["loc"] as? JsonArray).orEmpty()
         .mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
-        .lastOrNull { it != "body" && it != "query" && it != "path" }
+        .ifEmpty { ((first["field"] as? JsonPrimitive)?.contentOrNull ?: "").split('.') }
+    val field = places
+        .lastOrNull { it.isNotBlank() && it != "body" && it != "query" && it != "path" }
         ?.replace('_', ' ')?.replaceFirstChar(Char::uppercase)
     return when {
         // The API's own rules (the password's, say) are already in words.

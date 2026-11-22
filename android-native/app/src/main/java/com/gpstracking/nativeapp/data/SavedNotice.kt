@@ -45,7 +45,9 @@ class SavedNotice(private val context: Context) : Interceptor {
         val path = request.url.encodedPath
         val signInOut = path.endsWith("/auth/login") || path.endsWith("/auth/logout")
         // Marking alerts read happens by itself whenever the notifications are looked at.
-        val quiet = request.method == "GET" || signInOut || "/push/" in path || "/ingest/" in path || path.endsWith("/alerts/seen")
+        // "I'm open" and crash reports are the app talking to the server by itself, not a change someone made.
+        val byItself = path.endsWith("/auth/active") || path.endsWith("/crashes")
+        val quiet = request.method == "GET" || signInOut || byItself || "/push/" in path || "/ingest/" in path || path.endsWith("/alerts/seen")
         // A new account opens the app: only a refusal needs saying.
         val failuresOnly = path.endsWith("/auth/signup")
         val response = try {
