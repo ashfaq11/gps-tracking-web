@@ -425,10 +425,11 @@ private fun TrackerSection(app: App, deviceId: String) {
     }
     ErrorText(error)
     val tracker = state
-    if (tracker?.centerKnown != null) {
+    val centerKnown = tracker?.centerKnown
+    if (tracker != null && centerKnown != null) {
         Text(tr("tracker.security.title", "Tracker security"), fontWeight = FontWeight.SemiBold)
         val masked = tracker.centerNumber
-        if (!tracker.centerKnown) {
+        if (!centerKnown) {
             Muted(tr("tracker.security.unknown", "Not checked yet: tap Read settings"))
         } else if (masked != null) {
             Muted(tr("tracker.security.set", "Only the number {number} may text it commands", "number" to masked))
