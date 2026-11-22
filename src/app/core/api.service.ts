@@ -591,6 +591,14 @@ export class ApiService {
     );
   }
 
+  /** Queues CENTER,A,<number># (null: CENTER,D#) -- the one number allowed to text the tracker. */
+  setTrackerCenter(deviceId: string, number: string | null): Observable<DeviceCommand> {
+    return this.http.post<DeviceCommand>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/tracker/center`,
+      { number },
+    );
+  }
+
   /** Admin: every tracker's report interval -- confirmed, waiting, or failed. */
   trackerIntervals(): Observable<TrackerIntervalRow[]> {
     return this.http.get<TrackerIntervalRow[]>(`${this.base}/tracker-intervals`);

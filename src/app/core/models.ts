@@ -521,7 +521,7 @@ export interface GeofenceReport {
 
 export type RelayAction = 'cut' | 'restore';
 /** Tracker settings: 'timer' sets the upload interval, 'param' reads settings back. */
-export type TrackerAction = 'timer' | 'param';
+export type TrackerAction = 'timer' | 'param' | 'center';
 export type CommandStatus = 'queued' | 'sent' | 'confirmed' | 'failed' | 'expired' | 'superseded';
 
 /** A command to a tracker -- engine cut-off or settings -- GET /devices/{id}/commands.
@@ -592,6 +592,10 @@ export interface RelayState {
 export interface TrackerState {
   device_id: string;
   commands: DeviceCommand[];
+  /** True once a confirmed PARAM# reply or CENTER command says what the tracker has. */
+  center_known?: boolean;
+  /** The authorised SMS number, masked to its last four digits; null = none set. */
+  center_number?: string | null;
 }
 
 /** A tracker on sale -- GET /shop/products. Price in rupees. */

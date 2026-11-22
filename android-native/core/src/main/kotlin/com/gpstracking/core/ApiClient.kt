@@ -167,6 +167,13 @@ class ApiClient(
     suspend fun readTrackerParams(deviceId: String): DeviceCommand =
         send("POST", "devices/$deviceId/tracker/params", "{}", DeviceCommand.serializer())
 
+    /** CENTER,A,<number># -- the one number allowed to text the tracker; null removes it (CENTER,D#). */
+    suspend fun setTrackerCenter(deviceId: String, number: String?): DeviceCommand {
+        require(number == null || TRACKER_CENTER.matches(number)) { "Not a phone number" }
+        val json = if (number == null) "{\"number\":null}" else "{\"number\":\"$number\"}"
+        return send("POST", "devices/$deviceId/tracker/center", json, DeviceCommand.serializer())
+    }
+
     // --- stats and reports ----------------------------------------------
 
     suspend fun summary(activeMinutes: Int = 15, recentHours: Int = 24): StatsSummary =
@@ -700,3 +707,6 @@ class ApiClient(
             .build()
     }
 }
+
+/** What the API accepts as a tracker's authorised number. */
+val TRACKER_CENTER = Regex("^\\+?\\d{5,20}$")

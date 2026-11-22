@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +45,7 @@ import com.gpstracking.core.DeviceSubscription
 import com.gpstracking.core.hasGpsLock
 import com.gpstracking.core.DeviceSubscriptionUpdate
 import com.gpstracking.core.RelayState
+import com.gpstracking.core.TRACKER_CENTER
 import com.gpstracking.core.TrackerState
 import com.gpstracking.core.VEHICLE_ICONS
 import com.gpstracking.core.formatDateTime
@@ -391,6 +393,9 @@ private fun TrackerSection(app: App, deviceId: String) {
     var moving by remember { mutableStateOf("10") }
     var parked by remember { mutableStateOf("3600") }
     var error by remember { mutableStateOf<String?>(null) }
+    var center by remember { mutableStateOf("") }
+    // null: nothing asked; true: set the typed number; false: remove it.
+    var confirmCenter by remember { mutableStateOf<Boolean?>(null) }
     suspend fun load() {
         state = runCatching { app.api.tracker(deviceId) }.onFailure { error = messageFor(it) }.getOrNull()
     }
@@ -419,7 +424,66 @@ private fun TrackerSection(app: App, deviceId: String) {
         }) { Text(tr("native.tracker.read", "Read settings")) }
     }
     ErrorText(error)
+    val tracker = state
+    if (tracker?.centerKnown != null) {
+        Text(tr("tracker.security.title", "Tracker security"), fontWeight = FontWeight.SemiBold)
+        val masked = tracker.centerNumber
+        if (!tracker.centerKnown) {
+            Muted(tr("tracker.security.unknown", "Not checked yet: tap Read settings"))
+        } else if (masked != null) {
+            Muted(tr("tracker.security.set", "Only the number {number} may text it commands", "number" to masked))
+        } else {
+            Text(
+                tr("tracker.security.none", "No authorised number: anyone who knows this SIM's number can text it commands"),
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        OutlinedTextField(center, { center = it.filter { ch -> ch.isDigit() || ch == '+' } },
+            label = { Text(tr("tracker.security.field", "Authorised number (with country code, digits only)")) }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { confirmCenter = true }, enabled = TRACKER_CENTER.matches(center)) {
+                Text(tr("tracker.security.setBtn", "Set number"))
+            }
+            if (masked != null) {
+                OutlinedButton(onClick = { confirmCenter = false }) { Text(tr("tracker.security.removeBtn", "Remove number")) }
+            }
+        }
+    }
+    val asking = confirmCenter
+    if (asking != null) {
+        val confirmLabel = tr("tracker.security.confirm", "Confirm")
+        val cancelLabel = tr("engine.cancel", "Cancel")
+        AlertDialog(
+            onDismissRequest = { confirmCenter = null },
+            title = { Text(tr("tracker.security.title", "Tracker security")) },
+            text = {
+                Text(
+                    if (asking) tr("tracker.security.confirmSet", "Only this number will be able to text commands to the tracker. Make sure it is yours.")
+                    else tr("tracker.security.confirmRemove", "Anyone who knows the SIM's number will be able to text commands to the tracker again. Remove the authorised number?"),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val number = if (asking) center else null
+                    confirmCenter = null
+                    center = ""
+                    scope.launch {
+                        runCatching { app.api.setTrackerCenter(deviceId, number) }.onFailure { error = messageFor(it) }
+                        load()
+                    }
+                }) { Text(confirmLabel) }
+            },
+            dismissButton = { TextButton(onClick = { confirmCenter = null }) { Text(cancelLabel) } },
+        )
+    }
     state?.commands?.take(5)?.forEach { c ->
-        Muted("${parseTime(c.requestedAt)?.let { formatDateTime(it) } ?: ""} · ${c.command} · ${c.status}${c.reply?.let { " · $it" } ?: ""}")
+        Muted("${parseTime(c.requestedAt)?.let { formatDateTime(it) } ?: ""} · ${maskCenter(c.command)} · ${c.status}${c.reply?.let { " · ${maskCenter(it)}" } ?: ""}")
     }
 }
+
+/** The tracker's authorised number is never shown in full -- only its last four digits. */
+private val CENTER_IN_TEXT = Regex("(CENTER(?:,A,|:))\\+?(\\d{5,20})")
+
+private fun maskCenter(text: String): String =
+    CENTER_IN_TEXT.replace(text) { m -> "${m.groupValues[1]}\u2022\u2022\u2022\u2022${m.groupValues[2].takeLast(4)}" }

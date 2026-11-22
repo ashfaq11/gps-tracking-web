@@ -55,6 +55,74 @@
         </button>
       </div>
 
+      @if (centerSupported()) {
+        <div class="security">
+          <h3>{{ 'tracker.security.title' | translate }}</h3>
+          @if (!centerKnown()) {
+            <p class="hint faint">{{ 'tracker.security.unknown' | translate }}</p>
+          } @else if (centerNumber(); as masked) {
+            <p class="hint">{{ 'tracker.security.set' | translate: { number: masked } }}</p>
+          } @else {
+            <p class="hint warn">{{ 'tracker.security.none' | translate }}</p>
+          }
+          @if (confirmingCenter(); as action) {
+            <div
+              class="confirm"
+              role="alertdialog"
+              [attr.aria-label]="'tracker.security.title' | translate"
+            >
+              <p>
+                {{
+                  (action === 'set'
+                    ? 'tracker.security.confirmSet'
+                    : 'tracker.security.confirmRemove'
+                  ) | translate
+                }}
+              </p>
+              <div class="row">
+                <button type="button" class="primary" [disabled]="sending()" (click)="sendCenter()">
+                  {{ 'tracker.security.confirm' | translate }}
+                </button>
+                <button type="button" class="ghost" (click)="confirmingCenter.set(null)">
+                  {{ 'engine.cancel' | translate }}
+                </button>
+              </div>
+            </div>
+          } @else {
+            <label class="field">
+              <span>{{ 'tracker.security.field' | translate }}</span>
+              <input
+                type="tel"
+                name="centerNumber"
+                inputmode="numeric"
+                autocomplete="off"
+                [ngModel]="centerInput()"
+                (ngModelChange)="centerInput.set($event)"
+              />
+            </label>
+            <div class="actions">
+              <button
+                type="button"
+                class="primary"
+                [disabled]="!centerValid() || sending() || !!pending()"
+                (click)="askCenter('set')"
+              >
+                {{ 'tracker.security.setBtn' | translate }}
+              </button>
+              @if (centerNumber()) {
+                <button
+                  type="button"
+                  [disabled]="sending() || !!pending()"
+                  (click)="askCenter('remove')"
+                >
+                  {{ 'tracker.security.removeBtn' | translate }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+      }
+
       @if (error(); as message) {
         <p class="alert" role="alert">{{ message }}</p>
       }
@@ -72,7 +140,7 @@
             >{{ 'tracker.settings' | translate }} ·
             {{ answer.completed_at ?? answer.requested_at | relativeTime }}</span
           >
-          <code>{{ answer.reply }}</code>
+          <code>{{ mask(answer.reply) }}</code>
         </div>
       }
     </div>
@@ -84,7 +152,7 @@
           @for (command of commands(); track command.id) {
             <li>
               <span class="what">{{ 'tracker.action.' + command.action | translate }}</span>
-              <span class="mono faint">{{ command.command }}</span>
+              <span class="mono faint">{{ mask(command.command) }}</span>
               <span
                 class="badge"
                 [class.status-live]="command.status === 'confirmed'"
@@ -105,7 +173,7 @@
               @if (command.error) {
                 <span class="detail">{{ 'engine.error.' + command.error | translate }}</span>
               } @else if (command.reply) {
-                <span class="detail faint">“{{ command.reply }}”</span>
+                <span class="detail faint">“{{ mask(command.reply) }}”</span>
               }
             </li>
           }
