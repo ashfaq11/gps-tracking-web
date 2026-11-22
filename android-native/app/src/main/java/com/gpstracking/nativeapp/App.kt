@@ -80,6 +80,7 @@ class App : Application() {
     lateinit var pins: com.gpstracking.nativeapp.data.PinnedVehicles
     lateinit var antiTheft: com.gpstracking.nativeapp.data.AntiTheftState
     lateinit var ignitionHealth: com.gpstracking.nativeapp.data.IgnitionHealthState
+    lateinit var support: com.gpstracking.nativeapp.data.SupportState
         private set
     lateinit var savedPlaces: com.gpstracking.nativeapp.data.SavedPlacesState
         private set
@@ -123,6 +124,7 @@ class App : Application() {
         pins = com.gpstracking.nativeapp.data.PinnedVehicles(this)
         antiTheft = com.gpstracking.nativeapp.data.AntiTheftState(api)
         ignitionHealth = com.gpstracking.nativeapp.data.IgnitionHealthState(api)
+        support = com.gpstracking.nativeapp.data.SupportState(api)
         savedPlaces = com.gpstracking.nativeapp.data.SavedPlacesState(api)
 
         // The home-screen widget, redrawn from the list the app loads anyway: no extra request.
@@ -175,6 +177,7 @@ class App : Application() {
                 if (session.token != null && !session.viewing.value) {
                     try {
                         api.markActive()
+                        support.refresh() // the foreground tick also keeps the Support badge fresh
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -224,6 +227,7 @@ class App : Application() {
         AlertService.stop(this)
         fleet.clear()
         savedPlaces.clear()
+        support.clear()
         session.clear()
         // The home-screen widget must not keep showing this account's vehicles.
         com.gpstracking.nativeapp.widget.FleetWidget.render(this, null, signedIn = false)

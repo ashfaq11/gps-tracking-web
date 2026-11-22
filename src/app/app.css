@@ -522,3 +522,10 @@ main.with-panel.nav-collapsed {
   font-weight: 700;
   cursor: pointer;
 }
+
+.nav-count {
+  margin-left: auto;
+  min-width: 1.4em;
+  text-align: center;
+  font-size: 0.7rem;
+}

@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,9 @@ import com.gpstracking.nativeapp.BuildConfig
 fun MoreScreen(app: App, onOpen: (String) -> Unit) {
     val user by app.session.user.collectAsStateWithLifecycle()
     val unread by app.fleet.unreadAlerts.collectAsStateWithLifecycle()
+    val supportUnread by app.support.unread.collectAsStateWithLifecycle()
+    // The badge is read from the foreground only: when More opens, and with the app's open-tick.
+    LaunchedEffect(Unit) { app.support.refresh() }
     var confirmSignOut by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Heading(tr("nav.section.monitor", "Monitor"))
@@ -73,6 +77,10 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
         Item(tr("nav.savedPlaces", "Saved places"), tr("nav.savedPlaces.hint", "Names for spots, shown instead of addresses")) { onOpen("savedplaces") }
         Item(tr("nav.settings", "Settings"), tr("nav.settings.hint", "Account, vehicles, alerts, language")) { onOpen("settings") }
         Heading(tr("nav.section.help", "Help and updates"))
+        Item(
+            tr("nav.support", "Support"),
+            if (supportUnread > 0) tr("support.unreadCount", "{count} unread", "count" to supportUnread) else tr("nav.support.hint", "Write to us about a problem or a question"),
+        ) { onOpen("support") }
         Item(tr("nav.tour", "App tour"), tr("nav.tour.hint", "A short walk through the app")) { app.tour.show() }
         // Last, as asked: the version, and a check for a newer one (it opens its own small page).
         Item(

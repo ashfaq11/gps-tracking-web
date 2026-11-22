@@ -987,3 +987,43 @@ export interface TrackerAttention {
   name: string | null;
   issues: AttentionIssue[];
 }
+
+export type SupportStatus = 'open' | 'closed';
+
+export interface SupportTicket {
+  id: number;
+  subject: string;
+  status: SupportStatus;
+  device_id: string | null;
+  user_id: number;
+  user_name: string;
+  created_at: string;
+  updated_at: string;
+  last_message_at: string;
+  message_count: number;
+  /** The start of the newest message. */
+  last_message: string;
+  /** Something the caller has not read yet. */
+  unread: boolean;
+}
+
+export interface SupportMessage {
+  id: number;
+  author_id: number | null;
+  author_role: 'customer' | 'admin';
+  author_name: string;
+  body: string;
+  created_at: string;
+}
+
+export interface SupportTicketDetail extends SupportTicket {
+  app_version: string | null;
+  messages: SupportMessage[];
+}
+
+export interface SupportTicketInput {
+  subject: string;
+  message: string;
+  device_id?: string | null;
+  app_version?: string | null;
+}

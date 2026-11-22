@@ -472,6 +472,24 @@ class ApiClient(
     suspend fun antiTheftIds(): List<String> =
         get(url("anti-theft"), AntiTheftList.serializer()).deviceIds
 
+    /** Tickets: your own, or everybody's for an admin; `status` is "open" or "closed" (404 on an older server). */
+    suspend fun supportTickets(status: String? = null): List<SupportTicket> =
+        get(url("support/tickets") { if (status != null) addQueryParameter("status", status) }, ListSerializer(SupportTicket.serializer()))
+
+    suspend fun supportTicket(id: Long): SupportTicketDetail =
+        get(url("support/tickets/$id"), SupportTicketDetail.serializer())
+
+    suspend fun openSupportTicket(input: SupportTicketIn): SupportTicketDetail =
+        send("POST", "support/tickets", body(SupportTicketIn.serializer(), input), SupportTicketDetail.serializer())
+
+    suspend fun replySupport(id: Long, text: String): SupportMessage =
+        send("POST", "support/tickets/$id/messages", body(SupportReplyIn.serializer(), SupportReplyIn(text)), SupportMessage.serializer())
+
+    suspend fun setSupportStatus(id: Long, status: String): SupportTicketDetail =
+        send("PATCH", "support/tickets/$id", body(SupportStatusIn.serializer(), SupportStatusIn(status)), SupportTicketDetail.serializer())
+
+    suspend fun supportUnread(): Int = get(url("support/unread"), SupportUnreadOut.serializer()).unread
+
     /** The account's saved places, plus the ones an admin shared (404 on an older server). */
     suspend fun savedPlaces(): List<SavedPlace> =
         get(url("saved-places"), ListSerializer(SavedPlace.serializer()))

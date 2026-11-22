@@ -112,6 +112,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/renewals/renewals').then((m) => m.Renewals),
       },
       {
+        path: 'support',
+        title: 'Support - GPS Tracking',
+        loadComponent: () => import('./features/support/support-page').then((m) => m.SupportPage),
+      },
+      {
         path: 'attention',
         canActivate: [adminGuard],
         title: 'Trackers needing attention - GPS Tracking',
