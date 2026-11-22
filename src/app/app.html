@@ -330,4 +330,7 @@
     }
   </span>
   <span class="label">{{ item.labelKey | translate }}</span>
+  @if (item.badge === 'support' && support.unread() > 0) {
+    <span class="badge status-live nav-count" [attr.aria-label]="('support.unread' | translate)">{{ support.unread() }}</span>
+  }
 </ng-template>

@@ -754,3 +754,57 @@ data class SavedPlaceIn(
     @SerialName("radius_m") val radiusM: Int = 150,
     val shared: Boolean = false,
 )
+
+/** One support ticket in the list (`GET /support/tickets`). */
+@Serializable
+data class SupportTicket(
+    val id: Long = 0,
+    val subject: String = "",
+    val status: String = "open",
+    @SerialName("device_id") val deviceId: String? = null,
+    @SerialName("user_id") val userId: Long = 0,
+    @SerialName("user_name") val userName: String = "",
+    @SerialName("last_message_at") val lastMessageAt: String? = null,
+    @SerialName("message_count") val messageCount: Int = 0,
+    @SerialName("last_message") val lastMessage: String = "",
+    /** Something the caller has not read yet. */
+    val unread: Boolean = false,
+)
+
+@Serializable
+data class SupportMessage(
+    val id: Long = 0,
+    @SerialName("author_role") val authorRole: String = "customer",
+    @SerialName("author_name") val authorName: String = "",
+    val body: String = "",
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/** A ticket with its whole thread (`GET /support/tickets/{id}`; reading it clears the caller's unread mark). */
+@Serializable
+data class SupportTicketDetail(
+    val id: Long = 0,
+    val subject: String = "",
+    val status: String = "open",
+    @SerialName("device_id") val deviceId: String? = null,
+    @SerialName("user_name") val userName: String = "",
+    @SerialName("app_version") val appVersion: String? = null,
+    val messages: List<SupportMessage> = emptyList(),
+)
+
+@Serializable
+data class SupportTicketIn(
+    val subject: String,
+    val message: String,
+    @SerialName("device_id") val deviceId: String? = null,
+    @SerialName("app_version") val appVersion: String? = null,
+)
+
+@Serializable
+data class SupportReplyIn(val body: String)
+
+@Serializable
+data class SupportStatusIn(val status: String)
+
+@Serializable
+data class SupportUnreadOut(val unread: Int = 0)

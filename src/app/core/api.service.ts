@@ -9,6 +9,11 @@ import {
   TopPlace,
   IgnitionHealthEntry,
   IgnitionHealthStatus,
+  SupportMessage,
+  SupportStatus,
+  SupportTicket,
+  SupportTicketDetail,
+  SupportTicketInput,
   TrackerAttention,
   AllowedTracker,
   Announcement,
@@ -398,6 +403,33 @@ export class ApiService {
   /** The account's vehicles whose ignition wire looks wrong; healthy ones are absent. */
   ignitionHealthList(): Observable<IgnitionHealthEntry[]> {
     return this.http.get<IgnitionHealthEntry[]>(`${this.base}/ignition-health`);
+  }
+
+  // --- support tickets (api/routers/support.py) ---
+
+  supportTickets(status?: SupportStatus): Observable<SupportTicket[]> {
+    const params = status ? new HttpParams().set('status', status) : undefined;
+    return this.http.get<SupportTicket[]>(`${this.base}/support/tickets`, { params });
+  }
+
+  supportTicket(id: number): Observable<SupportTicketDetail> {
+    return this.http.get<SupportTicketDetail>(`${this.base}/support/tickets/${id}`);
+  }
+
+  openSupportTicket(body: SupportTicketInput): Observable<SupportTicketDetail> {
+    return this.http.post<SupportTicketDetail>(`${this.base}/support/tickets`, body);
+  }
+
+  replySupport(id: number, body: string): Observable<SupportMessage> {
+    return this.http.post<SupportMessage>(`${this.base}/support/tickets/${id}/messages`, { body });
+  }
+
+  setSupportStatus(id: number, status: SupportStatus): Observable<SupportTicketDetail> {
+    return this.http.patch<SupportTicketDetail>(`${this.base}/support/tickets/${id}`, { status });
+  }
+
+  supportUnread(): Observable<{ unread: number }> {
+    return this.http.get<{ unread: number }>(`${this.base}/support/unread`);
   }
 
   /** Admin: every tracker with something to fix (ignition wire, battery, SIM). */

@@ -122,6 +122,8 @@ private val TITLES = mapOf(
     "savedplaces" to ("nav.savedPlaces" to "Saved places"),
     "settings" to ("nav.settings" to "Settings"),
     "updates" to ("nav.updates" to "Check for updates"),
+    "support" to ("nav.support" to "Support"),
+    "support/{id}" to ("nav.support" to "Support"),
     "devices" to ("native.nav.devices" to "Devices"),
 )
 
@@ -363,6 +365,10 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             composable("savedplaces") { SavedPlacesScreen(app) }
             composable("settings") { SettingsScreen(app) }
             composable("updates") { UpdatesScreen(app) }
+            composable("support") { SupportScreen(app) { id -> nav.navigate("support/$id") } }
+            composable("support/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                SupportThreadScreen(app, entry.arguments?.getLong("id") ?: 0L)
+            }
             composable("devices") { DevicesScreen(app, open, onAddVehicle = { nav.navigate("account") }) }
             composable(
                 "vehicle/{id}?day={day}",

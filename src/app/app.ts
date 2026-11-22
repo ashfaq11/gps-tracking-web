@@ -36,6 +36,7 @@ import { NativeChrome } from './core/native-chrome.service';
 import { createPoller } from './core/polling';
 import { BatterySaver } from './core/battery-saver.service';
 import { NativeNotifications } from './core/native-notifications.service';
+import { SupportUnread } from './core/support-unread.service';
 import { Theme } from './core/theme.service';
 import { TrackingStore } from './core/tracking-store';
 import { VehicleNotifications } from './core/vehicle-notifications.service';
@@ -111,6 +112,8 @@ interface NavItem {
   geofences?: boolean;
   /** Hidden when an admin switched this everyday feature off for the account. */
   feature?: Feature;
+  /** A count shown beside the label (support: tickets with something unread). */
+  badge?: 'support';
 }
 
 interface NavSection {
@@ -192,6 +195,7 @@ const NAV: NavSection[] = [
     items: [
       { path: '/order', labelKey: 'nav.order', icon: 'cart', hintKey: 'nav.order.hint', feature: 'shop' },
       { path: '/saved-places', labelKey: 'nav.savedPlaces', icon: 'pin', hintKey: 'nav.savedPlaces.hint' },
+      { path: '/support', labelKey: 'nav.support', icon: 'list', hintKey: 'nav.support.hint', badge: 'support' },
       {
         path: '/settings',
         labelKey: 'nav.settings',
@@ -237,6 +241,7 @@ export class App {
   // right from the first render, not just after a Settings visit.
   protected readonly notifications = inject(VehicleNotifications);
   protected readonly alerts = inject(AlertCenter);
+  protected readonly support = inject(SupportUnread);
   private readonly nativeNotifications = inject(NativeNotifications);
   private readonly alertSound = inject(AlertSound);
   protected readonly androidBack = inject(AndroidBack);
@@ -278,6 +283,8 @@ export class App {
       ...section,
       items: section.items
         .filter((item) => (!item.geofences || geofences) && (!item.feature || this.auth.hasFeature(item.feature)))
+        // An older server without the support route: no dead link.
+        .filter((item) => item.badge !== 'support' || this.support.available())
         .map((item) =>
           // A read-only account cannot add, rename or re-icon vehicles.
           readOnly && item.children
