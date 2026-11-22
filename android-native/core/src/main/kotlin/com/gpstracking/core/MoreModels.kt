@@ -365,7 +365,14 @@ data class RelayState(
 )
 
 @Serializable
-data class TrackerState(@SerialName("device_id") val deviceId: String, val commands: List<DeviceCommand> = emptyList())
+data class TrackerState(
+    @SerialName("device_id") val deviceId: String,
+    val commands: List<DeviceCommand> = emptyList(),
+    /** Null: an older server that does not report the authorised number at all. */
+    @SerialName("center_known") val centerKnown: Boolean? = null,
+    /** The authorised SMS number, already masked by the server to its last four digits. */
+    @SerialName("center_number") val centerNumber: String? = null,
+)
 
 @Serializable
 data class RelayCommandIn(val action: String, val password: String? = null)

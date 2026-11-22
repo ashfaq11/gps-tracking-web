@@ -21,6 +21,17 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 const POLL_MS = 3_000;
 const POLL_FOR_MS = 90_000;
 
+/** The authorised SMS number: digits, an optional leading +. */
+export const CENTER_PATTERN = /^\+?\d{5,20}$/;
+
+/** The tracker's authorised number is never shown in full -- only its last four digits. */
+export function maskCenter(text: string | null | undefined): string {
+  return (text ?? '').replace(
+    /(CENTER(?:,A,|:))\+?(\d{5,20})/g,
+    (_m, head: string, digits: string) => `${head}\u2022\u2022\u2022\u2022${digits.slice(-4)}`,
+  );
+}
+
 /** The PT06 manual's limits for TIMER,T1,T2#. */
 export const MOVING_MIN_S = 5;
 export const PARKED_MIN_S = 300;
@@ -50,6 +61,7 @@ export class TrackerPanel {
 
   private readonly api = inject(ApiService);
 
+  protected readonly mask = maskCenter;
   protected readonly movingMin = MOVING_MIN_S;
   protected readonly parkedMin = PARKED_MIN_S;
   protected readonly intervalMax = INTERVAL_MAX_S;
@@ -61,6 +73,14 @@ export class TrackerPanel {
   protected readonly error = signal<string | null>(null);
   /** An API server from before tracker settings existed. */
   protected readonly unavailable = signal(false);
+  /** False on an API server from before the authorised number existed: the block is hidden. */
+  protected readonly centerSupported = signal(false);
+  protected readonly centerKnown = signal(false);
+  /** Masked by the API to its last four digits; null = none set. */
+  protected readonly centerNumber = signal<string | null>(null);
+  protected readonly centerInput = signal('');
+  protected readonly confirmingCenter = signal<'set' | 'remove' | null>(null);
+  protected readonly centerValid = computed(() => CENTER_PATTERN.test(this.centerInput().trim()));
   private pollTimer: ReturnType<typeof setTimeout> | undefined;
   private pollUntil = 0;
 
@@ -93,6 +113,10 @@ export class TrackerPanel {
       untracked(() => {
         this.stopPolling();
         this.commands.set([]);
+        this.centerKnown.set(false);
+        this.centerNumber.set(null);
+        this.centerInput.set('');
+        this.confirmingCenter.set(null);
         this.error.set(null);
         this.load(id);
       });
@@ -110,7 +134,31 @@ export class TrackerPanel {
     this.queue((id) => this.api.readTrackerParams(id));
   }
 
-  private queue(send: (id: string) => ReturnType<ApiService['readTrackerParams']>): void {
+  protected askCenter(action: 'set' | 'remove'): void {
+    if (action === 'set' && !this.centerValid()) {
+      return;
+    }
+    this.confirmingCenter.set(action);
+  }
+
+  protected sendCenter(): void {
+    const action = this.confirmingCenter();
+    if (!action || this.sending()) {
+      return;
+    }
+    const number = action === 'set' ? this.centerInput().trim() : null;
+    this.confirmingCenter.set(null);
+    this.centerInput.set('');
+    this.queue(
+      (id) => this.api.setTrackerCenter(id, number),
+      () => this.load(this.deviceId()),
+    );
+  }
+
+  private queue(
+    send: (id: string) => ReturnType<ApiService['readTrackerParams']>,
+    after?: () => void,
+  ): void {
     if (this.sending()) {
       return;
     }
@@ -133,6 +181,7 @@ export class TrackerPanel {
         ]);
         this.pollUntil = Date.now() + POLL_FOR_MS;
         this.schedulePoll(id);
+        after?.();
       },
       error: (error: unknown) => {
         this.sending.set(false);
@@ -148,6 +197,9 @@ export class TrackerPanel {
           return;
         }
         this.commands.set(state.commands);
+        this.centerSupported.set(state.center_known !== undefined);
+        this.centerKnown.set(state.center_known ?? false);
+        this.centerNumber.set(state.center_number ?? null);
         if (this.pending()) {
           if (!this.pollUntil) {
             this.pollUntil = Date.now() + POLL_FOR_MS;
