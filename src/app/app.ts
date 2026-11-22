@@ -25,6 +25,7 @@ import { AlertKind, AlertTone, describeAlert } from './core/alert-text';
 import { AlertSound } from './core/alert-sound.service';
 import { AndroidBack } from './core/android-back.service';
 import { ApiActivity } from './core/api-activity';
+import { Presence } from './core/presence.service';
 import { AuthService } from './core/auth.service';
 import { DeviceNames } from './core/device-names.service';
 import { formatAlertTime, parseTime } from './core/format';
@@ -260,6 +261,8 @@ export class App {
    * background preload has fetched it. */
   private readonly navigating = signal(false);
   private readonly apiActivity = inject(ApiActivity);
+  // Says the dashboard is open (the Users page's "last active"); it starts itself once injected.
+  private readonly presence = inject(Presence);
   /** The loading bar: data still on its way from the API, or a screen. */
   protected readonly loading = computed(() => this.apiActivity.visible() || this.navigating());
   protected readonly username = this.auth.username;

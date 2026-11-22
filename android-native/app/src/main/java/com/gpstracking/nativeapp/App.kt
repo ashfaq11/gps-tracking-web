@@ -20,11 +20,18 @@ import com.gpstracking.nativeapp.ui.UiText
 import com.gpstracking.nativeapp.data.ThemePrefs
 import com.gpstracking.nativeapp.data.SavedNotice
 import com.gpstracking.nativeapp.data.Session
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.maplibre.android.MapLibre
+
+/** How often the open app says so (see App.startPresence). */
+private const val PRESENCE_EVERY_MS = 5 * 60 * 1000L
 
 /**
  * The app's few long-lived objects, built once. No DI framework: there are
@@ -140,14 +147,48 @@ class App : Application() {
                 override fun onStart(owner: LifecycleOwner) {
                     fleet.startLive()
                     lock.onForeground()
+                    startPresence()
                 }
 
                 override fun onStop(owner: LifecycleOwner) {
                     fleet.stopLive()
                     lock.onBackground()
+                    stopPresence()
                 }
             },
         )
+    }
+
+    private var presenceJob: Job? = null
+
+    /**
+     * Says to the server that the app is really OPEN -- once as it comes to the foreground and then every five
+     * minutes while it stays there -- so the Users page's "last active" means a person using it. Only the
+     * foreground path calls this: alert polling, workers and receivers never do, and the server ignores ordinary
+     * requests for this. Signed out or inside an admin's view-as session there is nothing to say. Failures are
+     * ignored; the next tick simply tries again.
+     */
+    private fun startPresence() {
+        presenceJob?.cancel()
+        presenceJob = scope.launch {
+            while (isActive) {
+                if (session.token != null && !session.viewing.value) {
+                    try {
+                        api.markActive()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // not worth telling anyone
+                    }
+                }
+                delay(PRESENCE_EVERY_MS)
+            }
+        }
+    }
+
+    private fun stopPresence() {
+        presenceJob?.cancel()
+        presenceJob = null
     }
 
     /**
