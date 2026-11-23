@@ -70,6 +70,7 @@ import { IgnitionChip } from '../../shared/ui/ignition-chip';
 import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { DeviceSubscriptionPanel } from './device-subscription';
 import { AntiTheftCard } from './anti-theft-card';
+import { NotReportingCard } from './not-reporting-card';
 import { SavePlaceForm } from '../../shared/ui/save-place-form';
 import { TopPlaces } from './top-places-card';
 import { EnginePanel } from './engine-panel';
@@ -185,6 +186,7 @@ const DIM = 'rgba(148, 163, 184, 0.45)';
     DeviceName,
     DeviceSubscriptionPanel,
     AntiTheftCard,
+    NotReportingCard,
     SavePlaceForm,
     TopPlaces,
     EnginePanel,
