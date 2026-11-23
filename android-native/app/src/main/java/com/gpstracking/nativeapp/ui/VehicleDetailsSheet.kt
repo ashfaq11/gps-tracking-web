@@ -165,8 +165,10 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                         ),
                         Triple(
                             tr("signal.battery", "Battery"),
-                            d.batteryLevel?.let { word("signal.battery.$it", batteryWords.getOrElse(it) { "?" }) } ?: notSent,
-                            d.batteryLevel?.let { d.signalAt?.let(::parseTime)?.takeIf { !d.signalIsFresh() }?.let { t -> tr("signal.lastKnown", "last known {ago}", "ago" to agoText(t)) } },
+                            d.batteryLevel?.let { word("signal.battery.$it", batteryWords.getOrElse(it) { "?" }) }
+                                ?: d.batteryRaw?.let { tr("signal.battery.raw", "reading {value} (unit unknown)", "value" to it) }
+                                ?: notSent,
+                            (d.batteryLevel ?: d.batteryRaw)?.let { d.signalAt?.let(::parseTime)?.takeIf { !d.signalIsFresh() }?.let { t -> tr("signal.lastKnown", "last known {ago}", "ago" to agoText(t)) } },
                         ),
                         Triple(
                             tr("signal.gps", "GPS"),

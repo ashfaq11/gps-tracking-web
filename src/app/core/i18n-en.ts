@@ -329,6 +329,7 @@ export const EN: Record<string, string> = {
   'gps.noLock.note': 'No GPS lock - this position may be old',
   'position.old': 'Old position · last heard {ago}',
   'signal.battery.notSentShort': 'Battery not reported by this tracker',
+  'signal.battery.raw': 'reading {value} (unit unknown)',
   'notreporting.title': 'Why isn\'t it reporting?',
   'notreporting.never': 'It has never reported. Check that the tracker is powered, has a SIM with data, and that the server address was set on it.',
   'notreporting.sim': 'The SIM plan has ended: the tracker cannot send anything until it is recharged.',

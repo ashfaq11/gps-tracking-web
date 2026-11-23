@@ -922,7 +922,12 @@ export class DeviceDetail {
       gsmText: gsm == null ? notSent : this.language.t(`signal.gsm.${gsm}`),
       gsmColor: gsm == null ? DIM : gsm >= 3 ? GREEN : gsm === 2 ? AMBER : RED,
       battery: battery ?? null,
-      batteryText: battery == null ? notSent : this.language.t(`signal.battery.${battery}`),
+      batteryText:
+        battery != null
+          ? this.language.t(`signal.battery.${battery}`)
+          : row.battery_raw != null
+            ? this.language.t('signal.battery.raw', { value: row.battery_raw })
+            : notSent,
       batteryColor: battery == null ? DIM : battery >= 4 ? GREEN : battery === 3 ? AMBER : RED,
       gps,
       stale,
