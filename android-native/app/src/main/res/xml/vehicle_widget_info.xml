@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One vehicle, picked when the widget is placed. 30 minutes is the system's shortest period; the app also redraws it whenever it loads the list, and the refresh button does it on demand. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="com.gpstracking.nativeapp.widget.VehicleWidgetConfigActivity"
+    android:description="@string/vehicle_widget_description"
+    android:initialLayout="@layout/widget_vehicle"
+    android:minWidth="110dp"
+    android:minHeight="70dp"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />
