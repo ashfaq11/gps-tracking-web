@@ -139,6 +139,9 @@ class App : Application() {
                 if (devices.isNotEmpty() && com.gpstracking.nativeapp.widget.FleetWidget.isPlaced(this@App)) {
                     com.gpstracking.nativeapp.widget.FleetWidget.render(this@App, devices, signedIn = session.token != null)
                 }
+                if (devices.isNotEmpty() && com.gpstracking.nativeapp.widget.VehicleWidget.isPlaced(this@App)) {
+                    com.gpstracking.nativeapp.widget.VehicleWidget.render(this@App, devices, fleet.latest.value, signedIn = session.token != null)
+                }
             }
         }
 
