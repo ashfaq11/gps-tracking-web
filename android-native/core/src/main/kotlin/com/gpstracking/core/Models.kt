@@ -37,6 +37,8 @@ data class Device(
     @SerialName("ignition_changed_at") val ignitionChangedAt: String? = null,
     /** The tracker's latest heartbeat: battery 0 (no power) to 6 (very high), mobile signal 0 (none) to 4 (strong). */
     @SerialName("battery_level") val batteryLevel: Int? = null,
+    /** The battery byte as some trackers send it when it is not a 0-6 level (the PT06 Lite); its unit is unknown. */
+    @SerialName("battery_raw") val batteryRaw: Int? = null,
     @SerialName("gsm_level") val gsmLevel: Int? = null,
     @SerialName("signal_at") val signalAt: String? = null,
     /** An admin hid this vehicle; only `GET /devices?archived=true` returns it. */

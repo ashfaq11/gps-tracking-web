@@ -32,6 +32,8 @@ export interface Device {
   owner_username?: string | null;
   /** The tracker's latest heartbeat: battery 0 (no power) to 6 (very high), mobile signal 0 (none) to 4 (strong). */
   battery_level?: number | null;
+  /** The tracker's battery byte as sent when it is not a 0-6 level (some models); unit unknown. */
+  battery_raw?: number | null;
   gsm_level?: number | null;
   signal_at?: string | null;
   /** When this device was last seen moving (speed_kmh > 0), or its first

@@ -417,6 +417,7 @@ export const TE: Record<string, string> = {
   'gps.noLock.note': 'GPS లాక్ లేదు - ఈ స్థానం పాతది కావచ్చు',
   'position.old': 'పాత స్థానం · చివరిగా {ago} సంప్రదించింది',
   'signal.battery.notSentShort': 'ఈ ట్రాకర్ బ్యాటరీ సమాచారం పంపదు',
+  'signal.battery.raw': 'రీడింగ్ {value} (యూనిట్ తెలియదు)',
   'notreporting.title': 'ఇది ఎందుకు రిపోర్ట్ చేయడం లేదు?',
   'notreporting.never': 'ఇది ఎప్పుడూ రిపోర్ట్ చేయలేదు. ట్రాకర్‌కు విద్యుత్ ఉందా, SIMలో డేటా ఉందా, సర్వర్ చిరునామా సెట్ చేశారా అని చూడండి.',
   'notreporting.sim': 'SIM ప్లాన్ ముగిసింది: రీఛార్జ్ చేసే వరకు ట్రాకర్ ఏమీ పంపలేదు.',
