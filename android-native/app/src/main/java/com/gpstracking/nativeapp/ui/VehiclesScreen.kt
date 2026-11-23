@@ -262,6 +262,14 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                                 HaltedPill(device.haltedSince)
                             }
                         }
+                        // A tracker that sends its signal but no battery (some models never do): say so.
+                        if (device.signalIsFresh() && device.gsmLevel != null && device.batteryLevel == null) {
+                            Text(
+                                tr("signal.battery.notSentShort", "Battery not reported by this tracker"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         // In words, only when it needs a look.
                         if (device.needsAttention()) {
                             Text(

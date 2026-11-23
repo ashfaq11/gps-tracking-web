@@ -134,6 +134,7 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                 if (namingLive && live != null) NamePlaceDialog(app, live.latitude, live.longitude) { namingLive = false }
                 message?.let { Muted(it) }
 
+                device?.let { NotReportingCard(app, it) }
                 // Subscription first: the question an owner opens this for.
                 SubscriptionSection(app, deviceId, subscription ?: device?.let {
                     DeviceSubscription(it.deviceId, it.subscriptionEndDate, it.subscriptionStatus ?: "active", it.installedAt, it.simExpiryDate)
