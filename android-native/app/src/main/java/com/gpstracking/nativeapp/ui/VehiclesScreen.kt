@@ -228,6 +228,15 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                                 )
                             }
                         }
+                        // An offline vehicle's position is where it was last heard, not where it is now.
+                        if (status == DeviceStatus.OFFLINE && fix != null) {
+                            Text(
+                                tr("position.old", "Old position · last heard {ago}", "ago" to agoText(parseTime(device.lastSeen), now)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = androidx.compose.ui.graphics.Color(0xFFD97706),
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                         if (device.deviceId in armedVehicles) {
                             Text(
                                 "\uD83D\uDEE1 " + tr("antitheft.chip", "Anti-theft ON"),

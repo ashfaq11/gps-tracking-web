@@ -25,6 +25,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -193,7 +196,7 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                 HorizontalDivider()
 
                 // Name and icon.
-                Text(tr("settings.deviceNames.title", "Vehicle names & icons"), fontWeight = FontWeight.SemiBold)
+                CollapsibleSection(tr("settings.deviceNames.title", "Vehicle names & icons")) {
                 Field(tr("settings.vehicle.nameHint", "Vehicle number or name"), name) { name = it }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(VEHICLE_ICONS) { i ->
@@ -212,11 +215,11 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                         }
                     }
                 }) { Text(tr("geofence.save", "Save")) }
-
+                }
 
                 HorizontalDivider()
                 // Share live location.
-                Text(tr("native.share.title", "Share live location"), fontWeight = FontWeight.SemiBold)
+                CollapsibleSection(tr("native.share.title", "Share live location")) {
                 val code = subscription?.secretCode
                 if (code != null) {
                     val web = "${BuildConfig.WEB_BASE_URL}/track/$code"
@@ -245,12 +248,13 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                         }) { Text(if (custom.isBlank()) tr("native.share.generate", "Generate") else tr("native.share.set", "Set")) }
                     }
                 }
+                }
 
                 if (isAdmin) {
                     HorizontalDivider()
-                    EngineSection(app, deviceId)
+                    CollapsibleSection(tr("native.engine.title", "Engine cut-off")) { EngineSection(app, deviceId) }
                     HorizontalDivider()
-                    TrackerSection(app, deviceId)
+                    CollapsibleSection(tr("native.tracker.title", "Tracker reporting")) { TrackerSection(app, deviceId) }
                 }
             }
             }
@@ -350,7 +354,6 @@ private fun EngineSection(app: App, deviceId: String) {
     }
     LaunchedEffect(deviceId) { load() }
 
-    Text(tr("native.engine.title", "Engine cut-off"), fontWeight = FontWeight.SemiBold)
     val s = state ?: run {
         ErrorText(error)
         return
@@ -421,7 +424,6 @@ private fun TrackerSection(app: App, deviceId: String) {
     }
     LaunchedEffect(deviceId) { load() }
 
-    Text(tr("native.tracker.title", "Tracker reporting"), fontWeight = FontWeight.SemiBold)
     Muted(tr("native.tracker.hint", "How often the tracker sends its position, in seconds."))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(moving, { moving = it.filter(Char::isDigit) }, label = { Text(tr("native.tracker.moving", "While moving")) }, singleLine = true,
@@ -508,3 +510,21 @@ private val CENTER_IN_TEXT = Regex("(CENTER(?:,A,|:))\\+?(\\d{5,20})")
 
 private fun maskCenter(text: String): String =
     CENTER_IN_TEXT.replace(text) { m -> "${m.groupValues[1]}\u2022\u2022\u2022\u2022${m.groupValues[2].takeLast(4)}" }
+
+/**
+ * A section header you tap to open or close. Closed by default: a long page of settings is hard to
+ * scan, and a closed section does not load anything (engine and tracker state are fetched on open).
+ */
+@Composable
+private fun CollapsibleSection(title: String, content: @Composable () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, fontWeight = FontWeight.SemiBold)
+        Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null)
+    }
+    if (open) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
+}
