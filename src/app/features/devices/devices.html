@@ -150,6 +150,13 @@
                       <div class="addr faint" [title]="place">{{ place }}</div>
                     }
                   }
+                  @if (entry.latest && isOffline(entry.device.last_seen)) {
+                    <!-- Offline: the position is where it was last heard, not where it is now. -->
+                    <div class="nolock">{{ 'position.old' | translate: { ago: (entry.device.last_seen | relativeTime) } }}</div>
+                  }
+                  @if (batteryNotReported(entry.device)) {
+                    <div class="faint addr">{{ 'signal.battery.notSentShort' | translate }}</div>
+                  }
                   @if (attentionText(entry.device); as warning) {
                     <div class="attention">{{ warning }}</div>
                   }
