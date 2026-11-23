@@ -3,6 +3,13 @@ package com.gpstracking.nativeapp.ui
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +24,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -85,11 +94,20 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
         subscription = runCatching { app.api.subscription(deviceId) }.getOrNull()
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        // The sheet is its own window, above the screen's banner: it shows its own.
-        Box {
+    // A full page in its own window (back closes it), not a sheet: scrolling a sheet could dismiss it.
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+      Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        // The page is its own window, above the screen's banner: it shows its own.
+        Box(Modifier.statusBarsPadding().navigationBarsPadding()) {
+            Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("native.a11y.back", "Back"))
+                }
+                Text(tr("native.vehicle.details", "Vehicle details"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            }
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(device?.label ?: deviceId, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -235,8 +253,10 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                     TrackerSection(app, deviceId)
                 }
             }
+            }
             NoticeBanner(app, Modifier.align(Alignment.TopCenter), inSheet = true)
         }
+      }
     }
 }
 
