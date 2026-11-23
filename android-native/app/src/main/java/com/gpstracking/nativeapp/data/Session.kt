@@ -146,6 +146,40 @@ class AlertsSettings(context: Context) {
         silentState.value = on
     }
 
+    private val quietOnState = MutableStateFlow(prefs.getBoolean(KEY_QUIET_ON, false))
+    private val quietFromState = MutableStateFlow(prefs.getInt(KEY_QUIET_FROM, 22))
+    private val quietToState = MutableStateFlow(prefs.getInt(KEY_QUIET_TO, 6))
+
+    /** Quiet hours: between [quietFrom] and [quietTo] (whole hours, may wrap past midnight) alerts arrive silently. */
+    val quietEnabled: StateFlow<Boolean> = quietOnState.asStateFlow()
+    val quietFrom: StateFlow<Int> = quietFromState.asStateFlow()
+    val quietTo: StateFlow<Int> = quietToState.asStateFlow()
+
+    fun setQuiet(on: Boolean) {
+        prefs.edit().putBoolean(KEY_QUIET_ON, on).apply()
+        quietOnState.value = on
+    }
+
+    fun setQuietHours(from: Int, to: Int) {
+        val f = ((from % 24) + 24) % 24
+        val t = ((to % 24) + 24) % 24
+        prefs.edit().putInt(KEY_QUIET_FROM, f).putInt(KEY_QUIET_TO, t).apply()
+        quietFromState.value = f
+        quietToState.value = t
+    }
+
+    /** Whether it is quiet hours at [hour] (0-23). From equal to To means no quiet window. */
+    fun isQuiet(hour: Int = java.time.LocalTime.now().hour): Boolean {
+        if (!quietOnState.value) return false
+        val from = quietFromState.value
+        val to = quietToState.value
+        return when {
+            from == to -> false
+            from < to -> hour in from until to
+            else -> hour >= from || hour < to
+        }
+    }
+
     fun set(on: Boolean) {
         val edit = prefs.edit().putBoolean(KEY, on)
         // Back on later, alerts start from then: those while alerts were off
@@ -202,6 +236,9 @@ class AlertsSettings(context: Context) {
         const val KEY_ALERT_CURSOR = "alert_cursor"
         const val KEY_ASKED = "permissions_asked"
         const val KEY_SILENT = "silent"
+        const val KEY_QUIET_ON = "quiet_on"
+        const val KEY_QUIET_FROM = "quiet_from"
+        const val KEY_QUIET_TO = "quiet_to"
         const val KEY_DEFAULT_ON = "default_on_v1"
 
         /** The kinds there were when [KEY_KINDS] was saved. */
