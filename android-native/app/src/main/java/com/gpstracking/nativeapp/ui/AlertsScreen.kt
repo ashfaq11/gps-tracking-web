@@ -332,7 +332,6 @@ fun AlertSettingsCard(app: App) {
                     }
                     Switch(checked = silent, onCheckedChange = { app.alerts.setSilent(it) })
                 }
-                QuietHoursRow(app)
             }
             if (alertsOn) KeepAlertsRunningCard()
             offered.forEach { k ->
@@ -411,38 +410,6 @@ fun SpeedLimitPicker(limit: Int, isAdmin: Boolean, range: IntRange, onPick: (Int
                 )
                 OutlinedButton(enabled = valid && value != limit, onClick = { onPick(value!!) }) { Text(tr("native.limit.set", "Set")) }
             }
-        }
-    }
-}
-
-
-/**
- * Quiet hours: in a window the person sets (whole hours, may cross midnight) alerts still appear but
- * without sound; the tracker's own alarms -- power cut, SOS, tamper, anti-theft -- stay loud.
- */
-@Composable
-private fun QuietHoursRow(app: App) {
-    val on by app.alerts.quietEnabled.collectAsStateWithLifecycle()
-    val from by app.alerts.quietFrom.collectAsStateWithLifecycle()
-    val to by app.alerts.quietTo.collectAsStateWithLifecycle()
-    fun hour(h: Int) = "%02d:00".format(h)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(tr("native.alerts.quiet", "Quiet hours"))
-            Muted(tr("native.alerts.quietHint", "Alerts arrive without sound in this window. Power cut, SOS, tamper and anti-theft stay loud."))
-        }
-        Switch(checked = on, onCheckedChange = { app.alerts.setQuiet(it) })
-    }
-    if (on) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(tr("native.alerts.quietFrom", "From"))
-            TextButton(onClick = { app.alerts.setQuietHours(from - 1, to) }) { Text("−") }
-            Text(hour(from), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-            TextButton(onClick = { app.alerts.setQuietHours(from + 1, to) }) { Text("+") }
-            Text(tr("native.alerts.quietTo", "to"))
-            TextButton(onClick = { app.alerts.setQuietHours(from, to - 1) }) { Text("−") }
-            Text(hour(to), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-            TextButton(onClick = { app.alerts.setQuietHours(from, to + 1) }) { Text("+") }
         }
     }
 }

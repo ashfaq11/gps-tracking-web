@@ -159,9 +159,7 @@ object Notifier {
         val base = event.deviceId.hashCode() * 31 + event.javaClass.simpleName.hashCode()
         val id = (if (event is VehicleEvent.Geofence) base * 31 + event.geofenceId.hashCode() else base) and 0x7fffffff
         val app = context.applicationContext as App
-        // Quiet hours silence everything except the tracker's own alarms (power cut, SOS, tamper, anti-theft).
-        val critical = event is VehicleEvent.TrackerAlarm && event.alarm != "low_battery"
-        val silent = app.alerts.silent.value || (app.alerts.isQuiet() && !critical)
+        val silent = app.alerts.silent.value
         val builder = NotificationCompat.Builder(context, if (silent) CHANNEL_ALERTS_SILENT else CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_stat_vehicle)
             .setContentTitle(title)
