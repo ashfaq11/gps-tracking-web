@@ -91,6 +91,26 @@ describe('App', () => {
     expect(panel?.textContent).toContain('Live map');
   });
 
+  it('uses Material buttons in the shell, keeping their labels and test hooks', async () => {
+    signIn();
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    // The menu and theme buttons are Material icon buttons; sign-out is a Material outlined button.
+    const menu = root.querySelector('.topbar button[aria-controls="side-panel"]');
+    expect(menu?.classList.contains('mat-mdc-icon-button')).toBe(true);
+    expect(menu?.getAttribute('aria-label')).toBeTruthy();
+    const theme = root.querySelector('.account button.shell-icon');
+    expect(theme?.classList.contains('mat-mdc-icon-button')).toBe(true);
+    expect(theme?.getAttribute('aria-label')).toContain('click to change');
+    const signOut = root.querySelector('button.sign-out');
+    expect(signOut?.classList.contains('mat-mdc-outlined-button')).toBe(true);
+    // Every navigation row carries the Material ripple host class.
+    const links = root.querySelectorAll('.panel nav a');
+    expect(links.length).toBeGreaterThan(0);
+    links.forEach((a) => expect(a.classList.contains('mat-ripple')).toBe(true));
+  });
+
   it('offers the admin section to an admin', async () => {
     signIn({ role: 'admin' });
     const fixture = TestBed.createComponent(App);

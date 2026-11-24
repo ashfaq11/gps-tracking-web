@@ -228,6 +228,15 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                                 )
                             }
                         }
+                        // An offline vehicle's position is where it was last heard, not where it is now.
+                        if (status == DeviceStatus.OFFLINE && fix != null) {
+                            Text(
+                                tr("position.old", "Old position · last heard {ago}", "ago" to agoText(parseTime(device.lastSeen), now)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = androidx.compose.ui.graphics.Color(0xFFD97706),
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                         if (device.deviceId in armedVehicles) {
                             Text(
                                 "\uD83D\uDEE1 " + tr("antitheft.chip", "Anti-theft ON"),
@@ -252,6 +261,14 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                                 IgnitionPill(device.ignition)
                                 HaltedPill(device.haltedSince)
                             }
+                        }
+                        // A tracker that sends its signal but no battery (some models never do): say so.
+                        if (device.signalIsFresh() && device.gsmLevel != null && device.batteryLevel == null) {
+                            Text(
+                                tr("signal.battery.notSentShort", "Battery not reported by this tracker"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                         // In words, only when it needs a look.
                         if (device.needsAttention()) {
