@@ -178,6 +178,11 @@ nav a {
   /* A rail on the active item, drawn transparent so the row does not shift
      by a pixel when it becomes active. */
   border-left: 2px solid transparent;
+  /* The Material ripple is drawn inside the row and clipped to its rounded corners. */
+  position: relative;
+  overflow: hidden;
+  /* A comfortable touch target on a phone, where this list is the drawer. */
+  min-height: 44px;
 }
 
 nav a:hover {
@@ -274,14 +279,18 @@ nav a:focus-visible {
   letter-spacing: 0.08em;
 }
 
-.icon-button {
+.shell-icon {
   margin-left: auto;
-  padding: 5px 8px;
-  font-size: 14px;
-  line-height: 1;
+  /* The theme switch is an emoji: size it like an icon, not like body text. */
+  font-size: 18px;
+  color: var(--text-muted);
 }
 
-.icon-button svg {
+.shell-icon:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.shell-icon svg {
   width: 20px;
   height: 20px;
   fill: none;
@@ -294,6 +303,7 @@ nav a:focus-visible {
 .sign-out {
   justify-content: center;
   font-size: 0.8125rem;
+  min-height: 44px;
 }
 
 /* --- content ------------------------------------------------------------- */
@@ -332,7 +342,7 @@ main.with-panel.nav-collapsed {
     border-bottom: 1px solid var(--border);
   }
 
-  .topbar .icon-button {
+  .topbar .shell-icon {
     margin-left: 0;
   }
 

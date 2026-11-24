@@ -1,4 +1,6 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
+import { MatButton, MatIconButton } from '@angular/material/button';
+import { MatRipple } from '@angular/material/core';
 import {
   Component,
   afterNextRender,
@@ -222,7 +224,7 @@ const NAV: NavSection[] = [
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, TranslatePipe, AlertsBell, AlertsPanel, AlertMapDialog, AnnouncementBanner, OfflineBanner, FirstRunTour],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, MatButton, MatIconButton, MatRipple, TranslatePipe, AlertsBell, AlertsPanel, AlertMapDialog, AnnouncementBanner, OfflineBanner, FirstRunTour],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

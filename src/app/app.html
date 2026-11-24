@@ -6,15 +6,16 @@
 @if (viewing()) {
   <div class="view-banner" role="status">
     <span>{{ 'viewas.banner' | translate: { name: displayName() ?? '' } }}</span>
-    <button type="button" (click)="exitView()">{{ 'viewas.exit' | translate }}</button>
+    <button mat-button type="button" (click)="exitView()">{{ 'viewas.exit' | translate }}</button>
   </div>
 }
 @if (signedIn()) {
   <!-- Only rendered on narrow screens, where the panel is a drawer. -->
   <header class="topbar">
     <button
+      mat-icon-button
       type="button"
-      class="ghost icon-button"
+      class="shell-icon"
       (click)="panelOpen.set(!panelOpen())"
       [attr.aria-expanded]="panelOpen()"
       aria-controls="side-panel"
@@ -26,8 +27,9 @@
     </button>
     @if (backTarget()) {
       <button
+        mat-icon-button
         type="button"
-        class="ghost icon-button back-button"
+        class="shell-icon back-button"
         (click)="goBack()"
         [attr.aria-label]="'app.back' | translate"
         [title]="'app.back' | translate"
@@ -86,6 +88,7 @@
                    (Account) unasked hid the rest. -->
               @if (item.children?.length) {
                 <a
+                  matRipple
                   href=""
                   role="button"
                   [class.active]="isUnder(item.path)"
@@ -98,6 +101,7 @@
                 </a>
               } @else {
                 <a
+                  matRipple
                   [routerLink]="item.path"
                   routerLinkActive="active"
                   [title]="(navCollapsed() ? item.labelKey : item.hintKey) | translate"
@@ -172,8 +176,9 @@
           <span class="saver-chip" [title]="'native.saver.hint' | translate">🔋 {{ 'native.saver.chip' | translate }}</span>
         }
         <button
+          mat-icon-button
           type="button"
-          class="ghost icon-button"
+          class="shell-icon"
           (click)="theme.next()"
           [title]="themeButton().label + ' — click to change'"
           [attr.aria-label]="themeButton().label + ', click to change'"
@@ -183,7 +188,7 @@
         <app-alerts-bell [open]="alertsOpen()" (toggled)="alertsOpen() ? closeAlerts() : openAlerts()" />
       </div>
 
-      <button type="button" class="sign-out" (click)="signOut()">
+      <button mat-stroked-button type="button" class="sign-out" (click)="signOut()">
         {{ 'nav.signOut' | translate }}
       </button>
     </div>
