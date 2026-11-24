@@ -227,54 +227,61 @@
       }
 
       @if (target === 'new') {
-        <label class="field">
-          {{ 'users.field.username' | translate }}
+        <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'users.field.username' | translate }}</mat-label>
           <input
+            matInput
             name="username"
             required
             autocomplete="off"
             [ngModel]="draft().username"
             (ngModelChange)="patchDraft('username', $event)"
           />
-          <span class="faint hint">{{ 'users.field.username.hint' | translate }}</span>
-        </label>
+          <mat-hint>{{ 'users.field.username.hint' | translate }}</mat-hint>
+        </mat-form-field>
       }
 
-      <label class="field">
-        {{ 'users.field.fullName' | translate }}
+      <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'users.field.fullName' | translate }}</mat-label>
         <input
+          matInput
           name="fullName"
           autocomplete="off"
           [ngModel]="draft().fullName"
           (ngModelChange)="patchDraft('fullName', $event)"
         />
-      </label>
+      </mat-form-field>
 
-      <label class="field">
-        {{ 'users.field.email' | translate }}
+      <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'users.field.email' | translate }}</mat-label>
         <input
+          matInput
           name="email"
           type="email"
           autocomplete="off"
           [ngModel]="draft().email"
           (ngModelChange)="patchDraft('email', $event)"
         />
-      </label>
+      </mat-form-field>
 
-      <label class="field">
-        {{ 'users.field.mobile' | translate }}
+      <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'users.field.mobile' | translate }}</mat-label>
         <input
+          matInput
           name="mobile"
           type="tel"
           autocomplete="off"
           [ngModel]="draft().mobile"
           (ngModelChange)="patchDraft('mobile', $event)"
         />
-      </label>
+      </mat-form-field>
 
-      <label class="field">
-        {{ (target === 'new' ? 'users.field.password' : 'users.field.newPassword') | translate }}
+      <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{
+          (target === 'new' ? 'users.field.password' : 'users.field.newPassword') | translate
+        }}</mat-label>
         <input
+          matInput
           name="password"
           type="password"
           autocomplete="new-password"
@@ -282,14 +289,14 @@
           [ngModel]="draft().password"
           (ngModelChange)="patchDraft('password', $event)"
         />
-        <span class="faint hint">
+        <mat-hint>
           @if (target === 'new') {
             {{ 'users.field.password.hintNew' | translate }}
           } @else {
             {{ 'users.field.password.hintEdit' | translate }}
           }
-        </span>
-      </label>
+        </mat-hint>
+      </mat-form-field>
 
       <fieldset class="field">
         <legend>{{ 'users.field.role' | translate }}</legend>
@@ -305,51 +312,39 @@
         <p class="faint hint">{{ 'users.adminNoAssign' | translate }}</p>
       } @else {
         <div class="field">
-          <label class="check">
-            <input
-              type="checkbox"
-              name="geofences"
-              [checked]="draft().geofences"
-              (change)="patchDraft('geofences', !draft().geofences)"
-            />
-            <span class="name">{{ 'users.field.geofences' | translate }}</span>
-          </label>
+          <mat-slide-toggle
+            name="geofences"
+            [checked]="draft().geofences"
+            (change)="patchDraft('geofences', !draft().geofences)"
+            >{{ 'users.field.geofences' | translate }}</mat-slide-toggle
+          >
           <span class="faint hint">{{ 'users.field.geofences.hint' | translate }}</span>
         </div>
         <div class="field">
-          <label class="check">
-            <input
-              type="checkbox"
-              name="driving"
-              [checked]="draft().driving"
-              (change)="patchDraft('driving', !draft().driving)"
-            />
-            <span class="name">{{ 'users.field.driving' | translate }}</span>
-          </label>
+          <mat-slide-toggle
+            name="driving"
+            [checked]="draft().driving"
+            (change)="patchDraft('driving', !draft().driving)"
+            >{{ 'users.field.driving' | translate }}</mat-slide-toggle
+          >
           <span class="faint hint">{{ 'users.field.driving.hint' | translate }}</span>
         </div>
         <div class="field">
-          <label class="check">
-            <input
-              type="checkbox"
-              name="engineHours"
-              [checked]="draft().engineHours"
-              (change)="patchDraft('engineHours', !draft().engineHours)"
-            />
-            <span class="name">{{ 'users.field.engineHours' | translate }}</span>
-          </label>
+          <mat-slide-toggle
+            name="engineHours"
+            [checked]="draft().engineHours"
+            (change)="patchDraft('engineHours', !draft().engineHours)"
+            >{{ 'users.field.engineHours' | translate }}</mat-slide-toggle
+          >
           <span class="faint hint">{{ 'users.field.engineHours.hint' | translate }}</span>
         </div>
         <div class="field">
-          <label class="check">
-            <input
-              type="checkbox"
-              name="halts"
-              [checked]="draft().halts"
-              (change)="patchDraft('halts', !draft().halts)"
-            />
-            <span class="name">{{ 'users.field.halts' | translate }}</span>
-          </label>
+          <mat-slide-toggle
+            name="halts"
+            [checked]="draft().halts"
+            (change)="patchDraft('halts', !draft().halts)"
+            >{{ 'users.field.halts' | translate }}</mat-slide-toggle
+          >
           <span class="faint hint">{{ 'users.field.halts.hint' | translate }}</span>
         </div>
         @for (feature of features; track feature) {

@@ -12,6 +12,9 @@ import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { MAT_TABLE } from '../../shared/ui/mat-table';
+import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
+import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Skeleton } from '../../shared/ui/skeleton';
 
@@ -62,7 +65,7 @@ const EMPTY: Draft = {
 
 @Component({
   selector: 'app-users',
-  imports: [...MAT_TABLE, Skeleton, Segmented, FormsModule, RelativeTimePipe, TranslatePipe],
+  imports: [...MAT_TABLE, MatFormField, MatLabel, MatHint, MatInput, MatSlideToggle, Skeleton, Segmented, FormsModule, RelativeTimePipe, TranslatePipe],
   templateUrl: './users.html',
   styleUrl: './users.css',
 })
