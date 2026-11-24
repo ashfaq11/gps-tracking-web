@@ -103,3 +103,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Kind filters as Material chips. */
+.filter-chips {
+  --mat-chip-container-height: 44px;
+  --mat-chip-label-text-size: 0.875rem;
+  margin: 4px 0 8px;
+}

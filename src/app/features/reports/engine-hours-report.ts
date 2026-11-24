@@ -15,16 +15,8 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { CsvExportButton } from '../../shared/ui/csv-export-button';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
-import {
-  REPORT_PERIODS,
-  ReportPeriod,
-  pickableDays,
-  pickedDayWindow,
-  pickedRangeWindow,
-  reportWindow,
-} from './report-window';
+import { REPORT_PERIODS, ReportPeriod, clampedRangeEnd, pickableDays, pickedDayWindow, pickedRangeWindow, reportWindow } from './report-window';
 import { DayRangePicker } from '../../shared/ui/day-picker';
-import { shiftDate } from '../geofence-report/day-window';
 
 /**
  * Engine hours: how long each vehicle's ignition was on, in total and per
@@ -117,8 +109,7 @@ export class EngineHoursReportCard {
     }
     let to = range.to;
     if (to !== null && !pickedRangeWindow(range.from, to, now, 92)) {
-      const longest = shiftDate(range.from, 92 - 1);
-      to = to < range.from ? range.from : longest < this.days.today ? longest : this.days.today;
+      to = clampedRangeEnd(range.from, to, this.days.today, 92);
     }
     if (range.from !== this.day() || (to ?? '') !== (this.dayTo() ?? '')) {
       this.day.set(range.from);

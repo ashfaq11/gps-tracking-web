@@ -1,3 +1,4 @@
+import { MatChipListbox, MatChipOption } from '@angular/material/chips';
 import { Component, computed, inject, signal } from '@angular/core';
 
 import { AlertCenter } from '../../core/alert-center.service';
@@ -28,7 +29,7 @@ const GROUPS: readonly AlertKind[] = ['motion', 'ignition', 'overspeed', 'harsh'
  */
 @Component({
   selector: 'app-notifications',
-  imports: [DayPicker, AlertMapDialog, Skeleton, TranslatePipe],
+  imports: [DayPicker, MatChipListbox, MatChipOption, AlertMapDialog, Skeleton, TranslatePipe],
   templateUrl: './notifications.html',
   styleUrl: './notifications.css',
 })

@@ -188,3 +188,39 @@ td.actions {
   font-weight: 600;
   color: #d97706;
 }
+
+/* Status filters as Material chips. */
+.filter-chips {
+  --mat-chip-container-height: 44px;
+  --mat-chip-label-text-size: 0.875rem;
+}
+
+/* Empty state: an icon above the words, and the next step as a button. */
+.empty-icon {
+  color: var(--text-faint, var(--text-muted));
+  opacity: 0.7;
+  margin-bottom: 8px;
+}
+
+/* "Add device" floats on phones; the page header has it everywhere else. */
+.add-fab {
+  display: none;
+}
+@media (max-width: 720px) {
+  .add-fab {
+    display: inline-flex;
+    position: fixed;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 20;
+    min-height: 56px;
+  }
+}
+
+/* The add-device dialog: fields stack with room for their hints. */
+.add-device-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+}

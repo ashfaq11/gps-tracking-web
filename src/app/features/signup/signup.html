@@ -10,9 +10,10 @@
       <p class="alert" role="alert">{{ message }}</p>
     }
 
-    <label class="field">
-      {{ 'login.username' | translate }}
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'login.username' | translate }}</mat-label>
       <input
+        matInput
         name="username"
         autocomplete="username"
         autofocus
@@ -21,11 +22,12 @@
         [ngModel]="username()"
         (ngModelChange)="username.set($event)"
       />
-    </label>
+    </mat-form-field>
 
-    <label class="field">
-      {{ 'login.password' | translate }}
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'login.password' | translate }}</mat-label>
       <input
+        matInput
         name="password"
         type="password"
         autocomplete="new-password"
@@ -34,12 +36,13 @@
         [ngModel]="password()"
         (ngModelChange)="password.set($event)"
       />
-      <span class="hint faint">{{ 'signup.password.hint' | translate }}</span>
-    </label>
+      <mat-hint>{{ 'signup.password.hint' | translate }}</mat-hint>
+    </mat-form-field>
 
-    <label class="field">
-      {{ 'signup.confirmPassword' | translate }}
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'signup.confirmPassword' | translate }}</mat-label>
       <input
+        matInput
         name="confirmPassword"
         type="password"
         autocomplete="new-password"
@@ -50,45 +53,49 @@
         (ngModelChange)="confirmPassword.set($event)"
       />
       @if (confirmPassword() && password() !== confirmPassword()) {
-        <span class="hint mismatch-hint">{{ 'signup.passwordMismatch' | translate }}</span>
+        <mat-hint class="mismatch-hint">{{ 'signup.passwordMismatch' | translate }}</mat-hint>
       }
-    </label>
+    </mat-form-field>
 
-    <label class="field">
-      {{ 'signup.fullName' | translate }}
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'signup.fullName' | translate }}</mat-label>
       <input
+        matInput
         name="fullName"
         autocomplete="name"
         [ngModel]="fullName()"
         (ngModelChange)="fullName.set($event)"
       />
-    </label>
+    </mat-form-field>
 
-    <label class="field">
-      {{ 'signup.email' | translate }}
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'signup.email' | translate }}</mat-label>
       <input
+        matInput
         name="email"
         type="email"
         autocomplete="email"
         [ngModel]="email()"
         (ngModelChange)="email.set($event)"
       />
-    </label>
+    </mat-form-field>
 
-    <label class="field">
-      {{ 'signup.mobile' | translate }}
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'signup.mobile' | translate }}</mat-label>
       <input
+        matInput
         name="mobile"
         type="tel"
         autocomplete="tel"
         [ngModel]="mobile()"
         (ngModelChange)="mobile.set($event)"
       />
-    </label>
+    </mat-form-field>
 
-    <label class="field">
-      {{ 'signup.deviceIdOptional' | translate }}
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'signup.deviceIdOptional' | translate }}</mat-label>
       <input
+        matInput
         name="deviceId"
         autocomplete="off"
         inputmode="numeric"
@@ -96,8 +103,8 @@
         [ngModel]="deviceId()"
         (ngModelChange)="deviceId.set(digitsOnly($event))"
       />
-      <span class="hint faint">{{ 'signup.deviceId.hintOptional' | translate }}</span>
-    </label>
+      <mat-hint>{{ 'signup.deviceId.hintOptional' | translate }}</mat-hint>
+    </mat-form-field>
 
     <button
       type="submit"

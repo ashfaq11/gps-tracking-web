@@ -1,3 +1,4 @@
+import { MatFabButton } from '@angular/material/button';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -23,7 +24,7 @@ const APP_VERSION = 'web';
  */
 @Component({
   selector: 'app-support-page',
-  imports: [FormsModule, TranslatePipe, RelativeTimePipe],
+  imports: [FormsModule, TranslatePipe, RelativeTimePipe, MatFabButton],
   template: `
     <div class="page">
       <div class="page-head">
@@ -32,11 +33,19 @@ const APP_VERSION = 'web';
           <p class="sub">{{ (isAdmin() ? 'support.hint.admin' : 'support.hint') | translate }}</p>
         </div>
         @if (!openId()) {
-          <button type="button" (click)="creating.set(!creating())">
+          <button type="button" class="inline-new" (click)="creating.set(!creating())">
             {{ (creating() ? 'common.cancel' : 'support.new') | translate }}
           </button>
         }
       </div>
+
+      <!-- Phones: starting a ticket floats; wider screens use the button in the header. -->
+      @if (!openId() && !creating()) {
+        <button type="button" mat-fab extended class="new-fab" (click)="creating.set(true)">
+          <span aria-hidden="true">＋</span>
+          {{ 'support.new' | translate }}
+        </button>
+      }
 
       @if (error(); as message) {
         <p class="alert" role="alert">{{ message }}</p>
@@ -151,6 +160,18 @@ const APP_VERSION = 'web';
     </div>
   `,
   styles: `
+    .new-fab { display: none; }
+    @media (max-width: 720px) {
+      .inline-new { display: none; }
+      .new-fab {
+        display: inline-flex;
+        position: fixed;
+        right: 16px;
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        z-index: 20;
+        min-height: 56px;
+      }
+    }
     .form form { display: grid; gap: 12px; padding: 0 16px 16px; }
     .form h2, .thread h2 { margin: 0; padding: 12px 16px 0; font-size: 1.05rem; }
     .form label { display: grid; gap: 4px; font-weight: 600; }
