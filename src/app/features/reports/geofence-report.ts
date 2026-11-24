@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, effect, inject, input, signal, untracked, computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth.service';
@@ -11,6 +11,7 @@ import { Language } from '../../core/language.service';
 import { GeofenceEvent, GeofenceReport } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
 import { GeofenceSummary } from '../geofence-report/geofence-summary';
@@ -42,7 +43,7 @@ const RECENT_CROSSINGS = 8;
  */
 @Component({
   selector: 'app-geofence-report',
-  imports: [DayPicker, Skeleton, RouterLink, TranslatePipe, RelativeTimePipe, MarkerPreview, GeofenceSummary],
+  imports: [Segmented, DayPicker, Skeleton, RouterLink, TranslatePipe, RelativeTimePipe, MarkerPreview, GeofenceSummary],
   templateUrl: './geofence-report.html',
   styleUrl: './geofence-report.css',
 })
@@ -59,6 +60,10 @@ export class GeofenceReportCard {
   protected readonly icons = inject(DeviceIcons);
 
   protected readonly periods = REPORT_PERIODS;
+  /** The period buttons; a day picked in the calendar selects none of them. */
+  protected readonly periodOptions = computed<SegmentedOption[]>(() =>
+    this.periods.map((value) => ({ value, label: this.language.t('report.period.' + value) })),
+  );
   protected readonly period = signal<ReportPeriod>('today');
   /** A single picked day, which then replaces the period; null otherwise. */
   protected readonly day = signal<string | null>(null);

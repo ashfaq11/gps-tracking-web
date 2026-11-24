@@ -13,7 +13,9 @@
       <button type="button" (click)="load()" [disabled]="loading()">
         {{ (loading() ? 'users.loading' : 'users.refresh') | translate }}
       </button>
-      <button type="button" class="primary" (click)="startCreate()">{{ 'users.new' | translate }}</button>
+      <button type="button" class="primary" (click)="startCreate()">
+        {{ 'users.new' | translate }}
+      </button>
     </div>
   </div>
 
@@ -24,7 +26,9 @@
   @if (notice(); as message) {
     <p class="notice" role="status">
       {{ message }}
-      <button type="button" class="ghost" (click)="notice.set(null)">{{ 'users.dismiss' | translate }}</button>
+      <button type="button" class="ghost" (click)="notice.set(null)">
+        {{ 'users.dismiss' | translate }}
+      </button>
     </p>
   }
 
@@ -36,13 +40,11 @@
       [ngModel]="query()"
       (ngModelChange)="query.set($event)"
     />
-    <div class="segmented">
-      @for (option of filters; track option) {
-        <button type="button" [class.active]="filter() === option" (click)="filter.set(option)">
-          {{ filterLabel(option) | translate }}
-        </button>
-      }
-    </div>
+    <app-segmented
+      [options]="filterOptions()"
+      [value]="filter()"
+      (picked)="filter.set($any($event))"
+    />
   </div>
 
   <section class="card">
@@ -59,371 +61,399 @@
         }
       </div>
     } @else {
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>{{ 'users.col.user' | translate }}</th>
-              <th>{{ 'users.col.role' | translate }}</th>
-              <th>{{ 'users.col.status' | translate }}</th>
-              <th>{{ 'users.col.devices' | translate }}</th>
-              <th>{{ 'users.col.lastSignIn' | translate }}</th>
-              <th>{{ 'users.col.lastActive' | translate }}</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (user of rows(); track user.id) {
-              <tr [class.inactive]="!user.is_active">
-                <td>
-                  <span class="who">
-                    <span class="username">
-                      {{ user.username }}
-                      @if (user.id === myId()) {
-                        <span class="you">{{ 'users.you' | translate }}</span>
-                      }
-                    </span>
-                    @if (user.full_name) {
-                      <span class="faint">{{ user.full_name }}</span>
-                    }
-                    @if (user.email) {
-                      <span class="faint">{{ user.email }}</span>
-                    }
-                  </span>
-                </td>
-                <td>
-                  <span class="badge" [class.admin]="user.role === 'admin'">
-                    {{ (user.role === 'admin' ? 'users.role.admin' : user.role === 'viewer' ? 'users.role.viewer' : 'users.role.user') | translate }}
-                  </span>
-                  @if (user.role !== 'admin') {
-                    <div class="switches">
-                      @for (name of extrasOn(user); track name) {
-                        <span class="chip on">{{ name | translate }}</span>
-                      }
-                      @for (feature of user.disabled_features ?? []; track feature) {
-                        <span class="chip off">{{ 'users.feature.' + feature | translate }} ✕</span>
-                      }
-                    </div>
+      <div class="table-wrap table-scroll">
+        <table mat-table [dataSource]="rows()">
+          <ng-container matColumnDef="user">
+            <th mat-header-cell *matHeaderCellDef>{{ 'users.col.user' | translate }}</th>
+            <td mat-cell *matCellDef="let user">
+              <span class="who">
+                <span class="username">
+                  {{ user.username }}
+                  @if (user.id === myId()) {
+                    <span class="you">{{ 'users.you' | translate }}</span>
                   }
-                </td>
-                <td>
-                  @if (user.is_active) {
-                    <span class="badge status-live"><span class="dot"></span>{{ 'users.status.active' | translate }}</span>
-                  } @else {
-                    <span class="badge status-offline"><span class="dot"></span>{{ 'users.status.deactivated' | translate }}</span>
+                </span>
+                @if (user.full_name) {
+                  <span class="faint">{{ user.full_name }}</span>
+                }
+                @if (user.email) {
+                  <span class="faint">{{ user.email }}</span>
+                }
+              </span>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="role">
+            <th mat-header-cell *matHeaderCellDef>{{ 'users.col.role' | translate }}</th>
+            <td mat-cell *matCellDef="let user">
+              <span class="badge" [class.admin]="user.role === 'admin'">
+                {{
+                  (user.role === 'admin'
+                    ? 'users.role.admin'
+                    : user.role === 'viewer'
+                      ? 'users.role.viewer'
+                      : 'users.role.user'
+                  ) | translate
+                }}
+              </span>
+              @if (user.role !== 'admin') {
+                <div class="switches">
+                  @for (name of extrasOn(user); track name) {
+                    <span class="chip on">{{ name | translate }}</span>
                   }
-                </td>
-                <td class="devices">
-                  @if (user.role === 'admin') {
-                    <span class="faint">{{ 'users.devices.all' | translate }}</span>
-                  } @else if (user.devices.length) {
-                    <span [title]="user.devices.join(', ')">
-                      {{ 'users.devices.assigned' | translate: { count: user.devices.length } }}
-                    </span>
-                  } @else {
-                    <span class="faint">{{ 'users.devices.none' | translate }}</span>
+                  @for (feature of user.disabled_features ?? []; track feature) {
+                    <span class="chip off">{{ 'users.feature.' + feature | translate }} ✕</span>
                   }
-                </td>
-                <td>
-                  @if (user.last_login_at) {
-                    {{ user.last_login_at | relativeTime }}
-                  } @else {
-                    <span class="faint">{{ 'users.never' | translate }}</span>
-                  }
-                </td>
-                <td>
-                  @if (user.last_active_at) {
-                    {{ user.last_active_at | relativeTime }}
-                  } @else {
-                    <span class="faint">{{ 'users.never' | translate }}</span>
-                  }
-                </td>
-                <td class="actions">
-                  <button type="button" (click)="startEdit(user)">{{ 'users.edit' | translate }}</button>
-                  @if (user.is_active && user.role !== 'admin') {
-                    <button
-                      type="button"
-                      [disabled]="viewingId() !== null"
-                      [title]="'viewas.hint' | translate"
-                      (click)="viewAs(user)"
-                    >
-                      {{ 'viewas.button' | translate }}
-                    </button>
-                  }
-                  @if (user.is_active) {
-                    <button
-                      type="button"
-                      class="danger"
-                      [disabled]="blockedReason(user) !== null"
-                      [title]="(blockedReason(user) ?? 'users.deactivateTitle') | translate"
-                      (click)="setActive(user, false)"
-                    >
-                      {{ 'users.deactivate' | translate }}
-                    </button>
-                  } @else {
-                    <button type="button" (click)="setActive(user, true)">{{ 'users.reactivate' | translate }}</button>
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
+                </div>
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>{{ 'users.col.status' | translate }}</th>
+            <td mat-cell *matCellDef="let user">
+              @if (user.is_active) {
+                <span class="badge status-live"
+                  ><span class="dot"></span>{{ 'users.status.active' | translate }}</span
+                >
+              } @else {
+                <span class="badge status-offline"
+                  ><span class="dot"></span>{{ 'users.status.deactivated' | translate }}</span
+                >
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="devices">
+            <th mat-header-cell *matHeaderCellDef>{{ 'users.col.devices' | translate }}</th>
+            <td mat-cell *matCellDef="let user" class="devices">
+              @if (user.role === 'admin') {
+                <span class="faint">{{ 'users.devices.all' | translate }}</span>
+              } @else if (user.devices.length) {
+                <span [title]="user.devices.join(', ')">
+                  {{ 'users.devices.assigned' | translate: { count: user.devices.length } }}
+                </span>
+              } @else {
+                <span class="faint">{{ 'users.devices.none' | translate }}</span>
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="lastSignIn">
+            <th mat-header-cell *matHeaderCellDef>{{ 'users.col.lastSignIn' | translate }}</th>
+            <td mat-cell *matCellDef="let user">
+              @if (user.last_login_at) {
+                {{ user.last_login_at | relativeTime }}
+              } @else {
+                <span class="faint">{{ 'users.never' | translate }}</span>
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="lastActive">
+            <th mat-header-cell *matHeaderCellDef>{{ 'users.col.lastActive' | translate }}</th>
+            <td mat-cell *matCellDef="let user">
+              @if (user.last_active_at) {
+                {{ user.last_active_at | relativeTime }}
+              } @else {
+                <span class="faint">{{ 'users.never' | translate }}</span>
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef></th>
+            <td mat-cell *matCellDef="let user" class="actions">
+              <button type="button" (click)="startEdit(user)">
+                {{ 'users.edit' | translate }}
+              </button>
+              @if (user.is_active && user.role !== 'admin') {
+                <button
+                  type="button"
+                  [disabled]="viewingId() !== null"
+                  [title]="'viewas.hint' | translate"
+                  (click)="viewAs(user)"
+                >
+                  {{ 'viewas.button' | translate }}
+                </button>
+              }
+              @if (user.is_active) {
+                <button
+                  type="button"
+                  class="danger"
+                  [disabled]="blockedReason(user) !== null"
+                  [title]="blockedReason(user) ?? 'users.deactivateTitle' | translate"
+                  (click)="setActive(user, false)"
+                >
+                  {{ 'users.deactivate' | translate }}
+                </button>
+              } @else {
+                <button type="button" (click)="setActive(user, true)">
+                  {{ 'users.reactivate' | translate }}
+                </button>
+              }
+            </td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
+          <tr
+            mat-row
+            *matRowDef="let user; columns: columns"
+            [class.inactive]="!user.is_active"
+          ></tr>
         </table>
       </div>
     }
   </section>
 </div>
 
-@if (editing(); as target) {
-  <div class="drawer-scrim" (click)="cancel()"></div>
-  <aside class="drawer card" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
-    <div class="card-head">
-      <h2 id="drawer-title">
+<!-- Add or edit an account, as a Material dialog (the form keeps its own submit, errors and busy state). -->
+<ng-template #userDialog>
+  @if (editing(); as target) {
+    <div class="dialog-head">
+      <h2 mat-dialog-title id="drawer-title">
         @if (target === 'new') {
           {{ 'users.new' | translate }}
         } @else {
           {{ 'users.drawer.edit' | translate: { username: target.username } }}
         }
       </h2>
-      <button type="button" class="ghost" (click)="cancel()" [attr.aria-label]="'users.close' | translate">✕</button>
+      <button
+        type="button"
+        class="ghost"
+        (click)="cancel()"
+        [attr.aria-label]="'users.close' | translate"
+      >
+        ✕
+      </button>
     </div>
 
-    <form class="card-body form" (ngSubmit)="save()">
-      @if (formError(); as message) {
-        <p class="alert" role="alert">{{ message }}</p>
-      }
+    <form (ngSubmit)="save()">
+      <mat-dialog-content class="form">
+        @if (formError(); as message) {
+          <p class="alert" role="alert">{{ message }}</p>
+        }
 
-      @if (target === 'new') {
-        <label class="field">
-          {{ 'users.field.username' | translate }}
-          <input
-            name="username"
-            required
-            autocomplete="off"
-            [ngModel]="draft().username"
-            (ngModelChange)="patchDraft('username', $event)"
-          />
-          <span class="faint hint">{{ 'users.field.username.hint' | translate }}</span>
-        </label>
-      }
-
-      <label class="field">
-        {{ 'users.field.fullName' | translate }}
-        <input
-          name="fullName"
-          autocomplete="off"
-          [ngModel]="draft().fullName"
-          (ngModelChange)="patchDraft('fullName', $event)"
-        />
-      </label>
-
-      <label class="field">
-        {{ 'users.field.email' | translate }}
-        <input
-          name="email"
-          type="email"
-          autocomplete="off"
-          [ngModel]="draft().email"
-          (ngModelChange)="patchDraft('email', $event)"
-        />
-      </label>
-
-      <label class="field">
-        {{ 'users.field.mobile' | translate }}
-        <input
-          name="mobile"
-          type="tel"
-          autocomplete="off"
-          [ngModel]="draft().mobile"
-          (ngModelChange)="patchDraft('mobile', $event)"
-        />
-      </label>
-
-      <label class="field">
-        {{ (target === 'new' ? 'users.field.password' : 'users.field.newPassword') | translate }}
-        <input
-          name="password"
-          type="password"
-          autocomplete="new-password"
-          [required]="target === 'new'"
-          [ngModel]="draft().password"
-          (ngModelChange)="patchDraft('password', $event)"
-        />
-        <span class="faint hint">
-          @if (target === 'new') {
-            {{ 'users.field.password.hintNew' | translate }}
-          } @else {
-            {{ 'users.field.password.hintEdit' | translate }}
-          }
-        </span>
-      </label>
-
-      <fieldset class="field">
-        <legend>{{ 'users.field.role' | translate }}</legend>
-        <div class="segmented">
-          <button
-            type="button"
-            [class.active]="draft().role === 'user'"
-            (click)="patchDraft('role', 'user')"
-          >
-            {{ 'users.role.user' | translate }}
-          </button>
-          <button
-            type="button"
-            [class.active]="draft().role === 'viewer'"
-            (click)="patchDraft('role', 'viewer')"
-            [title]="'users.role.viewer.hint' | translate"
-          >
-            {{ 'users.role.viewer' | translate }}
-          </button>
-          <button
-            type="button"
-            [class.active]="draft().role === 'admin'"
-            (click)="patchDraft('role', 'admin')"
-          >
-            {{ 'users.role.admin' | translate }}
-          </button>
-        </div>
-      </fieldset>
-
-      @if (draft().role === 'admin') {
-        <p class="faint hint">{{ 'users.adminNoAssign' | translate }}</p>
-      } @else {
-        <div class="field">
-          <label class="check">
+        @if (target === 'new') {
+          <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'users.field.username' | translate }}</mat-label>
             <input
-              type="checkbox"
+              matInput
+              name="username"
+              required
+              autocomplete="off"
+              [ngModel]="draft().username"
+              (ngModelChange)="patchDraft('username', $event)"
+            />
+            <mat-hint>{{ 'users.field.username.hint' | translate }}</mat-hint>
+          </mat-form-field>
+        }
+
+        <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'users.field.fullName' | translate }}</mat-label>
+          <input
+            matInput
+            name="fullName"
+            autocomplete="off"
+            [ngModel]="draft().fullName"
+            (ngModelChange)="patchDraft('fullName', $event)"
+          />
+        </mat-form-field>
+
+        <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'users.field.email' | translate }}</mat-label>
+          <input
+            matInput
+            name="email"
+            type="email"
+            autocomplete="off"
+            [ngModel]="draft().email"
+            (ngModelChange)="patchDraft('email', $event)"
+          />
+        </mat-form-field>
+
+        <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'users.field.mobile' | translate }}</mat-label>
+          <input
+            matInput
+            name="mobile"
+            type="tel"
+            autocomplete="off"
+            [ngModel]="draft().mobile"
+            (ngModelChange)="patchDraft('mobile', $event)"
+          />
+        </mat-form-field>
+
+        <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{
+            (target === 'new' ? 'users.field.password' : 'users.field.newPassword') | translate
+          }}</mat-label>
+          <input
+            matInput
+            name="password"
+            type="password"
+            autocomplete="new-password"
+            [required]="target === 'new'"
+            [ngModel]="draft().password"
+            (ngModelChange)="patchDraft('password', $event)"
+          />
+          <mat-hint>
+            @if (target === 'new') {
+              {{ 'users.field.password.hintNew' | translate }}
+            } @else {
+              {{ 'users.field.password.hintEdit' | translate }}
+            }
+          </mat-hint>
+        </mat-form-field>
+
+        <fieldset class="field">
+          <legend>{{ 'users.field.role' | translate }}</legend>
+          <app-segmented
+            [options]="roleOptions()"
+            [value]="draft().role"
+            [label]="'users.field.role' | translate"
+            (picked)="patchDraft('role', $any($event))"
+          />
+        </fieldset>
+
+        @if (draft().role === 'admin') {
+          <p class="faint hint">{{ 'users.adminNoAssign' | translate }}</p>
+        } @else {
+          <div class="field">
+            <mat-slide-toggle
               name="geofences"
               [checked]="draft().geofences"
               (change)="patchDraft('geofences', !draft().geofences)"
-            />
-            <span class="name">{{ 'users.field.geofences' | translate }}</span>
-          </label>
-          <span class="faint hint">{{ 'users.field.geofences.hint' | translate }}</span>
-        </div>
-        <div class="field">
-          <label class="check">
-            <input
-              type="checkbox"
+              >{{ 'users.field.geofences' | translate }}</mat-slide-toggle
+            >
+            <span class="faint hint">{{ 'users.field.geofences.hint' | translate }}</span>
+          </div>
+          <div class="field">
+            <mat-slide-toggle
               name="driving"
               [checked]="draft().driving"
               (change)="patchDraft('driving', !draft().driving)"
-            />
-            <span class="name">{{ 'users.field.driving' | translate }}</span>
-          </label>
-          <span class="faint hint">{{ 'users.field.driving.hint' | translate }}</span>
-        </div>
-        <div class="field">
-          <label class="check">
-            <input
-              type="checkbox"
+              >{{ 'users.field.driving' | translate }}</mat-slide-toggle
+            >
+            <span class="faint hint">{{ 'users.field.driving.hint' | translate }}</span>
+          </div>
+          <div class="field">
+            <mat-slide-toggle
               name="engineHours"
               [checked]="draft().engineHours"
               (change)="patchDraft('engineHours', !draft().engineHours)"
-            />
-            <span class="name">{{ 'users.field.engineHours' | translate }}</span>
-          </label>
-          <span class="faint hint">{{ 'users.field.engineHours.hint' | translate }}</span>
-        </div>
-        <div class="field">
-          <label class="check">
-            <input
-              type="checkbox"
+              >{{ 'users.field.engineHours' | translate }}</mat-slide-toggle
+            >
+            <span class="faint hint">{{ 'users.field.engineHours.hint' | translate }}</span>
+          </div>
+          <div class="field">
+            <mat-slide-toggle
               name="halts"
               [checked]="draft().halts"
               (change)="patchDraft('halts', !draft().halts)"
-            />
-            <span class="name">{{ 'users.field.halts' | translate }}</span>
-          </label>
-          <span class="faint hint">{{ 'users.field.halts.hint' | translate }}</span>
-        </div>
-        @for (feature of features; track feature) {
-          <div class="field">
-            <label class="check">
+              >{{ 'users.field.halts' | translate }}</mat-slide-toggle
+            >
+            <span class="faint hint">{{ 'users.field.halts.hint' | translate }}</span>
+          </div>
+          @for (feature of features; track feature) {
+            <div class="field">
+              <label class="check">
+                <input
+                  type="checkbox"
+                  [name]="'feature-' + feature"
+                  [checked]="featureOn(draft(), feature)"
+                  (change)="toggleFeature(feature)"
+                />
+                <span class="name">{{ 'users.feature.' + feature | translate }}</span>
+              </label>
+              <span class="faint hint">{{ 'users.feature.' + feature + '.hint' | translate }}</span>
+            </div>
+          }
+          <fieldset class="field">
+            <legend>
+              {{ 'users.devicesLegend' | translate: { count: draft().devices.length } }}
+            </legend>
+
+            <div class="onboard-row">
               <input
-                type="checkbox"
-                [name]="'feature-' + feature"
-                [checked]="featureOn(draft(), feature)"
-                (change)="toggleFeature(feature)"
+                name="manualDeviceId"
+                class="mono"
+                [placeholder]="'users.onboard.placeholder' | translate"
+                [attr.aria-label]="'users.onboard.placeholder' | translate"
+                [ngModel]="manualDeviceId()"
+                (ngModelChange)="manualDeviceId.set($event)"
+                (keydown.enter)="$event.preventDefault(); addManualDevice()"
               />
-              <span class="name">{{ 'users.feature.' + feature | translate }}</span>
-            </label>
-            <span class="faint hint">{{ 'users.feature.' + feature + '.hint' | translate }}</span>
-          </div>
-        }
-        <fieldset class="field">
-          <legend>{{ 'users.devicesLegend' | translate: { count: draft().devices.length } }}</legend>
+              <button
+                type="button"
+                class="ghost"
+                (click)="addManualDevice()"
+                [disabled]="!manualDeviceId().trim()"
+              >
+                {{ 'users.onboard.add' | translate }}
+              </button>
+            </div>
+            <span class="faint hint">{{ 'users.onboard.hint' | translate }}</span>
 
-          <div class="onboard-row">
-            <input
-              name="manualDeviceId"
-              class="mono"
-              [placeholder]="'users.onboard.placeholder' | translate"
-              [attr.aria-label]="'users.onboard.placeholder' | translate"
-              [ngModel]="manualDeviceId()"
-              (ngModelChange)="manualDeviceId.set($event)"
-              (keydown.enter)="$event.preventDefault(); addManualDevice()"
-            />
-            <button type="button" class="ghost" (click)="addManualDevice()" [disabled]="!manualDeviceId().trim()">
-              {{ 'users.onboard.add' | translate }}
-            </button>
-          </div>
-          <span class="faint hint">{{ 'users.onboard.hint' | translate }}</span>
-
-          @if (!pickerRows().length) {
-            <p class="faint hint">{{ 'users.noDevicesReported' | translate }}</p>
-          } @else {
-            <div class="device-picker">
-              @for (device of pickerRows(); track device.device_id) {
-                <label class="check">
-                  <input
-                    type="checkbox"
-                    [checked]="draft().devices.includes(device.device_id)"
-                    (change)="toggleDevice(device.device_id)"
-                  />
-                  <span class="name">{{ deviceLabel(device.device_id) }}</span>
-                  <span class="mono faint">{{ device.device_id }}</span>
-                  @if (target !== 'new' && draft().devices.includes(device.device_id)) {
-                    @if (device.owner_username && device.owner_username !== target.username) {
-                      <!-- This account only has shared visibility, not ownership --
+            @if (!pickerRows().length) {
+              <p class="faint hint">{{ 'users.noDevicesReported' | translate }}</p>
+            } @else {
+              <div class="device-picker">
+                @for (device of pickerRows(); track device.device_id) {
+                  <label class="check">
+                    <input
+                      type="checkbox"
+                      [checked]="draft().devices.includes(device.device_id)"
+                      (change)="toggleDevice(device.device_id)"
+                    />
+                    <span class="name">{{ deviceLabel(device.device_id) }}</span>
+                    <span class="mono faint">{{ device.device_id }}</span>
+                    @if (target !== 'new' && draft().devices.includes(device.device_id)) {
+                      @if (device.owner_username && device.owner_username !== target.username) {
+                        <!-- This account only has shared visibility, not ownership --
                            Release here would strip it from the real owner instead,
                            a completely different account than the one being edited. -->
-                      <span
-                        class="faint tiny shared-note"
-                        [title]="'users.sharedFromTitle' | translate: { owner: device.owner_username }"
-                      >
-                        {{ 'users.sharedFrom' | translate: { owner: device.owner_username } }}
-                      </span>
-                    } @else if (device.owner_username === target.username) {
-                      <button
-                        type="button"
-                        class="ghost tiny"
-                        [disabled]="releasing() === device.device_id"
-                        [title]="'users.releaseTitle' | translate"
-                        (click)="$event.preventDefault(); $event.stopPropagation(); releaseDevice(device.device_id)"
-                      >
-                        {{ (releasing() === device.device_id ? 'users.releasing' : 'users.release') | translate }}
-                      </button>
+                        <span
+                          class="faint tiny shared-note"
+                          [title]="
+                            'users.sharedFromTitle' | translate: { owner: device.owner_username }
+                          "
+                        >
+                          {{ 'users.sharedFrom' | translate: { owner: device.owner_username } }}
+                        </span>
+                      } @else if (device.owner_username === target.username) {
+                        <button
+                          type="button"
+                          class="ghost tiny"
+                          [disabled]="releasing() === device.device_id"
+                          [title]="'users.releaseTitle' | translate"
+                          (click)="
+                            $event.preventDefault();
+                            $event.stopPropagation();
+                            releaseDevice(device.device_id)
+                          "
+                        >
+                          {{
+                            (releasing() === device.device_id ? 'users.releasing' : 'users.release')
+                              | translate
+                          }}
+                        </button>
+                      }
                     }
-                  }
-                </label>
-              }
-            </div>
-            <span class="faint hint">
-              {{ 'users.noDevicesHint' | translate }}
-            </span>
-          }
-        </fieldset>
-      }
-
-      <div class="form-actions">
-        <button type="button" class="ghost" (click)="cancel()">{{ 'users.cancel' | translate }}</button>
+                  </label>
+                }
+              </div>
+              <span class="faint hint">
+                {{ 'users.noDevicesHint' | translate }}
+              </span>
+            }
+          </fieldset>
+        }
+      </mat-dialog-content>
+      <mat-dialog-actions align="end">
+        <button type="button" class="ghost" (click)="cancel()">
+          {{ 'users.cancel' | translate }}
+        </button>
         <button type="submit" class="primary" [disabled]="saving()">
           {{
             (saving() ? 'users.saving' : target === 'new' ? 'users.create' : 'users.save')
               | translate
           }}
         </button>
-      </div>
+      </mat-dialog-actions>
     </form>
-  </aside>
-}
+  }
+</ng-template>

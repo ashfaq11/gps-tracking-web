@@ -15,6 +15,7 @@ import { ApiService } from '../../core/api.service';
 import { DeviceCommand } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
+import { Confirm } from '../../shared/ui/confirm-dialog';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
 /** While a command is on its way, how often to look for the tracker's answer. */
@@ -79,7 +80,7 @@ export class TrackerPanel {
   /** Masked by the API to its last four digits; null = none set. */
   protected readonly centerNumber = signal<string | null>(null);
   protected readonly centerInput = signal('');
-  protected readonly confirmingCenter = signal<'set' | 'remove' | null>(null);
+  private readonly confirmBox = inject(Confirm);
   protected readonly centerValid = computed(() => CENTER_PATTERN.test(this.centerInput().trim()));
   private pollTimer: ReturnType<typeof setTimeout> | undefined;
   private pollUntil = 0;
@@ -116,7 +117,6 @@ export class TrackerPanel {
         this.centerKnown.set(false);
         this.centerNumber.set(null);
         this.centerInput.set('');
-        this.confirmingCenter.set(null);
         this.error.set(null);
         this.load(id);
       });
@@ -134,20 +134,28 @@ export class TrackerPanel {
     this.queue((id) => this.api.readTrackerParams(id));
   }
 
-  protected askCenter(action: 'set' | 'remove'): void {
+  protected async askCenter(action: 'set' | 'remove'): Promise<void> {
     if (action === 'set' && !this.centerValid()) {
       return;
     }
-    this.confirmingCenter.set(action);
+    const yes = await this.confirmBox.ask({
+      titleKey: 'tracker.security.title',
+      messageKey:
+        action === 'set' ? 'tracker.security.confirmSet' : 'tracker.security.confirmRemove',
+      confirmKey: 'tracker.security.confirm',
+      cancelKey: 'engine.cancel',
+      testId: 'tracker-center-confirm',
+    });
+    if (yes) {
+      this.sendCenter(action);
+    }
   }
 
-  protected sendCenter(): void {
-    const action = this.confirmingCenter();
-    if (!action || this.sending()) {
+  private sendCenter(action: 'set' | 'remove'): void {
+    if (this.sending()) {
       return;
     }
     const number = action === 'set' ? this.centerInput().trim() : null;
-    this.confirmingCenter.set(null);
     this.centerInput.set('');
     this.queue(
       (id) => this.api.setTrackerCenter(id, number),

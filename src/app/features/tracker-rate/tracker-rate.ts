@@ -6,6 +6,7 @@ import { formatInterval, relativeTime } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { TrackerIntervalRow } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Skeleton } from '../../shared/ui/skeleton';
 
@@ -27,7 +28,7 @@ const POLL_MS = 15_000;
  */
 @Component({
   selector: 'app-tracker-rate',
-  imports: [FormsModule, Skeleton, TranslatePipe],
+  imports: [Segmented, FormsModule, Skeleton, TranslatePipe],
   template: `
     <div class="page">
       <div class="page-head">
@@ -62,20 +63,13 @@ const POLL_MS = 15_000;
           <p class="empty">{{ 'trackerrate.empty' | translate }}</p>
         } @else {
           <div class="bar">
-            <div class="segmented" role="radiogroup" [attr.aria-label]="'trackerrate.title' | translate">
-              @for (p of presets; track p.key) {
-                <button
-                  type="button"
-                  role="radio"
-                  [class.active]="preset() === p.key"
-                  [attr.aria-checked]="preset() === p.key"
-                  [disabled]="working()"
-                  (click)="preset.set(p.key)"
-                >
-                  {{ p.label | translate: { every: p.every } }}
-                </button>
-              }
-            </div>
+            <app-segmented
+              [options]="presetOptions()"
+              [value]="preset()"
+              [label]="'trackerrate.title' | translate"
+              [disabled]="working()"
+              (picked)="preset.set($any($event))"
+            />
             @if (preset() === 'custom') {
               <label class="custom">
                 <span class="faint">{{ 'trackerrate.customLabel' | translate }}</span>
@@ -177,6 +171,9 @@ export class TrackerRate {
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
   protected readonly working = signal(false);
   protected readonly preset = signal<Preset>('fast');
+  protected readonly presetOptions = computed<SegmentedOption[]>(() =>
+    this.presets.map((p) => ({ value: p.key, label: this.lang.t(p.label, { every: p.every }) })),
+  );
   protected readonly customSeconds = signal<number | null>(60);
 
   /** Seconds to send while driving, or null while a custom value is out of range. */

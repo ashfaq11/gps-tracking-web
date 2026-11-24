@@ -99,13 +99,7 @@
   }
 
   <div class="controls">
-    <div class="segmented">
-      @for (option of windows(); track option.label) {
-        <button type="button" [class.active]="window().label === option.label" (click)="selectWindow(option)">
-          {{ option.hours === -2 ? ('detail.window.current' | translate) : option.hours === -1 ? ('detail.window.date' | translate) : option.label }}
-        </button>
-      }
-    </div>
+    <app-segmented [options]="windowOptions()" [value]="window().label" (picked)="pickWindow($event)" />
     @if (isCurrent()) {
       <span class="faint window-hint">{{ 'detail.window.currentHint' | translate }}</span>
     }

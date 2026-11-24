@@ -6,6 +6,7 @@ import { formatCoords } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { SavedPlace } from '../../core/models';
 import { SavedPlacesService } from '../../core/saved-places.service';
+import { Confirm } from '../../shared/ui/confirm-dialog';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
 /**
@@ -107,6 +108,7 @@ export class SavedPlacesPage {
   private readonly addresses = inject(AddressService);
   private readonly auth = inject(AuthService);
   private readonly lang = inject(Language);
+  private readonly confirmBox = inject(Confirm);
 
   protected readonly editing = signal<number | null>(null);
   protected readonly editName = signal('');
@@ -162,8 +164,15 @@ export class SavedPlacesPage {
       });
   }
 
-  protected remove(place: SavedPlace): void {
-    if (!window.confirm(this.lang.t('saved.deleteConfirm', { name: place.name }))) return;
+  protected async remove(place: SavedPlace): Promise<void> {
+    const yes = await this.confirmBox.ask({
+      messageKey: 'saved.deleteConfirm',
+      confirmKey: 'geofence.delete',
+      danger: true,
+      testId: 'saved-delete-confirm',
+      params: { name: place.name },
+    });
+    if (!yes) return;
     this.failed.set(false);
     this.store.remove(place.id).subscribe({ error: () => this.failed.set(true) });
   }

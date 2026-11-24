@@ -8,26 +8,7 @@
 
   <section class="card">
     <div class="days">
-      <div class="segmented" role="radiogroup" [attr.aria-label]="'history.day' | translate">
-        <button
-          type="button"
-          role="radio"
-          [attr.aria-checked]="day() === today"
-          [class.active]="day() === today"
-          (click)="day.set(today)"
-        >
-          {{ 'report.period.today' | translate }}
-        </button>
-        <button
-          type="button"
-          role="radio"
-          [attr.aria-checked]="day() === yesterday"
-          [class.active]="day() === yesterday"
-          (click)="day.set(yesterday)"
-        >
-          {{ 'report.period.yesterday' | translate }}
-        </button>
-      </div>
+      <app-segmented [options]="periods()" [value]="day()" [label]="'history.day' | translate" (picked)="day.set($event)" />
       <app-day-picker
         [value]="day()"
         [min]="earliest"

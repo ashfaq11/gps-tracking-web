@@ -1,3 +1,4 @@
+import { MatTabLink, MatTabNav, MatTabNavPanel } from '@angular/material/tabs';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -20,6 +21,7 @@ import { dayWindow, shiftDate, toDateInput } from './day-window';
 import { GeofenceSummary } from './geofence-summary';
 import { GeofencesPanel } from './geofences-panel';
 import { Loading } from '../../shared/ui/loading';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { DayPicker } from '../../shared/ui/day-picker';
 
 /** The events endpoint's own maximum. One day of crossings rarely comes
@@ -46,7 +48,7 @@ export type GeofenceTab = 'manage' | 'crossings';
  */
 @Component({
   selector: 'app-geofence-report-page',
-  imports: [DayPicker, AlertMapDialog, Loading, FormsModule, RouterLink, TranslatePipe, MarkerPreview, GeofenceSummary, GeofencesPanel],
+  imports: [DayPicker, MatTabNav, MatTabLink, MatTabNavPanel, Segmented, AlertMapDialog, Loading, FormsModule, RouterLink, TranslatePipe, MarkerPreview, GeofenceSummary, GeofencesPanel],
   templateUrl: './geofence-report-page.html',
   styleUrl: './geofence-report-page.css',
 })
@@ -69,6 +71,11 @@ export class GeofenceReportPage {
   /** The oldest day that can be picked -- the same 90 days as the reports. */
   protected readonly earliest = shiftDate(this.today, -MAX_DAYS_BACK);
   protected readonly date = signal(this.initialDate());
+  /** Today / Yesterday; a day picked in the calendar selects neither. */
+  protected readonly dayOptions = computed<SegmentedOption[]>(() => [
+    { value: this.today, label: this.language.t('report.period.today') },
+    { value: this.yesterday, label: this.language.t('report.period.yesterday') },
+  ]);
   protected readonly geofenceId = signal<number | null>(null);
   protected readonly deviceId = signal<string | null>(null);
 

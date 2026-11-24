@@ -4,6 +4,7 @@ import { ApiService } from '../../core/api.service';
 import { istDayStart } from '../../core/format';
 import { Device } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { DeviceSubscriptionPanel } from '../device-detail/device-subscription';
@@ -40,7 +41,7 @@ function dayLabel(iso: string | null | undefined): string {
  */
 @Component({
   selector: 'app-renewals',
-  imports: [Skeleton, TranslatePipe, DeviceSubscriptionPanel],
+  imports: [Segmented, Skeleton, TranslatePipe, DeviceSubscriptionPanel],
   template: `
     <div class="page">
       <div class="page-head">
@@ -52,13 +53,7 @@ function dayLabel(iso: string | null | undefined): string {
       </div>
 
       <div class="controls">
-        <div class="segmented" role="tablist">
-          @for (days of windows; track days) {
-            <button type="button" role="tab" [class.active]="window() === days" [attr.aria-selected]="window() === days" (click)="window.set(days)">
-              {{ 'renew.window' | translate: { days } }}
-            </button>
-          }
-        </div>
+        <app-segmented [options]="windowOptions()" [value]="'' + window()" (picked)="window.set(+$event)" />
       </div>
 
       @if (error(); as message) {
@@ -134,6 +129,9 @@ export class Renewals {
 
   protected readonly windows = WINDOWS;
   protected readonly window = signal<number>(30);
+  protected readonly windowOptions = computed<SegmentedOption[]>(() =>
+    this.windows.map((days) => ({ value: String(days), label: this.lang.t('renew.window', { days }) })),
+  );
   protected readonly devices = signal<Device[] | null>(null);
   protected readonly error = signal<string | null>(null);
   /** The vehicle whose subscription editor is open. */

@@ -11,6 +11,8 @@ import { Language } from '../../core/language.service';
 import { formatDistanceKm, formatDurationMin, formatSpeed } from '../../core/format';
 import { TripReport } from '../../core/models';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
+import { MAT_TABLE } from '../../shared/ui/mat-table';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
 import { REPORT_PERIODS, ReportPeriod, clampedRangeEnd, pickableDays, pickedDayWindow, pickedRangeWindow, reportWindow } from './report-window';
@@ -34,7 +36,7 @@ const MIN_RELOAD_MS = 60_000;
  */
 @Component({
   selector: 'app-trip-report',
-  imports: [DayRangePicker, Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
+  imports: [...MAT_TABLE, Segmented, DayRangePicker, Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
   templateUrl: './trip-report.html',
   styleUrl: './trip-report.css',
 })
@@ -54,7 +56,24 @@ export class TripReportCard {
   private readonly isAdmin = inject(AuthService).isAdmin;
 
   protected readonly periods = REPORT_PERIODS;
+  /** The period buttons; a day picked in the calendar selects none of them. */
+  protected readonly periodOptions = computed<SegmentedOption[]>(() =>
+    this.periods.map((value) => ({ value, label: this.language.t('report.period.' + value) })),
+  );
   protected readonly period = signal<ReportPeriod>('today');
+  /** The owner column only shows in a fleet report (an admin looking at everyone). */
+  protected readonly columns = computed(() => [
+    'vehicle',
+    ...(this.fleet() ? ['owner'] : []),
+    'distance',
+    'running',
+    'topSpeed',
+    'halts',
+    'halted',
+    'longest',
+    'shortStops',
+    'noData',
+  ]);
   /** A single picked day, which then replaces the period; null otherwise. */
   protected readonly day = signal<string | null>(null);
   protected readonly days = pickableDays(new Date());

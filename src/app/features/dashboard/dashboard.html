@@ -108,17 +108,7 @@
     <section class="card">
       <div class="card-head">
         <h2>{{ 'dash.positionsReceived' | translate }}</h2>
-        <div class="segmented">
-          @for (option of ranges; track option.label) {
-            <button
-              type="button"
-              [class.active]="range().label === option.label"
-              (click)="setRange(option)"
-            >
-              {{ option.label }}
-            </button>
-          }
-        </div>
+        <app-segmented [options]="rangeOptions" [value]="range().label" (picked)="pickRange($event)" />
       </div>
       <div class="card-body">
         @if (chartError(); as message) {
