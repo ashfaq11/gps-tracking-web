@@ -1,10 +1,10 @@
 name: Native Android app
 
 # Builds the native Kotlin app in android-native/ (separate from the
-# Capacitor app in android/, installable alongside it). On a pull request it
-# compiles the APK, so a broken build shows up before merging (the core
-# tests are not run here; run ./gradlew :core:test by hand when wanted). On main it also commits the APK back as
-# android-native/gps-tracking-native.apk, so the repo's APK matches the code.
+# Capacitor app in android/, installable alongside it). Runs only on a push to
+# main that touches android-native/ (or by hand), to save Actions minutes: it
+# builds the APK and commits it back as android-native/gps-tracking-native.apk,
+# so the repo's APK matches the code. Pull requests are not built.
 #
 # API address: the dashboard's HTTPS origin (its worker proxies /api), or
 # the repository variable NATIVE_API_BASE_URL -- HTTPS only, the app allows
@@ -16,10 +16,6 @@ name: Native Android app
 # version; without them it falls back to the runner's throwaway debug key.
 
 on:
-  pull_request:
-    paths:
-      - 'android-native/**'
-      - '.github/workflows/android-native.yml'
   push:
     branches: [main]
     paths:
