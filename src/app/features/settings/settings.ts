@@ -27,7 +27,7 @@ import { digitsOnly, formatTimestamp } from '../../core/format';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { VehicleNotifications } from '../../core/vehicle-notifications.service';
 import { AlertCenter, AlertKind } from '../../core/alert-center.service';
-import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
@@ -36,7 +36,7 @@ import { Loading } from '../../shared/ui/loading';
 
 @Component({
   selector: 'app-settings',
-  imports: [MatFormField, MatLabel, MatInput, Loading, FormsModule, RouterLink, DeviceName, TranslatePipe,
+  imports: [MatFormField, MatLabel, MatHint, MatInput, Loading, FormsModule, RouterLink, DeviceName, TranslatePipe,
     MarkerPreview, DeviceSubscriptionPanel,
   ],
   templateUrl: './settings.html',

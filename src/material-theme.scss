@@ -141,3 +141,10 @@ button.mat-mdc-button-base {
   max-height: min(70vh, 640px);
   overflow: auto;
 }
+
+// A form field that sits in a stacked form (`class="field"`, as the plain labelled inputs did) fills the
+// column instead of shrinking to its content.
+mat-form-field.field {
+  display: flex;
+  width: 100%;
+}

@@ -97,9 +97,10 @@
               (ngModelChange)="currentPassword.set($event)"
             />
           </mat-form-field>
-          <label class="field">
-            {{ 'settings.account.newPassword' | translate }}
+          <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'settings.account.newPassword' | translate }}</mat-label>
             <input
+              matInput
               name="newPassword"
               type="password"
               autocomplete="new-password"
@@ -108,11 +109,12 @@
               [ngModel]="newPassword()"
               (ngModelChange)="newPassword.set($event)"
             />
-            <span class="hint faint">{{ 'signup.password.hint' | translate }}</span>
-          </label>
-          <label class="field">
-            {{ 'settings.account.confirmPassword' | translate }}
+            <mat-hint>{{ 'signup.password.hint' | translate }}</mat-hint>
+          </mat-form-field>
+          <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'settings.account.confirmPassword' | translate }}</mat-label>
             <input
+              matInput
               name="confirmNewPassword"
               type="password"
               autocomplete="new-password"
@@ -122,9 +124,9 @@
               (ngModelChange)="confirmNewPassword.set($event)"
             />
             @if (passwordMismatch()) {
-              <span class="hint mismatch-hint">{{ 'signup.passwordMismatch' | translate }}</span>
+              <mat-hint class="mismatch-hint">{{ 'signup.passwordMismatch' | translate }}</mat-hint>
             }
-          </label>
+          </mat-form-field>
           <p class="row-hint">{{ 'settings.account.passwordHint' | translate }}</p>
           <div class="form-actions">
             <button

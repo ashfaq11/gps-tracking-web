@@ -84,6 +84,18 @@ tr.inactive td {
   padding: 4px 10px;
 }
 
+/* In a table the actions are a real cell, not a flex box: a flex cell drops out of the row's layout
+   and its buttons float past the table's edge. */
+td.actions {
+  display: table-cell;
+  text-align: right;
+  white-space: nowrap;
+}
+
+td.actions button + button {
+  margin-left: 6px;
+}
+
 button.danger:not(:disabled) {
   color: var(--danger);
   border-color: color-mix(in srgb, var(--danger) 40%, transparent);
@@ -101,6 +113,16 @@ button.danger:not(:disabled):hover {
   justify-content: space-between;
   gap: 12px;
   padding-right: 16px;
+}
+
+.form div.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.form mat-form-field.field {
+  width: 100%;
 }
 
 .form {
