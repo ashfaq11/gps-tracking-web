@@ -600,6 +600,34 @@ export interface TrackerState {
   center_number?: string | null;
 }
 
+/** One packet a tracker sent (in) or the gateway sent it (out) while a capture ran. */
+export interface PacketLogEntry {
+  id: number;
+  direction: 'in' | 'out';
+  at: string;
+  /** "HEARTBEAT", "LOCATION", "LOGIN", ... */
+  name: string;
+  serial: number | null;
+  /** The packet decoded into plain words. */
+  summary: string;
+  /** The packet as it came, in hex. */
+  hex: string;
+  crc_ok: boolean;
+}
+
+/** GET /devices/{id}/packets -- newest first; `until` is when the capture switches itself off. */
+export interface PacketLog {
+  capturing: boolean;
+  until: string | null;
+  packets: PacketLogEntry[];
+}
+
+/** POST/DELETE /devices/{id}/packets/capture. */
+export interface PacketCaptureState {
+  capturing: boolean;
+  until: string | null;
+}
+
 /** A tracker on sale -- GET /shop/products. Price in rupees. */
 export interface Product {
   id: number;

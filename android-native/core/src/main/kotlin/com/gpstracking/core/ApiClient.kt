@@ -174,6 +174,23 @@ class ApiClient(
         return send("POST", "devices/$deviceId/tracker/center", json, DeviceCommand.serializer())
     }
 
+    /** Admin: the packets captured from one tracker, newest first; `afterId` fetches only newer ones (404 on an older server). */
+    suspend fun trackerPackets(deviceId: String, afterId: Long = 0, limit: Int = 100): PacketLog =
+        get(
+            url("devices/$deviceId/packets") {
+                addQueryParameter("limit", limit.toString())
+                addQueryParameter("after_id", afterId.toString())
+            },
+            PacketLog.serializer(),
+        )
+
+    /** Admin: record this tracker's packets for a while; it switches itself off. */
+    suspend fun startPacketCapture(deviceId: String, minutes: Int = 30): PacketLog =
+        send("POST", "devices/$deviceId/packets/capture", body(PacketCaptureIn.serializer(), PacketCaptureIn(minutes)), PacketLog.serializer())
+
+    suspend fun stopPacketCapture(deviceId: String): PacketLog =
+        send("DELETE", "devices/$deviceId/packets/capture", null, PacketLog.serializer())
+
     // --- stats and reports ----------------------------------------------
 
     suspend fun summary(activeMinutes: Int = 15, recentHours: Int = 24): StatsSummary =

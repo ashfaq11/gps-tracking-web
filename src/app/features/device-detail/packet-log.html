@@ -1,0 +1,73 @@
+@if (supported()) {
+  <div class="packets" data-testid="packet-log">
+    <h3>{{ 'packets.title' | translate }}</h3>
+    <p class="hint faint">{{ 'packets.intro' | translate }}</p>
+    <p class="status" aria-live="polite" data-testid="packet-status">
+      @if (capturing()) {
+        <span class="dot" aria-hidden="true"></span>
+        {{ 'packets.capturingUntil' | translate: { time: untilClock() } }}
+      } @else {
+        {{ 'packets.notCapturing' | translate }}
+      }
+    </p>
+
+    @if (error(); as message) {
+      <p class="alert" role="alert">{{ message.startsWith('packets.') ? (message | translate) : message }}</p>
+    }
+
+    <div class="actions">
+      @if (capturing()) {
+        <button type="button" [disabled]="busy()" (click)="stop()" data-testid="packet-stop">
+          {{ 'packets.stop' | translate }}
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="primary"
+          [disabled]="busy()"
+          (click)="start()"
+          data-testid="packet-start"
+        >
+          {{ 'packets.start' | translate: { minutes: minutes } }}
+        </button>
+      }
+      <button
+        type="button"
+        [disabled]="!packets().length"
+        (click)="copy()"
+        data-testid="packet-copy"
+      >
+        {{ (copied() ? 'packets.copied' : 'packets.copy') | translate }}
+      </button>
+      <mat-slide-toggle [checked]="showRaw()" (change)="showRaw.set($event.checked)">
+        {{ 'packets.raw' | translate }}
+      </mat-slide-toggle>
+    </div>
+
+    @if (packets().length) {
+      <ul class="list" data-testid="packet-list">
+        @for (packet of packets(); track packet.id) {
+          <li [class.out]="packet.direction === 'out'">
+            <span class="head">
+              <span class="time mono">{{ clock(packet.at) }}</span>
+              <span class="dir">{{ packet.direction === 'in' ? 'IN' : 'OUT' }}</span>
+              <span class="name">{{ packet.name }}</span>
+              @if (packet.serial !== null) {
+                <span class="mono faint">#{{ packet.serial }}</span>
+              }
+              @if (!packet.crc_ok) {
+                <span class="bad">bad CRC</span>
+              }
+            </span>
+            <span class="summary">{{ packet.summary }}</span>
+            @if (showRaw()) {
+              <code class="hex">{{ packet.hex }}</code>
+            }
+          </li>
+        }
+      </ul>
+    } @else if (capturing()) {
+      <p class="faint none">{{ 'packets.none' | translate }}</p>
+    }
+  </div>
+}

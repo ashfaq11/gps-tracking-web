@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
+import { ApiFailure } from '../../core/api-error.interceptor';
 import { ApiService } from '../../core/api.service';
 import { Language } from '../../core/language.service';
 import { DeviceCommand, TrackerState } from '../../core/models';
@@ -34,6 +35,8 @@ describe('TrackerPanel security', () => {
     sent = [];
     const fakeApi = {
       trackerState: () => of(state),
+      // An API server without packet capture: that block stays hidden.
+      trackerPackets: () => throwError(() => new ApiFailure('Not Found', 404)),
       setTrackerCenter: (_id: string, number: string | null) => {
         sent.push(number);
         return of(command());
