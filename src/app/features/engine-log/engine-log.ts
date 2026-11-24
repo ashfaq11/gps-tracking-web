@@ -7,6 +7,7 @@ import { Language } from '../../core/language.service';
 import { DeviceCommand } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
+import { MAT_TABLE } from '../../shared/ui/mat-table';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
 
@@ -19,7 +20,7 @@ const PAGE_SIZE = 50;
  */
 @Component({
   selector: 'app-engine-log',
-  imports: [Segmented, Loading, TranslatePipe],
+  imports: [...MAT_TABLE, Segmented, Loading, TranslatePipe],
   template: `
     <div class="page">
       <div class="page-head">
@@ -43,28 +44,30 @@ const PAGE_SIZE = 50;
         <p class="card faint">{{ 'engineLog.empty' | translate }}</p>
       } @else {
         <section class="card">
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>{{ 'engineLog.col.time' | translate }}</th>
-                  <th>{{ 'engineLog.col.vehicle' | translate }}</th>
-                  <th>{{ 'engineLog.col.action' | translate }}</th>
-                  <th>{{ 'engineLog.col.by' | translate }}</th>
-                  <th>{{ 'engineLog.col.result' | translate }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (e of entries(); track e.id) {
-                  <tr>
-                    <td>{{ time(e.requested_at) }}</td>
-                    <td>{{ names.labelFor(e.device_id) }}</td>
-                    <td>{{ 'engineLog.action.' + e.action | translate }}</td>
-                    <td>{{ e.requested_by ?? '--' }}</td>
-                    <td>{{ result(e) }}</td>
-                  </tr>
-                }
-              </tbody>
+          <div class="table-wrap table-scroll">
+            <table mat-table [dataSource]="entries()!">
+              <ng-container matColumnDef="time">
+                <th mat-header-cell *matHeaderCellDef>{{ 'engineLog.col.time' | translate }}</th>
+                <td mat-cell *matCellDef="let e">{{ time(e.requested_at) }}</td>
+              </ng-container>
+              <ng-container matColumnDef="vehicle">
+                <th mat-header-cell *matHeaderCellDef>{{ 'engineLog.col.vehicle' | translate }}</th>
+                <td mat-cell *matCellDef="let e">{{ names.labelFor(e.device_id) }}</td>
+              </ng-container>
+              <ng-container matColumnDef="action">
+                <th mat-header-cell *matHeaderCellDef>{{ 'engineLog.col.action' | translate }}</th>
+                <td mat-cell *matCellDef="let e">{{ 'engineLog.action.' + e.action | translate }}</td>
+              </ng-container>
+              <ng-container matColumnDef="by">
+                <th mat-header-cell *matHeaderCellDef>{{ 'engineLog.col.by' | translate }}</th>
+                <td mat-cell *matCellDef="let e">{{ e.requested_by ?? '--' }}</td>
+              </ng-container>
+              <ng-container matColumnDef="result">
+                <th mat-header-cell *matHeaderCellDef>{{ 'engineLog.col.result' | translate }}</th>
+                <td mat-cell *matCellDef="let e">{{ result(e) }}</td>
+              </ng-container>
+              <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
+              <tr mat-row *matRowDef="let row; columns: columns"></tr>
             </table>
           </div>
         </section>
@@ -83,17 +86,6 @@ const PAGE_SIZE = 50;
     .table-wrap {
       overflow-x: auto;
     }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-    }
-    th,
-    td {
-      text-align: left;
-      padding: 8px 10px;
-      border-bottom: 1px solid var(--border, rgba(148, 163, 184, 0.3));
-      white-space: nowrap;
-    }
     .pager {
       display: flex;
       align-items: center;
@@ -109,6 +101,7 @@ export class EngineLog {
   protected readonly names = inject(DeviceNames);
 
   protected readonly actions = ['all', 'cut', 'restore'] as const;
+  protected readonly columns = ['time', 'vehicle', 'action', 'by', 'result'];
   protected readonly action = signal<(typeof this.actions)[number]>('all');
   protected readonly actionOptions = computed<SegmentedOption[]>(() =>
     this.actions.map((value) => ({ value, label: this.language.t('engineLog.action.' + value) })),

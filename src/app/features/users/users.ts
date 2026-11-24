@@ -11,6 +11,7 @@ import { Device, FEATURES, Feature, Role, User, UserCreate, UserUpdate } from '.
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
+import { MAT_TABLE } from '../../shared/ui/mat-table';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Skeleton } from '../../shared/ui/skeleton';
 
@@ -61,7 +62,7 @@ const EMPTY: Draft = {
 
 @Component({
   selector: 'app-users',
-  imports: [Skeleton, Segmented, FormsModule, RelativeTimePipe, TranslatePipe],
+  imports: [...MAT_TABLE, Skeleton, Segmented, FormsModule, RelativeTimePipe, TranslatePipe],
   templateUrl: './users.html',
   styleUrl: './users.css',
 })
@@ -81,6 +82,7 @@ export class Users {
   protected readonly query = signal('');
   protected readonly filter = signal<Filter>('all');
   protected readonly filters: readonly Filter[] = ['all', 'active', 'inactive'];
+  protected readonly columns = ['user', 'role', 'status', 'devices', 'lastSignIn', 'lastActive', 'actions'];
   protected filterLabel = (option: Filter): string => FILTER_LABEL_KEYS[option];
   protected readonly filterOptions = computed<SegmentedOption[]>(() =>
     this.filters.map((value) => ({ value, label: this.language.t(FILTER_LABEL_KEYS[value]) })),

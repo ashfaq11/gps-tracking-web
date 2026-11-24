@@ -78,7 +78,11 @@ export interface SegmentedOption {
       (change)="picked.emit($event.value)"
     >
       @for (option of options(); track option.value) {
-        <mat-button-toggle [value]="option.value" [disabled]="option.disabled ?? false" [attr.title]="option.title ?? null">
+        <mat-button-toggle
+          [value]="option.value"
+          [disabled]="option.disabled ?? false"
+          [attr.title]="option.title ?? null"
+        >
           {{ option.label }}
           @if (option.count != null) {
             <span class="n">{{ option.count }}</span>

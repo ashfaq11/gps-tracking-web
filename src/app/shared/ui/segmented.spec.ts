@@ -5,7 +5,13 @@ import { Segmented, SegmentedOption } from './segmented';
 
 @Component({
   imports: [Segmented],
-  template: `<app-segmented [options]="options" [value]="value()" label="Period" [disabled]="off()" (picked)="pick($event)" />`,
+  template: `<app-segmented
+    [options]="options"
+    [value]="value()"
+    label="Period"
+    [disabled]="off()"
+    (picked)="pick($event)"
+  />`,
 })
 class Host {
   readonly options: SegmentedOption[] = [
@@ -27,14 +33,24 @@ describe('Segmented', () => {
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const buttons = () => [...el.querySelectorAll<HTMLButtonElement>('button.mat-button-toggle-button')];
+    const buttons = () => [
+      ...el.querySelectorAll<HTMLButtonElement>('button.mat-button-toggle-button'),
+    ];
     return { fixture, el, buttons };
   };
 
   it('shows every option and marks the selected one', () => {
     const { buttons } = setup();
-    expect(buttons().map((b) => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Today', 'Yesterday 3', '7 days']);
-    expect(buttons().map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
+    expect(buttons().map((b) => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'Today',
+      'Yesterday 3',
+      '7 days',
+    ]);
+    expect(buttons().map((b) => b.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'false',
+      'false',
+    ]);
   });
 
   it('names the group for screen readers', () => {
@@ -47,7 +63,11 @@ describe('Segmented', () => {
     buttons()[1].click();
     fixture.detectChanges();
     expect(fixture.componentInstance.value()).toBe('yesterday');
-    expect(buttons().map((b) => b.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
+    expect(buttons().map((b) => b.getAttribute('aria-checked'))).toEqual([
+      'false',
+      'true',
+      'false',
+    ]);
   });
 
   it('does not emit when the parent changes the value itself', () => {

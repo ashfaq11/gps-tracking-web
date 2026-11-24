@@ -11,6 +11,7 @@ import { messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { Language } from '../../core/language.service';
 import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
+import { MAT_TABLE } from '../../shared/ui/mat-table';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
 
@@ -31,7 +32,7 @@ const IMEI = /^\d{8,20}$/;
  */
 @Component({
   selector: 'app-trackers',
-  imports: [Loading, Segmented, FormsModule, RelativeTimePipe, TranslatePipe],
+  imports: [...MAT_TABLE, Loading, Segmented, FormsModule, RelativeTimePipe, TranslatePipe],
   templateUrl: './trackers.html',
   styleUrl: './trackers.css',
 })
@@ -47,6 +48,8 @@ export class Trackers {
 
   protected readonly allowed = signal<AllowedTracker[]>([]);
   protected readonly attempts = signal<LoginAttempt[]>([]);
+  protected readonly attemptColumns = ['imei', 'attempts', 'lastTry', 'from', 'actions'];
+  protected readonly trackerColumns = ['imei', 'vehicle', 'how', 'added', 'actions'];
   /** Null until loaded, or on an API from before the setting existed. */
   protected readonly settings = signal<TrackerSettings | null>(null);
   protected readonly savingSettings = signal(false);

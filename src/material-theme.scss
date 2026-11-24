@@ -103,3 +103,41 @@ button.mat-mdc-button-base {
     transition: none !important;
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Material tables (`<table mat-table>`, see app/shared/ui/mat-table.ts): the app's own table look,
+// compact rows with small upper-case column headings, drawn with Material's table tokens. The header
+// is opaque so rows scroll beneath it when it is sticky; `.table-scroll` bounds the height that a
+// sticky header needs to have any effect.
+// ---------------------------------------------------------------------------------------------
+:root {
+  --mat-table-background-color: var(--bg-raised);
+  --mat-table-header-container-height: 40px;
+  --mat-table-row-item-container-height: 44px;
+  --mat-table-header-headline-color: var(--text-muted);
+  --mat-table-header-headline-size: 0.75rem;
+  --mat-table-header-headline-weight: 600;
+  --mat-table-row-item-label-text-color: var(--text);
+  --mat-table-row-item-label-text-size: 0.875rem;
+  --mat-table-row-item-outline-color: var(--border);
+}
+
+.mat-mdc-table {
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+}
+
+.mat-mdc-header-cell {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.mat-mdc-cell {
+  white-space: nowrap;
+}
+
+.table-scroll {
+  max-height: min(70vh, 640px);
+  overflow: auto;
+}
