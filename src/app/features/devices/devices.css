@@ -207,6 +207,10 @@ td.actions {
   display: none;
 }
 @media (max-width: 720px) {
+  /* The floating button is the phone's way in; the header one would only repeat it. */
+  .head-add {
+    display: none;
+  }
   .add-fab {
     display: inline-flex;
     position: fixed;

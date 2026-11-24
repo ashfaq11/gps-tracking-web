@@ -11,7 +11,7 @@
     </div>
     <div class="row">
       @if (isAdmin()) {
-        <button type="button" class="primary" (click)="openAddDevice()">
+        <button type="button" class="primary head-add" (click)="openAddDevice()">
           {{ 'devices.addDevice.button' | translate }}
         </button>
       }
@@ -332,7 +332,7 @@
         />
       </mat-form-field>
 
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ 'devices.addDevice.user' | translate }}</mat-label>
         <mat-select name="assignTo" [ngModel]="addDeviceUserId()" (ngModelChange)="addDeviceUserId.set($event)">
           <mat-option [value]="null">{{ 'devices.addDevice.userPlaceholder' | translate }}</mat-option>
