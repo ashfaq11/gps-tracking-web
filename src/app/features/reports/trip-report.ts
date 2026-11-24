@@ -23,6 +23,8 @@ import {
 } from './report-window';
 import { CsvExportButton } from '../../shared/ui/csv-export-button';
 import { Skeleton } from '../../shared/ui/skeleton';
+import { DayRangePicker } from '../../shared/ui/day-picker';
+import { shiftDate } from '../geofence-report/day-window';
 
 /** A heavier query than the headline counts, so a fast dashboard poll does
  * not re-run it more often than this; changing the period always does. */
@@ -40,7 +42,7 @@ const MIN_RELOAD_MS = 60_000;
  */
 @Component({
   selector: 'app-trip-report',
-  imports: [Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
+  imports: [DayRangePicker, Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
   templateUrl: './trip-report.html',
   styleUrl: './trip-report.css',
 })
@@ -129,6 +131,29 @@ export class TripReportCard {
       } else {
         return;
       }
+      this.report.set(null);
+      this.load();
+    }
+  }
+
+  /**
+   * A range settled in the picker: `to` is null for a single day. A first day that is not a real day in range is
+   * ignored; an end that would make the range longer than 31 days is pulled in to the longest allowed
+   * (so the picker and the report agree on what is shown).
+   */
+  protected setRange(range: { from: string; to: string | null }): void {
+    const now = new Date();
+    if (!pickedDayWindow(range.from, now)) {
+      return;
+    }
+    let to = range.to;
+    if (to !== null && !pickedRangeWindow(range.from, to, now, 31)) {
+      const longest = shiftDate(range.from, 31 - 1);
+      to = to < range.from ? range.from : longest < this.days.today ? longest : this.days.today;
+    }
+    if (range.from !== this.day() || (to ?? '') !== (this.dayTo() ?? '')) {
+      this.day.set(range.from);
+      this.dayTo.set(to);
       this.report.set(null);
       this.load();
     }

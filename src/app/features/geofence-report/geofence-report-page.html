@@ -41,13 +41,12 @@
         >
           ‹
         </button>
-        <input
-          type="date"
+        <app-day-picker
+          [value]="date()"
           [min]="earliest"
           [max]="today"
-          [ngModel]="date()"
-          (ngModelChange)="setDate($event)"
-          [attr.aria-label]="'geo.page.date' | translate"
+          [label]="'geo.page.date' | translate"
+          (picked)="setDate($event)"
         />
         <button
           type="button"

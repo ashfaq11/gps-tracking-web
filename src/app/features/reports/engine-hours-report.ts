@@ -23,6 +23,8 @@ import {
   pickedRangeWindow,
   reportWindow,
 } from './report-window';
+import { DayRangePicker } from '../../shared/ui/day-picker';
+import { shiftDate } from '../geofence-report/day-window';
 
 /**
  * Engine hours: how long each vehicle's ignition was on, in total and per
@@ -32,7 +34,7 @@ import {
  */
 @Component({
   selector: 'app-engine-hours-report',
-  imports: [Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
+  imports: [DayRangePicker, Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
   templateUrl: './engine-hours-report.html',
   styleUrl: './engine-hours-report.css',
   host: { '[class.absent]': 'absent()' },
@@ -98,6 +100,29 @@ export class EngineHoursReportCard {
       } else {
         return;
       }
+      this.report.set(null);
+      this.load();
+    }
+  }
+
+  /**
+   * A range settled in the picker: `to` is null for a single day. A first day that is not a real day in range is
+   * ignored; an end that would make the range longer than 92 days is pulled in to the longest allowed
+   * (so the picker and the report agree on what is shown).
+   */
+  protected setRange(range: { from: string; to: string | null }): void {
+    const now = new Date();
+    if (!pickedDayWindow(range.from, now)) {
+      return;
+    }
+    let to = range.to;
+    if (to !== null && !pickedRangeWindow(range.from, to, now, 92)) {
+      const longest = shiftDate(range.from, 92 - 1);
+      to = to < range.from ? range.from : longest < this.days.today ? longest : this.days.today;
+    }
+    if (range.from !== this.day() || (to ?? '') !== (this.dayTo() ?? '')) {
+      this.day.set(range.from);
+      this.dayTo.set(to);
       this.report.set(null);
       this.load();
     }

@@ -28,14 +28,12 @@
           {{ 'report.period.yesterday' | translate }}
         </button>
       </div>
-      <input
-        #date
-        type="date"
+      <app-day-picker
         [value]="day()"
         [min]="earliest"
         [max]="today"
-        (change)="pick(date.value)"
-        [attr.aria-label]="'history.day' | translate"
+        [label]="'history.day' | translate"
+        (picked)="pick($event)"
       />
     </div>
 

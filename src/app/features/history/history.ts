@@ -11,6 +11,7 @@ import { DeviceIcons } from '../../core/device-icons.service';
 import { dayWindow, shiftDate, toDateInput } from '../geofence-report/day-window';
 import { MAX_DAYS_BACK } from '../reports/report-window';
 import { Loading } from '../../shared/ui/loading';
+import { DayPicker } from '../../shared/ui/day-picker';
 
 
 /**
@@ -25,7 +26,7 @@ import { Loading } from '../../shared/ui/loading';
  */
 @Component({
   selector: 'app-history',
-  imports: [Loading, RouterLink, TranslatePipe, RelativeTimePipe, DeviceName, MarkerPreview],
+  imports: [DayPicker, Loading, RouterLink, TranslatePipe, RelativeTimePipe, DeviceName, MarkerPreview],
   templateUrl: './history.html',
   styleUrl: './history.css',
 })

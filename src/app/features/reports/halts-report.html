@@ -9,16 +9,13 @@
         {{ 'report.period.yesterday' | translate }}
       </button>
     </div>
-    <input
-      #dayPick
-      class="day-pick"
-      type="date"
+    <app-day-picker
       [value]="day()"
-      [class.active]="day() !== days.today && day() !== yesterday"
       [min]="days.earliest"
       [max]="days.today"
-      (change)="setDay(dayPick.value)"
-      [attr.aria-label]="'report.day' | translate"
+      [active]="day() !== days.today && day() !== yesterday"
+      [label]="'report.day' | translate"
+      (picked)="setDay($event)"
     />
     @if (store.fleet().length > 1) {
       <label class="vehicle-pick">

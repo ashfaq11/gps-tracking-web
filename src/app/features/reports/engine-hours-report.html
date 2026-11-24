@@ -14,31 +14,16 @@
         </button>
       }
     </div>
-    <input
-      #dayPick
-      class="day-pick"
-      type="date"
-      [value]="day() ?? ''"
-      [class.active]="day() !== null"
+    <app-day-range-picker
+      [from]="day() ?? ''"
+      [to]="dayTo() ?? ''"
       [min]="days.earliest"
       [max]="days.today"
-      (change)="setDay(dayPick.value)"
-      [attr.aria-label]="'report.day' | translate"
+      [active]="day() !== null"
+      [label]="'report.day' | translate"
+      [labelTo]="'report.dayTo' | translate"
+      (rangeChange)="setRange($event)"
     />
-    @if (day() !== null) {
-      <!-- Optional end of a range (at most 92 days); empty = just that day. -->
-      <input
-        #dayToPick
-        class="day-pick"
-        type="date"
-        [value]="dayTo() ?? ''"
-        [class.active]="dayTo() !== null"
-        [min]="day() ?? days.earliest"
-        [max]="days.today"
-        (change)="setDayTo(dayToPick.value)"
-        [attr.aria-label]="'report.dayTo' | translate"
-      />
-    }
     <app-csv-export-button
       kind="engine-hours"
       [since]="window()?.since ?? null"
