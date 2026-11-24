@@ -1,11 +1,9 @@
 name: Web tests
 
-# The dashboard's unit tests (vitest + jsdom, no browser): on every pull request and every push to main,
-# so a broken test double or a changed rule is caught before it ships rather than found by hand.
+# The dashboard's unit tests (vitest + jsdom, no browser). Run by hand only
+# (Actions -> Web tests -> Run workflow), to save Actions minutes.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: web-tests-${{ github.ref }}

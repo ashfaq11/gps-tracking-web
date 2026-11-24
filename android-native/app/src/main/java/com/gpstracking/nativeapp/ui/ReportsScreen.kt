@@ -381,7 +381,7 @@ private fun TripReportView(app: App, span: ReportSpan, deviceId: String?) {
         val (since, until) = span.window()
         app.api.tripReport(since, until)
     }
-    ExportCsvButton(app, "report", span)
+    ExportCsvButton(app, "report", span, deviceId = deviceId)
     ErrorText(error)
     if (fleet == null) {
         if (error == null) SkeletonRows(3)
@@ -433,7 +433,7 @@ private fun EngineHoursView(app: App, span: ReportSpan, deviceId: String?) {
         val (since, until) = span.window()
         app.api.engineHours(since, until)
     }
-    ExportCsvButton(app, "engine-hours", span)
+    ExportCsvButton(app, "engine-hours", span, deviceId = deviceId)
     ErrorText(error)
     if (report == null) {
         if (error == null) SkeletonRows(3)
@@ -519,7 +519,7 @@ private fun DrivingView(app: App, span: ReportSpan, deviceId: String?) {
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
         modifier = Modifier.fillMaxWidth(),
     )
-    ExportCsvButton(app, "driving", span, buildMap { put("speed_limit_kmh", limit.toString()); if (rate > 0) put("idle_cost_per_hour", rate.toString()) })
+    ExportCsvButton(app, "driving", span, buildMap { put("speed_limit_kmh", limit.toString()); if (rate > 0) put("idle_cost_per_hour", rate.toString()) }, deviceId)
     SpeedLimitPicker(limit, app.session.user.collectAsStateWithLifecycle().value?.isAdmin == true, 5..200) { limit = it }
     ErrorText(error)
     if (report == null) {
@@ -615,10 +615,13 @@ private fun TripReport.only(deviceId: String?): TripReport {
     )
 }
 
-/** "Export CSV" and "Export PDF" for a report: the API's file for the span on screen, handed to the share sheet. */
+/**
+ * "Export CSV" and "Export PDF" for a report: the API's file for the span on screen, handed to the share sheet.
+ * With a vehicle picked ([deviceId]), the file holds only that vehicle, as the screen does.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ExportCsvButton(app: App, kind: String, span: ReportSpan, extra: Map<String, String> = emptyMap()) {
+internal fun ExportCsvButton(app: App, kind: String, span: ReportSpan, extra: Map<String, String> = emptyMap(), deviceId: String? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -628,14 +631,15 @@ internal fun ExportCsvButton(app: App, kind: String, span: ReportSpan, extra: Ma
         "engine-hours" -> tr("enghrs.title", "Engine hours")
         else -> tr("native.reports.trips", "Trips")
     }
-    val spanLabel = span.label()
+    val vehicle = deviceId?.let(app.fleet::labelFor)
+    val spanLabel = span.label().let { if (vehicle != null) "$vehicle · $it" else it }
     fun export(pdf: Boolean) {
         busy = true
         failed = null
         scope.launch {
             try {
                 val (since, until) = span.window()
-                val bytes = app.api.csv(kind, since, until, extra)
+                val bytes = app.api.csv(kind, since, until, if (deviceId != null) extra + ("device_id" to deviceId) else extra)
                 // The real dates, in India time: "Trips_2026-11-20", or "Trips_2026-11-14_to_2026-11-20".
                 // (The span's own key says "today", which names nothing a week later.)
                 val from = since.atZone(com.gpstracking.core.IST).toLocalDate()
@@ -646,7 +650,9 @@ internal fun ExportCsvButton(app: App, kind: String, span: ReportSpan, extra: Ma
                     "engine-hours" -> "Engine-hours"
                     else -> "Trips"
                 }
-                val name = "${base}_$dates"
+                // A picked vehicle goes in the name too: "Trips_KA36AB1234_2026-11-20".
+                val who = vehicle?.replace(Regex("[^A-Za-z0-9]+"), "")?.takeIf { it.isNotEmpty() }?.let { "_$it" } ?: ""
+                val name = "${base}${who}_$dates"
                 if (pdf) {
                     val rows = csvRows(bytes)
                     // The IMEI in the first column becomes the vehicle's name, as on screen.
