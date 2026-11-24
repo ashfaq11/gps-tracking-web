@@ -75,6 +75,12 @@
                   📋
                 </button>
               </div>
+              <div class="secret-code-display">
+                <code class="share-link">{{ shareLink() }}</code>
+                <button type="button" class="ghost small" (click)="copyLink()">
+                  {{ (linkCopied() ? 'track.linkCopied' : 'sub.copyLink') | translate }}
+                </button>
+              </div>
               <p class="faint hint">{{ 'sub.secretCodeHint' | translate }}</p>
             } @else if (!editingCode()) {
               <p class="faint">{{ 'sub.noSecretCode' | translate }}</p>
