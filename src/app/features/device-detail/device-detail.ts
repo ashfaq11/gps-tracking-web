@@ -942,12 +942,8 @@ export class DeviceDetail {
       gsmText: gsm == null ? notSent : this.language.t(`signal.gsm.${gsm}`),
       gsmColor: gsm == null ? DIM : gsm >= 3 ? GREEN : gsm === 2 ? AMBER : RED,
       battery: battery ?? null,
-      batteryText:
-        battery != null
-          ? this.language.t(`signal.battery.${battery}`)
-          : row.battery_raw != null
-            ? this.language.t('signal.battery.raw', { value: row.battery_raw })
-            : notSent,
+      // A raw byte in an unknown unit (the PT06 Lite's) is not shown: "reading 240" tells nobody anything.
+      batteryText: battery != null ? this.language.t(`signal.battery.${battery}`) : notSent,
       batteryColor: battery == null ? DIM : battery >= 4 ? GREEN : battery === 3 ? AMBER : RED,
       gps,
       stale,
