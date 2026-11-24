@@ -5,16 +5,17 @@
       <h2>{{ (d.id === null ? 'geofence.new' : 'geofence.editTitle') | translate }}</h2>
     </div>
     <div class="card-body editor">
-      <label class="field">
-        {{ 'geofence.name' | translate }}
+      <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'geofence.name' | translate }}</mat-label>
         <input
+          matInput
           type="text"
           maxlength="80"
           [placeholder]="'geofence.namePlaceholder' | translate"
           [ngModel]="d.name"
           (ngModelChange)="patch('name', $event)"
         />
-      </label>
+      </mat-form-field>
 
       <fieldset class="group">
         <legend>{{ 'geofence.vehicles' | translate }}</legend>
@@ -29,15 +30,27 @@
             <span>{{ v.label }}</span>
           </label>
         } @empty {
-          <p class="row-hint"><app-loading>{{ 'devices.loading' | translate }}</app-loading></p>
+          <p class="row-hint">
+            <app-loading>{{ 'devices.loading' | translate }}</app-loading>
+          </p>
         }
       </fieldset>
 
       <div class="shape-bar">
-        <app-segmented [options]="shapeOptions()" [value]="d.kind" [label]="'geofence.shape' | translate" (picked)="setKind($any($event))" />
+        <app-segmented
+          [options]="shapeOptions()"
+          [value]="d.kind"
+          [label]="'geofence.shape' | translate"
+          (picked)="setKind($any($event))"
+        />
         <div class="shape-actions">
           @if (d.kind === 'polygon') {
-            <button type="button" class="ghost" [disabled]="!d.vertices.length" (click)="undoCorner()">
+            <button
+              type="button"
+              class="ghost"
+              [disabled]="!d.vertices.length"
+              (click)="undoCorner()"
+            >
               {{ 'geofence.undo' | translate }}
             </button>
           }
@@ -83,7 +96,6 @@
         </label>
       }
 
-
       <fieldset class="group">
         <legend>{{ 'geofence.alerts' | translate }}</legend>
         <label class="check">
@@ -123,7 +135,9 @@
   </section>
 } @else {
   <section class="card">
-    <div class="card-head tab-title"><h2>{{ 'settings.geofences.title' | translate }}</h2></div>
+    <div class="card-head tab-title">
+      <h2>{{ 'settings.geofences.title' | translate }}</h2>
+    </div>
     <div class="card-body">
       <div class="intro">
         <p class="row-hint">{{ 'geofence.hint' | translate }}</p>
@@ -144,7 +158,9 @@
       }
 
       @if (loading()) {
-        <p class="row-hint"><app-loading>{{ 'devices.loading' | translate }}</app-loading></p>
+        <p class="row-hint">
+          <app-loading>{{ 'devices.loading' | translate }}</app-loading>
+        </p>
       } @else if (!fences().length) {
         <p class="empty faint">{{ 'geofence.empty' | translate }}</p>
       } @else {
@@ -154,7 +170,10 @@
               <div class="fence-text">
                 <strong>{{ fence.name }}</strong>
                 <span class="faint">
-                  {{ (fence.kind === 'circle' ? 'geofence.shape.circle' : 'geofence.shape.polygon') | translate }}
+                  {{
+                    (fence.kind === 'circle' ? 'geofence.shape.circle' : 'geofence.shape.polygon')
+                      | translate
+                  }}
                   ·
                   @if (fence.kind === 'circle') {
                     {{ shapeSummary(fence) }}
@@ -175,19 +194,24 @@
                 <span class="faint vehicles">{{ vehicleNames(fence) }}</span>
               </div>
               @if (!readOnly()) {
-              <div class="fence-actions">
-                <button type="button" class="ghost" (click)="edit(fence)">
-                  {{ 'geofence.edit' | translate }}
-                </button>
-                <button
-                  type="button"
-                  class="ghost danger"
-                  (click)="remove(fence)"
-                  (blur)="confirmingDelete.set(null)"
-                >
-                  {{ (confirmingDelete() === fence.id ? 'geofence.confirmDelete' : 'geofence.delete') | translate }}
-                </button>
-              </div>
+                <div class="fence-actions">
+                  <button type="button" class="ghost" (click)="edit(fence)">
+                    {{ 'geofence.edit' | translate }}
+                  </button>
+                  <button
+                    type="button"
+                    class="ghost danger"
+                    (click)="remove(fence)"
+                    (blur)="confirmingDelete.set(null)"
+                  >
+                    {{
+                      (confirmingDelete() === fence.id
+                        ? 'geofence.confirmDelete'
+                        : 'geofence.delete'
+                      ) | translate
+                    }}
+                  </button>
+                </div>
               }
             </li>
           }
@@ -200,7 +224,9 @@
   <section class="card">
     <div class="card-head">
       <h2>{{ 'geofence.report' | translate }}</h2>
-      <button type="button" class="ghost" (click)="load()">{{ 'geofence.refresh' | translate }}</button>
+      <button type="button" class="ghost" (click)="load()">
+        {{ 'geofence.refresh' | translate }}
+      </button>
     </div>
     <div class="card-body">
       @if (!events().length) {
@@ -213,7 +239,8 @@
               <a [routerLink]="['/devices', event.device_id]" class="event-text">
                 {{
                   (event.kind === 'exit' ? 'geofence.alert.exit' : 'geofence.alert.enter')
-                    | translate: { vehicle: names.labelFor(event.device_id), fence: event.geofence_name }
+                    | translate
+                      : { vehicle: names.labelFor(event.device_id), fence: event.geofence_name }
                 }}
               </a>
               <span class="faint time">{{ formatTime(event.occurred_at) }}</span>

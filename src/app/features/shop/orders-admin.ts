@@ -7,6 +7,8 @@ import { Order, OrderStatus, OrderUpdate, Product } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { Language } from '../../core/language.service';
+import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
 import { OrderStatusBadge, OrderTimeline } from './order-status';
@@ -46,7 +48,7 @@ export function parseImeis(text: string): string[] {
  */
 @Component({
   selector: 'app-orders-admin',
-  imports: [Segmented, FormsModule, TranslatePipe, Loading, OrderStatusBadge, OrderTimeline],
+  imports: [MatFormField, MatLabel, MatInput, Segmented, FormsModule, TranslatePipe, Loading, OrderStatusBadge, OrderTimeline],
   templateUrl: './orders-admin.html',
   styleUrl: './orders-admin.css',
 })

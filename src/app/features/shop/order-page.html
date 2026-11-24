@@ -86,9 +86,10 @@
         </div>
 
         <div class="fields">
-          <label class="field">
-            {{ 'shop.field.name' | translate }}
+          <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'shop.field.name' | translate }}</mat-label>
             <input
+              matInput
               name="contactName"
               autocomplete="name"
               required
@@ -96,7 +97,7 @@
               [ngModel]="contactName()"
               (ngModelChange)="contactName.set($event)"
             />
-          </label>
+          </mat-form-field>
           <label class="field">
             {{ 'shop.field.phone' | translate }}
             <input
@@ -124,9 +125,10 @@
               (ngModelChange)="address.set($event)"
             ></textarea>
           </label>
-          <label class="field">
-            {{ 'shop.field.city' | translate }}
+          <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'shop.field.city' | translate }}</mat-label>
             <input
+              matInput
               name="city"
               autocomplete="address-level2"
               required
@@ -134,17 +136,18 @@
               [ngModel]="city()"
               (ngModelChange)="city.set($event)"
             />
-          </label>
-          <label class="field">
-            {{ 'shop.field.state' | translate }}
+          </mat-form-field>
+          <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'shop.field.state' | translate }}</mat-label>
             <input
+              matInput
               name="state"
               autocomplete="address-level1"
               maxlength="80"
               [ngModel]="state()"
               (ngModelChange)="state.set($event)"
             />
-          </label>
+          </mat-form-field>
           <label class="field">
             {{ 'shop.field.pincode' | translate }}
             <input

@@ -14,6 +14,8 @@ import { GeoPoint, Geofence, GeofenceEvent, GeofenceIn, GeofenceKind } from '../
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { DrawVehicle, GeofenceDraw } from '../../shared/map/geofence-draw';
 import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
+import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
 import { Loading } from '../../shared/ui/loading';
@@ -45,7 +47,7 @@ const EVENTS_SHOWN = 10;
  */
 @Component({
   selector: 'app-geofences-panel',
-  imports: [Segmented, Loading, FormsModule, RouterLink, GeofenceDraw, MarkerPreview, TranslatePipe, MatFabButton],
+  imports: [MatFormField, MatLabel, MatInput, Segmented, Loading, FormsModule, RouterLink, GeofenceDraw, MarkerPreview, TranslatePipe, MatFabButton],
   templateUrl: './geofences-panel.html',
   styleUrl: './geofences-panel.css',
 })

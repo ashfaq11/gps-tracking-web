@@ -7,6 +7,8 @@ import { AuthService } from '../../core/auth.service';
 import { formatRupees, formatShortTimestamp } from '../../core/format';
 import { Order, Product } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
+import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
 import { OrderStatusBadge, OrderTimeline } from './order-status';
@@ -25,7 +27,7 @@ const MAX_QUANTITY = 10;
  */
 @Component({
   selector: 'app-order-page',
-  imports: [FormsModule, RouterLink, TranslatePipe, Loading, OrderStatusBadge, OrderTimeline],
+  imports: [MatFormField, MatLabel, MatInput, FormsModule, RouterLink, TranslatePipe, Loading, OrderStatusBadge, OrderTimeline],
   templateUrl: './order-page.html',
   styleUrl: './order-page.css',
 })
