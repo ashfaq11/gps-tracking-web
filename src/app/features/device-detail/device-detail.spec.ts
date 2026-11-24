@@ -185,7 +185,7 @@ describe('DeviceDetail — custom range', () => {
     const page = fixture.nativeElement as HTMLElement;
 
     expect(historyCalls).toEqual([]);
-    expect(page.querySelector('.segmented button.active')?.textContent?.trim()).toBe(
+    expect(page.querySelector('app-segmented button[aria-checked="true"]')?.textContent?.trim()).toBe(
       'detail.window.current',
     );
     // Nothing to replay or list until a window is picked.

@@ -1,19 +1,12 @@
 <section class="card report">
   <div class="card-head">
     <h2>{{ (fleet() ? 'report.title.fleet' : 'report.title.mine') | translate }}</h2>
-    <div class="segmented" role="radiogroup" [attr.aria-label]="'report.period' | translate">
-      @for (option of periods; track option) {
-        <button
-          type="button"
-          role="radio"
-          [attr.aria-checked]="day() === null && period() === option"
-          [class.active]="day() === null && period() === option"
-          (click)="setPeriod(option)"
-        >
-          {{ 'report.period.' + option | translate }}
-        </button>
-      }
-    </div>
+    <app-segmented
+      [options]="periodOptions()"
+      [value]="day() === null ? period() : null"
+      [label]="'report.period' | translate"
+      (picked)="setPeriod($any($event))"
+    />
     <!-- One particular day, up to 90 days back; picking a period above
          goes back to that period. -->
     <app-day-range-picker
@@ -43,7 +36,9 @@
       <div class="kpi">
         <span class="label">{{ 'report.kpi.distance' | translate }}</span>
         <span class="value">{{ formatDistance(data.totals.distance_km) }}</span>
-        <span class="hint">{{ 'report.vehicles' | translate: { count: data.totals.devices } }}</span>
+        <span class="hint">{{
+          'report.vehicles' | translate: { count: data.totals.devices }
+        }}</span>
       </div>
       <div class="kpi">
         <span class="label">{{ 'report.kpi.running' | translate }}</span>
@@ -53,7 +48,9 @@
       <div class="kpi">
         <span class="label">{{ 'report.kpi.halts' | translate }}</span>
         <span class="value">{{ data.totals.halt_count }}</span>
-        <span class="hint">{{ 'report.kpi.haltsHint' | translate: { minutes: data.halt_threshold_minutes } }}</span>
+        <span class="hint">{{
+          'report.kpi.haltsHint' | translate: { minutes: data.halt_threshold_minutes }
+        }}</span>
       </div>
       <div class="kpi">
         <span class="label">{{ 'report.kpi.halted' | translate }}</span>
@@ -66,7 +63,9 @@
         <div class="kpi">
           <span class="label">{{ 'report.kpi.shortStops' | translate }}</span>
           <span class="value">{{ formatDuration(data.totals.short_stop_minutes ?? 0) }}</span>
-          <span class="hint">{{ 'report.kpi.shortStopsHint' | translate: { minutes: data.halt_threshold_minutes } }}</span>
+          <span class="hint">{{
+            'report.kpi.shortStopsHint' | translate: { minutes: data.halt_threshold_minutes }
+          }}</span>
         </div>
         <div class="kpi">
           <span class="label">{{ 'report.kpi.noData' | translate }}</span>
@@ -82,62 +81,100 @@
     </div>
 
     @if (rows().length) {
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>{{ 'report.col.vehicle' | translate }}</th>
-              @if (fleet()) {
-                <th>{{ 'report.col.owner' | translate }}</th>
+      <div class="table-wrap table-scroll">
+        <table mat-table [dataSource]="rows()">
+          <ng-container matColumnDef="vehicle">
+            <th mat-header-cell *matHeaderCellDef>{{ 'report.col.vehicle' | translate }}</th>
+            <td mat-cell *matCellDef="let row">
+              <a class="vehicle" [routerLink]="['/devices', row.device_id]">
+                <app-marker-preview [icon]="icons.iconFor(row.device_id)" />
+                <span class="name">{{ names.labelFor(row.device_id) }}</span>
+              </a>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="owner">
+            <th mat-header-cell *matHeaderCellDef>{{ 'report.col.owner' | translate }}</th>
+            <td mat-cell *matCellDef="let row" class="faint">{{ row.owner ?? '--' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="distance">
+            <th mat-header-cell *matHeaderCellDef class="num">
+              {{ 'report.col.distance' | translate }}
+            </th>
+            <td mat-cell *matCellDef="let row" class="num">
+              <span class="distance">
+                {{ formatDistance(row.distance_km) }}
+                <!-- This vehicle's share of the longest trip; the number beside it is the exact value. -->
+                <span class="bar" aria-hidden="true"
+                  ><i [style.width.%]="row.share * 100"></i
+                ></span>
+              </span>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="running">
+            <th mat-header-cell *matHeaderCellDef class="num">
+              {{ 'report.col.running' | translate }}
+            </th>
+            <td mat-cell *matCellDef="let row" class="num">
+              {{ formatDuration(row.running_minutes) }}
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="topSpeed">
+            <th mat-header-cell *matHeaderCellDef class="num">
+              {{ 'report.col.topSpeed' | translate }}
+            </th>
+            <td mat-cell *matCellDef="let row" class="num">{{ formatSpeed(row.max_speed_kmh) }}</td>
+          </ng-container>
+          <ng-container matColumnDef="halts">
+            <th
+              mat-header-cell
+              *matHeaderCellDef
+              class="num"
+              [title]="'report.kpi.haltsHint' | translate: { minutes: data.halt_threshold_minutes }"
+            >
+              {{ 'report.col.halts' | translate }}
+            </th>
+            <td mat-cell *matCellDef="let row" class="num">
+              @if (row.halt_count) {
+                <span class="halts">{{ row.halt_count }}</span>
+              } @else {
+                <span class="faint">0</span>
               }
-              <th class="num">{{ 'report.col.distance' | translate }}</th>
-              <th class="num">{{ 'report.col.running' | translate }}</th>
-              <th class="num">{{ 'report.col.topSpeed' | translate }}</th>
-              <th class="num" [title]="'report.kpi.haltsHint' | translate: { minutes: data.halt_threshold_minutes }">
-                {{ 'report.col.halts' | translate }}
-              </th>
-              <th class="num">{{ 'report.col.halted' | translate }}</th>
-              <th class="num">{{ 'report.col.longest' | translate }}</th>
-              <th class="num">{{ 'report.col.shortStops' | translate }}</th>
-              <th class="num">{{ 'report.col.noData' | translate }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of rows(); track row.device_id) {
-              <tr>
-                <td>
-                  <a class="vehicle" [routerLink]="['/devices', row.device_id]">
-                    <app-marker-preview [icon]="icons.iconFor(row.device_id)" />
-                    <span class="name">{{ names.labelFor(row.device_id) }}</span>
-                  </a>
-                </td>
-                @if (fleet()) {
-                  <td class="faint">{{ row.owner ?? '--' }}</td>
-                }
-                <td class="num">
-                  <span class="distance">
-                    {{ formatDistance(row.distance_km) }}
-                    <!-- This vehicle's share of the longest trip; the
-                         number beside it is the exact value. -->
-                    <span class="bar" aria-hidden="true"><i [style.width.%]="row.share * 100"></i></span>
-                  </span>
-                </td>
-                <td class="num">{{ formatDuration(row.running_minutes) }}</td>
-                <td class="num">{{ formatSpeed(row.max_speed_kmh) }}</td>
-                <td class="num">
-                  @if (row.halt_count) {
-                    <span class="halts">{{ row.halt_count }}</span>
-                  } @else {
-                    <span class="faint">0</span>
-                  }
-                </td>
-                <td class="num">{{ row.halt_minutes ? formatDuration(row.halt_minutes) : '--' }}</td>
-                <td class="num">{{ row.longest_halt_minutes ? formatDuration(row.longest_halt_minutes) : '--' }}</td>
-                <td class="num">{{ row.short_stop_minutes ? formatDuration(row.short_stop_minutes) : '--' }}</td>
-                <td class="num">{{ row.no_data_minutes ? formatDuration(row.no_data_minutes) : '--' }}</td>
-              </tr>
-            }
-          </tbody>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="halted">
+            <th mat-header-cell *matHeaderCellDef class="num">
+              {{ 'report.col.halted' | translate }}
+            </th>
+            <td mat-cell *matCellDef="let row" class="num">
+              {{ row.halt_minutes ? formatDuration(row.halt_minutes) : '--' }}
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="longest">
+            <th mat-header-cell *matHeaderCellDef class="num">
+              {{ 'report.col.longest' | translate }}
+            </th>
+            <td mat-cell *matCellDef="let row" class="num">
+              {{ row.longest_halt_minutes ? formatDuration(row.longest_halt_minutes) : '--' }}
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="shortStops">
+            <th mat-header-cell *matHeaderCellDef class="num">
+              {{ 'report.col.shortStops' | translate }}
+            </th>
+            <td mat-cell *matCellDef="let row" class="num">
+              {{ row.short_stop_minutes ? formatDuration(row.short_stop_minutes) : '--' }}
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="noData">
+            <th mat-header-cell *matHeaderCellDef class="num">
+              {{ 'report.col.noData' | translate }}
+            </th>
+            <td mat-cell *matCellDef="let row" class="num">
+              {{ row.no_data_minutes ? formatDuration(row.no_data_minutes) : '--' }}
+            </td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="columns(); sticky: true"></tr>
+          <tr mat-row *matRowDef="let row; columns: columns()"></tr>
         </table>
       </div>
     } @else {

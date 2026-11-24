@@ -5,6 +5,8 @@ import { ApiService } from '../../core/api.service';
 import { formatTimestamp } from '../../core/format';
 import { LogEntry, LogFile, LogPage, ServerLogLevel } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
+import { Language } from '../../core/language.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
 
@@ -27,7 +29,7 @@ function dayLabel(iso: string): string {
  */
 @Component({
   selector: 'app-logs',
-  imports: [FormsModule, Loading, TranslatePipe],
+  imports: [Segmented, FormsModule, Loading, TranslatePipe],
   templateUrl: './logs.html',
   styleUrl: './logs.css',
 })
@@ -47,6 +49,23 @@ export class Logs {
   protected readonly open = signal<ReadonlySet<number>>(new Set());
 
   protected readonly levels: readonly ServerLogLevel[] = ['ERROR', 'WARNING'];
+  private readonly language = inject(Language);
+  /** What the server records: errors only, or warnings too. */
+  protected readonly serverLevelOptions = computed<SegmentedOption[]>(() =>
+    this.levels.map((value) => ({
+      value,
+      label: this.language.t(value === 'ERROR' ? 'logs.level.errors' : 'logs.level.warnings'),
+    })),
+  );
+  /** What the list below shows: everything, errors or warnings. */
+  protected readonly levelOptions = computed<SegmentedOption[]>(() => [
+    { value: 'all', label: this.language.t('logs.all') },
+    { value: 'ERROR', label: this.language.t('logs.errors') },
+    { value: 'WARNING', label: this.language.t('logs.warnings') },
+  ]);
+  protected pickLevelOption(value: string): void {
+    this.pickLevel(value === 'all' ? null : (value as ServerLogLevel));
+  }
   protected readonly time = formatTimestamp;
   protected readonly hasFiles = computed(() => (this.files() ?? []).length > 0);
 

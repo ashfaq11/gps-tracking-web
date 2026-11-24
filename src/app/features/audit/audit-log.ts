@@ -4,6 +4,7 @@ import { ApiService } from '../../core/api.service';
 import { formatShortTimestamp, relativeTime } from '../../core/format';
 import { AuditEvent, FailedLogin } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
+import { MAT_TABLE } from '../../shared/ui/mat-table';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
 
@@ -29,7 +30,7 @@ const ALARMING_ATTEMPTS = 5;
  */
 @Component({
   selector: 'app-audit-log',
-  imports: [Loading, TranslatePipe],
+  imports: [...MAT_TABLE, Loading, TranslatePipe],
   template: `
     <div class="page">
       <div class="page-head">
@@ -79,30 +80,38 @@ const ALARMING_ATTEMPTS = 5;
         <p class="faint">{{ 'audit.none' | translate }}</p>
       } @else {
         <section class="card">
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>{{ 'audit.col.when' | translate }}</th>
-                  <th>{{ 'audit.col.who' | translate }}</th>
-                  <th>{{ 'audit.col.what' | translate }}</th>
-                  <th>{{ 'audit.col.target' | translate }}</th>
-                  <th>{{ 'audit.col.detail' | translate }}</th>
-                  <th>{{ 'audit.col.ip' | translate }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (e of events(); track e.id) {
-                  <tr [class.bad]="e.action === 'login_failed' || e.action === 'relay.password_failed'">
-                    <td>{{ time(e.at) }}</td>
-                    <td>{{ e.actor }}</td>
-                    <td>{{ 'audit.action.' + e.action | translate }}</td>
-                    <td>{{ e.target ?? '--' }}</td>
-                    <td class="faint">{{ e.detail ?? '' }}</td>
-                    <td class="faint">{{ e.ip ?? '' }}</td>
-                  </tr>
-                }
-              </tbody>
+          <div class="table-wrap table-scroll">
+            <table mat-table [dataSource]="events()">
+              <ng-container matColumnDef="when">
+                <th mat-header-cell *matHeaderCellDef>{{ 'audit.col.when' | translate }}</th>
+                <td mat-cell *matCellDef="let e">{{ time(e.at) }}</td>
+              </ng-container>
+              <ng-container matColumnDef="who">
+                <th mat-header-cell *matHeaderCellDef>{{ 'audit.col.who' | translate }}</th>
+                <td mat-cell *matCellDef="let e">{{ e.actor }}</td>
+              </ng-container>
+              <ng-container matColumnDef="what">
+                <th mat-header-cell *matHeaderCellDef>{{ 'audit.col.what' | translate }}</th>
+                <td mat-cell *matCellDef="let e">{{ 'audit.action.' + e.action | translate }}</td>
+              </ng-container>
+              <ng-container matColumnDef="target">
+                <th mat-header-cell *matHeaderCellDef>{{ 'audit.col.target' | translate }}</th>
+                <td mat-cell *matCellDef="let e">{{ e.target ?? '--' }}</td>
+              </ng-container>
+              <ng-container matColumnDef="detail">
+                <th mat-header-cell *matHeaderCellDef>{{ 'audit.col.detail' | translate }}</th>
+                <td mat-cell *matCellDef="let e" class="faint">{{ e.detail ?? '' }}</td>
+              </ng-container>
+              <ng-container matColumnDef="ip">
+                <th mat-header-cell *matHeaderCellDef>{{ 'audit.col.ip' | translate }}</th>
+                <td mat-cell *matCellDef="let e" class="faint">{{ e.ip ?? '' }}</td>
+              </ng-container>
+              <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
+              <tr
+                mat-row
+                *matRowDef="let e; columns: columns"
+                [class.bad]="e.action === 'login_failed' || e.action === 'relay.password_failed'"
+              ></tr>
             </table>
           </div>
         </section>
@@ -130,6 +139,7 @@ export class AuditLog {
   private readonly api = inject(ApiService);
 
   protected readonly filters: Filter[] = ['all', 'login', 'failed', 'changes'];
+  protected readonly columns = ['when', 'who', 'what', 'target', 'detail', 'ip'];
   protected readonly alarming = ALARMING_ATTEMPTS;
   protected readonly filter = signal<Filter>('all');
   protected readonly events = signal<AuditEvent[]>([]);

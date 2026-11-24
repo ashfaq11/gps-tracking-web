@@ -17,6 +17,7 @@ import {
 import { Language } from '../../core/language.service';
 import { DeviceDriving, DrivingEvent, DrivingReport } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
 import { ReportPeriod, pickableDays, pickedDayWindow, reportWindow } from './report-window';
@@ -58,7 +59,7 @@ interface Factor {
  */
 @Component({
   selector: 'app-driving-report',
-  imports: [DayPicker, Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
+  imports: [Segmented, DayPicker, Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
   templateUrl: './driving-report.html',
   styleUrl: './driving-report.css',
   host: { '[class.absent]': 'absent()' },
@@ -73,6 +74,10 @@ export class DrivingReportCard {
 
   protected readonly periods = PERIODS;
   protected readonly limits = LIMITS;
+  /** The period buttons; a day picked in the calendar selects none of them. */
+  protected readonly periodOptions = computed<SegmentedOption[]>(() =>
+    this.periods.map((value) => ({ value, label: this.language.t('report.period.' + value) })),
+  );
   protected readonly period = signal<ReportPeriod>('today');
   /** A single picked day, which then replaces the period; null otherwise. */
   protected readonly day = signal<string | null>(null);

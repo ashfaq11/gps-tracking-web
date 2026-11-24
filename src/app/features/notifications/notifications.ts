@@ -11,6 +11,7 @@ import { formatTimestamp } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { AlertPage, ServerAlert } from '../../core/models';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { AlertMapDialog } from '../../shared/ui/alert-map-dialog';
 import { Skeleton } from '../../shared/ui/skeleton';
@@ -29,7 +30,7 @@ const GROUPS: readonly AlertKind[] = ['motion', 'ignition', 'overspeed', 'harsh'
  */
 @Component({
   selector: 'app-notifications',
-  imports: [DayPicker, MatChipListbox, MatChipOption, AlertMapDialog, Skeleton, TranslatePipe],
+  imports: [DayPicker, Segmented, MatChipListbox, MatChipOption, AlertMapDialog, Skeleton, TranslatePipe],
   templateUrl: './notifications.html',
   styleUrl: './notifications.css',
 })
@@ -46,6 +47,11 @@ export class Notifications {
   protected readonly days = pickableDays(new Date());
   protected readonly yesterday = shiftDate(this.days.today, -1);
   protected readonly day = signal(this.days.today);
+  /** Today / Yesterday; a day picked in the calendar selects neither. */
+  protected readonly periods = computed<SegmentedOption[]>(() => [
+    { value: this.days.today, label: this.language.t('report.period.today') },
+    { value: this.yesterday, label: this.language.t('report.period.yesterday') },
+  ]);
   protected readonly group = signal<AlertKind | null>(null);
   protected readonly vehicle = signal<string | null>(null);
   protected readonly data = signal<AlertPage | null>(null);

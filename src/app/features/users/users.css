@@ -84,6 +84,18 @@ tr.inactive td {
   padding: 4px 10px;
 }
 
+/* In a table the actions are a real cell, not a flex box: a flex cell drops out of the row's layout
+   and its buttons float past the table's edge. */
+td.actions {
+  display: table-cell;
+  text-align: right;
+  white-space: nowrap;
+}
+
+td.actions button + button {
+  margin-left: 6px;
+}
+
 button.danger:not(:disabled) {
   color: var(--danger);
   border-color: color-mix(in srgb, var(--danger) 40%, transparent);
@@ -93,30 +105,24 @@ button.danger:not(:disabled):hover {
   background: var(--danger-soft);
 }
 
-/* --- the edit drawer ----------------------------------------------------- */
+/* --- the add/edit dialog -------------------------------------------------- */
 
-.drawer-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 700;
-  background: rgba(0, 0, 0, 0.45);
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 16px;
 }
 
-/* A side drawer rather than a modal box: the list behind it stays visible,
-   so it is obvious which account is being edited and what else exists. */
-.drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 710;
-  width: min(420px, 100vw);
+.form div.field {
   display: flex;
   flex-direction: column;
-  border-radius: 0;
-  border-right: 0;
-  box-shadow: var(--shadow);
-  overflow-y: auto;
+  gap: 4px;
+}
+
+.form mat-form-field.field {
+  width: 100%;
 }
 
 .form {
@@ -191,13 +197,6 @@ button.danger:not(:disabled):hover {
   flex: none;
   padding: 2px 7px;
   font-size: 0.6875rem;
-}
-
-.form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding-top: 4px;
 }
 
 @media (max-width: 560px) {

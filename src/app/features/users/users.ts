@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, TemplateRef, effect, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
@@ -10,6 +10,12 @@ import { isStrongPassword } from '../../core/password-rule';
 import { Device, FEATURES, Feature, Role, User, UserCreate, UserUpdate } from '../../core/models';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
+import { MAT_TABLE } from '../../shared/ui/mat-table';
+import { MatDialog, MatDialogActions, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
+import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
+import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Skeleton } from '../../shared/ui/skeleton';
 
@@ -60,7 +66,7 @@ const EMPTY: Draft = {
 
 @Component({
   selector: 'app-users',
-  imports: [Skeleton, FormsModule, RelativeTimePipe, TranslatePipe],
+  imports: [...MAT_TABLE, MatDialogTitle, MatDialogContent, MatDialogActions, MatFormField, MatLabel, MatHint, MatInput, MatSlideToggle, Skeleton, Segmented, FormsModule, RelativeTimePipe, TranslatePipe],
   templateUrl: './users.html',
   styleUrl: './users.css',
 })
@@ -80,10 +86,23 @@ export class Users {
   protected readonly query = signal('');
   protected readonly filter = signal<Filter>('all');
   protected readonly filters: readonly Filter[] = ['all', 'active', 'inactive'];
+  protected readonly columns = ['user', 'role', 'status', 'devices', 'lastSignIn', 'lastActive', 'actions'];
   protected filterLabel = (option: Filter): string => FILTER_LABEL_KEYS[option];
+  protected readonly filterOptions = computed<SegmentedOption[]>(() =>
+    this.filters.map((value) => ({ value, label: this.language.t(FILTER_LABEL_KEYS[value]) })),
+  );
+  /** The account's role. Viewer says what it means on hover (read-only access). */
+  protected readonly roleOptions = computed<SegmentedOption[]>(() => [
+    { value: 'user', label: this.language.t('users.role.user') },
+    { value: 'viewer', label: this.language.t('users.role.viewer'), title: this.language.t('users.role.viewer.hint') },
+    { value: 'admin', label: this.language.t('users.role.admin') },
+  ]);
 
   /** null = closed, 'new' = create, a User = edit that account. */
   protected readonly editing = signal<User | 'new' | null>(null);
+  private readonly dialog = inject(MatDialog);
+  private readonly userTemplate = viewChild.required<TemplateRef<unknown>>('userDialog');
+  private dialogRef: MatDialogRef<unknown> | null = null;
   protected readonly draft = signal<Draft>({ ...EMPTY });
   protected readonly saving = signal(false);
   protected readonly formError = signal<string | null>(null);
@@ -136,6 +155,30 @@ export class Users {
     if (!this.store.hasLoaded()) {
       this.store.refresh();
     }
+    // The add/edit form is a dialog open exactly while `editing` holds an account (or 'new').
+    effect(() => {
+      const open = this.editing() !== null;
+      untracked(() => (open ? this.openDialog() : this.dialogRef?.close()));
+    });
+  }
+
+  private openDialog(): void {
+    if (this.dialogRef) {
+      return;
+    }
+    this.dialogRef = this.dialog.open(this.userTemplate(), {
+      width: '520px',
+      maxWidth: '94vw',
+      ariaLabelledBy: 'drawer-title',
+      autoFocus: 'first-tabbable',
+    });
+    this.dialogRef.afterClosed().subscribe(() => {
+      this.dialogRef = null;
+      // Esc or a click outside closes it without going through cancel().
+      if (this.editing() !== null) {
+        this.editing.set(null);
+      }
+    });
   }
 
   protected load(): void {

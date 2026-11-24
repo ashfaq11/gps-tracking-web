@@ -4,6 +4,8 @@ import { RouterLink } from '@angular/router';
 import { DISPLAY_TIMEZONE } from '../../core/format';
 import { TrackingStore } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
+import { Language } from '../../core/language.service';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
@@ -26,7 +28,7 @@ import { DayPicker } from '../../shared/ui/day-picker';
  */
 @Component({
   selector: 'app-history',
-  imports: [DayPicker, Loading, RouterLink, TranslatePipe, RelativeTimePipe, DeviceName, MarkerPreview],
+  imports: [DayPicker, Segmented, Loading, RouterLink, TranslatePipe, RelativeTimePipe, DeviceName, MarkerPreview],
   templateUrl: './history.html',
   styleUrl: './history.css',
 })
@@ -39,6 +41,12 @@ export class History {
   protected readonly yesterday = shiftDate(this.today, -1);
   protected readonly earliest = shiftDate(this.today, -MAX_DAYS_BACK);
   protected readonly day = signal(this.today);
+  private readonly language = inject(Language);
+  /** Today / Yesterday; a day picked in the calendar selects neither. */
+  protected readonly periods = computed<SegmentedOption[]>(() => [
+    { value: this.today, label: this.language.t('report.period.today') },
+    { value: this.yesterday, label: this.language.t('report.period.yesterday') },
+  ]);
 
   protected readonly vehicles = computed(() =>
     [...this.store.fleet()].sort((a, b) =>

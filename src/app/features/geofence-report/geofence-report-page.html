@@ -6,27 +6,16 @@
     </div>
   </div>
 
-  <div class="segmented tabs" role="tablist">
-    <button
-      type="button"
-      role="tab"
-      [class.active]="tab() === 'manage'"
-      [attr.aria-selected]="tab() === 'manage'"
-      (click)="setTab('manage')"
-    >
+  <nav mat-tab-nav-bar class="tabs" [tabPanel]="tabPanel" mat-stretch-tabs="false" [attr.aria-label]="'geo.page.title' | translate">
+    <button type="button" mat-tab-link [active]="tab() === 'manage'" (click)="setTab('manage')">
       {{ 'geo.tab.manage' | translate }}
     </button>
-    <button
-      type="button"
-      role="tab"
-      [class.active]="tab() === 'crossings'"
-      [attr.aria-selected]="tab() === 'crossings'"
-      (click)="setTab('crossings')"
-    >
+    <button type="button" mat-tab-link [active]="tab() === 'crossings'" (click)="setTab('crossings')">
       {{ 'geo.tab.crossings' | translate }}
     </button>
-  </div>
+  </nav>
 
+  <mat-tab-nav-panel #tabPanel>
   @if (tab() === 'manage') {
     <app-geofences-panel />
   } @else {
@@ -57,14 +46,7 @@
         >
           ›
         </button>
-        <div class="segmented">
-          <button type="button" [class.active]="date() === today" (click)="setDate(today)">
-            {{ 'report.period.today' | translate }}
-          </button>
-          <button type="button" [class.active]="date() === yesterday" (click)="setDate(yesterday)">
-            {{ 'report.period.yesterday' | translate }}
-          </button>
-        </div>
+        <app-segmented [options]="dayOptions()" [value]="date()" (picked)="setDate($event)" />
       </div>
       <div class="narrow">
         <label>
@@ -174,6 +156,7 @@
       }
     </section>
   }
+  </mat-tab-nav-panel>
 </div>
 
 @if (shown(); as alert) {

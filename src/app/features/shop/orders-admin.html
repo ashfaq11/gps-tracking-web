@@ -18,29 +18,12 @@
       </h2>
     </div>
     <div class="tools">
-      <div class="segmented filters" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          [class.active]="filter() === 'all'"
-          [attr.aria-selected]="filter() === 'all'"
-          (click)="filter.set('all')"
-        >
-          {{ 'shop.admin.all' | translate }} <span class="n">{{ counts()['all'] }}</span>
-        </button>
-        @for (status of statuses; track status) {
-          <button
-            type="button"
-            role="tab"
-            [class.active]="filter() === status"
-            [attr.aria-selected]="filter() === status"
-            (click)="filter.set(status)"
-          >
-            {{ 'shop.status.' + status | translate }}
-            <span class="n">{{ counts()[status] ?? 0 }}</span>
-          </button>
-        }
-      </div>
+      <app-segmented
+        class="filters"
+        [options]="filterOptions()"
+        [value]="filter()"
+        (picked)="filter.set($any($event))"
+      />
     </div>
 
     @if (shown().length) {
@@ -102,27 +85,29 @@
                       </select>
                     </label>
                     @if (d.status !== order.status) {
-                      <label class="field">
-                        {{ 'shop.admin.note' | translate }}
+                      <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>{{ 'shop.admin.note' | translate }}</mat-label>
                         <input
+                          matInput
                           name="note"
                           maxlength="300"
                           [placeholder]="'shop.admin.noteHint' | translate"
                           [ngModel]="d.note"
                           (ngModelChange)="updateDraft({ note: $event })"
                         />
-                      </label>
+                      </mat-form-field>
                     }
-                    <label class="field">
-                      {{ 'shop.tracking' | translate }}
+                    <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+                      <mat-label>{{ 'shop.tracking' | translate }}</mat-label>
                       <input
+                        matInput
                         name="tracking"
                         maxlength="120"
                         [placeholder]="'shop.admin.trackingHint' | translate"
                         [ngModel]="d.tracking"
                         (ngModelChange)="updateDraft({ tracking: $event })"
                       />
-                    </label>
+                    </mat-form-field>
                     <label class="field">
                       {{ 'shop.admin.imeis' | translate }}
                       <input
@@ -144,15 +129,16 @@
                         <span class="hint">{{ 'shop.admin.imeisWhen' | translate }}</span>
                       }
                     </label>
-                    <label class="field">
-                      {{ 'shop.admin.adminNote' | translate }}
+                    <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+                      <mat-label>{{ 'shop.admin.adminNote' | translate }}</mat-label>
                       <input
+                        matInput
                         name="adminNote"
                         maxlength="500"
                         [ngModel]="d.adminNote"
                         (ngModelChange)="updateDraft({ adminNote: $event })"
                       />
-                    </label>
+                    </mat-form-field>
                     @if (orderError(); as message) {
                       <p class="alert" role="alert">{{ message }}</p>
                     }
