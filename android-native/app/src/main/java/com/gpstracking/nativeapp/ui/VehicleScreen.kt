@@ -230,11 +230,16 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
         val s = style ?: return@LaunchedEffect
         MapLayers.setAllPoints(s, if (allShown) all else emptyList(), drawingRoute(route).mapTo(HashSet()) { it.id })
     }
-    LaunchedEffect(style, route, stops, lowZoom) {
+    // The halt the vehicle is standing in right now (index into `stops`, -1 for none): its map badge would sit
+    // under the car and peek out from behind it, so it is left off the map while the car is there. The car's
+    // own small P badge stands for it (set below, once the replay's position is known).
+    var hiddenHalt by remember(route, stops) { mutableIntStateOf(-1) }
+    LaunchedEffect(style, route, stops, lowZoom, hiddenHalt) {
         val s = style ?: return@LaunchedEffect
+        val shown = if (hiddenHalt in stops.indices) stops.filterIndexed { i, _ -> i != hiddenHalt } else stops
         // The line skips weak-satellite fixes, impossible jumps and the drift around a
         // halt (drawingRoute); replay, distance and stops keep the full cleaned route.
-        MapLayers.setRoute(s, drawingRoute(route), stops, haltClusterRadius(if (lowZoom) 0.0 else HALT_CLUSTER_ZOOM))
+        MapLayers.setRoute(s, drawingRoute(route), shown, haltClusterRadius(if (lowZoom) 0.0 else HALT_CLUSTER_ZOOM))
     }
     // Fitting the route is separate from redrawing the halts: merging or splitting the halt badges
     // as the viewer crosses a zoom level must never move the camera (it used to re-fit and zoom out).
@@ -301,6 +306,18 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     val parkedHere by remember(replay) {
         derivedStateOf { replay.point(at)?.let { route.getOrNull(it.fixIndex) }?.let { (it.speedKmh ?: 0) == 0 } == true }
     }
+    // Which halt that is: the one whose time span holds the fix the vehicle is on.
+    val headHalt by remember(replay, stops) {
+        derivedStateOf {
+            if (!parkedHere) {
+                -1
+            } else {
+                val t = replay.point(at)?.let { route.getOrNull(it.fixIndex) }?.time()
+                if (t == null) -1 else stops.indexOfFirst { it.isHalt && !t.isBefore(it.from) && !t.isAfter(it.to) }
+            }
+        }
+    }
+    LaunchedEffect(headHalt) { hiddenHalt = headHalt }
     LaunchedEffect(map, replay) {
         val m = map ?: return@LaunchedEffect
         var facing: Float? = null
