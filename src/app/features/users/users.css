@@ -93,30 +93,14 @@ button.danger:not(:disabled):hover {
   background: var(--danger-soft);
 }
 
-/* --- the edit drawer ----------------------------------------------------- */
+/* --- the add/edit dialog -------------------------------------------------- */
 
-.drawer-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 700;
-  background: rgba(0, 0, 0, 0.45);
-}
-
-/* A side drawer rather than a modal box: the list behind it stays visible,
-   so it is obvious which account is being edited and what else exists. */
-.drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 710;
-  width: min(420px, 100vw);
+.dialog-head {
   display: flex;
-  flex-direction: column;
-  border-radius: 0;
-  border-right: 0;
-  box-shadow: var(--shadow);
-  overflow-y: auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 16px;
 }
 
 .form {
@@ -191,13 +175,6 @@ button.danger:not(:disabled):hover {
   flex: none;
   padding: 2px 7px;
   font-size: 0.6875rem;
-}
-
-.form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding-top: 4px;
 }
 
 @media (max-width: 560px) {

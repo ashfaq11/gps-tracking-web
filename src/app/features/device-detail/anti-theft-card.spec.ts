@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 
 import { AntiTheftStore } from '../../core/anti-theft-store';
@@ -32,48 +33,74 @@ function setup(status: IgnitionHealthStatus, armed: string[] = []) {
     toggle().dispatchEvent(new Event('change'));
     fixture.detectChanges();
   };
-  const click = (index: number) => {
-    (el.querySelectorAll('[data-testid="antitheft-confirm"] button')[index] as HTMLButtonElement).click();
+  // The question is a Material dialog in the overlay, a tick after the switch is flipped.
+  const box = () => document.querySelector('[data-testid="antitheft-confirm"]');
+  const settle = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
     fixture.detectChanges();
   };
-  return { fixture, el, flip, click, setAntiTheft, store: TestBed.inject(AntiTheftStore) };
+  const click = async (index: number) => {
+    (
+      document.querySelectorAll('[data-testid="antitheft-confirm"] button')[
+        index
+      ] as HTMLButtonElement
+    ).click();
+    // The answer arrives when the dialog has closed (after its exit animation).
+    await vi.waitFor(() => expect(box()).toBeNull(), { timeout: 2000 });
+    await settle();
+  };
+  return {
+    fixture,
+    el,
+    flip,
+    click,
+    box,
+    settle,
+    setAntiTheft,
+    store: TestBed.inject(AntiTheftStore),
+  };
 }
 
 describe('AntiTheftCard warnings', () => {
-  it('turns on at once when the ignition looks connected', () => {
+  afterEach(() => TestBed.inject(MatDialog).closeAll());
+
+  it('turns on at once when the ignition looks connected', async () => {
     const t = setup('ok');
     t.flip(true);
-    expect(t.el.querySelector('[data-testid="antitheft-confirm"]')).toBeNull();
+    await t.settle();
+    expect(t.box()).toBeNull();
     expect(t.setAntiTheft).toHaveBeenCalledWith('d1', true);
     expect(t.el.querySelector('[data-testid="ignition-note"]')).toBeNull();
   });
 
-  it('asks first when the ignition wire looks unconnected, and Cancel leaves it off', () => {
+  it('asks first when the ignition wire looks unconnected, and Cancel leaves it off', async () => {
     const t = setup('stuck_off');
     expect(t.el.querySelector('[data-testid="ignition-note"]')).not.toBeNull();
     t.flip(true);
-    expect(t.el.querySelector('[data-testid="antitheft-confirm"]')).not.toBeNull();
+    await t.settle();
+    expect(t.box()).not.toBeNull();
     expect(t.setAntiTheft).not.toHaveBeenCalled();
     expect(t.el.querySelector('input[role="switch"]')).not.toBeNull();
     expect((t.el.querySelector('input[role="switch"]') as HTMLInputElement).checked).toBe(false);
-    t.click(1); // Cancel
-    expect(t.el.querySelector('[data-testid="antitheft-confirm"]')).toBeNull();
+    await t.click(1); // Cancel
     expect(t.setAntiTheft).not.toHaveBeenCalled();
   });
 
-  it('turns on after "Enable anyway"', () => {
+  it('turns on after "Enable anyway"', async () => {
     const t = setup('unknown');
     t.flip(true);
-    t.click(0);
+    await t.settle();
+    await t.click(0);
     expect(t.setAntiTheft).toHaveBeenCalledWith('d1', true);
   });
 
-  it('always asks before turning off', () => {
+  it('always asks before turning off', async () => {
     const t = setup('ok', ['d1']);
     t.flip(false);
-    expect(t.el.querySelector('[data-testid="antitheft-confirm"]')).not.toBeNull();
+    await t.settle();
+    expect(t.box()).not.toBeNull();
     expect(t.setAntiTheft).not.toHaveBeenCalled();
-    t.click(0); // Turn off
+    await t.click(0); // Turn off
     expect(t.setAntiTheft).toHaveBeenCalledWith('d1', false);
   });
 });

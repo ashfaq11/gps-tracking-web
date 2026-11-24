@@ -65,61 +65,36 @@
           } @else {
             <p class="hint warn">{{ 'tracker.security.none' | translate }}</p>
           }
-          @if (confirmingCenter(); as action) {
-            <div
-              class="confirm"
-              role="alertdialog"
-              [attr.aria-label]="'tracker.security.title' | translate"
+          <label class="field">
+            <span>{{ 'tracker.security.field' | translate }}</span>
+            <input
+              type="tel"
+              name="centerNumber"
+              inputmode="numeric"
+              autocomplete="off"
+              [ngModel]="centerInput()"
+              (ngModelChange)="centerInput.set($event)"
+            />
+          </label>
+          <div class="actions">
+            <button
+              type="button"
+              class="primary"
+              [disabled]="!centerValid() || sending() || !!pending()"
+              (click)="askCenter('set')"
             >
-              <p>
-                {{
-                  (action === 'set'
-                    ? 'tracker.security.confirmSet'
-                    : 'tracker.security.confirmRemove'
-                  ) | translate
-                }}
-              </p>
-              <div class="row">
-                <button type="button" class="primary" [disabled]="sending()" (click)="sendCenter()">
-                  {{ 'tracker.security.confirm' | translate }}
-                </button>
-                <button type="button" class="ghost" (click)="confirmingCenter.set(null)">
-                  {{ 'engine.cancel' | translate }}
-                </button>
-              </div>
-            </div>
-          } @else {
-            <label class="field">
-              <span>{{ 'tracker.security.field' | translate }}</span>
-              <input
-                type="tel"
-                name="centerNumber"
-                inputmode="numeric"
-                autocomplete="off"
-                [ngModel]="centerInput()"
-                (ngModelChange)="centerInput.set($event)"
-              />
-            </label>
-            <div class="actions">
+              {{ 'tracker.security.setBtn' | translate }}
+            </button>
+            @if (centerNumber()) {
               <button
                 type="button"
-                class="primary"
-                [disabled]="!centerValid() || sending() || !!pending()"
-                (click)="askCenter('set')"
+                [disabled]="sending() || !!pending()"
+                (click)="askCenter('remove')"
               >
-                {{ 'tracker.security.setBtn' | translate }}
+                {{ 'tracker.security.removeBtn' | translate }}
               </button>
-              @if (centerNumber()) {
-                <button
-                  type="button"
-                  [disabled]="sending() || !!pending()"
-                  (click)="askCenter('remove')"
-                >
-                  {{ 'tracker.security.removeBtn' | translate }}
-                </button>
-              }
-            </div>
-          }
+            }
+          </div>
         </div>
       }
 

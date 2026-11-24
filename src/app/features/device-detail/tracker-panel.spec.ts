@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
@@ -25,6 +26,7 @@ function command(overrides: Partial<DeviceCommand> = {}): DeviceCommand {
 }
 
 describe('TrackerPanel security', () => {
+  afterEach(() => TestBed.inject(MatDialog).closeAll());
   let state: TrackerState;
   let sent: (string | null)[];
 
@@ -53,6 +55,22 @@ describe('TrackerPanel security', () => {
   }
 
   const el = (f: { nativeElement: HTMLElement }) => f.nativeElement;
+
+  // The confirm question is a Material dialog in the overlay, a tick after the click.
+  const settle = async (f: Awaited<ReturnType<typeof setup>>) => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    f.detectChanges();
+  };
+  const question = () => document.querySelector('[role="alertdialog"]');
+  const answerWith = async (f: Awaited<ReturnType<typeof setup>>, text: string) => {
+    const choice = [...document.querySelectorAll('[role="alertdialog"] button')].find(
+      (b) => b.textContent?.trim() === text,
+    ) as HTMLButtonElement;
+    choice.click();
+    // The answer arrives once the dialog has closed (after its exit animation).
+    await vi.waitFor(() => expect(question()).toBeNull(), { timeout: 2000 });
+    await settle(f);
+  };
 
   function type(fixture: Awaited<ReturnType<typeof setup>>, value: string): void {
     const input = el(fixture).querySelector('input[name="centerNumber"]') as HTMLInputElement;
@@ -95,14 +113,11 @@ describe('TrackerPanel security', () => {
     expect(button(f, 'tracker.security.setBtn')?.disabled).toBe(false);
 
     button(f, 'tracker.security.setBtn')?.click();
-    f.detectChanges();
+    await settle(f);
     expect(sent).toEqual([]);
-    expect(el(f).querySelector('[role="alertdialog"]')?.textContent).toContain(
-      'tracker.security.confirmSet',
-    );
+    expect(question()?.textContent).toContain('tracker.security.confirmSet');
 
-    button(f, 'tracker.security.confirm')?.click();
-    f.detectChanges();
+    await answerWith(f, 'tracker.security.confirm');
     expect(sent).toEqual(['+919876543210']);
     expect((el(f).querySelector('input[name="centerNumber"]') as HTMLInputElement).value).toBe('');
   });
@@ -111,9 +126,8 @@ describe('TrackerPanel security', () => {
     state = { device_id: 'dev-a', commands: [], center_known: true, center_number: '••••3210' };
     const f = await setup();
     button(f, 'tracker.security.removeBtn')?.click();
-    f.detectChanges();
-    button(f, 'tracker.security.confirm')?.click();
-    f.detectChanges();
+    await settle(f);
+    await answerWith(f, 'tracker.security.confirm');
     expect(sent).toEqual([null]);
   });
 
