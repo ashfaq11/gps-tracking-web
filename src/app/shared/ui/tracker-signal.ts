@@ -1,7 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 
 import { Language } from '../../core/language.service';
-import { signalIsFresh } from '../../core/format';
+import { batteryBars, batteryVoltsState, signalIsFresh } from '../../core/format';
 import { Device } from '../../core/models';
 
 const GREEN = '#16a34a';
@@ -54,7 +54,7 @@ export class TrackerSignal {
 
   // Only a recent reading: an offline vehicle's last one is old news, not its network now.
   protected readonly gsm = computed(() => (signalIsFresh(this.device()) ? (this.device().gsm_level ?? null) : null));
-  protected readonly battery = computed(() => (signalIsFresh(this.device()) ? (this.device().battery_level ?? null) : null));
+  protected readonly battery = computed(() => (signalIsFresh(this.device()) ? batteryBars(this.device()) : null));
   protected readonly gsmColor = computed(() => ((this.gsm() ?? 0) >= 3 ? GREEN : (this.gsm() ?? 0) === 2 ? AMBER : RED));
   protected readonly batteryColor = computed(() => ((this.battery() ?? 0) >= 4 ? GREEN : (this.battery() ?? 0) === 3 ? AMBER : RED));
 
@@ -65,7 +65,12 @@ export class TrackerSignal {
     if (gsm !== null) {
       parts.push(`${this.language.t('signal.gsm')}: ${this.language.t(`signal.gsm.${gsm}`)}`);
     }
-    if (battery !== null) {
+    const volts = this.device().power_volts;
+    if (battery !== null && volts != null) {
+      parts.push(
+        `${this.language.t('signal.battery')}: ${this.language.t(`signal.volts.${batteryVoltsState(volts)}`, { volts: volts.toFixed(1) })}`,
+      );
+    } else if (battery !== null) {
       parts.push(`${this.language.t('signal.battery')}: ${this.language.t(`signal.battery.${battery}`)}`);
     }
     return parts.join(' · ');

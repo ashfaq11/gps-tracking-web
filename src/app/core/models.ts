@@ -34,6 +34,9 @@ export interface Device {
   battery_level?: number | null;
   /** The tracker's battery byte as sent when it is not a 0-6 level (some models); unit unknown. */
   battery_raw?: number | null;
+  /** The vehicle battery's voltage (PT06 / PT06 Lite), e.g. 12.8; null when the tracker does not report it. */
+  power_volts?: number | null;
+  power_volts_at?: string | null;
   gsm_level?: number | null;
   signal_at?: string | null;
   /** When this device was last seen moving (speed_kmh > 0), or its first

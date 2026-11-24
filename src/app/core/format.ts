@@ -602,14 +602,14 @@ export function formatRupees(amount: number | null | undefined): string {
  * or none (level 1 or less), in a heartbeat from the last day -- older values may long since have changed.
  */
 export function needsAttention(
-  device: { battery_level?: number | null; gsm_level?: number | null; signal_at?: string | null },
+  device: { battery_level?: number | null; power_volts?: number | null; gsm_level?: number | null; signal_at?: string | null },
   now = Date.now(),
 ): boolean {
   const at = device.signal_at ? Date.parse(device.signal_at) : NaN;
   if (!Number.isFinite(at) || now - at >= 24 * 3_600_000) {
     return false;
   }
-  return (device.battery_level ?? 6) <= 2 || (device.gsm_level ?? 4) <= 1;
+  return (batteryBars(device) ?? 6) <= 2 || (device.gsm_level ?? 4) <= 1;
 }
 
 /**
@@ -619,4 +619,27 @@ export function needsAttention(
 export function signalIsFresh(device: { signal_at?: string | null }, now = Date.now()): boolean {
   const at = device.signal_at ? Date.parse(device.signal_at) : NaN;
   return Number.isFinite(at) && now - at < 3_600_000;
+}
+
+/**
+ * How a vehicle battery's voltage reads: over 13.3 V the alternator is charging it (engine on);
+ * 12.3-13.3 V a healthy battery at rest; 11.8-12.3 V low; under that weak. A 24 V truck battery
+ * reads double, so anything over 18 V is judged at half. Keep in step with batteryVoltsState in the
+ * Android app's core Status.kt.
+ */
+export type VoltsState = 'charging' | 'good' | 'low' | 'weak';
+export function batteryVoltsState(volts: number): VoltsState {
+  const v = volts > 18 ? volts / 2 : volts;
+  return v >= 13.3 ? 'charging' : v >= 12.3 ? 'good' : v >= 11.8 ? 'low' : 'weak';
+}
+/** The battery icon's fill (of 6) for each voltage state. */
+export const VOLTS_BARS: Record<VoltsState, number> = { charging: 6, good: 5, low: 3, weak: 1 };
+
+/**
+ * The battery as 0-6 steps for icons and warnings: from the vehicle battery's voltage when the
+ * tracker reports it (PT06 / PT06 Lite), else the heartbeat's level. Null when neither is known.
+ */
+export function batteryBars(device: { battery_level?: number | null; power_volts?: number | null }): number | null {
+  if (device.power_volts != null) return VOLTS_BARS[batteryVoltsState(device.power_volts)];
+  return device.battery_level ?? null;
 }

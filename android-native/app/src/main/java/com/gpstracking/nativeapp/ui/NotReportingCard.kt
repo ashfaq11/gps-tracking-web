@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.gpstracking.core.batteryBars
 import com.gpstracking.core.Device
 import com.gpstracking.core.DeviceStatus
 import com.gpstracking.core.hasGpsLock
@@ -43,7 +44,7 @@ fun NotReportingCard(app: App, device: Device) {
         if ((daysUntil(device.simExpiryDate) ?: 1L) < 0) add(simEnded)
         if (device.subscriptionStatus == "expired") add(subEnded)
         if (spot != null && !spot.hasGpsLock()) add(noLock)
-        if ((device.batteryLevel ?: 6) <= 2) add(battery)
+        if ((device.batteryBars ?: 6) <= 2) add(battery)
         if ((device.gsmLevel ?: 4) <= 1) add(signal)
         if (device.lastSeen != null) {
             if (status == DeviceStatus.STALE) add(parked)

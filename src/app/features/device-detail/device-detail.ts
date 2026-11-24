@@ -40,6 +40,8 @@ import {
   statusOf,
   plausibleTopSpeed,
   trackDistanceKm,
+  batteryVoltsState,
+  VOLTS_BARS,
 } from '../../core/format';
 import { Clock } from '../../core/clock';
 import { Fix } from '../../core/models';
@@ -925,7 +927,10 @@ export class DeviceDetail {
     const fix = this.latest();
     const notSent = this.language.t('signal.notSent');
     const gsm = row.gsm_level;
-    const battery = row.battery_level;
+    // The vehicle battery's voltage, when the tracker reports it, says more than the 0-6 level.
+    const volts = row.power_volts ?? null;
+    const voltsState = volts != null ? batteryVoltsState(volts) : null;
+    const battery = voltsState ? VOLTS_BARS[voltsState] : row.battery_level;
     const gps =
       !fix || (fix.satellites == null && fix.gps_fixed == null)
         ? notSent
@@ -942,8 +947,14 @@ export class DeviceDetail {
       gsmText: gsm == null ? notSent : this.language.t(`signal.gsm.${gsm}`),
       gsmColor: gsm == null ? DIM : gsm >= 3 ? GREEN : gsm === 2 ? AMBER : RED,
       battery: battery ?? null,
-      // A raw byte in an unknown unit (the PT06 Lite's) is not shown: "reading 240" tells nobody anything.
-      batteryText: battery != null ? this.language.t(`signal.battery.${battery}`) : notSent,
+      // The vehicle battery's voltage when the tracker reports it; otherwise the 0-6 level. A raw byte
+      // in an unknown unit is not shown: "reading 240" tells nobody anything.
+      batteryText:
+        voltsState != null
+          ? this.language.t(`signal.volts.${voltsState}`, { volts: volts!.toFixed(1) })
+          : battery != null
+            ? this.language.t(`signal.battery.${battery}`)
+            : notSent,
       batteryColor: battery == null ? DIM : battery >= 4 ? GREEN : battery === 3 ? AMBER : RED,
       gps,
       stale,

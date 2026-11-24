@@ -12,7 +12,7 @@ import { forkJoin, of } from 'rxjs';
 import { AddressService } from '../../core/address.service';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { digitsOnly, formatNumber, formatSpeed, hasGpsLock, needsAttention, parseTime, signalIsFresh, statusOf } from '../../core/format';
+import { batteryBars, digitsOnly, formatNumber, formatSpeed, hasGpsLock, needsAttention, parseTime, signalIsFresh, statusOf } from '../../core/format';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceSubscriptionPanel } from '../device-detail/device-subscription';
 import { Language } from '../../core/language.service';
@@ -263,14 +263,14 @@ export class Devices {
   protected attentionText(device: DeviceWithFix['device']): string | null {
     if (!needsAttention(device)) return null;
     const parts: string[] = [];
-    if ((device.battery_level ?? 6) <= 2) parts.push(this.language.t('signal.attention.battery'));
+    if ((batteryBars(device) ?? 6) <= 2) parts.push(this.language.t('signal.attention.battery'));
     if ((device.gsm_level ?? 4) <= 1) parts.push(this.language.t('signal.attention.signal'));
     return parts.join(' · ') || null;
   }
 
   /** A tracker whose signal is current but that sends no battery reading (some models never do). */
   protected batteryNotReported(device: DeviceWithFix['device']): boolean {
-    return signalIsFresh(device) && device.gsm_level != null && device.battery_level == null;
+    return signalIsFresh(device) && device.gsm_level != null && batteryBars(device) == null;
   }
 
   /** The card edge's state for one row (see card-state.ts). */

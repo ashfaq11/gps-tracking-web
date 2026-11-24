@@ -52,6 +52,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gpstracking.core.batteryVoltsState
 import com.gpstracking.core.DeviceProfileUpdate
 import com.gpstracking.core.DeviceSubscription
 import com.gpstracking.core.hasGpsLock
@@ -165,9 +166,19 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                         ),
                         Triple(
                             tr("signal.battery", "Battery"),
-                            d.batteryLevel?.let { word("signal.battery.$it", batteryWords.getOrElse(it) { "?" }) }
+                            // The vehicle battery's voltage, when the tracker reports it, says more than the 0-6 level.
+                            d.powerVolts?.let { v ->
+                                val volts = String.format(java.util.Locale.US, "%.1f", v)
+                                when (batteryVoltsState(v)) {
+                                    "charging" -> tr("signal.volts.charging", "{volts} V · charging (engine on)", "volts" to volts)
+                                    "good" -> tr("signal.volts.good", "{volts} V · good", "volts" to volts)
+                                    "low" -> tr("signal.volts.low", "{volts} V · low", "volts" to volts)
+                                    else -> tr("signal.volts.weak", "{volts} V · weak, check the battery", "volts" to volts)
+                                }
+                            }
+                                ?: d.batteryLevel?.let { word("signal.battery.$it", batteryWords.getOrElse(it) { "?" }) }
                                 ?: notSent,
-                            d.batteryLevel?.let { d.signalAt?.let(::parseTime)?.takeIf { !d.signalIsFresh() }?.let { t -> tr("signal.lastKnown", "last known {ago}", "ago" to agoText(t)) } },
+                            (d.powerVolts ?: d.batteryLevel)?.let { d.signalAt?.let(::parseTime)?.takeIf { !d.signalIsFresh() }?.let { t -> tr("signal.lastKnown", "last known {ago}", "ago" to agoText(t)) } },
                         ),
                         Triple(
                             tr("signal.gps", "GPS"),
