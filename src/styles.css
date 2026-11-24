@@ -577,7 +577,45 @@ td.num {
   color: var(--text-faint);
 }
 
+/* --- page transitions ----------------------------------------------------- */
+
+/* The router's view transitions (app.config.ts): the old screen fades out, the new one rises in.
+   The top bar and phone bottom bar keep their own names, so they stay put instead of fading. */
+@keyframes view-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) {
+    animation: 120ms ease-out both view-out;
+  }
+  ::view-transition-new(root) {
+    animation: 220ms ease-out both view-in;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
 /* --- leaflet overrides -------------------------------------------------- */
+
+/* Map buttons share one look on both map engines: 44px targets, rounded, lifted off the map. */
+:root {
+  --map-ctrl-size: 44px;
+  --map-ctrl-radius: 14px;
+  --map-ctrl-shadow: 0 2px 6px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.18);
+}
 
 .leaflet-container {
   background: var(--map-surface);
@@ -588,8 +626,31 @@ td.num {
   background: var(--bg-raised) !important;
   color: var(--text);
   border: 1px solid var(--border-strong) !important;
-  border-radius: var(--radius-sm) !important;
-  box-shadow: var(--shadow) !important;
+  border-radius: var(--map-ctrl-radius) !important;
+  box-shadow: var(--map-ctrl-shadow) !important;
+}
+
+.leaflet-bar {
+  border: 1px solid var(--border-strong) !important;
+  border-radius: var(--map-ctrl-radius) !important;
+  box-shadow: var(--map-ctrl-shadow) !important;
+  overflow: hidden;
+}
+
+.leaflet-bar a {
+  width: var(--map-ctrl-size) !important;
+  height: var(--map-ctrl-size) !important;
+  line-height: var(--map-ctrl-size) !important;
+  background: var(--bg-raised);
+  color: var(--text);
+  border-bottom-color: var(--border-strong) !important;
+  font-size: 22px;
+}
+
+.leaflet-control-layers-toggle {
+  width: var(--map-ctrl-size) !important;
+  height: var(--map-ctrl-size) !important;
+  background-size: 26px 26px !important;
 }
 
 .leaflet-control-layers-toggle {
@@ -598,12 +659,13 @@ td.num {
 
 .maplibregl-ctrl.basemap-switcher {
   position: relative;
-  width: 30px;
-  min-height: 30px;
+  width: var(--map-ctrl-size);
+  min-height: var(--map-ctrl-size);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow);
+  border-radius: var(--map-ctrl-radius);
+  box-shadow: var(--map-ctrl-shadow);
   background: var(--bg-raised);
+  overflow: hidden;
 }
 
 .maplibregl-ctrl.basemap-switcher:hover,
@@ -615,8 +677,8 @@ td.num {
 .maplibregl-ctrl .leaflet-control-layers-toggle {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: var(--map-ctrl-size);
+  height: var(--map-ctrl-size);
   padding: 0;
   border: 0;
   background: var(--bg-raised);
@@ -630,8 +692,8 @@ td.num {
 }
 
 .maplibregl-ctrl .leaflet-control-layers-toggle svg {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
 
 /* MapLibre's own stylesheet paints its button group white whatever the
@@ -642,7 +704,9 @@ td.num {
 .maplibregl-ctrl-group {
   background: var(--bg-raised) !important;
   border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow) !important;
+  border-radius: var(--map-ctrl-radius) !important;
+  box-shadow: var(--map-ctrl-shadow) !important;
+  overflow: hidden;
 }
 
 .maplibregl-ctrl-group button {
@@ -678,20 +742,20 @@ td.num {
 
 .maplibregl-ctrl-group button,
 .maplibregl-ctrl-fullscreen {
-  width: 30px;
-  height: 30px;
+  width: var(--map-ctrl-size);
+  height: var(--map-ctrl-size);
 }
 
 .maplibregl-ctrl-group button {
-  min-width: 30px;
-  min-height: 30px;
+  min-width: var(--map-ctrl-size);
+  min-height: var(--map-ctrl-size);
 }
 
 .maplibregl-ctrl-zoom-in,
 .maplibregl-ctrl-zoom-out,
 .maplibregl-ctrl-fullscreen {
-  font-size: 22px !important;
-  line-height: 28px !important;
+  font-size: 24px !important;
+  line-height: 42px !important;
   text-align: center;
 }
 
