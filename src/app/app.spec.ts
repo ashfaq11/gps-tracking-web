@@ -91,6 +91,46 @@ describe('App', () => {
     expect(panel?.textContent).toContain('Live map');
   });
 
+  it('has a phone bottom bar with the four main screens and More', async () => {
+    signIn();
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const bar = root.querySelector('nav.bottom-nav');
+    expect(bar?.getAttribute('aria-label')).toBeTruthy();
+    const links = Array.from(bar!.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    expect(links).toEqual(['/dashboard', '/devices', '/map', '/history']);
+    // Every item has an accessible name.
+    bar!.querySelectorAll('a, button').forEach((item) => expect(item.getAttribute('aria-label')).toBeTruthy());
+  });
+
+  it('opens the full menu from the bottom bar\'s More button', async () => {
+    signIn();
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const more = root.querySelector('nav.bottom-nav button.bottom-more') as HTMLButtonElement;
+    expect(more.getAttribute('aria-controls')).toBe('side-panel');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(root.querySelector('.panel')?.classList.contains('open')).toBe(false);
+    more.click();
+    fixture.detectChanges();
+    expect(root.querySelector('.panel')?.classList.contains('open')).toBe(true);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    expect(more.classList.contains('active')).toBe(true);
+  });
+
+  it('leaves out a bottom bar item the account may not reach', async () => {
+    signIn({ role: 'user', disabled_features: ['history'] } as Partial<User>);
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('nav.bottom-nav a')).map((a) =>
+      a.getAttribute('href'),
+    );
+    expect(links).not.toContain('/history');
+    expect(links).toContain('/devices');
+  });
+
   it('uses Material buttons in the shell, keeping their labels and test hooks', async () => {
     signIn();
     const fixture = TestBed.createComponent(App);

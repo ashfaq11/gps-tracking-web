@@ -167,7 +167,7 @@ const APP_VERSION = 'web';
         display: inline-flex;
         position: fixed;
         right: 16px;
-        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        bottom: calc(16px + var(--bottom-nav-h, env(safe-area-inset-bottom, 0px)));
         z-index: 20;
         min-height: 56px;
       }

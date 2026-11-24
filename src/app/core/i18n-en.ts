@@ -286,6 +286,8 @@ export const EN: Record<string, string> = {
   'saved.failed': 'Could not save. Try again.',
   'saved.deleteConfirm': 'Delete "{name}"?',
   'nav.dashboard': 'Dashboard',
+  'nav.more': 'More',
+  'app.bottomNav': 'Quick navigation',
   'nav.dashboard.hint': 'Overview and current location',
   'nav.liveMap': 'Live map',
   'nav.liveMap.hint': 'Every vehicle on one map',

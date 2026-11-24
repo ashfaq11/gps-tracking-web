@@ -12,7 +12,7 @@
 
 @media (max-width: 860px) {
   .layout {
-    height: calc(100dvh - var(--header-h));
+    height: calc(100dvh - var(--header-h) - var(--bottom-nav-h, 0px));
   }
 }
 

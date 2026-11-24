@@ -97,6 +97,9 @@ type IconName =
 
 /** A section of the Settings page, reached as a sub-item of the Settings
  * link rather than from a second menu inside the page itself. */
+/** The screens on the phone's bottom bar, in order. */
+export const BOTTOM_NAV_PATHS = ['/dashboard', '/devices', '/map', '/history'] as const;
+
 interface NavChild {
   /** Matches a Settings tab id; travels as `?section=`. */
   section: string;
@@ -226,7 +229,7 @@ const NAV: NavSection[] = [
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, MatButton, MatIconButton, MatRipple, TranslatePipe, AlertsBell, AlertsPanel, AlertMapDialog, AnnouncementBanner, OfflineBanner, FirstRunTour],
   templateUrl: './app.html',
-  styleUrl: './app.css',
+  styleUrls: ['./app.css', './bottom-nav.css'],
 })
 export class App {
   private readonly auth = inject(AuthService);
@@ -294,6 +297,12 @@ export class App {
             : item,
         ),
     }));
+  });
+
+  /** The phone's bottom bar: these four, when this account may reach them (a feature switched off hides its item). */
+  protected readonly bottomItems = computed(() => {
+    const reachable = new Map(this.sections().flatMap((section) => section.items).map((item) => [item.path, item]));
+    return BOTTOM_NAV_PATHS.map((path) => reachable.get(path)).filter((item): item is NavItem => !!item);
   });
 
   /** The current URL, kept as a signal so the panel can react to it --
