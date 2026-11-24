@@ -1,4 +1,4 @@
-<div class="layout" [class.panel-collapsed]="panelCollapsed()">
+<div class="layout" [class.panel-collapsed]="panelCollapsed()" [class.has-selection]="!!selected()">
   <aside class="panel">
     <div class="panel-head">
       <div>
@@ -26,38 +26,6 @@
       >
         <span aria-hidden="true">{{ panelCollapsed() ? '›' : '‹' }}</span>
       </button>
-    </div>
-
-    <!-- One row of equal chips: an icon says what each does at a glance,
-         a short label names it, and the full description is the tooltip. -->
-    <div class="panel-controls">
-      <button
-        type="button"
-        class="chip"
-        [class.active]="follow()"
-        (click)="follow.set(!follow())"
-        [attr.aria-pressed]="follow()"
-        [title]="'map.follow.title' | translate"
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 19.5 21 12 16.8 4.5 21Z" /></svg>
-        <span>{{ 'map.follow.short' | translate }}</span>
-      </button>
-
-      @if (geofences().length) {
-        <button
-          type="button"
-          class="chip"
-          [class.active]="showGeofences()"
-          (click)="showGeofences.set(!showGeofences())"
-          [attr.aria-pressed]="showGeofences()"
-          [title]="'map.geofences.title' | translate"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true" class="outline">
-            <path d="M4 7.5 12 3.5l8 4v9l-8 4-8-4Z" stroke-dasharray="3 2.2" />
-          </svg>
-          <span>{{ 'map.geofences' | translate }}</span>
-        </button>
-      }
     </div>
 
     @if (store.error(); as message) {
@@ -115,12 +83,47 @@
       (markerClick)="select($event)"
     />
 
-    @if (selected(); as id) {
-      <div class="selection-chip">
-        <span class="swatch"></span>
-        <span class="mono">{{ names.labelFor(id) }}</span>
-        <button type="button" class="ghost" (click)="clearSelection()">{{ 'dash.clear' | translate }}</button>
-      </div>
+    <!-- Floating controls, as in the app: show all, follow, geofences. -->
+    <div class="fabs">
+      <button type="button" class="fab" (click)="showAll()" [title]="'native.a11y.showAll' | translate" [attr.aria-label]="'native.a11y.showAll' | translate">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z" /></svg>
+      </button>
+      @if (geofences().length) {
+        <button type="button" class="fab" [class.active]="showGeofences()" (click)="showGeofences.set(!showGeofences())" [attr.aria-pressed]="showGeofences()" [title]="'map.geofences.title' | translate" [attr.aria-label]="'map.geofences' | translate">
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="outline"><path d="M4 7.5 12 3.5l8 4v9l-8 4-8-4Z" stroke-dasharray="3 2.2" /></svg>
+        </button>
+      }
+      @if (trailId()) {
+        <button type="button" class="fab" [class.active]="follow()" (click)="follow.set(!follow())" [attr.aria-pressed]="follow()" [title]="'map.follow.title' | translate" [attr.aria-label]="'native.map.focus' | translate">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 19.5 21 12 16.8 4.5 21Z" /></svg>
+        </button>
+      }
+    </div>
+
+    @if (selectedEntry(); as entry) {
+      <section class="vehicle-card" aria-live="polite">
+        <div class="vc-head">
+          <app-device-name class="vc-name" [deviceId]="entry.device.device_id" />
+          @if (isAdmin()) {
+            <app-status-badge [lastSeen]="entry.device.last_seen" />
+          }
+          <button type="button" class="vc-close" (click)="clearSelection()" [title]="'dash.clear' | translate" [attr.aria-label]="'dash.clear' | translate">✕</button>
+        </div>
+        <div class="vc-meta">
+          <span>{{ entry.device.last_seen | relativeTime }}</span>
+          <span>{{ entry.latest.speed_kmh ?? 0 }} km/h</span>
+          <app-ignition-badge [ignition]="entry.device.ignition" [changedAt]="entry.device.ignition_changed_at" />
+          @if (haltedFor(entry.device.device_id); as halted) {
+            <span class="halted-pill">{{ 'native.halted.for' | translate: { duration: halted } }}</span>
+          }
+        </div>
+        @if (extraStats()[entry.device.device_id]; as stats) {
+          <p class="vc-stats faint">
+            {{ 'popup.topSpeed' | translate }}: {{ stats.topSpeed }} · {{ 'popup.distance' | translate }}: {{ stats.distance }}
+          </p>
+        }
+        <a class="vc-history" [routerLink]="['/devices', entry.device.device_id]">{{ 'nav.history' | translate }}</a>
+      </section>
     }
   </div>
 </div>

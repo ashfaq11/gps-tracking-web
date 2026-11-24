@@ -7,7 +7,7 @@ import { createPoller } from '../../core/polling';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { Language } from '../../core/language.service';
-import { byFixTime, cleanRoute, istDayStart, trackSummary } from '../../core/format';
+import { HALTED_THRESHOLD_MIN, byFixTime, cleanRoute, formatDurationMin, istDayStart, trackSummary } from '../../core/format';
 import { LiveSocket } from '../../core/live-socket.service';
 import { Fix, Geofence } from '../../core/models';
 import { TrackingStore } from '../../core/tracking-store';
@@ -20,6 +20,7 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
 import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { StatusBadge } from '../../shared/ui/status-badge';
+import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { Loading } from '../../shared/ui/loading';
 
 /** Every device's latest position on one map. */
@@ -30,6 +31,7 @@ import { Loading } from '../../shared/ui/loading';
     RouterLink,
     MapView,
     StatusBadge,
+    IgnitionBadge,
     RefreshBar,
     RelativeTimePipe,
     DeviceName,
@@ -55,7 +57,7 @@ export class LiveMap {
 
   /** See dashboard.ts's own copy of this -- fetched only for a clicked
    * marker, not the whole fleet on every poll. */
-  private readonly extraStats = signal<Record<string, ExtraStats>>({});
+  protected readonly extraStats = signal<Record<string, ExtraStats>>({});
 
   /** Every geofence this account can see -- the API scopes the list. */
   protected readonly geofences = signal<Geofence[]>([]);
@@ -150,6 +152,22 @@ export class LiveMap {
    * same vehicle again included (it used to toggle the selection off,
    * which read as the click not working). Clear deselects and frames
    * every vehicle again. */
+  protected readonly selectedEntry = computed(() => {
+    const id = this.selected();
+    return id ? (this.store.positioned().find((e) => e.device.device_id === id) ?? null) : null;
+  });
+
+  /** "2h 5m" once a vehicle has stood still long enough to call it halted; else empty. */
+  protected haltedFor(deviceId: string): string {
+    const minutes = this.store.haltedMinutes(deviceId);
+    return minutes !== null && minutes >= HALTED_THRESHOLD_MIN ? formatDurationMin(minutes) : '';
+  }
+
+  /** The app's "show all": drop the selection and frame every vehicle. */
+  protected showAll(): void {
+    this.clearSelection();
+  }
+
   protected clearSelection(): void {
     this.selected.set(null);
     this.follow.set(false);
