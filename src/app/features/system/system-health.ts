@@ -149,12 +149,30 @@ export class SystemHealthPage {
       .join(' · ');
   }
 
+  /** The TCP gateway's own report: running or not, trackers held, packets a minute, how long it has been up. */
+  private gatewayRows(h: SystemHealth) {
+    const g = h.gateway;
+    if (!g) {
+      return [{ key: 'system.gateway', value: '--', bad: false }];
+    }
+    if (!g.running) {
+      // Silent for over a minute: when it last reported says how long it has been down.
+      return [{ key: 'system.gateway', value: `${this.i18n.t('system.gatewayDown')} · ${relativeTime(g.updated_at)}`, bad: true }];
+    }
+    return [
+      { key: 'system.gateway', value: this.i18n.t('system.gatewayRunning'), bad: false },
+      { key: 'system.gatewayConnected', value: `${g.connected} · ${g.packets_per_min}`, bad: false },
+      { key: 'system.gatewayUptime', value: duration(Math.max(0, Math.round((Date.now() - Date.parse(g.started_at)) / 1000))), bad: false },
+    ];
+  }
+
   protected readonly rows = computed(() => {
     const h = this.health();
     if (!h) return [];
     const now = Date.now();
     const age = (iso: string | null) => (iso ? now - Date.parse(iso) : Infinity);
     return [
+      ...this.gatewayRows(h),
       { key: 'system.trackersReporting', value: `${h.trackers_reporting} / ${h.trackers_known}`, bad: h.trackers_known > 0 && h.trackers_reporting === 0 },
       { key: 'system.lastFix', value: h.last_fix_at ? relativeTime(h.last_fix_at) : '--', bad: age(h.last_fix_at) > STALE_FIX_MS },
       { key: 'system.fixesLastHour', value: String(h.fixes_last_hour), bad: false },

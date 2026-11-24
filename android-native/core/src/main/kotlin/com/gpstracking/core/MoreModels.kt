@@ -580,6 +580,18 @@ data class TrendReport(val weeks: List<TrendWeek> = emptyList())
 @Serializable
 data class EngineAuditPage(val total: Int = 0, val entries: List<DeviceCommand> = emptyList())
 
+/** What the TCP gateway last reported about itself (inside [SystemHealth]). */
+@Serializable
+data class GatewayHealth(
+    val running: Boolean = false,
+    @SerialName("started_at") val startedAt: String? = null,
+    @SerialName("updated_at") val updatedAt: String? = null,
+    val connected: Int = 0,
+    @SerialName("packets_per_min") val packetsPerMin: Int = 0,
+    @SerialName("packets_total") val packetsTotal: Long = 0,
+    @SerialName("last_packet_at") val lastPacketAt: String? = null,
+)
+
 /** `GET /system/health` (admin): is everything working, on one screen. */
 @Serializable
 data class SystemHealth(
@@ -598,6 +610,7 @@ data class SystemHealth(
     @SerialName("maintenance_backup_ok") val maintenanceBackupOk: Boolean? = null,
     @SerialName("drive_status") val driveStatus: String? = null,
     @SerialName("drive_note") val driveNote: String? = null,
+    val gateway: GatewayHealth? = null,
 )
 
 /** `GET /system/usage` (admin): API requests per account today (IST). */
