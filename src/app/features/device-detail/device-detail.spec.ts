@@ -165,7 +165,7 @@ describe('DeviceDetail — custom range', () => {
     expect(adminPage.textContent).toContain('detail.col.satellites');
   });
 
-  it('shows a tracker battery that is not a 0-6 level as its raw reading', async () => {
+  it('does not show a battery byte in an unknown unit as a reading', async () => {
     const row = {
       device_id: 'dev-a',
       last_seen: new Date().toISOString(),
@@ -177,7 +177,8 @@ describe('DeviceDetail — custom range', () => {
     };
     const { fixture } = await setup({ devices: [row] });
     const page = fixture.nativeElement as HTMLElement;
-    expect(page.textContent).toContain('signal.battery.raw');
+    expect(page.textContent).not.toContain('signal.battery.raw');
+    expect(page.textContent).toContain('signal.notSent');
   });
 
   it('opens on the current position only, fetching no history', async () => {

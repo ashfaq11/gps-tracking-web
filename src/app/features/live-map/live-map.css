@@ -1,13 +1,11 @@
+/* The app's live map: the map fills the screen and everything else floats on it --
+   a rounded vehicle panel, round buttons, and a card for the selected vehicle. */
 .layout {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  position: relative;
   /* No top bar on a wide screen -- navigation is the side panel -- so the
      map gets the whole viewport height. */
   height: 100dvh;
-}
-
-.layout.panel-collapsed {
-  grid-template-columns: 48px minmax(0, 1fr);
+  overflow: hidden;
 }
 
 @media (max-width: 860px) {
@@ -16,41 +14,66 @@
   }
 }
 
+.map {
+  position: absolute;
+  inset: 0;
+}
+
+/* Floating panel: top left, past Leaflet's zoom buttons. z-index 450 sits over the
+   map's panes and under its controls (800+). */
 .panel {
+  position: absolute;
+  z-index: 450;
+  top: 12px;
+  left: 56px;
+  width: 300px;
+  max-height: calc(100% - 24px);
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border-right: 1px solid var(--border);
-  background: var(--bg-raised);
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg-raised) 94%, transparent);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(6px);
   overflow-y: auto;
 }
 
 .panel-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 8px;
+  align-items: center;
+  gap: 4px 8px;
 }
 
-/* Its own row under the title on a wide screen, where it shows words. */
 .panel-head app-refresh-bar {
   grid-column: 1 / -1;
   grid-row: 2;
+}
+
+.panel-head h1 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.panel-head .sub {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
 }
 
 .panel-toggle {
   display: grid;
   place-items: center;
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   padding: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  border: 0;
+  border-radius: 50%;
   background: var(--bg-raised-2);
   color: var(--text-muted);
-  font-size: 24px;
+  font-size: 22px;
   line-height: 1;
   cursor: pointer;
 }
@@ -60,84 +83,18 @@
   background: var(--accent-soft);
 }
 
-.panel {
-  position: relative;
-  z-index: 2; /* over the map, for the floating refresh bar below */
-}
-
+/* Collapsed: just the title and the toggle, a small pill over the map. */
 .panel-collapsed .panel {
-  align-items: center;
-  padding: 9px;
+  width: auto;
+  padding: 8px 8px 8px 14px;
+  border-radius: 999px;
   overflow: visible;
 }
 
-/* Wide screen, collapsed: the rail is too narrow for the bar, so it floats
-   at the top of the map beside it rather than disappearing. */
-.panel-collapsed .panel-head app-refresh-bar {
-  position: absolute;
-  top: 9px;
-  left: 100px; /* clear of the map's zoom buttons */
-  margin: 0;
-  padding: 4px 6px 4px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--bg-raised);
-  box-shadow: var(--shadow);
-}
-
-.panel-collapsed .panel-head > div,
-.panel-collapsed .panel > :not(.panel-head) {
+.panel-collapsed .panel > :not(.panel-head),
+.panel-collapsed .panel-head app-refresh-bar,
+.panel-collapsed .panel-head .sub {
   display: none;
-}
-
-.panel-collapsed .panel-head {
-  display: block;
-}
-
-.panel-head .sub {
-  margin: 2px 0 0;
-  font-size: 0.8125rem;
-}
-
-.panel-controls {
-  display: flex;
-  gap: 6px;
-}
-
-/* Equal-width chips that share the row; a label too long for its share
-   (some translations are) ends in an ellipsis, the tooltip has it whole. */
-.panel-controls > .chip {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 6px 8px;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.panel-controls > .chip span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.panel-controls > .chip svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  fill: currentColor;
-}
-
-.panel-controls > .chip svg.outline {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linejoin: round;
-  stroke-linecap: round;
 }
 
 .device-list {
@@ -161,7 +118,8 @@
   grid-template-columns: 1fr auto;
   gap: 2px 8px;
   text-align: left;
-  padding: 8px 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
   background: var(--bg-raised-2);
   border-color: transparent;
 }
@@ -198,108 +156,162 @@
   margin: 0;
 }
 
-.map {
-  position: relative;
-}
-
-@media (max-width: 860px) {
-  /* Phone: the map is the screen and the vehicle list is a sheet under
-     it. The list used to come first at its full length, so with more than
-     a handful of vehicles the live map opened on no map at all -- it was
-     a scroll away, below every row. */
-  .layout {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1fr) auto;
-  }
-
-  .panel {
-    border-right: 0;
-    border-top: 1px solid var(--border);
-    /* Room for about three vehicles; the rest scroll inside the sheet,
-       and collapsing it hands the map everything but one strip. */
-    max-height: 38dvh;
-  }
-
-  .layout.panel-collapsed {
-    grid-template-columns: 1fr;
-  }
-
-  .panel-collapsed .panel {
-    min-height: 48px;
-    align-items: stretch;
-  }
-
-  /* Phone: the collapsed panel is a full-width strip, so the bar simply
-     stays in it, right-aligned before the toggle. */
-  .panel-collapsed .panel-head {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-  }
-
-  .panel-collapsed .panel-head app-refresh-bar {
-    position: static;
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
-  }
-
-  .map {
-    order: -1;
-    min-height: 0;
-  }
-
-  /* One wrapping row, not a column of full-size buttons: stacked, the
-     refresh bar, Follow and My location cost ~170px before the first
-     vehicle. */
-  .panel {
-    padding: 12px;
-    gap: 8px;
-  }
-
-  .panel-head h1 {
-    font-size: 1.125rem;
-  }
-
-  /* Phone: one row -- title, the compact bar, then the toggle. */
-  .panel-head {
-    display: flex;
-    align-items: center;
-  }
-
-  .panel-head > div {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .panel-controls > .chip {
-    padding: 5px 6px;
-  }
-}
-
-/* Names which vehicle is selected without making the viewer hunt the list. */
-.selection-chip {
+/* Round buttons, top right under the map's own layer/fullscreen controls. */
+.fabs {
   position: absolute;
-  left: 12px;
-  bottom: 12px;
-  z-index: 450; /* over Leaflet's panes, under the app header */
+  z-index: 450;
+  top: 112px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fab {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+
+.fab svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.fab svg.outline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.fab:hover {
+  color: var(--accent);
+}
+
+.fab.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* The selected vehicle, as the app's bottom card: beside the panel on a wide screen,
+   across the bottom of the map on a phone. */
+.vehicle-card {
+  position: absolute;
+  z-index: 450;
+  left: 368px;
+  bottom: 28px;
+  width: min(460px, calc(100% - 380px));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg-raised) 94%, transparent);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(6px);
+}
+
+.vc-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 8px 6px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-raised);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow);
+}
+
+.vc-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vc-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg-raised-2);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.vc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 0.875rem;
+}
+
+.halted-pill {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--idle);
+  background: color-mix(in srgb, var(--idle) 14%, transparent);
+}
+
+.vc-stats {
+  margin: 0;
   font-size: 0.8125rem;
 }
 
-.selection-chip .swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #a855f7;
-  box-shadow: 0 0 0 3px color-mix(in srgb, #a855f7 30%, transparent);
-  flex: none;
+.vc-history {
+  align-self: flex-start;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@media (max-width: 860px) {
+  /* Phone: the vehicle list is a sheet along the bottom; picking a vehicle swaps it for
+     the vehicle card, as in the app. */
+  .panel {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 38dvh;
+  }
+
+  .panel-collapsed .panel {
+    right: auto;
+  }
+
+  .has-selection .panel {
+    display: none;
+  }
+
+  .vehicle-card {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+  }
+
+  .fabs {
+    top: 150px;
+  }
 }
