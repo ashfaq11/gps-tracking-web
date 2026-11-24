@@ -80,3 +80,16 @@ export function pickedRangeWindow(
   const days = Math.round((last.until.getTime() - first.since.getTime()) / 86_400_000);
   return days <= maxDays ? { since: first.since, until: last.until } : null;
 }
+
+/**
+ * The end of a picked range pulled in to what a report can serve: not before `from`, not after `today`, and
+ * no more than `maxDays` days from `from` (the range counts both ends). All `YYYY-MM-DD` texts in the display
+ * zone, which compare correctly as plain text.
+ */
+export function clampedRangeEnd(from: string, to: string, today: string, maxDays: number): string {
+  if (to < from) {
+    return from;
+  }
+  const longest = shiftDate(from, maxDays - 1);
+  return [to, longest, today].reduce((least, day) => (day < least ? day : least));
+}

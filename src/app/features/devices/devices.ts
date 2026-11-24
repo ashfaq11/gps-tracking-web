@@ -1,4 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
+import { MatButton, MatFabButton } from '@angular/material/button';
+import { MatChipListbox, MatChipOption } from '@angular/material/chips';
+import { MatDialog, MatDialogActions, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
+import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
+import { MatOption, MatSelect } from '@angular/material/select';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
@@ -6,7 +12,7 @@ import { forkJoin, of } from 'rxjs';
 import { AddressService } from '../../core/address.service';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { digitsOnly, formatNumber, formatSpeed, hasGpsLock, needsAttention, parseTime, statusOf } from '../../core/format';
+import { digitsOnly, formatNumber, formatSpeed, hasGpsLock, needsAttention, parseTime, signalIsFresh, statusOf } from '../../core/format';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceSubscriptionPanel } from '../device-detail/device-subscription';
 import { Language } from '../../core/language.service';
@@ -44,6 +50,19 @@ type SortKey = 'device' | 'lastSeen' | 'fixes' | 'speed';
     DeviceName,
     TranslatePipe,
     DeviceSubscriptionPanel,
+    MatButton,
+    MatFabButton,
+    MatChipListbox,
+    MatChipOption,
+    MatDialogTitle,
+    MatDialogContent,
+    MatDialogActions,
+    MatFormField,
+    MatLabel,
+    MatHint,
+    MatInput,
+    MatSelect,
+    MatOption,
   ],
   templateUrl: './devices.html',
   styleUrl: './devices.css',
@@ -118,6 +137,9 @@ export class Devices {
   // already allows.
 
   protected readonly addDeviceOpen = signal(false);
+  private readonly dialog = inject(MatDialog);
+  private readonly addDeviceTemplate = viewChild.required<TemplateRef<unknown>>('addDeviceDialog');
+  private addDeviceDialogRef: MatDialogRef<unknown> | null = null;
   /** IMEI is numeric only -- bound directly in the template. */
   protected readonly digitsOnly = digitsOnly;
   protected readonly addDeviceId = signal('');
@@ -136,6 +158,16 @@ export class Devices {
     this.addDeviceUserId.set(null);
     this.addDeviceError.set(null);
     this.addDeviceOpen.set(true);
+    this.addDeviceDialogRef = this.dialog.open(this.addDeviceTemplate(), {
+      width: '480px',
+      maxWidth: '94vw',
+      ariaLabelledBy: 'add-device-title',
+      autoFocus: 'first-tabbable',
+    });
+    this.addDeviceDialogRef.afterClosed().subscribe(() => {
+      this.addDeviceOpen.set(false);
+      this.addDeviceDialogRef = null;
+    });
     if (!this.assignableUsers().length) {
       this.api.users().subscribe({
         // Admins see every device already; assigning one to an admin
@@ -149,7 +181,7 @@ export class Devices {
   }
 
   protected closeAddDevice(): void {
-    this.addDeviceOpen.set(false);
+    this.addDeviceDialogRef?.close();
   }
 
   protected submitAddDevice(): void {
@@ -184,7 +216,7 @@ export class Devices {
     forkJoin([claim, rename]).subscribe({
       next: () => {
         this.addDeviceSaving.set(false);
-        this.addDeviceOpen.set(false);
+        this.addDeviceDialogRef?.close();
         this.store.refresh();
       },
       error: (error: unknown) => {
@@ -230,6 +262,11 @@ export class Devices {
     if ((device.battery_level ?? 6) <= 2) parts.push(this.language.t('signal.attention.battery'));
     if ((device.gsm_level ?? 4) <= 1) parts.push(this.language.t('signal.attention.signal'));
     return parts.join(' · ') || null;
+  }
+
+  /** A tracker whose signal is current but that sends no battery reading (some models never do). */
+  protected batteryNotReported(device: DeviceWithFix['device']): boolean {
+    return signalIsFresh(device) && device.gsm_level != null && device.battery_level == null;
   }
 
   protected isOffline(lastSeen: string | null): boolean {

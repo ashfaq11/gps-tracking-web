@@ -2,5 +2,6 @@
 <resources>
     <string name="app_name">GPS Tracking</string>
     <string name="widget_description">Live status of your vehicles</string>
+    <string name="vehicle_widget_description">Live status of one vehicle you choose</string>
     <string name="tile_label">Fleet</string>
 </resources>

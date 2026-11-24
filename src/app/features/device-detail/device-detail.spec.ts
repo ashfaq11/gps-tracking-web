@@ -81,6 +81,7 @@ describe('DeviceDetail — custom range', () => {
     admin = false,
     window = 'Date',
     fixes = [] as Fix[],
+    devices = [] as unknown[],
   } = {}): Promise<Harness> {
     const historyCalls: Array<{ since?: string; until?: string }> = [];
     const fakeApi = {
@@ -96,7 +97,7 @@ describe('DeviceDetail — custom range', () => {
       },
       latest: () => of(null),
     };
-    const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
+    const fakeStore = { devices: signal(devices), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
     const fakeAuth = { isAdmin: () => admin, isReadOnly: () => false, token: () => null };
@@ -162,6 +163,21 @@ describe('DeviceDetail — custom range', () => {
     expect(adminPage.textContent).toContain('12.971599');
     expect(adminPage.textContent).toContain('detail.col.heading');
     expect(adminPage.textContent).toContain('detail.col.satellites');
+  });
+
+  it('shows a tracker battery that is not a 0-6 level as its raw reading', async () => {
+    const row = {
+      device_id: 'dev-a',
+      last_seen: new Date().toISOString(),
+      fix_count: 1,
+      gsm_level: 4,
+      battery_level: null,
+      battery_raw: 240,
+      signal_at: new Date().toISOString(),
+    };
+    const { fixture } = await setup({ devices: [row] });
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.textContent).toContain('signal.battery.raw');
   });
 
   it('opens on the current position only, fetching no history', async () => {

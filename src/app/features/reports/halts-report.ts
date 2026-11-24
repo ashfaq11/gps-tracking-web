@@ -27,6 +27,7 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { shiftDate } from '../geofence-report/day-window';
 import { pickableDays, pickedDayWindow } from './report-window';
+import { DayPicker } from '../../shared/ui/day-picker';
 
 const PAGE = 1000;
 const MAX_PAGES = 50;
@@ -125,7 +126,7 @@ export function findHalts(
  */
 @Component({
   selector: 'app-halts-report',
-  imports: [Skeleton, TranslatePipe, MapView],
+  imports: [DayPicker, Skeleton, TranslatePipe, MapView],
   templateUrl: './halts-report.html',
   styleUrl: './halts-report.css',
 })

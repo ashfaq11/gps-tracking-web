@@ -20,16 +20,13 @@
         {{ 'report.period.yesterday' | translate }}
       </button>
     </div>
-    <input
-      #dayPick
-      class="day-pick"
-      type="date"
+    <app-day-picker
       [value]="day()"
-      [class.active]="day() !== days.today && day() !== yesterday"
       [min]="days.earliest"
       [max]="days.today"
-      (change)="setDay(dayPick.value)"
-      [attr.aria-label]="'report.day' | translate"
+      [active]="day() !== days.today && day() !== yesterday"
+      [label]="'report.day' | translate"
+      (picked)="setDay($event)"
     />
     @if (store.fleet().length > 1) {
       <select #vehiclePick [attr.aria-label]="'halts.vehicle' | translate" (change)="pickVehicle(vehiclePick.value)">
@@ -42,16 +39,18 @@
       </select>
     }
   </div>
-  <div class="segmented kinds" role="radiogroup" [attr.aria-label]="'notifications.kind' | translate">
-    <button type="button" role="radio" [class.active]="group() === null" [attr.aria-checked]="group() === null" (click)="pickGroup(null)">
-      {{ 'logs.all' | translate }}
-    </button>
+  <!-- Kinds as filter chips; picking the chosen one again goes back to All. -->
+  <mat-chip-listbox
+    class="filter-chips"
+    [value]="group() ?? ''"
+    [attr.aria-label]="'notifications.kind' | translate"
+    (change)="pickGroup($event.value || null)"
+  >
+    <mat-chip-option value="">{{ 'logs.all' | translate }}</mat-chip-option>
     @for (g of groups(); track g) {
-      <button type="button" role="radio" [class.active]="group() === g" [attr.aria-checked]="group() === g" (click)="pickGroup(g)">
-        {{ 'notifications.kind.' + g | translate }}
-      </button>
+      <mat-chip-option [value]="g">{{ 'notifications.kind.' + g | translate }}</mat-chip-option>
     }
-  </div>
+  </mat-chip-listbox>
 
   @if (data(); as page) {
     <p class="faint count">

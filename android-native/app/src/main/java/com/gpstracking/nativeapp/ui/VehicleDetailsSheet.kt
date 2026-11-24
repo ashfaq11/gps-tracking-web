@@ -3,6 +3,13 @@ package com.gpstracking.nativeapp.ui
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +24,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -85,11 +97,20 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
         subscription = runCatching { app.api.subscription(deviceId) }.getOrNull()
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        // The sheet is its own window, above the screen's banner: it shows its own.
-        Box {
+    // A full page in its own window (back closes it), not a sheet: scrolling a sheet could dismiss it.
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+      Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        // The page is its own window, above the screen's banner: it shows its own.
+        Box(Modifier.statusBarsPadding().navigationBarsPadding()) {
+            Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("native.a11y.back", "Back"))
+                }
+                Text(tr("native.vehicle.details", "Vehicle details"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            }
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(device?.label ?: deviceId, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -113,6 +134,7 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                 if (namingLive && live != null) NamePlaceDialog(app, live.latitude, live.longitude) { namingLive = false }
                 message?.let { Muted(it) }
 
+                device?.let { NotReportingCard(app, it) }
                 // Subscription first: the question an owner opens this for.
                 SubscriptionSection(app, deviceId, subscription ?: device?.let {
                     DeviceSubscription(it.deviceId, it.subscriptionEndDate, it.subscriptionStatus ?: "active", it.installedAt, it.simExpiryDate)
@@ -143,8 +165,10 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                         ),
                         Triple(
                             tr("signal.battery", "Battery"),
-                            d.batteryLevel?.let { word("signal.battery.$it", batteryWords.getOrElse(it) { "?" }) } ?: notSent,
-                            d.batteryLevel?.let { d.signalAt?.let(::parseTime)?.takeIf { !d.signalIsFresh() }?.let { t -> tr("signal.lastKnown", "last known {ago}", "ago" to agoText(t)) } },
+                            d.batteryLevel?.let { word("signal.battery.$it", batteryWords.getOrElse(it) { "?" }) }
+                                ?: d.batteryRaw?.let { tr("signal.battery.raw", "reading {value} (unit unknown)", "value" to it) }
+                                ?: notSent,
+                            (d.batteryLevel ?: d.batteryRaw)?.let { d.signalAt?.let(::parseTime)?.takeIf { !d.signalIsFresh() }?.let { t -> tr("signal.lastKnown", "last known {ago}", "ago" to agoText(t)) } },
                         ),
                         Triple(
                             tr("signal.gps", "GPS"),
@@ -175,7 +199,7 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                 HorizontalDivider()
 
                 // Name and icon.
-                Text(tr("settings.deviceNames.title", "Vehicle names & icons"), fontWeight = FontWeight.SemiBold)
+                CollapsibleSection(tr("settings.deviceNames.title", "Vehicle names & icons")) {
                 Field(tr("settings.vehicle.nameHint", "Vehicle number or name"), name) { name = it }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(VEHICLE_ICONS) { i ->
@@ -194,11 +218,11 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                         }
                     }
                 }) { Text(tr("geofence.save", "Save")) }
-
+                }
 
                 HorizontalDivider()
                 // Share live location.
-                Text(tr("native.share.title", "Share live location"), fontWeight = FontWeight.SemiBold)
+                CollapsibleSection(tr("native.share.title", "Share live location")) {
                 val code = subscription?.secretCode
                 if (code != null) {
                     val web = "${BuildConfig.WEB_BASE_URL}/track/$code"
@@ -227,16 +251,19 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                         }) { Text(if (custom.isBlank()) tr("native.share.generate", "Generate") else tr("native.share.set", "Set")) }
                     }
                 }
+                }
 
                 if (isAdmin) {
                     HorizontalDivider()
-                    EngineSection(app, deviceId)
+                    CollapsibleSection(tr("native.engine.title", "Engine cut-off")) { EngineSection(app, deviceId) }
                     HorizontalDivider()
-                    TrackerSection(app, deviceId)
+                    CollapsibleSection(tr("native.tracker.title", "Tracker reporting")) { TrackerSection(app, deviceId) }
                 }
+            }
             }
             NoticeBanner(app, Modifier.align(Alignment.TopCenter), inSheet = true)
         }
+      }
     }
 }
 
@@ -330,7 +357,6 @@ private fun EngineSection(app: App, deviceId: String) {
     }
     LaunchedEffect(deviceId) { load() }
 
-    Text(tr("native.engine.title", "Engine cut-off"), fontWeight = FontWeight.SemiBold)
     val s = state ?: run {
         ErrorText(error)
         return
@@ -401,7 +427,6 @@ private fun TrackerSection(app: App, deviceId: String) {
     }
     LaunchedEffect(deviceId) { load() }
 
-    Text(tr("native.tracker.title", "Tracker reporting"), fontWeight = FontWeight.SemiBold)
     Muted(tr("native.tracker.hint", "How often the tracker sends its position, in seconds."))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(moving, { moving = it.filter(Char::isDigit) }, label = { Text(tr("native.tracker.moving", "While moving")) }, singleLine = true,
@@ -488,3 +513,21 @@ private val CENTER_IN_TEXT = Regex("(CENTER(?:,A,|:))\\+?(\\d{5,20})")
 
 private fun maskCenter(text: String): String =
     CENTER_IN_TEXT.replace(text) { m -> "${m.groupValues[1]}\u2022\u2022\u2022\u2022${m.groupValues[2].takeLast(4)}" }
+
+/**
+ * A section header you tap to open or close. Closed by default: a long page of settings is hard to
+ * scan, and a closed section does not load anything (engine and tracker state are fetched on open).
+ */
+@Composable
+private fun CollapsibleSection(title: String, content: @Composable () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, fontWeight = FontWeight.SemiBold)
+        Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null)
+    }
+    if (open) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
+}

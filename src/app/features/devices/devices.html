@@ -11,7 +11,7 @@
     </div>
     <div class="row">
       @if (isAdmin()) {
-        <button type="button" class="primary" (click)="openAddDevice()">
+        <button type="button" class="primary head-add" (click)="openAddDevice()">
           {{ 'devices.addDevice.button' | translate }}
         </button>
       }
@@ -38,29 +38,25 @@
       [ngModel]="query()"
       (ngModelChange)="query.set($event)"
     />
-    @if (attentionCount() > 0 || statusFilter() === 'attention') {
-      <div class="segmented">
-        <button
-          type="button"
-          [class.active]="statusFilter() === 'attention'"
-          (click)="statusFilter.set(statusFilter() === 'attention' ? 'all' : 'attention')"
-        >
-          {{ 'signal.attention' | translate: { count: attentionCount() } }}
-        </button>
-      </div>
-    }
-    @if (isAdmin()) {
-    <div class="segmented">
-      @for (option of filters; track option) {
-        <button
-          type="button"
-          [class.active]="statusFilter() === option"
-          (click)="statusFilter.set(option)"
-        >
-          {{ filterLabel(option) }}
-        </button>
-      }
-    </div>
+    @if (isAdmin() || attentionCount() > 0 || statusFilter() === 'attention') {
+      <!-- Status filters as Material filter chips; picking the chosen one again goes back to All. -->
+      <mat-chip-listbox
+        class="filter-chips"
+        [value]="statusFilter()"
+        [attr.aria-label]="'devices.col.status' | translate"
+        (change)="statusFilter.set($event.value ?? 'all')"
+      >
+        @if (attentionCount() > 0 || statusFilter() === 'attention') {
+          <mat-chip-option value="attention">
+            {{ 'signal.attention' | translate: { count: attentionCount() } }}
+          </mat-chip-option>
+        }
+        @if (isAdmin()) {
+          @for (option of filters; track option) {
+            <mat-chip-option [value]="option">{{ filterLabel(option) }}</mat-chip-option>
+          }
+        }
+      </mat-chip-listbox>
     }
   </div>
 
@@ -77,8 +73,21 @@
           <h3>{{ 'devices.empty.noMatch.title' | translate }}</h3>
           <p>{{ 'devices.empty.noMatch.body' | translate }}</p>
         } @else {
+          <svg class="empty-icon" viewBox="0 0 24 24" width="48" height="48" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"
+            />
+          </svg>
           <h3>{{ 'devices.empty.none.title' | translate }}</h3>
           <p>{{ 'devices.empty.none.body' | translate }}</p>
+          @if (isAdmin()) {
+            <p>
+              <button type="button" mat-flat-button (click)="openAddDevice()">
+                {{ 'devices.addDevice.button' | translate }}
+              </button>
+            </p>
+          }
         }
       </div>
     } @else {
@@ -149,6 +158,13 @@
                     } @else if (addresses.addressFor(fix.latitude, fix.longitude, fix.gps_fixed); as place) {
                       <div class="addr faint" [title]="place">{{ place }}</div>
                     }
+                  }
+                  @if (entry.latest && isOffline(entry.device.last_seen)) {
+                    <!-- Offline: the position is where it was last heard, not where it is now. -->
+                    <div class="nolock">{{ 'position.old' | translate: { ago: (entry.device.last_seen | relativeTime) } }}</div>
+                  }
+                  @if (batteryNotReported(entry.device)) {
+                    <div class="faint addr">{{ 'signal.battery.notSentShort' | translate }}</div>
                   }
                   @if (attentionText(entry.device); as warning) {
                     <div class="attention">{{ warning }}</div>
@@ -278,25 +294,20 @@
   />
 }
 
-@if (addDeviceOpen()) {
-  <div class="drawer-scrim" (click)="closeAddDevice()"></div>
-  <aside class="drawer card" role="dialog" aria-modal="true" aria-labelledby="add-device-title">
-    <div class="card-head">
-      <h2 id="add-device-title">{{ 'devices.addDevice.title' | translate }}</h2>
-      <button type="button" class="ghost" (click)="closeAddDevice()" [attr.aria-label]="'users.close' | translate">
-        ✕
-      </button>
-    </div>
-
-    <form class="card-body form" (ngSubmit)="submitAddDevice()">
+<!-- "Add device" as a Material dialog (the form keeps its own submit, errors and busy state). -->
+<ng-template #addDeviceDialog>
+  <form (ngSubmit)="submitAddDevice()">
+    <h2 mat-dialog-title id="add-device-title">{{ 'devices.addDevice.title' | translate }}</h2>
+    <mat-dialog-content class="add-device-form">
       @if (addDeviceError(); as message) {
         <p class="alert" role="alert">{{ message }}</p>
       }
       <p class="faint hint">{{ 'devices.addDevice.hint' | translate }}</p>
 
-      <label class="field">
-        {{ 'devices.addDevice.imei' | translate }}
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'devices.addDevice.imei' | translate }}</mat-label>
         <input
+          matInput
           name="deviceId"
           class="mono"
           required
@@ -307,40 +318,51 @@
           [ngModel]="addDeviceId()"
           (ngModelChange)="addDeviceId.set(digitsOnly($event))"
         />
-      </label>
+      </mat-form-field>
 
-      <label class="field">
-        {{ 'devices.addDevice.name' | translate }}
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'devices.addDevice.name' | translate }}</mat-label>
         <input
+          matInput
           name="deviceName"
           autocomplete="off"
           [placeholder]="'devices.addDevice.namePlaceholder' | translate"
           [ngModel]="addDeviceName()"
           (ngModelChange)="addDeviceName.set($event)"
         />
-      </label>
+      </mat-form-field>
 
-      <label class="field">
-        {{ 'devices.addDevice.user' | translate }}
-        <select
-          name="assignTo"
-          [ngModel]="addDeviceUserId()"
-          (ngModelChange)="addDeviceUserId.set($event === '' ? null : +$event)"
-        >
-          <option value="">{{ 'devices.addDevice.userPlaceholder' | translate }}</option>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'devices.addDevice.user' | translate }}</mat-label>
+        <mat-select name="assignTo" [ngModel]="addDeviceUserId()" (ngModelChange)="addDeviceUserId.set($event)">
+          <mat-option [value]="null">{{ 'devices.addDevice.userPlaceholder' | translate }}</mat-option>
           @for (user of assignableUsers(); track user.id) {
-            <option [value]="user.id">{{ user.username }}</option>
+            <mat-option [value]="user.id">{{ user.username }}</mat-option>
           }
-        </select>
-        <span class="faint hint">{{ 'devices.addDevice.userHint' | translate }}</span>
-      </label>
+        </mat-select>
+        <mat-hint>{{ 'devices.addDevice.userHint' | translate }}</mat-hint>
+      </mat-form-field>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button type="button" mat-button (click)="closeAddDevice()">{{ 'users.cancel' | translate }}</button>
+      <button type="submit" mat-flat-button [disabled]="addDeviceSaving()">
+        {{ (addDeviceSaving() ? 'devices.addDevice.adding' : 'devices.addDevice.submit') | translate }}
+      </button>
+    </mat-dialog-actions>
+  </form>
+</ng-template>
 
-      <div class="form-actions">
-        <button type="button" class="ghost" (click)="closeAddDevice()">{{ 'users.cancel' | translate }}</button>
-        <button type="submit" class="primary" [disabled]="addDeviceSaving()">
-          {{ (addDeviceSaving() ? 'devices.addDevice.adding' : 'devices.addDevice.submit') | translate }}
-        </button>
-      </div>
-    </form>
-  </aside>
+<!-- Phones: the main action floats; wider screens have the button in the page header. -->
+@if (isAdmin()) {
+  <button
+    type="button"
+    mat-fab
+    extended
+    class="add-fab"
+    (click)="openAddDevice()"
+    [attr.aria-label]="'devices.addDevice.button' | translate"
+  >
+    <span aria-hidden="true">＋</span>
+    {{ 'devices.addDevice.button' | translate }}
+  </button>
 }

@@ -1,0 +1,105 @@
+// Angular Material 3 for the dashboard, in the app's own colours.
+//
+// Light and dark follow the app's existing switch, not Material's: the theme is emitted with
+// `theme-type: color-scheme`, so every token is a CSS `light-dark()` of the element's `color-scheme`,
+// which styles.css already sets on :root for all three triggers (data-theme='light', data-theme='dark',
+// and the OS preference when neither is chosen). The palette below is only the base; the overrides under
+// :root then point the tokens a component actually paints with at the app's own variables (--accent,
+// --bg-raised, --border ...), so Material and the hand-written screens can never drift apart.
+//
+// Only components that are imported are shipped: this file emits CSS variables, not component styles.
+@use '@angular/material' as mat;
+
+html {
+  @include mat.theme(
+    (
+      color: (
+        theme-type: color-scheme,
+        primary: mat.$azure-palette,
+        tertiary: mat.$cyan-palette,
+      ),
+      // The same stack as --font in styles.css (kept as a literal: a Sass map cannot read a CSS variable).
+      typography: (
+        plain-family: ('Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif),
+        brand-family: ('Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif),
+        bold-weight: 700,
+        medium-weight: 600,
+        regular-weight: 400,
+      ),
+      density: 0,
+    )
+  );
+}
+
+// :root outranks html, so these win over the palette above in whichever scheme is active.
+:root {
+  @include mat.theme-overrides(
+    (
+      primary: var(--accent),
+      // Text on the accent: white on the light theme's deep blue, near-black on the dark theme's cyan
+      // (the same #04121c the app's own primary button uses).
+      on-primary: light-dark(#ffffff, #04121c),
+      primary-container: var(--accent-soft),
+      on-primary-container: var(--accent),
+      secondary: var(--accent),
+      secondary-container: var(--accent-soft),
+      on-secondary-container: var(--accent),
+      surface: var(--bg-raised),
+      on-surface: var(--text),
+      on-surface-variant: var(--text-muted),
+      surface-container-lowest: var(--bg),
+      surface-container-low: var(--bg-raised),
+      surface-container: var(--bg-raised),
+      surface-container-high: var(--bg-raised-2),
+      surface-container-highest: var(--bg-raised-2),
+      surface-variant: var(--bg-raised-2),
+      background: var(--bg),
+      on-background: var(--text),
+      outline: var(--border-strong),
+      outline-variant: var(--border),
+      error: var(--danger),
+      on-error: light-dark(#ffffff, #1a0606),
+      shadow: #000000,
+      scrim: #000000,
+    )
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// The app's global control rules (`button { ... }` in styles.css) style every <button>. A Material
+// button brings its own states, so those rules must not paint on top of it: hover background,
+// disabled dimming and the default border. Written at the same specificity, later in the cascade.
+// Filled and tonal buttons are not used yet; they are listed so the first screen that adopts one
+// does not need to rediscover this.
+// ---------------------------------------------------------------------------------------------
+button.mat-mdc-button-base {
+  // Material's own 'pressed/hover' layer is a pseudo-element; the global hover fill would double it.
+  &:hover:not(:disabled) {
+    background-color: transparent;
+  }
+  &:disabled {
+    opacity: 1;
+  }
+  &.mat-mdc-icon-button,
+  &.mat-mdc-button {
+    border: 0;
+  }
+  &.mat-mdc-unelevated-button:hover:not(:disabled) {
+    background-color: var(--mat-button-filled-container-color, var(--mat-sys-primary));
+  }
+  &.mat-tonal-button:hover:not(:disabled) {
+    background-color: var(--mat-button-tonal-container-color, var(--mat-sys-secondary-container));
+  }
+}
+
+// Reduced motion: Material animates its ripple and state layer; the app promises not to.
+@media (prefers-reduced-motion: reduce) {
+  .mat-ripple-element {
+    display: none !important;
+  }
+  .mat-mdc-button-base,
+  .mat-mdc-button-base::before,
+  .mat-mdc-button-base .mat-mdc-button-persistent-ripple::before {
+    transition: none !important;
+  }
+}

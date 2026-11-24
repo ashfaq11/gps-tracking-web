@@ -10,9 +10,10 @@
       <p class="alert" role="alert">{{ message }}</p>
     }
 
-    <label class="field">
-      {{ 'login.username' | translate }}
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'login.username' | translate }}</mat-label>
       <input
+        matInput
         name="username"
         autocomplete="username"
         autofocus
@@ -20,12 +21,12 @@
         [ngModel]="username()"
         (ngModelChange)="username.set($event)"
       />
-    </label>
+    </mat-form-field>
 
-    <label class="field">
-      {{ 'login.password' | translate }}
-      <span class="secret">
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'login.password' | translate }}</mat-label>
         <input
+          matInput
           name="password"
           [type]="showPassword() ? 'text' : 'password'"
           autocomplete="current-password"
@@ -36,6 +37,8 @@
         <!-- The eye: shows what was typed, or hides it again. -->
         <button
           type="button"
+          mat-icon-button
+          matSuffix
           class="reveal"
           [attr.aria-label]="(showPassword() ? 'login.hidePassword' : 'login.showPassword') | translate"
           [attr.aria-pressed]="showPassword()"
@@ -58,8 +61,7 @@
             </svg>
           }
         </button>
-      </span>
-    </label>
+    </mat-form-field>
 
     <button type="submit" class="primary" [disabled]="submitting() || !username() || !password()">
       {{ (submitting() ? 'login.signingIn' : 'login.signIn') | translate }}

@@ -135,8 +135,13 @@
       <div class="intro">
         <p class="row-hint">{{ 'geofence.hint' | translate }}</p>
         @if (!readOnly()) {
-          <button type="button" class="primary" (click)="startNew()">
+          <button type="button" class="primary inline-new" (click)="startNew()">
             + {{ 'geofence.new' | translate }}
+          </button>
+          <!-- Phones: the same action floats. -->
+          <button type="button" mat-fab extended class="new-fab" (click)="startNew()">
+            <span aria-hidden="true">＋</span>
+            {{ 'geofence.new' | translate }}
           </button>
         }
       </div>
