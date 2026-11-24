@@ -35,8 +35,37 @@ const val HISTORY_HALT_MIN = 1
 fun Device.needsAttention(now: Instant = Instant.now()): Boolean {
     val at = parseTime(signalAt) ?: return false
     if (Duration.between(at, now).toHours() >= 24) return false
-    return (batteryLevel ?: 6) <= 2 || (gsmLevel ?: 4) <= 1
+    return (batteryBars ?: 6) <= 2 || (gsmLevel ?: 4) <= 1
 }
+
+/**
+ * How a vehicle battery's voltage reads: over 13.3 V the alternator is charging it (engine on); 12.3-13.3 V a
+ * healthy battery at rest; 11.8-12.3 V low; under that weak. A 24 V truck battery reads double, so anything over
+ * 18 V is judged at half. Keep in step with batteryVoltsState in the web app's core/format.ts.
+ */
+fun batteryVoltsState(volts: Double): String {
+    val v = if (volts > 18) volts / 2 else volts
+    return when {
+        v >= 13.3 -> "charging"
+        v >= 12.3 -> "good"
+        v >= 11.8 -> "low"
+        else -> "weak"
+    }
+}
+
+/**
+ * The battery as 0-6 steps for icons and warnings: from the vehicle battery's voltage when the tracker reports it
+ * (PT06 / PT06 Lite), else the heartbeat's level. Null when neither is known.
+ */
+val Device.batteryBars: Int?
+    get() = powerVolts?.let {
+        when (batteryVoltsState(it)) {
+            "charging" -> 6
+            "good" -> 5
+            "low" -> 3
+            else -> 1
+        }
+    } ?: batteryLevel
 
 /**
  * Whether the tracker's signal and battery reading is recent enough to show as current: a heartbeat in the last hour.

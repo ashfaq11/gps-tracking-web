@@ -40,6 +40,8 @@ import {
   statusOf,
   plausibleTopSpeed,
   trackDistanceKm,
+  batteryVoltsState,
+  VOLTS_BARS,
 } from '../../core/format';
 import { Clock } from '../../core/clock';
 import { Fix } from '../../core/models';
@@ -175,20 +177,6 @@ const GREEN = '#16a34a';
 const AMBER = '#f59e0b';
 const RED = '#dc2626';
 const DIM = 'rgba(148, 163, 184, 0.45)';
-
-/**
- * How a vehicle battery's voltage reads: over 13.3 V the alternator is charging it (engine on);
- * 12.3-13.3 V a healthy battery at rest; 11.8-12.3 V low; under that weak. A 24 V truck battery
- * reads double, so anything over 18 V is judged at half. Keep in step with batteryVoltsState in
- * the Android app's VehicleDetailsSheet.kt.
- */
-export type VoltsState = 'charging' | 'good' | 'low' | 'weak';
-export function batteryVoltsState(volts: number): VoltsState {
-  const v = volts > 18 ? volts / 2 : volts;
-  return v >= 13.3 ? 'charging' : v >= 12.3 ? 'good' : v >= 11.8 ? 'low' : 'weak';
-}
-/** The battery icon's fill (of 6) for each state. */
-const VOLTS_BARS: Record<VoltsState, number> = { charging: 6, good: 5, low: 3, weak: 1 };
 
 @Component({
   selector: 'app-device-detail',

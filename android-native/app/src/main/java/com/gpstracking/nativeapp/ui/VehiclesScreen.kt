@@ -51,6 +51,7 @@ import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.DeviceStatus
 import com.gpstracking.core.needsAttention
+import com.gpstracking.core.batteryBars
 import com.gpstracking.core.signalIsFresh
 import com.gpstracking.core.statusOf
 import com.gpstracking.core.time
@@ -184,7 +185,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                             // Signal and battery at the right of the name; only a recent reading (an offline
                             // vehicle's last one is old news, not its network now).
                             device.signalIsFresh().let { fresh ->
-                                TrackerSignalIcons(device.gsmLevel.takeIf { fresh }, device.batteryLevel.takeIf { fresh })
+                                TrackerSignalIcons(device.gsmLevel.takeIf { fresh }, device.batteryBars.takeIf { fresh })
                             }
                             // The star: pins the vehicle to the top of this list.
                             val isPinned = device.deviceId in pinned
@@ -263,7 +264,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                             }
                         }
                         // A tracker that sends its signal but no battery (some models never do): say so.
-                        if (device.signalIsFresh() && device.gsmLevel != null && device.batteryLevel == null) {
+                        if (device.signalIsFresh() && device.gsmLevel != null && device.batteryBars == null) {
                             Text(
                                 tr("signal.battery.notSentShort", "Battery not reported by this tracker"),
                                 style = MaterialTheme.typography.bodySmall,
@@ -274,7 +275,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                         if (device.needsAttention()) {
                             Text(
                                 listOfNotNull(
-                                    if ((device.batteryLevel ?: 6) <= 2) tr("signal.attention.battery", "Battery low") else null,
+                                    if ((device.batteryBars ?: 6) <= 2) tr("signal.attention.battery", "Battery low") else null,
                                     if ((device.gsmLevel ?: 4) <= 1) tr("signal.attention.signal", "Weak signal") else null,
                                 ).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,

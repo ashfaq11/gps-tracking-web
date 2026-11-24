@@ -52,6 +52,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gpstracking.core.batteryVoltsState
 import com.gpstracking.core.DeviceProfileUpdate
 import com.gpstracking.core.DeviceSubscription
 import com.gpstracking.core.hasGpsLock
@@ -548,20 +549,4 @@ private fun CollapsibleSection(title: String, content: @Composable () -> Unit) {
         Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null)
     }
     if (open) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
-}
-
-/**
- * How a vehicle battery's voltage reads: over 13.3 V the alternator is charging it (engine on);
- * 12.3-13.3 V a healthy battery at rest; 11.8-12.3 V low; under that weak. A 24 V truck battery
- * reads double, so anything over 18 V is judged at half. Keep in step with batteryVoltsState in the
- * web app's device-detail.ts.
- */
-internal fun batteryVoltsState(volts: Double): String {
-    val v = if (volts > 18) volts / 2 else volts
-    return when {
-        v >= 13.3 -> "charging"
-        v >= 12.3 -> "good"
-        v >= 11.8 -> "low"
-        else -> "weak"
-    }
 }
