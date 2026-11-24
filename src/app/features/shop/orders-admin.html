@@ -18,29 +18,7 @@
       </h2>
     </div>
     <div class="tools">
-      <div class="segmented filters" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          [class.active]="filter() === 'all'"
-          [attr.aria-selected]="filter() === 'all'"
-          (click)="filter.set('all')"
-        >
-          {{ 'shop.admin.all' | translate }} <span class="n">{{ counts()['all'] }}</span>
-        </button>
-        @for (status of statuses; track status) {
-          <button
-            type="button"
-            role="tab"
-            [class.active]="filter() === status"
-            [attr.aria-selected]="filter() === status"
-            (click)="filter.set(status)"
-          >
-            {{ 'shop.status.' + status | translate }}
-            <span class="n">{{ counts()[status] ?? 0 }}</span>
-          </button>
-        }
-      </div>
+      <app-segmented class="filters" [options]="filterOptions()" [value]="filter()" (picked)="filter.set($any($event))" />
     </div>
 
     @if (shown().length) {

@@ -6,6 +6,7 @@ import { formatTimestamp } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { DeviceCommand } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
 
@@ -18,7 +19,7 @@ const PAGE_SIZE = 50;
  */
 @Component({
   selector: 'app-engine-log',
-  imports: [Loading, TranslatePipe],
+  imports: [Segmented, Loading, TranslatePipe],
   template: `
     <div class="page">
       <div class="page-head">
@@ -29,13 +30,7 @@ const PAGE_SIZE = 50;
       </div>
 
       <div class="controls">
-        <div class="segmented" role="radiogroup">
-          @for (option of actions; track option) {
-            <button type="button" role="radio" [class.active]="action() === option" (click)="pickAction(option)">
-              {{ 'engineLog.action.' + option | translate }}
-            </button>
-          }
-        </div>
+        <app-segmented [options]="actionOptions()" [value]="action()" (picked)="pickAction($any($event))" />
       </div>
 
       @if (error(); as message) {
@@ -115,6 +110,9 @@ export class EngineLog {
 
   protected readonly actions = ['all', 'cut', 'restore'] as const;
   protected readonly action = signal<(typeof this.actions)[number]>('all');
+  protected readonly actionOptions = computed<SegmentedOption[]>(() =>
+    this.actions.map((value) => ({ value, label: this.language.t('engineLog.action.' + value) })),
+  );
   protected readonly page = signal(1);
   protected readonly total = signal(0);
   protected readonly entries = signal<DeviceCommand[] | null>(null);

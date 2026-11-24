@@ -14,19 +14,12 @@
   <section class="card level">
     <h2>{{ 'logs.level.title' | translate }}</h2>
     <p class="faint">{{ 'logs.level.hint' | translate }}</p>
-    <div class="segmented" role="radiogroup" [attr.aria-label]="'logs.level.title' | translate">
-      @for (value of levels; track value) {
-        <button
-          type="button"
-          role="radio"
-          [class.active]="serverLevel() === value"
-          [attr.aria-checked]="serverLevel() === value"
-          (click)="setServerLevel(value)"
-        >
-          {{ (value === 'ERROR' ? 'logs.level.errors' : 'logs.level.warnings') | translate }}
-        </button>
-      }
-    </div>
+    <app-segmented
+      [options]="serverLevelOptions()"
+      [value]="serverLevel()"
+      [label]="'logs.level.title' | translate"
+      (picked)="setServerLevel($any($event))"
+    />
   </section>
 
   @if (files() === null) {
@@ -40,11 +33,7 @@
           <option [value]="f.name">{{ label(f) }}</option>
         }
       </select>
-      <div class="segmented">
-        <button type="button" [class.active]="level() === null" (click)="pickLevel(null)">{{ 'logs.all' | translate }}</button>
-        <button type="button" [class.active]="level() === 'ERROR'" (click)="pickLevel('ERROR')">{{ 'logs.errors' | translate }}</button>
-        <button type="button" [class.active]="level() === 'WARNING'" (click)="pickLevel('WARNING')">{{ 'logs.warnings' | translate }}</button>
-      </div>
+      <app-segmented [options]="levelOptions()" [value]="level() ?? 'all'" [label]="'logs.level.title' | translate" (picked)="pickLevelOption($event)" />
       <form class="search" (ngSubmit)="search()">
         <input
           name="q"

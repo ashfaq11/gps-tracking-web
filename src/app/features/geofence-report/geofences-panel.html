@@ -34,14 +34,7 @@
       </fieldset>
 
       <div class="shape-bar">
-        <div class="segmented" role="radiogroup" [attr.aria-label]="'geofence.shape' | translate">
-          <button type="button" [class.active]="d.kind === 'polygon'" (click)="setKind('polygon')">
-            {{ 'geofence.shape.polygon' | translate }}
-          </button>
-          <button type="button" [class.active]="d.kind === 'circle'" (click)="setKind('circle')">
-            {{ 'geofence.shape.circle' | translate }}
-          </button>
-        </div>
+        <app-segmented [options]="shapeOptions()" [value]="d.kind" [label]="'geofence.shape' | translate" (picked)="setKind($any($event))" />
         <div class="shape-actions">
           @if (d.kind === 'polygon') {
             <button type="button" class="ghost" [disabled]="!d.vertices.length" (click)="undoCorner()">

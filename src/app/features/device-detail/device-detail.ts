@@ -45,6 +45,7 @@ import { Clock } from '../../core/clock';
 import { Fix } from '../../core/models';
 import { createPoller } from '../../core/polling';
 import { DeviceNames } from '../../core/device-names.service';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { Language } from '../../core/language.service';
 import { LiveSocket } from '../../core/live-socket.service';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
@@ -178,6 +179,7 @@ const DIM = 'rgba(148, 163, 184, 0.45)';
 @Component({
   selector: 'app-device-detail',
   imports: [
+    Segmented,
     Loading,
     FormsModule,
     MapView,
@@ -316,6 +318,24 @@ export class DeviceDetail {
     this.auth.isAdmin() ? WINDOWS : WINDOWS.filter((w) => !w.adminOnly),
   );
   protected readonly window = signal(WINDOWS[0]);
+  /** The windows this account may pick, as a segmented switch (the label is what tells them apart). */
+  protected readonly windowOptions = computed<SegmentedOption[]>(() =>
+    this.windows().map((option) => ({
+      value: option.label,
+      label:
+        option.hours === -2
+          ? this.language.t('detail.window.current')
+          : option.hours === -1
+            ? this.language.t('detail.window.date')
+            : option.label,
+    })),
+  );
+  protected pickWindow(label: string): void {
+    const option = this.windows().find((w) => w.label === label);
+    if (option) {
+      this.selectWindow(option);
+    }
+  }
   /**
    * The server's own cap (api/config.py's max_page_size, currently 1000) --
    * used as the page size for `fetchAllHistory` below, not a viewer-chosen

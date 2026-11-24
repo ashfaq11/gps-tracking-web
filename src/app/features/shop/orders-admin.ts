@@ -5,6 +5,8 @@ import { ApiService } from '../../core/api.service';
 import { formatRupees, formatShortTimestamp } from '../../core/format';
 import { Order, OrderStatus, OrderUpdate, Product } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
+import { Language } from '../../core/language.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
 import { OrderStatusBadge, OrderTimeline } from './order-status';
@@ -44,12 +46,13 @@ export function parseImeis(text: string): string[] {
  */
 @Component({
   selector: 'app-orders-admin',
-  imports: [FormsModule, TranslatePipe, Loading, OrderStatusBadge, OrderTimeline],
+  imports: [Segmented, FormsModule, TranslatePipe, Loading, OrderStatusBadge, OrderTimeline],
   templateUrl: './orders-admin.html',
   styleUrl: './orders-admin.css',
 })
 export class OrdersAdmin {
   private readonly api = inject(ApiService);
+  private readonly language = inject(Language);
 
   protected readonly rupees = formatRupees;
   protected readonly when = formatShortTimestamp;
@@ -90,6 +93,16 @@ export class OrdersAdmin {
     }
     return counts;
   });
+
+  /** All, then one choice per order status, each with how many orders it holds. */
+  protected readonly filterOptions = computed<SegmentedOption[]>(() => [
+    { value: 'all', label: this.language.t('shop.admin.all'), count: this.counts()['all'] },
+    ...this.statuses.map((status) => ({
+      value: status,
+      label: this.language.t('shop.status.' + status),
+      count: this.counts()[status] ?? 0,
+    })),
+  ]);
 
   protected readonly shown = computed(() => {
     const filter = this.filter();

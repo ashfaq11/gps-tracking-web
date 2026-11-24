@@ -10,6 +10,7 @@ import { isStrongPassword } from '../../core/password-rule';
 import { Device, FEATURES, Feature, Role, User, UserCreate, UserUpdate } from '../../core/models';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Skeleton } from '../../shared/ui/skeleton';
 
@@ -60,7 +61,7 @@ const EMPTY: Draft = {
 
 @Component({
   selector: 'app-users',
-  imports: [Skeleton, FormsModule, RelativeTimePipe, TranslatePipe],
+  imports: [Skeleton, Segmented, FormsModule, RelativeTimePipe, TranslatePipe],
   templateUrl: './users.html',
   styleUrl: './users.css',
 })
@@ -81,6 +82,15 @@ export class Users {
   protected readonly filter = signal<Filter>('all');
   protected readonly filters: readonly Filter[] = ['all', 'active', 'inactive'];
   protected filterLabel = (option: Filter): string => FILTER_LABEL_KEYS[option];
+  protected readonly filterOptions = computed<SegmentedOption[]>(() =>
+    this.filters.map((value) => ({ value, label: this.language.t(FILTER_LABEL_KEYS[value]) })),
+  );
+  /** The account's role. Viewer says what it means on hover (read-only access). */
+  protected readonly roleOptions = computed<SegmentedOption[]>(() => [
+    { value: 'user', label: this.language.t('users.role.user') },
+    { value: 'viewer', label: this.language.t('users.role.viewer'), title: this.language.t('users.role.viewer.hint') },
+    { value: 'admin', label: this.language.t('users.role.admin') },
+  ]);
 
   /** null = closed, 'new' = create, a User = edit that account. */
   protected readonly editing = signal<User | 'new' | null>(null);

@@ -36,13 +36,7 @@
       [ngModel]="query()"
       (ngModelChange)="query.set($event)"
     />
-    <div class="segmented">
-      @for (option of filters; track option) {
-        <button type="button" [class.active]="filter() === option" (click)="filter.set(option)">
-          {{ filterLabel(option) | translate }}
-        </button>
-      }
-    </div>
+    <app-segmented [options]="filterOptions()" [value]="filter()" (picked)="filter.set($any($event))" />
   </div>
 
   <section class="card">
@@ -259,30 +253,7 @@
 
       <fieldset class="field">
         <legend>{{ 'users.field.role' | translate }}</legend>
-        <div class="segmented">
-          <button
-            type="button"
-            [class.active]="draft().role === 'user'"
-            (click)="patchDraft('role', 'user')"
-          >
-            {{ 'users.role.user' | translate }}
-          </button>
-          <button
-            type="button"
-            [class.active]="draft().role === 'viewer'"
-            (click)="patchDraft('role', 'viewer')"
-            [title]="'users.role.viewer.hint' | translate"
-          >
-            {{ 'users.role.viewer' | translate }}
-          </button>
-          <button
-            type="button"
-            [class.active]="draft().role === 'admin'"
-            (click)="patchDraft('role', 'admin')"
-          >
-            {{ 'users.role.admin' | translate }}
-          </button>
-        </div>
+        <app-segmented [options]="roleOptions()" [value]="draft().role" [label]="'users.field.role' | translate" (picked)="patchDraft('role', $any($event))" />
       </fieldset>
 
       @if (draft().role === 'admin') {

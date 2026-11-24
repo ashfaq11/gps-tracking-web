@@ -8,10 +8,12 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
+import { Language } from '../../core/language.service';
 import { formatShortTimestamp, statusOf } from '../../core/format';
 import { GeoPoint, Geofence, GeofenceEvent, GeofenceIn, GeofenceKind } from '../../core/models';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { DrawVehicle, GeofenceDraw } from '../../shared/map/geofence-draw';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
 import { Loading } from '../../shared/ui/loading';
@@ -43,7 +45,7 @@ const EVENTS_SHOWN = 10;
  */
 @Component({
   selector: 'app-geofences-panel',
-  imports: [Loading, FormsModule, RouterLink, GeofenceDraw, MarkerPreview, TranslatePipe, MatFabButton],
+  imports: [Segmented, Loading, FormsModule, RouterLink, GeofenceDraw, MarkerPreview, TranslatePipe, MatFabButton],
   templateUrl: './geofences-panel.html',
   styleUrl: './geofences-panel.css',
 })
@@ -52,6 +54,12 @@ export class GeofencesPanel {
   /** A read-only account sees the fences and their events, but draws nothing. */
   protected readonly readOnly = inject(AuthService).isReadOnly;
   private readonly store = inject(TrackingStore);
+  private readonly language = inject(Language);
+  /** The shape being drawn: a polygon of corners or a circle. */
+  protected readonly shapeOptions = computed<SegmentedOption[]>(() => [
+    { value: 'polygon', label: this.language.t('geofence.shape.polygon') },
+    { value: 'circle', label: this.language.t('geofence.shape.circle') },
+  ]);
   protected readonly names = inject(DeviceNames);
   private readonly icons = inject(DeviceIcons);
 
