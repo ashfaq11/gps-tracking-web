@@ -70,7 +70,23 @@ fun SystemHealthScreen(app: App) {
             val now = Instant.now()
             fun old(at: String?, limit: Duration): Boolean =
                 parseTime(at)?.let { Duration.between(it, now) > limit } ?: true
-            val rows = listOf(
+            val g = h.gateway
+            val gatewayRows = when {
+                g == null -> listOf(Triple(tr("system.gateway", "Tracker gateway"), "--", false))
+                !g.running -> listOf(
+                    Triple(tr("system.gateway", "Tracker gateway"), tr("system.gatewayDown", "Not running") + " · " + agoText(parseTime(g.updatedAt)), true),
+                )
+                else -> listOf(
+                    Triple(tr("system.gateway", "Tracker gateway"), tr("system.gatewayRunning", "Running"), false),
+                    Triple(tr("system.gatewayConnected", "Trackers connected · packets/min"), "${g.connected} · ${g.packetsPerMin}", false),
+                    Triple(
+                        tr("system.gatewayUptime", "Gateway running for"),
+                        uptime(parseTime(g.startedAt)?.let { Duration.between(it, now).seconds.coerceAtLeast(0) }),
+                        false,
+                    ),
+                )
+            }
+            val rows = gatewayRows + listOf(
                 Triple(tr("system.trackersReporting", "Trackers reporting (10 min)"), "${h.trackersReporting} / ${h.trackersKnown}", h.trackersKnown > 0 && h.trackersReporting == 0),
                 Triple(tr("system.lastFix", "Newest position"), h.lastFixAt?.let { agoText(parseTime(it)) } ?: "--", old(h.lastFixAt, STALE_FIX)),
                 Triple(tr("system.fixesLastHour", "Positions in the last hour"), "${h.fixesLastHour}", false),

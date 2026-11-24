@@ -807,6 +807,17 @@ export interface TrendReport {
   weeks: TrendWeek[];
 }
 
+/** What the TCP gateway last reported about itself (GET /system/health, admin). */
+export interface GatewayHealth {
+  running: boolean;
+  started_at: string;
+  updated_at: string;
+  connected: number;
+  packets_per_min: number;
+  packets_total: number;
+  last_packet_at: string | null;
+}
+
 /** GET /system/health (admin). */
 export interface SystemHealth {
   db_bytes: number | null;
@@ -825,6 +836,8 @@ export interface SystemHealth {
   /** Last Google Drive copy: ok, failed, or off (not set up). */
   drive_status?: 'ok' | 'failed' | 'off' | null;
   drive_note?: string | null;
+  /** Null until a gateway that reports has run. */
+  gateway?: GatewayHealth | null;
   checked_at: string;
 }
 
