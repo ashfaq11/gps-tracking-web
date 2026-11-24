@@ -14,7 +14,7 @@ covers the API, gateway, schema and deploy).
 | `android-native/` | Native Kotlin/Compose Android app. `core/` = models + `ApiClient.kt` + `Time.kt`; `app/.../ui/` screens (`AppRoot.kt` routes and tabs, `MoreScreen.kt` menu); `app/.../data/` (`FleetRepository`, `Session`) |
 | `android-native/tools/export-i18n.mjs` | Copies the web translations into the app's `assets/i18n/*.json`. Run after any i18n change, and do not hide its output (it fails on a syntax error). |
 | `worker/index.ts` | Cloudflare Worker: serves `dist/web/browser`, forwards `/api/*` to the API server. |
-| `.github/workflows/` | `android-native.yml` builds and commits the APK on every push to main; `ios-app.yml` is manual (macOS minutes cost 10x) and commits the unsigned .ipa; `artifact-cleanup.yml` monthly; `web-tests.yml` by hand only. Only the APK build runs by itself, to save Actions minutes. |
+| `.github/workflows/` | Only `android-native.yml`: builds and commits the APK on every push to main that changes `android-native/` (or by hand). No other workflows, to save Actions minutes: web tests run locally, and the iOS build was removed. |
 
 ## Commands
 
