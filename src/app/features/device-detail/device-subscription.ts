@@ -82,6 +82,7 @@ export class DeviceSubscriptionPanel {
   protected readonly codeError = signal<string | null>(null);
   protected readonly editingCode = signal(false);
   protected readonly codeDraft = signal('');
+  protected readonly linkCopied = signal(false);
 
   protected readonly formatTimestamp = formatTimestamp;
 
@@ -273,6 +274,37 @@ export class DeviceSubscriptionPanel {
         this.codeError.set(messageFor(error));
         this.generatingCode.set(false);
       },
+    });
+  }
+
+  /** The public live-tracking page for this vehicle's share code. */
+  protected shareLink(): string {
+    const code = this.generatedCode() ?? this.details()?.secret_code;
+    return code ? `${location.origin}/track/${encodeURIComponent(code)}` : '';
+  }
+
+  protected copyLink(): void {
+    const link = this.shareLink();
+    if (!link) {
+      return;
+    }
+    const done = () => {
+      this.linkCopied.set(true);
+      setTimeout(() => this.linkCopied.set(false), 2000);
+    };
+    navigator.clipboard.writeText(link).then(done, () => {
+      // No clipboard permission (plain http, old webview): the textarea route still works.
+      const box = document.createElement('textarea');
+      box.value = link;
+      document.body.appendChild(box);
+      box.select();
+      try {
+        if (document.execCommand('copy')) {
+          done();
+        }
+      } finally {
+        box.remove();
+      }
     });
   }
 

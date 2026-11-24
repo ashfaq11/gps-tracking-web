@@ -1393,6 +1393,7 @@ export const EN: Record<string, string> = {
   'sub.secretCodeHint': 'Anyone with this code can view this vehicle’s live location — no sign-in needed. Regenerate to revoke it.',
   'sub.noSecretCode': 'No code set — this vehicle cannot be tracked anonymously yet.',
   'sub.copyCode': 'Copy code',
+  'sub.copyLink': 'Copy link',
   'sub.generateCode': 'Generate code',
   'sub.regenerateCode': 'Regenerate code',
   'sub.regenerateCodeTitle': 'Replaces the current code — the old one stops working immediately.',

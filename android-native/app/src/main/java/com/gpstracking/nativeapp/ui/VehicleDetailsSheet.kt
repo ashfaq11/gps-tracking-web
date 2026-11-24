@@ -227,7 +227,15 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                 if (code != null) {
                     val web = "${BuildConfig.WEB_BASE_URL}/track/$code"
                     Muted(tr("native.share.hint", "Anyone with this link can watch the vehicle live — no account needed."))
-                    Text(web, fontFamily = FontFamily.Monospace)
+                    androidx.compose.foundation.text.selection.SelectionContainer {
+                        Text(web, fontFamily = FontFamily.Monospace)
+                    }
+                    var linkCopied by remember(web) { mutableStateOf(false) }
+                    OutlinedButton(onClick = {
+                        val manager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        manager.setPrimaryClip(android.content.ClipData.newPlainText("Share link", web))
+                        linkCopied = true
+                    }) { Text(if (linkCopied) tr("track.linkCopied", "Link copied") else tr("sub.copyLink", "Copy link")) }
                     Button(onClick = {
                         val send = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
