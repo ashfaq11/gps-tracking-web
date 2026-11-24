@@ -1,3 +1,4 @@
+import { MatChipListbox, MatChipOption } from '@angular/material/chips';
 import { Component, computed, inject, signal } from '@angular/core';
 
 import { AlertCenter } from '../../core/alert-center.service';
@@ -15,6 +16,7 @@ import { AlertMapDialog } from '../../shared/ui/alert-map-dialog';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { shiftDate } from '../geofence-report/day-window';
 import { pickableDays, pickedDayWindow } from '../reports/report-window';
+import { DayPicker } from '../../shared/ui/day-picker';
 
 const PAGE_SIZE = 50;
 const GROUPS: readonly AlertKind[] = ['motion', 'ignition', 'overspeed', 'harsh', 'geofence', 'power'];
@@ -27,7 +29,7 @@ const GROUPS: readonly AlertKind[] = ['motion', 'ignition', 'overspeed', 'harsh'
  */
 @Component({
   selector: 'app-notifications',
-  imports: [AlertMapDialog, Skeleton, TranslatePipe],
+  imports: [DayPicker, MatChipListbox, MatChipOption, AlertMapDialog, Skeleton, TranslatePipe],
   templateUrl: './notifications.html',
   styleUrl: './notifications.css',
 })

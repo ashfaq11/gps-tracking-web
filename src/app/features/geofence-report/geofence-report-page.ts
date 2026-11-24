@@ -20,6 +20,7 @@ import { dayWindow, shiftDate, toDateInput } from './day-window';
 import { GeofenceSummary } from './geofence-summary';
 import { GeofencesPanel } from './geofences-panel';
 import { Loading } from '../../shared/ui/loading';
+import { DayPicker } from '../../shared/ui/day-picker';
 
 /** The events endpoint's own maximum. One day of crossings rarely comes
  * close; when it does, the page says so rather than implying completeness. */
@@ -45,7 +46,7 @@ export type GeofenceTab = 'manage' | 'crossings';
  */
 @Component({
   selector: 'app-geofence-report-page',
-  imports: [AlertMapDialog, Loading, FormsModule, RouterLink, TranslatePipe, MarkerPreview, GeofenceSummary, GeofencesPanel],
+  imports: [DayPicker, AlertMapDialog, Loading, FormsModule, RouterLink, TranslatePipe, MarkerPreview, GeofenceSummary, GeofencesPanel],
   templateUrl: './geofence-report-page.html',
   styleUrl: './geofence-report-page.css',
 })

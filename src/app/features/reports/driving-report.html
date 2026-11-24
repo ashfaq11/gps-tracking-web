@@ -14,16 +14,13 @@
         </button>
       }
     </div>
-    <input
-      #dayPick
-      class="day-pick"
-      type="date"
+    <app-day-picker
       [value]="day() ?? ''"
-      [class.active]="day() !== null"
       [min]="days.earliest"
       [max]="days.today"
-      (change)="setDay(dayPick.value)"
-      [attr.aria-label]="'report.day' | translate"
+      [active]="day() !== null"
+      [label]="'report.day' | translate"
+      (picked)="setDay($event)"
     />
     <label class="limit">
       <span>{{ 'driving.limit' | translate }}</span>

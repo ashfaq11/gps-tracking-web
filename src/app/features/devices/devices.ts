@@ -1,4 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
+import { MatButton, MatFabButton } from '@angular/material/button';
+import { MatChipListbox, MatChipOption } from '@angular/material/chips';
+import { MatDialog, MatDialogActions, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
+import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
+import { MatOption, MatSelect } from '@angular/material/select';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
@@ -44,6 +50,19 @@ type SortKey = 'device' | 'lastSeen' | 'fixes' | 'speed';
     DeviceName,
     TranslatePipe,
     DeviceSubscriptionPanel,
+    MatButton,
+    MatFabButton,
+    MatChipListbox,
+    MatChipOption,
+    MatDialogTitle,
+    MatDialogContent,
+    MatDialogActions,
+    MatFormField,
+    MatLabel,
+    MatHint,
+    MatInput,
+    MatSelect,
+    MatOption,
   ],
   templateUrl: './devices.html',
   styleUrl: './devices.css',
@@ -118,6 +137,9 @@ export class Devices {
   // already allows.
 
   protected readonly addDeviceOpen = signal(false);
+  private readonly dialog = inject(MatDialog);
+  private readonly addDeviceTemplate = viewChild.required<TemplateRef<unknown>>('addDeviceDialog');
+  private addDeviceDialogRef: MatDialogRef<unknown> | null = null;
   /** IMEI is numeric only -- bound directly in the template. */
   protected readonly digitsOnly = digitsOnly;
   protected readonly addDeviceId = signal('');
@@ -136,6 +158,16 @@ export class Devices {
     this.addDeviceUserId.set(null);
     this.addDeviceError.set(null);
     this.addDeviceOpen.set(true);
+    this.addDeviceDialogRef = this.dialog.open(this.addDeviceTemplate(), {
+      width: '480px',
+      maxWidth: '94vw',
+      ariaLabelledBy: 'add-device-title',
+      autoFocus: 'first-tabbable',
+    });
+    this.addDeviceDialogRef.afterClosed().subscribe(() => {
+      this.addDeviceOpen.set(false);
+      this.addDeviceDialogRef = null;
+    });
     if (!this.assignableUsers().length) {
       this.api.users().subscribe({
         // Admins see every device already; assigning one to an admin
@@ -149,7 +181,7 @@ export class Devices {
   }
 
   protected closeAddDevice(): void {
-    this.addDeviceOpen.set(false);
+    this.addDeviceDialogRef?.close();
   }
 
   protected submitAddDevice(): void {
@@ -184,7 +216,7 @@ export class Devices {
     forkJoin([claim, rename]).subscribe({
       next: () => {
         this.addDeviceSaving.set(false);
-        this.addDeviceOpen.set(false);
+        this.addDeviceDialogRef?.close();
         this.store.refresh();
       },
       error: (error: unknown) => {

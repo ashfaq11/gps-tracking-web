@@ -1,4 +1,4 @@
-import { pickableDays, pickedDayWindow, reportWindow } from './report-window';
+import { clampedRangeEnd, pickableDays, pickedDayWindow, reportWindow } from './report-window';
 
 describe('reportWindow', () => {
   // 3:30 pm IST on 27 Sept 2026. Instants are UTC throughout, so the
@@ -61,5 +61,28 @@ describe('pickedDayWindow', () => {
     expect(pickedDayWindow('2026-10-05', now)).toBeNull();
     expect(pickedDayWindow('2026-02-31', now)).toBeNull();
     expect(pickedDayWindow('', now)).toBeNull();
+  });
+});
+
+describe('clampedRangeEnd', () => {
+  it('pulls an over-long range in to the longest allowed, counting both ends', () => {
+    // 31 days from 2026-10-01 is 2026-10-01 .. 2026-10-31.
+    expect(clampedRangeEnd('2026-10-01', '2026-11-20', '2026-11-24', 31)).toBe('2026-10-31');
+  });
+
+  it('never goes past today', () => {
+    expect(clampedRangeEnd('2026-11-10', '2026-12-30', '2026-11-24', 31)).toBe('2026-11-24');
+  });
+
+  it('keeps a range that is already fine', () => {
+    expect(clampedRangeEnd('2026-11-01', '2026-11-05', '2026-11-24', 31)).toBe('2026-11-05');
+  });
+
+  it('turns an end before the start into a single day', () => {
+    expect(clampedRangeEnd('2026-11-10', '2026-11-02', '2026-11-24', 31)).toBe('2026-11-10');
+  });
+
+  it('allows the engine-hours report its longer 92 days', () => {
+    expect(clampedRangeEnd('2026-08-20', '2026-11-24', '2026-11-24', 92)).toBe('2026-11-19');
   });
 });

@@ -1,3 +1,4 @@
+import { MatFabButton } from '@angular/material/button';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -42,7 +43,7 @@ const EVENTS_SHOWN = 10;
  */
 @Component({
   selector: 'app-geofences-panel',
-  imports: [Loading, FormsModule, RouterLink, GeofenceDraw, MarkerPreview, TranslatePipe],
+  imports: [Loading, FormsModule, RouterLink, GeofenceDraw, MarkerPreview, TranslatePipe, MatFabButton],
   templateUrl: './geofences-panel.html',
   styleUrl: './geofences-panel.css',
 })

@@ -1,3 +1,6 @@
+import { MatIconButton } from '@angular/material/button';
+import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -8,7 +11,7 @@ import { QUICK_LOGIN } from './quick-login-creds';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule, RouterLink, TranslatePipe],
+  imports: [FormsModule, RouterLink, TranslatePipe, MatFormField, MatLabel, MatInput, MatIconButton, MatSuffix],
   templateUrl: './login.html',
   styleUrl: './login.css',
 })

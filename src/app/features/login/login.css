@@ -190,3 +190,13 @@ button[type='submit'] {
   flex: none;
   font-size: 0.82rem;
 }
+
+/* Material fields: full width, spaced like the old label rows; the eye button is the field's suffix. */
+mat-form-field {
+  width: 100%;
+}
+.reveal {
+  position: static;
+  transform: none;
+  color: var(--text-muted);
+}
