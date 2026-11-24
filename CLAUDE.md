@@ -14,7 +14,7 @@ covers the API, gateway, schema and deploy).
 | `android-native/` | Native Kotlin/Compose Android app. `core/` = models + `ApiClient.kt` + `Time.kt`; `app/.../ui/` screens (`AppRoot.kt` routes and tabs, `MoreScreen.kt` menu); `app/.../data/` (`FleetRepository`, `Session`) |
 | `android-native/tools/export-i18n.mjs` | Copies the web translations into the app's `assets/i18n/*.json`. Run after any i18n change, and do not hide its output (it fails on a syntax error). |
 | `worker/index.ts` | Cloudflare Worker: serves `dist/web/browser`, forwards `/api/*` to the API server. |
-| `.github/workflows/` | `android-native.yml` builds and commits the APK on every push to main; `ios-app.yml` is manual (macOS minutes cost 10x) and commits the unsigned .ipa; `artifact-cleanup.yml` nightly. |
+| `.github/workflows/` | `android-native.yml` builds and commits the APK on every push to main; `ios-app.yml` is manual (macOS minutes cost 10x) and commits the unsigned .ipa; `artifact-cleanup.yml` weekly; `web-tests.yml` by hand only. Only the APK build runs by itself, to save Actions minutes. |
 
 ## Commands
 
@@ -51,5 +51,5 @@ The Android app is not built locally; CI builds it on merge.
   merge only when the owner says "merge".
 - No co-author or model lines in commits. Keep replies short.
 - When a PR is ready, ask with a Merge / Not now button (AskUserQuestion) instead of asking the owner to type "merge".
-- Don't run test suites unless asked; build the web app to check it compiles.
+- Build the web app to check it compiles. CI runs no tests (to save Actions minutes): run the affected unit tests locally before opening a PR (`npx -y node@24 node_modules/@angular/cli/bin/ng.js test --watch=false`).
 - Use only free services and APIs.
