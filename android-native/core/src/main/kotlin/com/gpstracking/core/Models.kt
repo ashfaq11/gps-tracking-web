@@ -39,6 +39,9 @@ data class Device(
     @SerialName("battery_level") val batteryLevel: Int? = null,
     /** The battery byte as some trackers send it when it is not a 0-6 level (the PT06 Lite); its unit is unknown. */
     @SerialName("battery_raw") val batteryRaw: Int? = null,
+    /** The vehicle battery's voltage (PT06 / PT06 Lite), e.g. 12.8; null when the tracker does not report it. */
+    @SerialName("power_volts") val powerVolts: Double? = null,
+    @SerialName("power_volts_at") val powerVoltsAt: String? = null,
     @SerialName("gsm_level") val gsmLevel: Int? = null,
     @SerialName("signal_at") val signalAt: String? = null,
     /** An admin hid this vehicle; only `GET /devices?archived=true` returns it. */

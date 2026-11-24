@@ -176,6 +176,20 @@ const AMBER = '#f59e0b';
 const RED = '#dc2626';
 const DIM = 'rgba(148, 163, 184, 0.45)';
 
+/**
+ * How a vehicle battery's voltage reads: over 13.3 V the alternator is charging it (engine on);
+ * 12.3-13.3 V a healthy battery at rest; 11.8-12.3 V low; under that weak. A 24 V truck battery
+ * reads double, so anything over 18 V is judged at half. Keep in step with batteryVoltsState in
+ * the Android app's VehicleDetailsSheet.kt.
+ */
+export type VoltsState = 'charging' | 'good' | 'low' | 'weak';
+export function batteryVoltsState(volts: number): VoltsState {
+  const v = volts > 18 ? volts / 2 : volts;
+  return v >= 13.3 ? 'charging' : v >= 12.3 ? 'good' : v >= 11.8 ? 'low' : 'weak';
+}
+/** The battery icon's fill (of 6) for each state. */
+const VOLTS_BARS: Record<VoltsState, number> = { charging: 6, good: 5, low: 3, weak: 1 };
+
 @Component({
   selector: 'app-device-detail',
   imports: [
@@ -925,7 +939,10 @@ export class DeviceDetail {
     const fix = this.latest();
     const notSent = this.language.t('signal.notSent');
     const gsm = row.gsm_level;
-    const battery = row.battery_level;
+    // The vehicle battery's voltage, when the tracker reports it, says more than the 0-6 level.
+    const volts = row.power_volts ?? null;
+    const voltsState = volts != null ? batteryVoltsState(volts) : null;
+    const battery = voltsState ? VOLTS_BARS[voltsState] : row.battery_level;
     const gps =
       !fix || (fix.satellites == null && fix.gps_fixed == null)
         ? notSent
@@ -942,8 +959,14 @@ export class DeviceDetail {
       gsmText: gsm == null ? notSent : this.language.t(`signal.gsm.${gsm}`),
       gsmColor: gsm == null ? DIM : gsm >= 3 ? GREEN : gsm === 2 ? AMBER : RED,
       battery: battery ?? null,
-      // A raw byte in an unknown unit (the PT06 Lite's) is not shown: "reading 240" tells nobody anything.
-      batteryText: battery != null ? this.language.t(`signal.battery.${battery}`) : notSent,
+      // The vehicle battery's voltage when the tracker reports it; otherwise the 0-6 level. A raw byte
+      // in an unknown unit is not shown: "reading 240" tells nobody anything.
+      batteryText:
+        voltsState != null
+          ? this.language.t(`signal.volts.${voltsState}`, { volts: volts!.toFixed(1) })
+          : battery != null
+            ? this.language.t(`signal.battery.${battery}`)
+            : notSent,
       batteryColor: battery == null ? DIM : battery >= 4 ? GREEN : battery === 3 ? AMBER : RED,
       gps,
       stale,

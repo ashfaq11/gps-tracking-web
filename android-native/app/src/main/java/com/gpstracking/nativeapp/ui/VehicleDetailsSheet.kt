@@ -165,9 +165,19 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                         ),
                         Triple(
                             tr("signal.battery", "Battery"),
-                            d.batteryLevel?.let { word("signal.battery.$it", batteryWords.getOrElse(it) { "?" }) }
+                            // The vehicle battery's voltage, when the tracker reports it, says more than the 0-6 level.
+                            d.powerVolts?.let { v ->
+                                val volts = String.format(java.util.Locale.US, "%.1f", v)
+                                when (batteryVoltsState(v)) {
+                                    "charging" -> tr("signal.volts.charging", "{volts} V · charging (engine on)", "volts" to volts)
+                                    "good" -> tr("signal.volts.good", "{volts} V · good", "volts" to volts)
+                                    "low" -> tr("signal.volts.low", "{volts} V · low", "volts" to volts)
+                                    else -> tr("signal.volts.weak", "{volts} V · weak, check the battery", "volts" to volts)
+                                }
+                            }
+                                ?: d.batteryLevel?.let { word("signal.battery.$it", batteryWords.getOrElse(it) { "?" }) }
                                 ?: notSent,
-                            d.batteryLevel?.let { d.signalAt?.let(::parseTime)?.takeIf { !d.signalIsFresh() }?.let { t -> tr("signal.lastKnown", "last known {ago}", "ago" to agoText(t)) } },
+                            (d.powerVolts ?: d.batteryLevel)?.let { d.signalAt?.let(::parseTime)?.takeIf { !d.signalIsFresh() }?.let { t -> tr("signal.lastKnown", "last known {ago}", "ago" to agoText(t)) } },
                         ),
                         Triple(
                             tr("signal.gps", "GPS"),
@@ -538,4 +548,20 @@ private fun CollapsibleSection(title: String, content: @Composable () -> Unit) {
         Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null)
     }
     if (open) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
+}
+
+/**
+ * How a vehicle battery's voltage reads: over 13.3 V the alternator is charging it (engine on);
+ * 12.3-13.3 V a healthy battery at rest; 11.8-12.3 V low; under that weak. A 24 V truck battery
+ * reads double, so anything over 18 V is judged at half. Keep in step with batteryVoltsState in the
+ * web app's device-detail.ts.
+ */
+internal fun batteryVoltsState(volts: Double): String {
+    val v = if (volts > 18) volts / 2 else volts
+    return when {
+        v >= 13.3 -> "charging"
+        v >= 12.3 -> "good"
+        v >= 11.8 -> "low"
+        else -> "weak"
+    }
 }
