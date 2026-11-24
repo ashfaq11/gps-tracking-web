@@ -1,0 +1,133 @@
+:host {
+  display: block;
+}
+
+.packets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+}
+
+h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.hint,
+.status,
+.alert {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger, #dc2626);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot {
+    animation: none;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.actions button {
+  min-height: 44px;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 420px;
+  overflow-y: auto;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+  border-radius: var(--radius-sm, 8px);
+}
+
+.list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  font-size: 0.8125rem;
+  border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.18));
+}
+
+.list li:last-child {
+  border-bottom: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.dir {
+  font-weight: 700;
+  color: var(--accent, #0369a1);
+}
+
+.out .dir {
+  color: var(--warning, #b45309);
+}
+
+.name {
+  font-weight: 600;
+}
+
+.bad {
+  color: var(--danger, #dc2626);
+  font-weight: 600;
+}
+
+.summary {
+  overflow-wrap: anywhere;
+}
+
+/* The packet exactly as it came: long, and wraps anywhere. */
+.hex {
+  padding: 6px 8px;
+  border-radius: var(--radius-sm, 6px);
+  background: var(--bg-raised-2, rgba(127, 127, 127, 0.12));
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.none {
+  margin: 0;
+  font-size: 0.8125rem;
+}

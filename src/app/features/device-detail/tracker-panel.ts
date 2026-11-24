@@ -16,6 +16,7 @@ import { DeviceCommand } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { Confirm } from '../../shared/ui/confirm-dialog';
+import { PacketLog } from './packet-log';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
 /** While a command is on its way, how often to look for the tracker's answer. */
@@ -53,7 +54,7 @@ export const INTERVAL_MAX_S = 18_000;
  */
 @Component({
   selector: 'app-tracker-panel',
-  imports: [FormsModule, RelativeTimePipe, TranslatePipe],
+  imports: [FormsModule, PacketLog, RelativeTimePipe, TranslatePipe],
   templateUrl: './tracker-panel.html',
   styleUrls: ['./engine-panel.css', './tracker-panel.css'],
 })

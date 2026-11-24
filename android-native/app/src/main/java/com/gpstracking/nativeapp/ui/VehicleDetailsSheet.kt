@@ -506,6 +506,7 @@ private fun TrackerSection(app: App, deviceId: String) {
     state?.commands?.take(5)?.forEach { c ->
         Muted("${parseTime(c.requestedAt)?.let { formatDateTime(it) } ?: ""} · ${maskCenter(c.command)} · ${c.status}${c.reply?.let { " · ${maskCenter(it)}" } ?: ""}")
     }
+    PacketLogSection(app, deviceId)
 }
 
 /** The tracker's authorised number is never shown in full -- only its last four digits. */

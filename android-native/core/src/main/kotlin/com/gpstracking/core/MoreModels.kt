@@ -364,6 +364,33 @@ data class RelayState(
     val commands: List<DeviceCommand> = emptyList(),
 )
 
+/** One packet captured from a tracker (`in`) or sent back to it (`out`). */
+@Serializable
+data class PacketEntry(
+    val id: Long,
+    val direction: String,
+    val at: String,
+    /** "HEARTBEAT", "LOCATION", "LOGIN", ... */
+    val name: String,
+    val serial: Int? = null,
+    /** The packet in plain words. */
+    val summary: String = "",
+    /** The packet as it came, in hex. */
+    val hex: String = "",
+    @SerialName("crc_ok") val crcOk: Boolean = true,
+)
+
+/** `GET /devices/{id}/packets` (newest first); the capture calls answer with `capturing` and `until` only. */
+@Serializable
+data class PacketLog(
+    val capturing: Boolean = false,
+    val until: String? = null,
+    val packets: List<PacketEntry> = emptyList(),
+)
+
+@Serializable
+data class PacketCaptureIn(val minutes: Int)
+
 @Serializable
 data class TrackerState(
     @SerialName("device_id") val deviceId: String,

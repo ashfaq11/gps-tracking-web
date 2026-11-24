@@ -52,6 +52,8 @@ import {
   ProductIn,
   PushSubscribeBody,
   RelayAction,
+  PacketCaptureState,
+  PacketLog,
   RelayState,
   SecretCodeLocation,
   SecretCodeResponse,
@@ -596,6 +598,28 @@ export class ApiService {
     return this.http.post<DeviceCommand>(
       `${this.base}/devices/${encodeURIComponent(deviceId)}/tracker/center`,
       { number },
+    );
+  }
+
+  /** Admin: the packets captured from one tracker, newest first; `afterId` fetches only newer ones. */
+  trackerPackets(deviceId: string, afterId = 0, limit = 100): Observable<PacketLog> {
+    const params = new HttpParams().set('limit', limit).set('after_id', afterId);
+    return this.http.get<PacketLog>(`${this.base}/devices/${encodeURIComponent(deviceId)}/packets`, {
+      params,
+    });
+  }
+
+  /** Admin: record this tracker's packets for a while (it switches itself off). */
+  startPacketCapture(deviceId: string, minutes = 30): Observable<PacketCaptureState> {
+    return this.http.post<PacketCaptureState>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/packets/capture`,
+      { minutes },
+    );
+  }
+
+  stopPacketCapture(deviceId: string): Observable<PacketCaptureState> {
+    return this.http.delete<PacketCaptureState>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/packets/capture`,
     );
   }
 
