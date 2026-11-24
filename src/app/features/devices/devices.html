@@ -133,8 +133,9 @@
           </thead>
           <tbody>
             @for (entry of shownRows(); track entry.device.device_id) {
-              <tr>
+              <tr class="vehicle-row" [attr.data-state]="stateOf(entry.device)">
                 <td>
+                  <app-marker-preview class="vehicle-icon" [icon]="iconOf(entry.device)" [size]="40" aria-hidden="true" />
                   <button
                     type="button"
                     class="pin"
@@ -156,7 +157,10 @@
                     @if (!hasGpsLock(fix)) {
                       <div class="nolock">{{ 'gps.noLock.note' | translate }}</div>
                     } @else if (addresses.addressFor(fix.latitude, fix.longitude, fix.gps_fixed); as place) {
-                      <div class="addr faint" [title]="place">{{ place }}</div>
+                      <!-- The first thing to read on a card: how fast, and where. -->
+                      <div class="addr lead" [title]="place"><strong>{{ formatSpeed(fix.speed_kmh) }}</strong> · {{ place }}</div>
+                    } @else {
+                      <div class="addr lead"><strong>{{ formatSpeed(fix.speed_kmh) }}</strong></div>
                     }
                   }
                   @if (entry.latest && isOffline(entry.device.last_seen)) {
@@ -185,7 +189,7 @@
                     }
                   </td>
                 }
-                <td class="num">{{ formatSpeed(entry.latest?.speed_kmh) }}</td>
+                <td class="num" [class.speed-shown-above]="!!entry.latest && hasGpsLock(entry.latest)">{{ formatSpeed(entry.latest?.speed_kmh) }}</td>
                 <td>
                   @if (isOffline(entry.device.last_seen)) {
                     <!-- Silent for over a day: its last ignition is old news. -->
