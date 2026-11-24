@@ -405,6 +405,8 @@ export const TE: Record<string, string> = {
   'settings.notifications.kind.geofence': 'జియోఫెన్స్ ప్రవేశం / నిష్క్రమణ',
   'notifications.kind.power': 'ట్రాకర్ అలారాలు',
   'nav.dashboard': 'డ్యాష్‌బోర్డ్',
+  'nav.more': 'మరిన్ని',
+  'app.bottomNav': 'త్వరిత నావిగేషన్',
   'nav.devices': 'వాహనాలు',
   'nav.notifications': 'నోటిఫికేషన్‌లు',
   'nav.users': 'వినియోగదారులు',

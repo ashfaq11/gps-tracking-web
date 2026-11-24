@@ -195,6 +195,37 @@
   </aside>
 }
 
+@if (signedIn()) {
+  <!-- Phones: the four screens people use all day, one thumb away. More opens the full menu. -->
+  <nav class="bottom-nav" [attr.aria-label]="'app.bottomNav' | translate">
+    @for (item of bottomItems(); track item.path) {
+      <a
+        matRipple
+        [routerLink]="item.path"
+        routerLinkActive="active"
+        [attr.aria-label]="item.labelKey | translate"
+      >
+        <ng-container *ngTemplateOutlet="itemBody; context: { $implicit: item }" />
+      </a>
+    }
+    <button
+      matRipple
+      type="button"
+      class="bottom-more"
+      [class.active]="panelOpen()"
+      (click)="panelOpen.set(!panelOpen())"
+      [attr.aria-expanded]="panelOpen()"
+      aria-controls="side-panel"
+      [attr.aria-label]="'nav.more' | translate"
+    >
+      <span class="icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+      </span>
+      <span class="label">{{ 'nav.more' | translate }}</span>
+    </button>
+  </nav>
+}
+
 <main [class.with-panel]="signedIn()" [class.nav-collapsed]="navCollapsed()">
   @if (signedIn()) {
     <app-offline-banner />

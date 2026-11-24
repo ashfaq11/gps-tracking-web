@@ -12,6 +12,7 @@ import { VehicleIcon, vehicleSvg } from '../map/vehicle-icons';
  */
 @Component({
   selector: 'app-marker-preview',
+  host: { '[style.--marker-size.px]': 'size()' },
   template: `<span class="device-pin preview" [innerHTML]="svg()"></span>`,
   styles: `
     :host {
@@ -23,16 +24,16 @@ import { VehicleIcon, vehicleSvg } from '../map/vehicle-icons';
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 28px;
-      height: 28px;
+      width: var(--marker-size, 28px);
+      height: var(--marker-size, 28px);
       border-radius: 50%;
       background: transparent;
       border: 1px solid var(--border-strong);
     }
 
     :host ::ng-deep svg {
-      width: 18px;
-      height: 18px;
+      width: 64%;
+      height: 64%;
     }
 
     /* The picker is about shape, so every option is drawn in one neutral ink
@@ -52,6 +53,8 @@ import { VehicleIcon, vehicleSvg } from '../map/vehicle-icons';
 })
 export class MarkerPreview {
   readonly icon = input.required<VehicleIcon>();
+  /** The circle's size in px; the glyph scales with it. */
+  readonly size = input<number>(28);
 
   private readonly sanitizer = inject(DomSanitizer);
 

@@ -29,6 +29,9 @@ import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { IgnitionChip } from '../../shared/ui/ignition-chip';
 import { TrackerSignal } from '../../shared/ui/tracker-signal';
 import { STATUS_KEYS, StatusBadge } from '../../shared/ui/status-badge';
+import { MarkerPreview } from '../../shared/ui/marker-preview';
+import { DEFAULT_VEHICLE_ICON, VehicleIcon } from '../../shared/map/vehicle-icons';
+import { CardState, cardState } from './card-state';
 import { Skeleton } from '../../shared/ui/skeleton';
 
 const ROW_LIMIT = 100;
@@ -42,6 +45,7 @@ type SortKey = 'device' | 'lastSeen' | 'fixes' | 'speed';
     RouterLink,
     FormsModule,
     StatusBadge,
+    MarkerPreview,
     IgnitionBadge,
     IgnitionChip,
     TrackerSignal,
@@ -267,6 +271,16 @@ export class Devices {
   /** A tracker whose signal is current but that sends no battery reading (some models never do). */
   protected batteryNotReported(device: DeviceWithFix['device']): boolean {
     return signalIsFresh(device) && device.gsm_level != null && device.battery_level == null;
+  }
+
+  /** The card edge's state for one row (see card-state.ts). */
+  protected stateOf(device: DeviceWithFix['device']): CardState {
+    return cardState(device.last_seen, device.halted_since);
+  }
+
+  /** The vehicle's own icon (car, bike, truck...), the default when none is chosen. */
+  protected iconOf(device: DeviceWithFix['device']): VehicleIcon {
+    return device.icon ?? DEFAULT_VEHICLE_ICON;
   }
 
   protected isOffline(lastSeen: string | null): boolean {

@@ -329,6 +329,7 @@ main.with-panel.nav-collapsed {
 
 @media (max-width: 860px) {
   .topbar {
+    view-transition-name: topbar;
     position: sticky;
     top: 0;
     z-index: 500;

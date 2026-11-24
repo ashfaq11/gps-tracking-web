@@ -215,7 +215,7 @@ td.actions {
     display: inline-flex;
     position: fixed;
     right: 16px;
-    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(16px + var(--bottom-nav-h, env(safe-area-inset-bottom, 0px)));
     z-index: 20;
     min-height: 56px;
   }
@@ -227,4 +227,112 @@ td.actions {
   flex-direction: column;
   gap: 4px;
   padding-top: 8px;
+}
+
+/* --- vehicle cards ----------------------------------------------------------
+   Each row (a card on a phone) carries a coloured edge for what the vehicle is doing -- the same
+   colours the status badges use -- and its own icon, large, in front of the name. */
+.vehicle-row {
+  --edge: var(--offline);
+}
+.vehicle-row[data-state='moving'] {
+  --edge: var(--live);
+}
+.vehicle-row[data-state='halted'] {
+  --edge: var(--halted, #6366f1);
+}
+.vehicle-row[data-state='idle'] {
+  --edge: var(--idle);
+}
+.vehicle-row[data-state='stale'] {
+  --edge: var(--stale);
+}
+.vehicle-row[data-state='offline'] {
+  --edge: var(--offline);
+}
+
+/* Wide screens: the edge is the first cell's left side (a table row cannot carry a shadow). */
+.vehicle-row td:first-child {
+  position: relative;
+  padding-left: 64px;
+  box-shadow: inset 4px 0 0 var(--edge);
+}
+
+.vehicle-icon {
+  position: absolute;
+  left: 14px;
+  top: 10px;
+}
+
+/* Speed and place: the card's first line of news, a little stronger than the plain address. */
+.addr.lead {
+  max-width: 100%;
+  font-size: 0.8125rem;
+  color: var(--text);
+}
+.addr.lead strong {
+  font-weight: 650;
+}
+
+@media (max-width: 600px) {
+  /* A phone card is a flex row: the edge goes on the card itself. */
+  .vehicle-row {
+    position: relative;
+    box-shadow: inset 4px 0 0 var(--edge);
+  }
+  .vehicle-row td:first-child {
+    box-shadow: none;
+    padding-left: 52px;
+  }
+  .vehicle-icon {
+    left: 0;
+    top: 0;
+  }
+  .addr {
+    max-width: 100%;
+  }
+}
+
+/* --- sticky filter bar -------------------------------------------------------
+   The search box and status chips stay at the top while the list scrolls. On narrow screens the
+   app's own top bar is sticky too, so this sits just under it. */
+.controls {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  margin: 0 0 12px;
+  padding: 8px 0;
+  background: var(--bg);
+}
+@media (max-width: 860px) {
+  .controls {
+    top: var(--header-h);
+  }
+}
+
+@media (max-width: 600px) {
+  /* The card's first line already says how fast; the plain speed cell would only repeat it. */
+  .speed-shown-above {
+    display: none !important;
+  }
+
+  /* A slim sticky bar: the search box, then the status chips on one line that scrolls sideways. */
+  .controls {
+    gap: 6px;
+    padding: 6px 0;
+  }
+  .controls input[type='search'] {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .filter-chips {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+  .filter-chips ::ng-deep .mdc-evolution-chip-set__chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
 }

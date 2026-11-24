@@ -13,6 +13,7 @@ import {
   withComponentInputBinding,
   withInMemoryScrolling,
   withPreloading,
+  withViewTransitions,
 } from '@angular/router';
 import { filter, forkJoin, take } from 'rxjs';
 
@@ -35,6 +36,15 @@ export const appConfig: ApplicationConfig = {
       // one opens, so a menu tap switches page at once instead of waiting
       // for that screen's download.
       withPreloading(PreloadAllModules),
+      // A gentle fade and rise between screens. Left out for people who ask for less motion, and for the
+      // map screens, whose canvas a page snapshot would only flash.
+      withViewTransitions({
+        onViewTransitionCreated: ({ transition, from, to }) => {
+          if (skipsTransition(from?.routeConfig?.path) || skipsTransition(to?.routeConfig?.path) || prefersReducedMotion()) {
+            transition.skipTransition();
+          }
+        },
+      }),
     ),
     // withFetch keeps us off XHR: the dashboard polls, and fetch lets a
     // superseded request be aborted rather than left in flight.
@@ -77,4 +87,15 @@ export const appConfig: ApplicationConfig = {
 /** Screens open to anyone, which a dropped session should not leave. */
 function isPublicUrl(url: string): boolean {
   return ['/track/', '/login', '/signup'].some((prefix) => url.startsWith(prefix));
+}
+
+/** Screens that draw a map canvas: no page snapshot around them. */
+const MAP_SCREENS = ['map', 'history', 'track', 'geofences'];
+
+export function skipsTransition(path: string | undefined | null): boolean {
+  return !!path && MAP_SCREENS.some((screen) => path === screen || path.startsWith(`${screen}/`) || path.startsWith(`${screen}:`));
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
