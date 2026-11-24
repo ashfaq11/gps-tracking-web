@@ -7,6 +7,7 @@ import { relativeTime } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { Device } from '../../core/models';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Skeleton } from '../../shared/ui/skeleton';
 
@@ -19,7 +20,7 @@ type Tab = 'active' | 'archived';
  */
 @Component({
   selector: 'app-archive-vehicles',
-  imports: [FormsModule, Skeleton, TranslatePipe],
+  imports: [Segmented, FormsModule, Skeleton, TranslatePipe],
   template: `
     <div class="page">
       <div class="page-head">
@@ -31,14 +32,7 @@ type Tab = 'active' | 'archived';
       </div>
 
       <div class="controls">
-        <div class="segmented" role="tablist">
-          <button type="button" role="tab" [class.active]="tab() === 'active'" [attr.aria-selected]="tab() === 'active'" (click)="setTab('active')">
-            {{ 'archivemgr.tab.active' | translate }}{{ active() ? ' (' + active()!.length + ')' : '' }}
-          </button>
-          <button type="button" role="tab" [class.active]="tab() === 'archived'" [attr.aria-selected]="tab() === 'archived'" (click)="setTab('archived')">
-            {{ 'archivemgr.tab.archived' | translate }}{{ archived() ? ' (' + archived()!.length + ')' : '' }}
-          </button>
-        </div>
+        <app-segmented [options]="tabOptions()" [value]="tab()" (picked)="setTab($any($event))" />
         <input
           type="search"
           autocomplete="off"
@@ -127,6 +121,10 @@ export class ArchiveVehicles {
   private readonly lang = inject(Language);
 
   protected readonly tab = signal<Tab>('active');
+  protected readonly tabOptions = computed<SegmentedOption[]>(() => [
+    { value: 'active', label: this.lang.t('archivemgr.tab.active') + (this.active() ? ' (' + this.active()!.length + ')' : '') },
+    { value: 'archived', label: this.lang.t('archivemgr.tab.archived') + (this.archived() ? ' (' + this.archived()!.length + ')' : '') },
+  ]);
   protected readonly active = signal<Device[] | null>(null);
   protected readonly archived = signal<Device[] | null>(null);
   protected readonly error = signal<string | null>(null);

@@ -1,19 +1,12 @@
 <section class="card report">
   <div class="card-head">
     <h2>{{ 'enghrs.title' | translate }}</h2>
-    <div class="segmented" role="radiogroup" [attr.aria-label]="'report.period' | translate">
-      @for (option of periods; track option) {
-        <button
-          type="button"
-          role="radio"
-          [attr.aria-checked]="day() === null && period() === option"
-          [class.active]="day() === null && period() === option"
-          (click)="setPeriod(option)"
-        >
-          {{ 'report.period.' + option | translate }}
-        </button>
-      }
-    </div>
+    <app-segmented
+      [options]="periodOptions()"
+      [value]="day() === null ? period() : null"
+      [label]="'report.period' | translate"
+      (picked)="setPeriod($any($event))"
+    />
     <app-day-range-picker
       [from]="day() ?? ''"
       [to]="dayTo() ?? ''"

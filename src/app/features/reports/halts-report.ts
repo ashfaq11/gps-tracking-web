@@ -23,6 +23,8 @@ import { DeviceNames } from '../../core/device-names.service';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { MapView } from '../../shared/map/map';
 import { MapMarker } from '../../shared/map/map.types';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
+import { Language } from '../../core/language.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { shiftDate } from '../geofence-report/day-window';
@@ -126,7 +128,7 @@ export function findHalts(
  */
 @Component({
   selector: 'app-halts-report',
-  imports: [DayPicker, Skeleton, TranslatePipe, MapView],
+  imports: [Segmented, DayPicker, Skeleton, TranslatePipe, MapView],
   templateUrl: './halts-report.html',
   styleUrl: './halts-report.css',
 })
@@ -139,6 +141,12 @@ export class HaltsReportCard {
 
   protected readonly days = pickableDays(new Date());
   protected readonly yesterday = shiftDate(this.days.today, -1);
+  private readonly language = inject(Language);
+  /** Today / Yesterday; a day picked in the calendar selects neither. */
+  protected readonly dayOptions = computed<SegmentedOption[]>(() => [
+    { value: this.days.today, label: this.language.t('report.period.today') },
+    { value: this.yesterday, label: this.language.t('report.period.yesterday') },
+  ]);
   protected readonly day = signal(this.days.today);
   private readonly picked = signal<string | null>(null);
   protected readonly deviceId = computed(() => this.picked() ?? this.store.fleet()[0]?.device.device_id ?? null);

@@ -16,6 +16,7 @@ import { MapView } from '../../shared/map/map';
 import { ExtraStats, toDeviceMarkers } from '../../shared/map/device-markers';
 import { MapMarker } from '../../shared/map/map.types';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { FixesChart } from '../../shared/ui/fixes-chart';
 import { DeviceName } from '../../shared/ui/device-name';
@@ -42,7 +43,7 @@ const RANGES: Range[] = [
 
 @Component({
   selector: 'app-dashboard',
-  imports: [
+  imports: [Segmented, 
     Loading,
     RouterLink,
     MapView,
@@ -78,6 +79,13 @@ export class Dashboard {
 
   protected readonly ranges = RANGES;
   protected readonly range = signal(RANGES[1]);
+  protected readonly rangeOptions: SegmentedOption[] = RANGES.map((r) => ({ value: r.label, label: r.label }));
+  protected pickRange(label: string): void {
+    const range = RANGES.find((r) => r.label === label);
+    if (range) {
+      this.setRange(range);
+    }
+  }
   protected readonly buckets = signal<readonly FixBucket[]>([]);
   protected readonly chartError = signal<string | null>(null);
   protected readonly refreshMs = signal(environment.refreshMs);

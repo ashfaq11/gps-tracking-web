@@ -11,6 +11,7 @@ import { formatDurationMin } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { EngineHoursReport } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { CsvExportButton } from '../../shared/ui/csv-export-button';
 import { Skeleton } from '../../shared/ui/skeleton';
@@ -26,7 +27,7 @@ import { DayRangePicker } from '../../shared/ui/day-picker';
  */
 @Component({
   selector: 'app-engine-hours-report',
-  imports: [DayRangePicker, Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
+  imports: [Segmented, DayRangePicker, Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
   templateUrl: './engine-hours-report.html',
   styleUrl: './engine-hours-report.css',
   host: { '[class.absent]': 'absent()' },
@@ -40,6 +41,10 @@ export class EngineHoursReportCard {
   protected readonly icons = inject(DeviceIcons);
 
   protected readonly periods = REPORT_PERIODS;
+  /** The period buttons; a day picked in the calendar selects none of them. */
+  protected readonly periodOptions = computed<SegmentedOption[]>(() =>
+    this.periods.map((value) => ({ value, label: this.language.t('report.period.' + value) })),
+  );
   protected readonly period = signal<ReportPeriod>('7d');
   /** A single picked day, which then replaces the period; null otherwise. */
   protected readonly day = signal<string | null>(null);

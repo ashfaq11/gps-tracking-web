@@ -22,32 +22,13 @@
           <h2>{{ 'trackers.mode.title' | translate }}</h2>
         </div>
         <div class="mode-body">
-          <div
-            class="segmented"
-            role="radiogroup"
-            [attr.aria-label]="'trackers.mode.title' | translate"
-          >
-            <button
-              type="button"
-              role="radio"
-              [class.active]="!current.auto_approve"
-              [attr.aria-checked]="!current.auto_approve"
-              [disabled]="savingSettings()"
-              (click)="setAutoApprove(false)"
-            >
-              {{ 'trackers.mode.hold' | translate }}
-            </button>
-            <button
-              type="button"
-              role="radio"
-              [class.active]="current.auto_approve"
-              [attr.aria-checked]="current.auto_approve"
-              [disabled]="savingSettings()"
-              (click)="setAutoApprove(true)"
-            >
-              {{ 'trackers.mode.auto' | translate }}
-            </button>
-          </div>
+          <app-segmented
+            [options]="modeOptions()"
+            [value]="current.auto_approve ? 'auto' : 'hold'"
+            [label]="'trackers.mode.title' | translate"
+            [disabled]="savingSettings()"
+            (picked)="setAutoApprove($event === 'auto')"
+          />
           <p class="faint hint">
             {{
               (current.auto_approve ? 'trackers.mode.autoHint' : 'trackers.mode.holdHint')

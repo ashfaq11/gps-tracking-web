@@ -4,19 +4,12 @@
       {{ 'geo.report.title' | translate }}
       <a class="full" routerLink="/geofences" [queryParams]="{ tab: 'crossings' }">{{ 'geo.report.full' | translate }}</a>
     </h2>
-    <div class="segmented" role="radiogroup" [attr.aria-label]="'report.period' | translate">
-      @for (option of periods; track option) {
-        <button
-          type="button"
-          role="radio"
-          [attr.aria-checked]="day() === null && period() === option"
-          [class.active]="day() === null && period() === option"
-          (click)="setPeriod(option)"
-        >
-          {{ 'report.period.' + option | translate }}
-        </button>
-      }
-    </div>
+    <app-segmented
+      [options]="periodOptions()"
+      [value]="day() === null ? period() : null"
+      [label]="'report.period' | translate"
+      (picked)="setPeriod($any($event))"
+    />
     <!-- One particular day, up to 90 days back; picking a period above
          goes back to that period. -->
     <app-day-picker

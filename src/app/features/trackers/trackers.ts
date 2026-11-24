@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal  } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -9,6 +9,8 @@ import { DeviceNames } from '../../core/device-names.service';
 import { AllowedTracker, LoginAttempt, TrackerSettings } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
+import { Language } from '../../core/language.service';
+import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
 
@@ -29,13 +31,19 @@ const IMEI = /^\d{8,20}$/;
  */
 @Component({
   selector: 'app-trackers',
-  imports: [Loading, FormsModule, RelativeTimePipe, TranslatePipe],
+  imports: [Loading, Segmented, FormsModule, RelativeTimePipe, TranslatePipe],
   templateUrl: './trackers.html',
   styleUrl: './trackers.css',
 })
 export class Trackers {
   private readonly api = inject(ApiService);
   protected readonly names = inject(DeviceNames);
+  private readonly language = inject(Language);
+  /** Unknown trackers wait for an admin, or are let in at once. */
+  protected readonly modeOptions = computed<SegmentedOption[]>(() => [
+    { value: 'hold', label: this.language.t('trackers.mode.hold') },
+    { value: 'auto', label: this.language.t('trackers.mode.auto') },
+  ]);
 
   protected readonly allowed = signal<AllowedTracker[]>([]);
   protected readonly attempts = signal<LoginAttempt[]>([]);
