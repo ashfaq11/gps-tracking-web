@@ -7,14 +7,14 @@ import { createPoller } from '../../core/polling';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { Language } from '../../core/language.service';
-import { HALTED_THRESHOLD_MIN, byFixTime, cleanRoute, formatDurationMin, istDayStart, trackSummary } from '../../core/format';
+import { HALTED_THRESHOLD_MIN, byFixTime, cleanRoute, formatDurationMin, istDayStart, trackDistanceKm, trackSummary } from '../../core/format';
 import { LiveSocket } from '../../core/live-socket.service';
 import { Fix, Geofence } from '../../core/models';
 import { TrackingStore } from '../../core/tracking-store';
 import { environment } from '../../../environments/environment';
 import { MapView } from '../../shared/map/map';
 import { ExtraStats, toDeviceMarkers } from '../../shared/map/device-markers';
-import { MapMarker, MapTrack } from '../../shared/map/map.types';
+import { MapMarker, MapTrack, MapTrail } from '../../shared/map/map.types';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
@@ -22,6 +22,21 @@ import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { Loading } from '../../shared/ui/loading';
+
+/** The most positions kept per vehicle for its live line. */
+const MAX_TRAIL_FIXES = 600;
+/** A vehicle gets a line once it has gone this far since the map was opened. */
+const MIN_TRAIL_METRES = 30;
+const TRAIL_COLORS = ['#0ea5e9', '#f97316', '#10b981', '#e11d48', '#8b5cf6', '#eab308', '#14b8a6', '#ec4899'];
+
+/** One stable colour per vehicle. */
+function trailColor(deviceId: string): string {
+  let h = 0;
+  for (const ch of deviceId) {
+    h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  }
+  return TRAIL_COLORS[h % TRAIL_COLORS.length];
+}
 
 /** Every device's latest position on one map. */
 @Component({
@@ -77,11 +92,48 @@ export class LiveMap {
     const all = this.store.positioned();
     return all.length === 1 ? all[0].device.device_id : null;
   });
-  private readonly trailFixes = signal<Fix[]>([]);
+  /** Every vehicle's positions since this map was opened (not the day's route: that is History's). */
+  private readonly seen = signal<Record<string, Fix[]>>({});
   protected readonly liveTrack = computed<MapTrack | null>(() => {
-    const route = cleanRoute(this.trailFixes());
+    const id = this.trailId();
+    const route = id ? cleanRoute(this.seen()[id] ?? []) : [];
     return route.length > 1 ? { points: route.map((f) => [f.latitude, f.longitude] as const) } : null;
   });
+
+  /** A thin line for every OTHER vehicle that has really moved since opening; the selected one has the full trail. */
+  protected readonly otherTrails = computed<MapTrail[]>(() => {
+    const selected = this.trailId();
+    const out: MapTrail[] = [];
+    for (const [id, fixes] of Object.entries(this.seen())) {
+      if (id === selected) {
+        continue;
+      }
+      const route = cleanRoute(fixes);
+      // Parked vehicles jitter: a line only once it has gone some way.
+      if (route.length < 2 || trackDistanceKm(route) * 1000 < MIN_TRAIL_METRES) {
+        continue;
+      }
+      out.push({ id, color: trailColor(id), points: route.map((f) => [f.latitude, f.longitude] as const) });
+    }
+    return out;
+  });
+
+  private addFixes(fixes: readonly Fix[]): void {
+    this.seen.update((all) => {
+      let next = all;
+      for (const fix of fixes) {
+        if (fix.latitude === 0 && fix.longitude === 0) {
+          continue;
+        }
+        const have = next[fix.device_id] ?? [];
+        if (have.some((f) => f.id === fix.id)) {
+          continue;
+        }
+        next = { ...next, [fix.device_id]: byFixTime([...have, fix]).slice(-MAX_TRAIL_FIXES) };
+      }
+      return next;
+    });
+  }
 
   protected readonly markers = computed<MapMarker[]>(() =>
     toDeviceMarkers(
@@ -92,6 +144,7 @@ export class LiveMap {
       (key) => this.language.t(key),
       (id) => this.extraStats()[id] ?? null,
       this.isAdmin(),
+      true,
     ),
   );
 
@@ -114,28 +167,12 @@ export class LiveMap {
     // The tapped vehicle in real time, the rest every 30 s; back to every fix on leaving.
     effect(() => live.setFocus(this.selected()));
     inject(DestroyRef).onDestroy(() => live.setFocus(null));
+    // Every refresh adds each vehicle's newest position to its line; so does every live fix.
     effect(() => {
-      const id = this.trailId();
-      untracked(() => {
-        this.trailFixes.set([]);
-        if (!id) {
-          return;
-        }
-        // From its current position, not the day's earlier route (that is
-        // the History tab's). The camera closes in only on a click (select):
-        // until then the map frames every vehicle.
-        const now = this.store.positioned().find((e) => e.device.device_id === id)?.latest;
-        this.trailFixes.set(now ? [now] : []);
-      });
+      const entries = this.store.positioned();
+      untracked(() => this.addFixes(entries.map((e) => e.latest)));
     });
-    const positions = live.fixes$.subscribe((fix) => {
-      if (fix.device_id !== this.trailId()) {
-        return;
-      }
-      this.trailFixes.update((fixes) =>
-        fixes.some((f) => f.id === fix.id) ? fixes : byFixTime([...fixes, fix]).slice(-5000),
-      );
-    });
+    const positions = live.fixes$.subscribe((fix) => this.addFixes([fix]));
     inject(DestroyRef).onDestroy(() => positions.unsubscribe());
     // Once per visit, not per poll: fences change only when someone edits
     // them in Settings, and a failure just leaves the map without outlines.

@@ -52,6 +52,7 @@ object MapLayers {
     const val POINTS = "all-points"
     private const val GAPS = "route-gaps"
     const val ENDS = "trip-ends"
+    private const val OTHER_ROUTES = "other-routes"
     private const val PULSE = "vehicles-pulse"
     private const val PULSE_HALT = "vehicles-pulse-halt"
     private const val RING = "vehicles-ring"
@@ -194,6 +195,47 @@ object MapLayers {
             ),
         )
         style.addLayer(glyphLayer("$VEHICLES-glyph", VEHICLES))
+        // A vehicle's speed while it moves, above it: small, and empty (so drawn as nothing) when it stands still.
+        style.addLayer(
+            SymbolLayer("$VEHICLES-speed", VEHICLES).withProperties(
+                PropertyFactory.textField(Expression.get("speed")),
+                PropertyFactory.textFont(FONT),
+                PropertyFactory.textSize(10f),
+                PropertyFactory.textOffset(arrayOf(0f, -2.1f)),
+                PropertyFactory.textAnchor(Property.TEXT_ANCHOR_BOTTOM),
+                PropertyFactory.textColor("#0369A1"),
+                PropertyFactory.textHaloColor("#FFFFFF"),
+                PropertyFactory.textHaloWidth(1.5f),
+                PropertyFactory.textAllowOverlap(true),
+                PropertyFactory.textIgnorePlacement(true),
+            ).withFilter(Expression.neq(Expression.get("speed"), Expression.literal(""))),
+        )
+    }
+
+    /**
+     * The thin lines of the vehicles that are not the tapped one -- the live map. Under `below` (its
+     * vehicles) when given, and added BEFORE [addDay] so the tapped vehicle's route draws over them.
+     */
+    fun addOtherRoutes(style: Style, below: String? = null) {
+        style.addSource(GeoJsonSource(OTHER_ROUTES, FeatureCollection.fromFeatures(emptyList())))
+        val layer = LineLayer(OTHER_ROUTES, OTHER_ROUTES).withProperties(
+            PropertyFactory.lineColor(Expression.toColor(Expression.get("color"))),
+            PropertyFactory.lineWidth(3f),
+            PropertyFactory.lineOpacity(0.8f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        )
+        if (below != null && style.getLayer(below) != null) style.addLayerBelow(layer, below) else style.addLayer(layer)
+    }
+
+    /** Each line as (colour like "#2563EB", its points); an empty list clears them. */
+    fun setOtherRoutes(style: Style, routes: List<Pair<String, List<LatLng>>>) {
+        val features = routes.filter { it.second.size >= 2 }.map { (color, points) ->
+            Feature.fromGeometry(LineString.fromLngLats(points.map { Point.fromLngLat(it.longitude, it.latitude) })).apply {
+                addStringProperty("color", color)
+            }
+        }
+        source(style, OTHER_ROUTES)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
     /**
@@ -421,6 +463,8 @@ object MapLayers {
         val moving: Boolean,
         val status: DeviceStatus,
         val vehicleType: String = "car",
+        /** "42 km/h" while it moves, else empty (nothing is drawn). */
+        val speedText: String = "",
     )
 
     /** One frame of the moving vehicles' blue pulse; `phase` runs 0..1 and repeats. */
@@ -445,6 +489,7 @@ object MapLayers {
                 addNumberProperty("bearing", m.bearing ?: 0.0)
                 addStringProperty("vtype", m.vehicleType)
                 addBooleanProperty("live", m.status == DeviceStatus.LIVE)
+                addStringProperty("speed", m.speedText)
             }
         }
         val vehicles = source(style, VEHICLES) ?: return false

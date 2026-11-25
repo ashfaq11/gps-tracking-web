@@ -35,6 +35,8 @@ export interface MapMarker {
    * next to the marker (see map.ts's syncMarkers) so it reads at a glance
    * rather than only inside the popup. Ignored unless `halted` is true. */
   haltedMinutes?: number | null;
+  /** Current speed, km/h. Set only where a small speed tag should show by a moving vehicle (the live map). */
+  speedKmh?: number | null;
   /** Reporting a speed above zero, and recently enough to believe it --
    * what a map asked to `focusMoving` frames. */
   moving?: boolean;
@@ -81,6 +83,13 @@ export interface MapPin {
   lng: number;
   label: string;
   details?: readonly (readonly [string, string])[];
+}
+
+/** A thin line behind the markers: where one vehicle has been since the map was opened (the live map). */
+export interface MapTrail {
+  id: string;
+  points: readonly (readonly [number, number])[];
+  color: string;
 }
 
 export interface MapTrack {

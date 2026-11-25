@@ -47,7 +47,6 @@ import com.gpstracking.core.statusOf
 import com.gpstracking.core.time
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.withContext
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
@@ -122,6 +121,8 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             moving = (fix.speedKmh ?: 0) > 0,
             status = statusOf(device.lastSeen),
             vehicleType = device.icon ?: "car",
+            // A small speed tag while it moves -- only for a live fix, so a stale last speed never shows.
+            speedText = if ((fix.speedKmh ?: 0) > 0 && statusOf(device.lastSeen) == com.gpstracking.core.DeviceStatus.LIVE) formatSpeed(fix.speedKmh) else "",
         )
     }
 
@@ -154,22 +155,14 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         }
     }
 
-    var trail by remember { mutableStateOf<List<Fix>>(emptyList()) }
-    LaunchedEffect(target) {
-        trail = emptyList()
-        val id = target ?: return@LaunchedEffect
-        // From where it is now, not the day's earlier route: that is the
-        // History tab's. Each position that arrives extends it.
-        trail = listOfNotNull(app.fleet.latest.value[id])
-        app.fleet.liveFixes.filter { it.deviceId == id }.collect { fix ->
-            if (trail.any { it.id == fix.id }) return@collect
-            // Positions arrive in order nearly always: append, and sort only
-            // for the odd late one. Capped, so a long watch stays light.
-            val last = trail.lastOrNull()
-            val next = if (last == null || !fix.time().isBefore(last.time())) trail + fix else (trail + fix).byFixTime()
-            trail = next.takeLast(MAX_LIVE_TRAIL)
-        }
-    }
+    // Every vehicle's positions since this screen opened, so a line follows each one that moves --
+    // not only the tapped one, and from when the map was opened rather than from the tap. Kept per
+    // vehicle and capped; arrivals are appended (a late one is sorted in), duplicates dropped.
+    var trails by remember { mutableStateOf<Map<String, List<Fix>>>(emptyMap()) }
+    // The vehicles' current positions seed their trails (and add every refresh's new position).
+    LaunchedEffect(latest) { trails = withTrail(trails, latest.values) }
+    // Each live fix as it arrives.
+    LaunchedEffect(Unit) { app.fleet.liveFixes.collect { fix -> trails = withTrail(trails, listOf(fix)) } }
     // Close in on a tapped vehicle, then keep it in view as it moves.
     LaunchedEffect(target, map, focusTaps) {
         if (focusTaps == 0) return@LaunchedEffect
@@ -182,10 +175,24 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         followedAt[0] = here
         m.animateCamera(CameraUpdateFactory.newLatLngZoom(here, maxOf(m.cameraPosition.zoom, 16.0)), 600)
     }
-    LaunchedEffect(style, trail) {
+    LaunchedEffect(style, trails, target) {
         val s = style ?: return@LaunchedEffect
-        val route = withContext(Dispatchers.Default) { cleanRoute(trail) }
-        MapLayers.setRoute(s, route, emptyList())
+        // A burst of fixes is drawn once: a newer one restarts this wait.
+        delay(250)
+        val (selected, others) = withContext(Dispatchers.Default) {
+            var picked: List<Fix> = emptyList()
+            val rest = ArrayList<Pair<String, List<LatLng>>>()
+            trails.forEach { (id, fixes) ->
+                val route = cleanRoute(fixes)
+                // A parked vehicle has no line: it must really have moved.
+                if (!hasMoved(route)) return@forEach
+                if (id == target) picked = route else rest += trailColor(id) to route.map { LatLng(it.latitude, it.longitude) }
+            }
+            picked to rest
+        }
+        // The tapped vehicle keeps the highlighted line with direction arrows; the others a thin coloured one.
+        MapLayers.setRoute(s, selected, emptyList())
+        MapLayers.setOtherRoutes(s, others)
     }
 
     fun showAll() {
@@ -210,6 +217,8 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             // wrong with the trail's layers may cost the map its vehicles.
             runCatching { MapLayers.addImages(context, readyStyle) }
             runCatching { MapLayers.addVehicles(readyStyle) }
+            // Added first so the tapped vehicle's route (added next, also under the vehicles) draws over them.
+            runCatching { MapLayers.addOtherRoutes(readyStyle, below = MapLayers.VEHICLES) }
             runCatching { MapLayers.addDay(readyStyle, below = MapLayers.VEHICLES) }
             map = readyMap
             style = readyStyle
@@ -299,5 +308,41 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     }
 }
 
-/** The most positions a live trail keeps: hours of driving, still light to redraw. */
-private const val MAX_LIVE_TRAIL = 2000
+/** The most positions kept per vehicle: tens of minutes of driving, still light to redraw. */
+private const val MAX_TRAIL_POINTS = 400
+
+/** A vehicle has "moved" once its line spans at least this far from where it started. */
+private const val MOVED_METRES = 30.0
+
+/** Line colours, one per vehicle by a stable hash of its id, so a vehicle keeps its colour. */
+private val TRAIL_COLORS = listOf("#2563EB", "#DC2626", "#059669", "#D97706", "#7C3AED", "#DB2777", "#0891B2", "#65A30D")
+
+private fun trailColor(deviceId: String): String = TRAIL_COLORS[(deviceId.hashCode() and Int.MAX_VALUE) % TRAIL_COLORS.size]
+
+/** True when some point of the route is at least [MOVED_METRES] from its first. */
+private fun hasMoved(route: List<Fix>): Boolean {
+    if (route.size < 2) return false
+    val first = route.first()
+    return route.any { com.gpstracking.core.haversineMetres(first, it) >= MOVED_METRES }
+}
+
+/**
+ * [trails] with `fixes` added to their vehicles' trails: new ones appended in arrival order (a late one
+ * sorted in), ones already held dropped, each trail capped. Returns the same map when nothing was new.
+ */
+private fun withTrail(trails: Map<String, List<Fix>>, fixes: Collection<Fix>): Map<String, List<Fix>> {
+    var out: MutableMap<String, List<Fix>>? = null
+    for (fix in fixes) {
+        val held = (out ?: trails)[fix.deviceId]
+        if (held != null && held.any { it.id == fix.id }) continue
+        val last = held?.lastOrNull()
+        val next = when {
+            held == null -> listOf(fix)
+            last == null || !fix.time().isBefore(last.time()) -> held + fix
+            else -> (held + fix).byFixTime()
+        }
+        if (out == null) out = trails.toMutableMap()
+        out[fix.deviceId] = next.takeLast(MAX_TRAIL_POINTS)
+    }
+    return out ?: trails
+}

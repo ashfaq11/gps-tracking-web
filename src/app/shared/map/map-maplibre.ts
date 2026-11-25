@@ -33,7 +33,8 @@ import { haltLabelFontSize } from './halt-label-size';
 import { Geofence } from '../../core/models';
 import { ENGINE_CHAIN, TileFallback } from './tile-fallback';
 import { geofenceFeatures } from './geofence-shapes';
-import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
+import { markerCaption } from './marker-caption';
+import { MapMarker, MapPin, MapPoint, MapTrack, MapTrail } from './map.types';
 import { trailArrows } from './trail-arrows';
 import { DEFAULT_VEHICLE_ICON, vehicleSvg } from './vehicle-icons';
 import { Loading } from '../ui/loading';
@@ -621,6 +622,11 @@ const FOCUS_ZOOM = 16;
 
     /* MapLibre gives every marker a transform of its own; the label is
        positioned by its offset, so nothing here should fight that. */
+    /* The speed tag by a moving vehicle (live map): the same quiet caption, in the accent colour. */
+    :host ::ng-deep .halt-label.speed-label {
+      color: #0369a1;
+    }
+
     :host ::ng-deep .maplibregl-marker.halt-label {
       pointer-events: none;
     }
@@ -629,6 +635,8 @@ const FOCUS_ZOOM = 16;
 export class MapMaplibre implements AfterViewInit, OnDestroy {
   readonly markers = input<readonly MapMarker[]>([]);
   readonly track = input<MapTrack | null>(null);
+  /** Thin per-vehicle lines drawn behind everything (the live map). */
+  readonly trails = input<readonly MapTrail[]>([]);
   /** Google-style green start / red end pins at the trail's two ends. */
   readonly tripEnds = input(false);
   /** Historical fixes drawn as small dots along the trail, clickable. */
@@ -881,6 +889,13 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       this.theme.resolved();
       if (this.ready()) {
         this.syncTrack();
+      }
+    });
+
+    effect(() => {
+      this.trails();
+      if (this.ready()) {
+        this.syncTrails();
       }
     });
 
@@ -1390,15 +1405,18 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       return;
     }
 
-    const minutes = marker.halted ? marker.haltedMinutes : null;
+    // The halted duration, or -- on the live map -- the speed of a moving vehicle.
+    const caption = markerCaption(marker, (minutes) =>
+      this.language.t('map.haltedFor', { duration: formatDurationMin(minutes) }),
+    );
     const existing = this.haltLabels.get(marker.id);
-    if (minutes === null || minutes === undefined) {
+    if (!caption) {
       existing?.remove();
       this.haltLabels.delete(marker.id);
       return;
     }
 
-    const text = this.language.t('map.haltedFor', { duration: formatDurationMin(minutes) });
+    const text = caption.text;
     const zoom = map.getZoom();
     const fontSize = `${haltLabelFontSize(zoom, text.length)}rem`;
     if (existing) {
@@ -1408,11 +1426,12 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
         element.textContent = text;
       }
       element.style.fontSize = fontSize;
+      element.classList.toggle('speed-label', caption.kind === 'speed');
       return;
     }
 
     const element = document.createElement('span');
-    element.className = 'halt-label';
+    element.className = caption.kind === 'speed' ? 'halt-label speed-label' : 'halt-label';
     element.textContent = text;
     element.style.fontSize = fontSize;
     this.haltLabels.set(
@@ -1525,6 +1544,24 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     }
   }
 
+  /** Thin lines for every vehicle that has moved since the map was opened, behind the selected trail. */
+  private syncTrails(): void {
+    if (!this.map || !this.styleReady) {
+      return;
+    }
+    this.ensureTrailLayers(this.trailColors());
+    this.setGeoJson('live-trails', {
+      type: 'FeatureCollection',
+      features: this.trails()
+        .filter((trail) => trail.points.length >= 2)
+        .map((trail) => ({
+          type: 'Feature' as const,
+          properties: { color: trail.color },
+          geometry: { type: 'LineString' as const, coordinates: trail.points.map(([la, ln]) => [ln, la]) },
+        })),
+    });
+  }
+
   private syncTrack(): void {
     const gl = this.gl;
     const map = this.map;
@@ -1533,6 +1570,8 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     }
 
     this.clearOverlays('trail');
+    // A basemap swap drops the layers; syncTrack re-runs after it, so the live lines come back too.
+    this.syncTrails();
 
     const track = this.track();
     const palette = this.trailColors();
@@ -1665,12 +1704,22 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     }
     const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
 
-    for (const id of ['trail-line', 'trail-gap', 'trail-points', 'viewer-accuracy']) {
+    for (const id of ['live-trails', 'trail-line', 'trail-gap', 'trail-points', 'viewer-accuracy']) {
       if (!map.getSource(id)) {
         map.addSource(id, { type: 'geojson', data: empty });
       }
     }
 
+    // Behind every other line: where each vehicle has been since the live map was opened.
+    if (!map.getLayer('live-trails')) {
+      map.addLayer({
+        id: 'live-trails',
+        type: 'line',
+        source: 'live-trails',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-opacity': 0.75 },
+      });
+    }
     if (!map.getLayer('viewer-accuracy')) {
       map.addLayer({
         id: 'viewer-accuracy',
