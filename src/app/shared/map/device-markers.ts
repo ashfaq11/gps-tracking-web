@@ -46,6 +46,8 @@ export function toDeviceMarkers(
   /** Tracker diagnostics -- raw coordinates, heading, satellite count --
    * are for admins; an ordinary account sees the vehicle on the map. */
   showDiagnostics = true,
+  /** The live map: carry the current speed so a moving vehicle gets a small speed tag. */
+  withSpeed = false,
 ): MapMarker[] {
   return entries.map(({ device, latest }) => {
     const haltedMinutes = haltedMinutesFor?.(device.device_id) ?? null;
@@ -88,6 +90,7 @@ export function toDeviceMarkers(
       // last fix; hours later that is not a vehicle on the move.
       moving: (latest.speed_kmh ?? 0) > 0 && (status === 'live' || status === 'idle'),
       courseDeg: latest.course_deg,
+      ...(withSpeed ? { speedKmh: latest.speed_kmh ?? null } : {}),
       // Reporting now: pulse like the device page's current-location pin,
       // parked or not. A stale/offline device's position is history, not
       // "where it is", so it stays still.

@@ -24,7 +24,8 @@ import { haltLabelFontSize } from './halt-label-size';
 import { cachedTileLayer } from './cached-tile-layer';
 import { COMPACT_SCALE, effectiveMarkerScale } from './marker-zoom-scale';
 import { Geofence } from '../../core/models';
-import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
+import { markerCaption } from './marker-caption';
+import { MapMarker, MapPin, MapPoint, MapTrack, MapTrail } from './map.types';
 import { TileEvent, TileFallback, leafletChain, rememberSource, rememberedSource } from './tile-fallback';
 import { trailArrows } from './trail-arrows';
 import { DEFAULT_VEHICLE_ICON, vehicleSvg } from './vehicle-icons';
@@ -591,6 +592,11 @@ const FOCUS_ZOOM = 16;
         0 1px 3px rgba(0, 0, 0, 0.5);
     }
 
+    /* The speed tag by a moving vehicle (live map): the same quiet caption, in the accent colour. */
+    :host ::ng-deep .leaflet-tooltip.halt-label.speed-label {
+      color: #0369a1;
+    }
+
     :host ::ng-deep .leaflet-tooltip.halt-label::before {
       display: none;
     }
@@ -644,6 +650,8 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
   /** Google-style green start / red end pins at the trail's two ends. */
   readonly tripEnds = input(false);
   readonly track = input<MapTrack | null>(null);
+  /** Thin per-vehicle lines drawn behind everything (the live map). */
+  readonly trails = input<readonly MapTrail[]>([]);
   /** Historical fixes drawn as small dots along the trail, clickable. */
   readonly points = input<readonly MapPoint[]>([]);
   /** The dropped pin. Setting it pans the map to that spot. */
@@ -726,6 +734,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
   private map?: LeafletMap;
   private markerLayer?: LayerGroup;
   private trackLayer?: LayerGroup;
+  private trailsLayer?: LayerGroup;
   private readonly pins = new Map<string, Marker>();
   /** Last icon appearance per marker, so an unchanged icon is not rebuilt. */
   private readonly iconKeys = new Map<string, string>();
@@ -805,6 +814,13 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       this.scale();
       if (this.ready()) {
         this.syncMarkers();
+      }
+    });
+
+    effect(() => {
+      this.trails();
+      if (this.ready()) {
+        this.syncTrails();
       }
     });
 
@@ -1094,6 +1110,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     // pane (z-index 400) keeps every fence beneath trails and vehicles.
     map.createPane(GEOFENCE_PANE).style.zIndex = '350';
     this.geofenceLayer = L.layerGroup().addTo(map);
+    this.trailsLayer = L.layerGroup().addTo(map);
     this.trackLayer = L.layerGroup().addTo(map);
     this.pointLayer = L.layerGroup().addTo(map);
     this.markerLayer = L.layerGroup().addTo(map);
@@ -1371,33 +1388,55 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
    * the marker for no visual reason -- a tooltip's text updates in place.
    */
   private syncHaltedLabel(pin: Marker, marker: MapMarker): void {
-    const minutes = marker.halted ? marker.haltedMinutes : null;
-    if (minutes === null || minutes === undefined) {
+    // The halted duration, or -- on the live map -- the speed of a moving vehicle.
+    const caption = markerCaption(marker, (minutes) =>
+      this.language.t('map.haltedFor', { duration: formatDurationMin(minutes) }),
+    );
+    if (!caption) {
       if (pin.getTooltip()) {
         pin.unbindTooltip();
       }
       return;
     }
-    const text = this.language.t('map.haltedFor', { duration: formatDurationMin(minutes) });
+    const text = caption.text;
     const tooltip = pin.getTooltip();
     if (tooltip) {
       tooltip.setContent(text);
       const el = tooltip.getElement();
       if (el) {
         el.style.fontSize = `${haltLabelFontSize(this.map?.getZoom?.() ?? 13, text.length)}rem`;
+        el.classList.toggle('speed-label', caption.kind === 'speed');
       }
     } else {
       const tooltipOptions = {
         permanent: true,
         direction: 'bottom' as const,
         offset: [0, 12] as [number, number],
-        className: 'halt-label' as const,
+        className: caption.kind === 'speed' ? 'halt-label speed-label' : 'halt-label',
       };
       pin.bindTooltip(text, tooltipOptions);
       const el = pin.getTooltip()?.getElement();
       if (el) {
         el.style.fontSize = `${haltLabelFontSize(this.map?.getZoom?.() ?? 13, text.length)}rem`;
       }
+    }
+  }
+
+  /** Thin lines for every vehicle that has moved since the map was opened, behind the selected trail. */
+  private syncTrails(): void {
+    const L = this.leaflet;
+    if (!L || !this.trailsLayer) {
+      return;
+    }
+    this.trailsLayer.clearLayers();
+    for (const trail of this.trails()) {
+      if (trail.points.length < 2) {
+        continue;
+      }
+      L.polyline(
+        trail.points.map((p) => [p[0], p[1]] as [number, number]),
+        { color: trail.color, weight: 3, opacity: 0.75, lineJoin: 'round', lineCap: 'round', interactive: false },
+      ).addTo(this.trailsLayer);
     }
   }
 

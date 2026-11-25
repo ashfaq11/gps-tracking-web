@@ -6,7 +6,7 @@ import { MapFallback } from '../../core/map-fallback.service';
 import { TranslatePipe } from '../pipes/translate.pipe';
 import { Loading } from '../ui/loading';
 import { Geofence } from '../../core/models';
-import { MapMarker, MapPin, MapPoint, MapTrack } from './map.types';
+import { MapMarker, MapPin, MapPoint, MapTrack, MapTrail } from './map.types';
 import { MapLeaflet } from './map-leaflet';
 import { MapMaplibre } from './map-maplibre';
 
@@ -47,6 +47,7 @@ interface MapCamera {
         [active]="engine.current() === 'maplibre'"
         [markers]="markers()"
         [track]="track()"
+        [trails]="trails()"
         [points]="points()"
         [pin]="pin()"
         [viewer]="viewer()"
@@ -73,6 +74,7 @@ interface MapCamera {
         [active]="engine.current() !== 'maplibre'"
         [markers]="markers()"
         [track]="track()"
+        [trails]="trails()"
         [points]="points()"
         [pin]="pin()"
         [viewer]="viewer()"
@@ -314,6 +316,8 @@ export class MapView {
   /** Shows "Loading map…" over the map while its data is on the way. */
   readonly loading = input(false);
   readonly track = input<MapTrack | null>(null);
+  /** Thin per-vehicle lines behind the markers (the live map). */
+  readonly trails = input<readonly MapTrail[]>([]);
   readonly points = input<readonly MapPoint[]>([]);
   readonly pin = input<MapPin | null>(null);
   readonly viewer = input<{ lat: number; lng: number; accuracy: number } | null>(null);
