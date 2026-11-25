@@ -159,6 +159,9 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     // not only the tapped one, and from when the map was opened rather than from the tap. Kept per
     // vehicle and capped; arrivals are appended (a late one is sorted in), duplicates dropped.
     var trails by remember { mutableStateOf<Map<String, List<Fix>>>(emptyMap()) }
+    // withTrail replaces only the changed vehicle's immutable list. Reuse its cleaned
+    // geometry for every other vehicle instead of cleaning the whole fleet on each fix.
+    val cleanedTrailCache = remember { mutableMapOf<String, Pair<List<Fix>, List<Fix>>>() }
     // The vehicles' current positions seed their trails (and add every refresh's new position).
     LaunchedEffect(latest) { trails = withTrail(trails, latest.values) }
     // Each live fix as it arrives.
@@ -182,8 +185,12 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         val (selected, others) = withContext(Dispatchers.Default) {
             var picked: List<Fix> = emptyList()
             val rest = ArrayList<Pair<String, List<LatLng>>>()
+            cleanedTrailCache.keys.retainAll(trails.keys)
             trails.forEach { (id, fixes) ->
-                val route = cleanRoute(fixes)
+                val cached = cleanedTrailCache[id]
+                val route = if (cached?.first === fixes) cached.second else cleanRoute(fixes).also {
+                    cleanedTrailCache[id] = fixes to it
+                }
                 // A parked vehicle has no line: it must really have moved.
                 if (!hasMoved(route)) return@forEach
                 if (id == target) picked = route else rest += trailColor(id) to route.map { LatLng(it.latitude, it.longitude) }
