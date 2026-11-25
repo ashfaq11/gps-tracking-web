@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, effect, inject, signal, untracked } fr
 import { EMPTY, Observable, Subscription, expand, reduce } from 'rxjs';
 
 import { AddressService } from '../../core/address.service';
+import { ReportVehicle } from './report-vehicle';
 import { ApiService } from '../../core/api.service';
 import {
   HALTED_THRESHOLD_MIN,
@@ -135,6 +136,7 @@ export function findHalts(
 export class HaltsReportCard {
   private readonly api = inject(ApiService);
   protected readonly store = inject(TrackingStore);
+  private readonly vehicle = inject(ReportVehicle);
   protected readonly names = inject(DeviceNames);
   protected readonly addresses = inject(AddressService);
   private readonly icons = inject(DeviceIcons);
@@ -149,7 +151,7 @@ export class HaltsReportCard {
   ]);
   protected readonly day = signal(this.days.today);
   private readonly picked = signal<string | null>(null);
-  protected readonly deviceId = computed(() => this.picked() ?? this.store.fleet()[0]?.device.device_id ?? null);
+  protected readonly deviceId = computed(() => this.vehicle.picked() ?? this.picked() ?? this.store.fleet()[0]?.device.device_id ?? null);
 
   protected readonly halts = signal<Halt[] | null>(null);
   protected readonly loading = signal(false);
@@ -195,6 +197,8 @@ export class HaltsReportCard {
 
   protected pick(id: string): void {
     this.picked.set(id);
+    // One vehicle for every report on the page, as the app's picker does.
+    this.vehicle.chosen.set(id);
   }
 
   protected setDay(day: string): void {

@@ -4,12 +4,13 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { ApiFailure } from '../../core/api-error.interceptor';
 import { ApiCache, CLOSED_TTL_MS, RECENT_TTL_MS } from '../../core/api-cache';
+import { ReportVehicle } from './report-vehicle';
 import { ApiService } from '../../core/api.service';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { Language } from '../../core/language.service';
 import { formatDistanceKm, formatDurationMin, formatSpeed } from '../../core/format';
-import { TripReport } from '../../core/models';
+import { DeviceReport, TripReport } from '../../core/models';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { MAT_TABLE } from '../../shared/ui/mat-table';
@@ -49,6 +50,7 @@ export class TripReportCard {
   private readonly api = inject(ApiService);
   private readonly cache = inject(ApiCache);
   private readonly store = inject(TrackingStore);
+  private readonly vehicle = inject(ReportVehicle);
   protected readonly names = inject(DeviceNames);
   protected readonly icons = inject(DeviceIcons);
   private readonly language = inject(Language);
@@ -91,13 +93,50 @@ export class TripReportCard {
   protected readonly formatSpeed = formatSpeed;
   protected readonly formatDuration = formatDurationMin;
 
+  /** The report as shown: the picked vehicle's row alone, with the headline figures worked out from it. */
+  protected readonly view = computed<TripReport | null>(() => {
+    const report = this.report();
+    const id = this.vehicle.picked();
+    if (!report || !id) {
+      return report;
+    }
+    const devices = report.devices.filter((d) => d.device_id === id);
+    const sum = (pick: (d: DeviceReport) => number | undefined) => devices.reduce((n, d) => n + (pick(d) ?? 0), 0);
+    const speeds = devices.map((d) => d.max_speed_kmh).filter((v): v is number => v != null);
+    return {
+      ...report,
+      devices,
+      totals: {
+        ...report.totals,
+        devices: devices.length,
+        distance_km: sum((d) => d.distance_km),
+        max_speed_kmh: speeds.length ? Math.max(...speeds) : null,
+        running_minutes: sum((d) => d.running_minutes),
+        halt_count: sum((d) => d.halt_count),
+        halt_minutes: sum((d) => d.halt_minutes),
+        ...(report.totals.short_stop_minutes !== undefined ? { short_stop_minutes: sum((d) => d.short_stop_minutes) } : {}),
+        ...(report.totals.no_data_minutes !== undefined ? { no_data_minutes: sum((d) => d.no_data_minutes) } : {}),
+      },
+    };
+  });
+
+  /** The picked vehicle goes to the export, so the file matches the screen. */
+  protected readonly exportExtra = computed<Record<string, string | number>>(() => {
+    const id = this.vehicle.picked();
+    const extra: Record<string, string | number> = {};
+    if (id) {
+      extra['device_id'] = id;
+    }
+    return extra;
+  });
+
   /** Longest distance in the report -- the full width of each row's bar. */
   private readonly maxDistance = computed(() =>
-    Math.max(0, ...(this.report()?.devices.map((d) => d.distance_km) ?? [])),
+    Math.max(0, ...(this.view()?.devices.map((d) => d.distance_km) ?? [])),
   );
 
   protected readonly rows = computed(() => {
-    const report = this.report();
+    const report = this.view();
     if (!report) {
       return [];
     }

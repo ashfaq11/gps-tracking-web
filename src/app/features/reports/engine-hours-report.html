@@ -19,6 +19,7 @@
     />
     <app-csv-export-button
       kind="engine-hours"
+      [extra]="exportExtra()"
       [since]="window()?.since ?? null"
       [until]="window()?.until ?? null"
     />

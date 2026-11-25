@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { ApiFailure } from '../../core/api-error.interceptor';
 import { ApiCache, CLOSED_TTL_MS, RECENT_TTL_MS } from '../../core/api-cache';
+import { ReportVehicle } from './report-vehicle';
 import { ApiService } from '../../core/api.service';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
@@ -74,8 +75,14 @@ export class GeofenceReportCard {
   protected readonly error = signal<string | null>(null);
   private loadedAt = 0;
   private request = 0;
+  private readonly vehicle = inject(ReportVehicle);
 
   constructor() {
+    // The page's vehicle filter: the server narrows the report and the recent crossings to it.
+    effect(() => {
+      this.vehicle.picked();
+      untracked(() => this.load());
+    });
     effect(() => {
       this.refreshKey();
       untracked(() => {
@@ -111,13 +118,14 @@ export class GeofenceReportCard {
     const { since, until } = (day && pickedDayWindow(day, now)) || reportWindow(period, now);
     // A finished day cannot change; one still running can.
     const closed = day ? day < this.days.today : period === 'yesterday';
+    const deviceId = this.vehicle.picked() ?? undefined;
     const request = ++this.request;
     this.loading.set(true);
     this.cache
       .get(
-        `geofence-report:${day ?? period}`,
+        `geofence-report:${day ?? period}:${deviceId ?? ''}`,
         closed ? CLOSED_TTL_MS : RECENT_TTL_MS,
-        () => this.api.geofenceReport(since.toISOString(), until.toISOString()),
+        () => this.api.geofenceReport(since.toISOString(), until.toISOString(), { deviceId }),
       )
       .subscribe({
         next: (report) => {
@@ -141,8 +149,8 @@ export class GeofenceReportCard {
       });
     // The latest crossings, whatever the period -- a live feed, not a total.
     this.cache
-      .get('geofence-events:recent', RECENT_TTL_MS, () =>
-        this.api.geofenceEvents({ limit: RECENT_CROSSINGS }),
+      .get(`geofence-events:recent:${deviceId ?? ''}`, RECENT_TTL_MS, () =>
+        this.api.geofenceEvents({ limit: RECENT_CROSSINGS, deviceId }),
       )
       .subscribe({
         next: (events) => this.recent.set(events),
