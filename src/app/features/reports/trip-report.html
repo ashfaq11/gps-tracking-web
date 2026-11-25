@@ -21,6 +21,7 @@
     />
     <app-csv-export-button
       kind="report"
+      [extra]="exportExtra()"
       [since]="window()?.since ?? null"
       [until]="window()?.until ?? null"
     />
@@ -30,7 +31,7 @@
     <p class="alert" role="alert">{{ message }}</p>
   }
 
-  @if (report(); as data) {
+  @if (view(); as data) {
     <!-- Headline figures for the period, across every vehicle shown. -->
     <div class="kpis" [class.stale]="loading()">
       <div class="kpi">

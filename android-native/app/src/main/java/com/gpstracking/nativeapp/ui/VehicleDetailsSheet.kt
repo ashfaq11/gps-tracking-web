@@ -550,9 +550,3 @@ private fun CollapsibleSection(title: String, content: @Composable () -> Unit) {
     }
     if (open) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
 }
-
-/** The tracker's authorised number is never shown in full -- only its last four digits. */
-private val CENTER_IN_TEXT = Regex("(CENTER(?:,A,|:))\\+?(\\d{5,20})")
-
-private fun maskCenter(text: String): String =
-    CENTER_IN_TEXT.replace(text) { m -> "${m.groupValues[1]}\u2022\u2022\u2022\u2022${m.groupValues[2].takeLast(4)}" }

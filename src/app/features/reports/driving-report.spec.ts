@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -10,6 +11,7 @@ import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { DrivingReport } from '../../core/models';
 import { DrivingReportCard } from './driving-report';
+import { ReportVehicle } from './report-vehicle';
 
 const REPORT: DrivingReport = {
   since: '2026-10-03T18:30:00Z',
@@ -47,6 +49,8 @@ const REPORT: DrivingReport = {
 
 describe('DrivingReportCard', () => {
   let drivingReport: ReturnType<typeof vi.fn>;
+  const vehicleFilter = { picked: signal<string | null>(null) };
+  beforeEach(() => vehicleFilter.picked.set(null));
 
   async function render() {
     drivingReport = vi.fn().mockReturnValue(of(REPORT));
@@ -60,6 +64,8 @@ describe('DrivingReportCard', () => {
         // Not the real service: it restores whatever session an earlier spec left in localStorage,
         // and an admin session there decides whether a missing report is hidden.
         { provide: AuthService, useValue: { isAdmin: () => false } },
+        // The page's vehicle filter, with no vehicle picked unless a test sets one.
+        { provide: ReportVehicle, useValue: vehicleFilter },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(DrivingReportCard);
@@ -108,6 +114,7 @@ describe('DrivingReportCard', () => {
         // Not the real service: it restores whatever session an earlier spec left in localStorage,
         // and an admin session there decides whether a missing report is hidden.
         { provide: AuthService, useValue: { isAdmin: () => false } },
+        { provide: ReportVehicle, useValue: vehicleFilter },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(DrivingReportCard);
@@ -128,5 +135,12 @@ describe('DrivingReportCard', () => {
     await fixture.whenStable();
 
     expect(drivingReport.mock.calls.at(-1)?.[2]).toBe(100);
+  });
+  it('shows only the vehicle picked on the Reports page', async () => {
+    vehicleFilter.picked.set('dev-b');
+    const fixture = await render();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Truck dev-b');
+    expect(text).not.toContain('Truck dev-a');
   });
 });

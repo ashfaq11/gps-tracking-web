@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { ApiCache, CLOSED_TTL_MS, RECENT_TTL_MS } from '../../core/api-cache';
 import { ApiFailure } from '../../core/api-error.interceptor';
+import { ReportVehicle } from './report-vehicle';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DeviceIcons } from '../../core/device-icons.service';
@@ -66,6 +67,7 @@ interface Factor {
 })
 export class DrivingReportCard {
   private readonly api = inject(ApiService);
+  private readonly vehicle = inject(ReportVehicle);
   private readonly cache = inject(ApiCache);
   private readonly language = inject(Language);
   private readonly isAdmin = inject(AuthService).isAdmin;
@@ -88,6 +90,7 @@ export class DrivingReportCard {
   /** The window on screen, for the export button. */
   protected readonly window = signal<{ since: string; until: string } | null>(null);
   protected readonly exportExtra = computed(() => ({
+    ...(this.vehicle.picked() ? { device_id: this.vehicle.picked()! } : {}),
     speed_limit_kmh: this.limit(),
     ...(this.idleRate() > 0 ? { idle_cost_per_hour: this.idleRate() } : {}),
   }));
@@ -113,7 +116,7 @@ export class DrivingReportCard {
   ];
 
   protected readonly rows = computed(() =>
-    (this.report()?.devices ?? []).map((device) => ({
+    (this.report()?.devices ?? []).filter((device) => !this.vehicle.picked() || device.device_id === this.vehicle.picked()).map((device) => ({
       ...device,
       band: band(device.score),
       factors: this.factorsOf(device),
