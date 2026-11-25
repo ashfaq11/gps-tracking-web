@@ -631,6 +631,7 @@ export const EN: Record<string, string> = {
   'users.col.devices': 'Devices',
   'users.col.lastSignIn': 'Last sign-in',
   'users.col.lastActive': 'Last active',
+  'users.col.app': 'App',
   'viewas.button': 'View as',
   'viewas.hint': 'See the app as this account sees it, read-only, for 30 minutes',
   'viewas.banner': 'Viewing as {name} (read-only)',

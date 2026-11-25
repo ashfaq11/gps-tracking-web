@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
+import { Capacitor } from '@capacitor/core';
 import { environment } from '../../environments/environment';
 import { ApiCache } from './api-cache';
 import {
@@ -320,7 +321,9 @@ export class ApiService {
 
   /** "The app is open": the only thing besides signing in that moves the account's last-active time. */
   markActive(): Observable<void> {
-    return this.http.post<void>(`${this.base}/auth/active`, {});
+    // Which app is open, so an admin can see who is on an old version: ios in the iPhone app, else web.
+    const platform = Capacitor.getPlatform() === 'ios' ? 'ios' : 'web';
+    return this.http.post<void>(`${this.base}/auth/active`, { platform, version: environment.version });
   }
 
   /** Admin support: a 30-minute read-only session that shows the app as this account sees it. */

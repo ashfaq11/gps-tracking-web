@@ -195,7 +195,7 @@ class App : Application() {
             while (isActive) {
                 if (session.token != null && !session.viewing.value) {
                     try {
-                        api.markActive()
+                        api.markActive("android", BuildConfig.VERSION_NAME)
                         support.refresh() // the foreground tick also keeps the Support badge fresh
                     } catch (e: CancellationException) {
                         throw e

@@ -64,6 +64,9 @@ const EMPTY: Draft = {
   devices: [],
 };
 
+/** Platform names as people say them. */
+const APP_NAMES: Record<string, string> = { android: 'Android', ios: 'iOS', web: 'Web' };
+
 @Component({
   selector: 'app-users',
   imports: [...MAT_TABLE, MatDialogTitle, MatDialogContent, MatDialogActions, MatFormField, MatLabel, MatHint, MatInput, MatSlideToggle, Skeleton, Segmented, FormsModule, RelativeTimePipe, TranslatePipe],
@@ -86,7 +89,12 @@ export class Users {
   protected readonly query = signal('');
   protected readonly filter = signal<Filter>('all');
   protected readonly filters: readonly Filter[] = ['all', 'active', 'inactive'];
-  protected readonly columns = ['user', 'role', 'status', 'devices', 'lastSignIn', 'lastActive', 'actions'];
+  protected readonly columns = ['user', 'role', 'status', 'devices', 'lastSignIn', 'lastActive', 'app', 'actions'];
+  /** "Android 1.2.150 · Web 1.2.149": the app versions an account last reported. */
+  protected appLine(user: User): string {
+    return (user.app_versions ?? []).map((a) => `${APP_NAMES[a.platform] ?? a.platform} ${a.version}`).join(' · ');
+  }
+
   protected filterLabel = (option: Filter): string => FILTER_LABEL_KEYS[option];
   protected readonly filterOptions = computed<SegmentedOption[]>(() =>
     this.filters.map((value) => ({ value, label: this.language.t(FILTER_LABEL_KEYS[value]) })),

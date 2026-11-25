@@ -92,6 +92,15 @@ fun UsersScreen(app: App, onViewing: () -> Unit = {}) {
                         Muted("${u.devices.size} vehicle(s) · last sign-in ${agoText(parseTime(u.lastLoginAt))}")
                         // Sign-in only moves at sign-in; this moves while the person keeps using the app.
                         Muted("${tr("users.col.lastActive", "Last active")} ${agoText(parseTime(u.lastActiveAt))}")
+                        // Which build each of their apps runs, so an old one is easy to spot.
+                        if (u.appVersions.isNotEmpty()) {
+                            Muted(
+                                "${tr("users.col.app", "App")}: " + u.appVersions.joinToString(" · ") { v ->
+                                    val name = when (v.platform) { "android" -> "Android"; "ios" -> "iOS"; "web" -> "Web"; else -> v.platform }
+                                    "$name ${v.version}"
+                                },
+                            )
+                        }
                     }
                     if (u.isActive && !u.isAdmin) {
                         // Support: see the app as this account sees it, read-only, for 30 minutes.

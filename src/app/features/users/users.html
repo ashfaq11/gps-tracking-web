@@ -155,6 +155,16 @@
               }
             </td>
           </ng-container>
+          <ng-container matColumnDef="app">
+            <th mat-header-cell *matHeaderCellDef>{{ 'users.col.app' | translate }}</th>
+            <td mat-cell *matCellDef="let user">
+              @if (appLine(user); as line) {
+                {{ line }}
+              } @else {
+                <span class="faint">--</span>
+              }
+            </td>
+          </ng-container>
           <ng-container matColumnDef="actions">
             <th mat-header-cell *matHeaderCellDef></th>
             <td mat-cell *matCellDef="let user" class="actions">

@@ -754,6 +754,13 @@ data class DeviceArchivedIn(val archived: Boolean)
 @Serializable
 data class DeviceArchived(@SerialName("device_id") val deviceId: String, val archived: Boolean)
 
+/** The "app is open" ping's body -- `POST /auth/active`: which app this is. */
+@Serializable
+data class ActiveIn(
+    val platform: String,
+    val version: String,
+)
+
 /** What the app sends after it crashed -- `POST /crashes`. Never anything typed or shown on screen. */
 @Serializable
 data class CrashIn(

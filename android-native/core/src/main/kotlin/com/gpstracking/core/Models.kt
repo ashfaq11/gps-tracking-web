@@ -52,6 +52,13 @@ data class Device(
 }
 
 @Serializable
+data class AppSeen(
+    val platform: String,
+    val version: String,
+    @SerialName("seen_at") val seenAt: String? = null,
+)
+
+@Serializable
 data class User(
     val id: Long,
     val username: String,
@@ -70,6 +77,8 @@ data class User(
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("last_login_at") val lastLoginAt: String? = null,
     @SerialName("last_active_at") val lastActiveAt: String? = null,
+    /** The app builds this account last ran, one per platform (android, ios, web); empty from an older server. */
+    @SerialName("app_versions") val appVersions: List<AppSeen> = emptyList(),
 ) {
     val isAdmin: Boolean get() = role == "admin"
 

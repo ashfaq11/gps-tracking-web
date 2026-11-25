@@ -24,6 +24,10 @@ const USERS = [
     created_at: '2026-01-01T00:00:00Z',
     last_login_at: null,
     last_active_at: null,
+    app_versions: [
+      { platform: 'android', version: '1.2.150' },
+      { platform: 'web', version: '1.2.149' },
+    ],
   },
   {
     id: 2,
@@ -85,6 +89,13 @@ describe('Users', () => {
     ).toEqual(['admin users.you', 'driver']);
     // An inactive account's row is marked, as the plain table's row was.
     expect(el.querySelectorAll('tbody tr')[1].classList.contains('inactive')).toBe(true);
+  });
+
+  it('shows the app versions each account last reported, and a dash for none', async () => {
+    const f = await setup();
+    const rows = [...(f.nativeElement as HTMLElement).querySelectorAll('tbody tr')];
+    expect(rows[0].textContent).toContain('Android 1.2.150 · Web 1.2.149');
+    expect(rows[1].textContent).not.toContain('Android');
   });
 
   it('opens the new-account form as a dialog and Cancel closes it', async () => {

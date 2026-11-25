@@ -363,8 +363,9 @@ class ApiClient(
      * "The app is open": the only thing besides signing in that moves the account's last-active time (the
      * server ignores ordinary requests, which include the background polling). 204; 403 in a view-as session.
      */
-    suspend fun markActive() {
-        send<Unit>("POST", "auth/active", "{}", null)
+    suspend fun markActive(platform: String, version: String) {
+        // Which build this is, so an admin can see who still runs an old one (older servers ignore the body).
+        send<Unit>("POST", "auth/active", body(ActiveIn.serializer(), ActiveIn(platform, version)), null)
     }
 
     /** Tell the server the app crashed (any signed-in account; 204, or 429 from a phone in a crash loop). */
