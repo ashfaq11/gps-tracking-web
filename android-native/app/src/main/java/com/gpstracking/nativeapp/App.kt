@@ -26,12 +26,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
 
 /** How often the open app says so (see App.startPresence). */
 private const val PRESENCE_EVERY_MS = 5 * 60 * 1000L
+
+/** The home-screen widgets are redrawn at most this often. */
+private const val WIDGET_EVERY_MS = 3_000L
 
 /**
  * The app's few long-lived objects, built once. No DI framework: there are
@@ -128,19 +133,30 @@ class App : Application() {
         savedPlaces = com.gpstracking.nativeapp.data.SavedPlacesState(api)
 
         // The home-screen widget, redrawn from the list the app loads anyway: no extra request.
+        // Not on the main thread (checking for placed widgets and updating them are binder calls) and
+        // at most once every few seconds, however fast live positions arrive -- it used to run on the
+        // UI thread for every update of the list.
         var crashSent = false
+        var widgetAt = 0L
         scope.launch {
-            fleet.devices.collect { devices ->
+            fleet.devices.collectLatest { devices ->
                 // Signed in and online (the list just loaded): send the crash the last run saved.
                 if (!crashSent && devices.isNotEmpty()) {
                     crashSent = true
-                    crashes.sendPending(api)
+                    // Its own job: the next list must not cancel a half-sent report.
+                    scope.launch { crashes.sendPending(api) }
                 }
-                if (devices.isNotEmpty() && com.gpstracking.nativeapp.widget.FleetWidget.isPlaced(this@App)) {
-                    com.gpstracking.nativeapp.widget.FleetWidget.render(this@App, devices, signedIn = session.token != null)
-                }
-                if (devices.isNotEmpty() && com.gpstracking.nativeapp.widget.VehicleWidget.isPlaced(this@App)) {
-                    com.gpstracking.nativeapp.widget.VehicleWidget.render(this@App, devices, fleet.latest.value, signedIn = session.token != null)
+                // At most once per WIDGET_EVERY_MS: a newer list cancels this wait and works it out again,
+                // so a burst renders once, and the last list still gets drawn.
+                delay((widgetAt + WIDGET_EVERY_MS - System.currentTimeMillis()).coerceAtLeast(0))
+                widgetAt = System.currentTimeMillis()
+                withContext(Dispatchers.Default) {
+                    if (devices.isNotEmpty() && com.gpstracking.nativeapp.widget.FleetWidget.isPlaced(this@App)) {
+                        com.gpstracking.nativeapp.widget.FleetWidget.render(this@App, devices, signedIn = session.token != null)
+                    }
+                    if (devices.isNotEmpty() && com.gpstracking.nativeapp.widget.VehicleWidget.isPlaced(this@App)) {
+                        com.gpstracking.nativeapp.widget.VehicleWidget.render(this@App, devices, fleet.latest.value, signedIn = session.token != null)
+                    }
                 }
             }
         }
