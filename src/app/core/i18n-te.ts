@@ -1460,6 +1460,7 @@ export const TE: Record<string, string> = {
   'nav.tour.hint': 'యాప్‌కు చిన్న పరిచయం',
   'nav.updates': 'అప్‌డేట్‌లను తనిఖీ చేయండి',
   'users.col.lastActive': 'చివరిగా యాక్టివ్',
+  'users.col.app': 'యాప్',
   'nav.savedPlaces': 'సేవ్ చేసిన ప్రదేశాలు',
   'nav.savedPlaces.hint': 'ప్రదేశాలకు పేర్లు, చిరునామాకు బదులుగా చూపబడతాయి',
   'saved.hint': 'మీరు ఒక ప్రదేశానికి ఇచ్చే పేరు యాప్‌లో ప్రతిచోటా దాని చిరునామాకు బదులుగా కనిపిస్తుంది.',

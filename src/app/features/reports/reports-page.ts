@@ -1,5 +1,9 @@
 import { Component, inject } from '@angular/core';
 
+import { DeviceNames } from '../../core/device-names.service';
+import { TrackingStore } from '../../core/tracking-store';
+import { ReportVehicle } from './report-vehicle';
+
 import { Feature } from '../../core/models';
 import { AuthService } from '../../core/auth.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
@@ -35,6 +39,19 @@ import { TripReportCard } from './trip-report';
           <p class="sub">{{ 'reports.subtitle' | translate }}</p>
         </div>
       </div>
+      @if (store.fleet().length > 1) {
+        <label class="vehicle-filter">
+          <span>{{ 'halts.vehicle' | translate }}</span>
+          <select #pick (change)="choose(pick.value)">
+            <option value="" [selected]="!vehicle.picked()">{{ 'native.vehicle.all' | translate }}</option>
+            @for (entry of store.fleet(); track entry.device.device_id) {
+              <option [value]="entry.device.device_id" [selected]="entry.device.device_id === vehicle.picked()">
+                {{ names.labelFor(entry.device.device_id) }}
+              </option>
+            }
+          </select>
+        </label>
+      }
       @if (hasFeature('reports')) {
         <app-trip-report [fleet]="isAdmin()" />
       }
@@ -55,8 +72,32 @@ import { TripReportCard } from './trip-report';
       }
     </div>
   `,
+  styles: `
+    .vehicle-filter {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-size: 0.875rem;
+    }
+    .vehicle-filter select {
+      max-width: 260px;
+    }
+  `,
 })
 export class ReportsPage {
+  protected readonly store = inject(TrackingStore);
+  protected readonly names = inject(DeviceNames);
+  protected readonly vehicle = inject(ReportVehicle);
+  constructor() {
+    // The vehicle list for the filter, when this page is the first one opened.
+    this.store.refreshIfStale();
+  }
+
+  protected choose(id: string): void {
+    this.vehicle.chosen.set(id || null);
+  }
+
   private readonly auth = inject(AuthService);
   protected readonly isAdmin = this.auth.isAdmin;
   protected readonly hasFeature = (name: Feature) => this.auth.hasFeature(name);

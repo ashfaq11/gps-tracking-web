@@ -10,18 +10,6 @@
       [label]="'report.day' | translate"
       (picked)="setDay($event)"
     />
-    @if (store.fleet().length > 1) {
-      <label class="vehicle-pick">
-        <span>{{ 'halts.vehicle' | translate }}</span>
-        <select #vehicle (change)="pick(vehicle.value)">
-          @for (entry of store.fleet(); track entry.device.device_id) {
-            <option [value]="entry.device.device_id" [selected]="entry.device.device_id === deviceId()">
-              {{ names.labelFor(entry.device.device_id) }}
-            </option>
-          }
-        </select>
-      </label>
-    }
   </div>
 
   @if (error(); as message) {

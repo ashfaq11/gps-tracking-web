@@ -219,6 +219,15 @@ export interface User {
   last_login_at: string | null;
   /** When the account last used the app (to within a few minutes); absent on an older server. */
   last_active_at?: string | null;
+  /** The app version each platform (android, ios, web) of this account last reported; absent on an older server. */
+  app_versions?: AppSeen[];
+}
+
+/** The app version one platform of an account last reported. */
+export interface AppSeen {
+  platform: string;
+  version: string;
+  seen_at?: string | null;
 }
 
 export interface UserCreate {

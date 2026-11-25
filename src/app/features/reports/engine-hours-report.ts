@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { ApiCache, CLOSED_TTL_MS, RECENT_TTL_MS } from '../../core/api-cache';
 import { ApiFailure } from '../../core/api-error.interceptor';
+import { ReportVehicle } from './report-vehicle';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DeviceIcons } from '../../core/device-icons.service';
@@ -34,6 +35,7 @@ import { DayRangePicker } from '../../shared/ui/day-picker';
 })
 export class EngineHoursReportCard {
   private readonly api = inject(ApiService);
+  private readonly vehicle = inject(ReportVehicle);
   private readonly cache = inject(ApiCache);
   private readonly language = inject(Language);
   private readonly isAdmin = inject(AuthService).isAdmin;
@@ -61,7 +63,7 @@ export class EngineHoursReportCard {
   private request = 0;
 
   protected readonly rows = computed(() =>
-    (this.report()?.devices ?? []).map((device) => ({
+    (this.report()?.devices ?? []).filter((device) => !this.vehicle.picked() || device.device_id === this.vehicle.picked()).map((device) => ({
       ...device,
       hours: hours(device.engine_hours),
       longest: hours(device.longest_session_hours),
@@ -70,7 +72,17 @@ export class EngineHoursReportCard {
   );
   /** Vehicles with an unbroken 24 h+ engine-on stretch, for the summary line. */
   protected readonly checkCount = computed(() => this.rows().filter((r) => r.check_ignition).length);
-  protected readonly total = computed(() => hours(this.report()?.total_hours ?? 0));
+  protected readonly total = computed(() =>
+    hours(this.vehicle.picked() ? this.rows().reduce((n, r) => n + r.engine_hours, 0) : (this.report()?.total_hours ?? 0)),
+  );
+  protected readonly exportExtra = computed<Record<string, string | number>>(() => {
+    const id = this.vehicle.picked();
+    const extra: Record<string, string | number> = {};
+    if (id) {
+      extra['device_id'] = id;
+    }
+    return extra;
+  });
 
   constructor() {
     this.load();
