@@ -571,18 +571,36 @@ class ApiClient(
         pageSize: Int = 1000,
         maxPages: Int = 50,
         slice: Duration? = HISTORY_SLICE,
+        byFixTime: Boolean = false,
     ): List<Fix> {
         val pieces = historyPieces(since, until, slice)
-        if (pieces.size == 1) return historyPaged(deviceId, since, until, pageSize, maxPages)
+        if (pieces.size == 1) return historyPaged(deviceId, since, until, pageSize, maxPages, byFixTime)
         val all = coroutineScope {
-            pieces.map { (from, to) -> async { historyPaged(deviceId, from, to, pageSize, maxPages) } }.awaitAll()
+            pieces.map { (from, to) -> async { historyPaged(deviceId, from, to, pageSize, maxPages, byFixTime) } }.awaitAll()
         }
         // The pieces share their boundary instant (both ends are inclusive): once, by id.
-        return all.flatten().distinctBy { it.id }.sortedWith(compareByDescending<Fix> { it.receivedAt }.thenByDescending { it.id })
+        val unique = all.flatten().distinctBy { it.id }
+        return if (byFixTime) {
+            unique.sortedWith(compareByDescending<Fix> { it.time() }.thenByDescending { it.id })
+        } else {
+            unique.sortedWith(compareByDescending<Fix> { it.receivedAt }.thenByDescending { it.id })
+        }
     }
 
-    /** One window, walked back a page at a time: each page's oldest fix is where the next ends. */
-    private suspend fun historyPaged(deviceId: String, since: Instant, until: Instant, pageSize: Int, maxPages: Int): List<Fix> {
+    /**
+     * One window, walked back a page at a time: each page's oldest fix is where the next ends.
+     * [byFixTime]: the window and the order are the tracker's GPS time (`by=fix`), so a
+     * backlog it uploaded late lands in the day it belongs to; pages then end at the
+     * oldest fix's [time], not its arrival.
+     */
+    private suspend fun historyPaged(
+        deviceId: String,
+        since: Instant,
+        until: Instant,
+        pageSize: Int,
+        maxPages: Int,
+        byFixTime: Boolean = false,
+    ): List<Fix> {
         val all = LinkedHashMap<Long, Fix>()
         var upper = until.toApi()
         repeat(maxPages) {
@@ -591,12 +609,13 @@ class ApiClient(
                     addQueryParameter("limit", pageSize.toString())
                     addQueryParameter("since", since.toApi())
                     addQueryParameter("until", upper)
+                    if (byFixTime) addQueryParameter("by", "fix")
                 },
                 ListSerializer(Fix.serializer()),
             )
             page.forEach { all.putIfAbsent(it.id, it) }
             if (page.size < pageSize) return all.values.toList()
-            upper = page.last().receivedAt
+            upper = if (byFixTime) page.last().time().toApi() else page.last().receivedAt
         }
         return all.values.toList()
     }

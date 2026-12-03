@@ -1359,7 +1359,7 @@ export class DeviceDetail {
           .filter((fix) => !seen.has(fix.id) && !!seen.add(fix.id))
           .sort(
             (a, b) =>
-              (parseTime(b.received_at) ?? 0) - (parseTime(a.received_at) ?? 0) || b.id - a.id,
+              (parseTime(fixTime(b)) ?? 0) - (parseTime(fixTime(a)) ?? 0) || b.id - a.id,
           );
       }),
     );
@@ -1371,14 +1371,18 @@ export class DeviceDetail {
     since: string | undefined,
     until: string | undefined,
   ): Observable<Fix[]> {
-    return this.api.history(deviceId, this.pageSize, since, until).pipe(
+    // By GPS time (see ApiService.history): pages come newest fix time
+    // first, so the oldest row's fix time is where the next page ends.
+    return this.api.history(deviceId, this.pageSize, since, until, true).pipe(
       expand((page, pageIndex) => {
         const mayHaveMore = page.length === this.pageSize;
         if (!mayHaveMore || pageIndex + 1 >= this.maxHistoryPages) {
           return EMPTY;
         }
-        const oldest = page[page.length - 1].received_at;
-        return this.api.history(deviceId, this.pageSize, since, oldest);
+        // Without `since` the server stays by arrival, so page by arrival too.
+        const last = page[page.length - 1];
+        const oldest = since ? fixTime(last) : last.received_at;
+        return this.api.history(deviceId, this.pageSize, since, oldest, true);
       }),
       reduce((all, page) => {
         const seen = new Set(all.map((fix) => fix.id));

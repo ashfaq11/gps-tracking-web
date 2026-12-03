@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.gpstracking.core.Fix
 import com.gpstracking.core.byFixTime
 import com.gpstracking.core.cleanRoute
@@ -95,6 +96,19 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     var listening by remember { mutableStateOf<MapLibreMap?>(null) }
 
     LaunchedEffect(Unit) { if (app.fleet.loadedAt.value == null) app.fleet.refresh() }
+    // Positions come over the live socket. While it is down (a network change, a
+    // reconnect backing off), look the way the vehicle list does, so the markers
+    // never freeze: every 30 s while a vehicle moves, every 3 minutes when all are
+    // parked, and only while the app is in front.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                delay(app.fleet.refreshDelayMs())
+                if (!app.fleet.live.value) app.fleet.refresh()
+            }
+        }
+    }
     // The server sends the tapped vehicle in real time and the rest every 30 s.
     LaunchedEffect(selectedId) { app.fleet.setFocus(selectedId) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { app.fleet.setFocus(null) } }

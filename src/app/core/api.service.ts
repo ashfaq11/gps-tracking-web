@@ -282,13 +282,25 @@ export class ApiService {
    * rolling window and a closed date range alike. Pass ISO strings in UTC --
    * the API treats a naive timestamp as ambiguous.
    */
-  history(deviceId: string, limit = 100, since?: string, until?: string): Observable<Fix[]> {
+  history(
+    deviceId: string,
+    limit = 100,
+    since?: string,
+    until?: string,
+    byFixTime = false,
+  ): Observable<Fix[]> {
     let params = new HttpParams().set('limit', limit);
     if (since) {
       params = params.set('since', since);
     }
     if (until) {
       params = params.set('until', until);
+    }
+    // Window and order by the tracker's GPS time, so a backlog it uploaded
+    // late (even after midnight) lands in the day it belongs to. Page with
+    // the oldest fix's fixTime as the next `until`.
+    if (byFixTime && since) {
+      params = params.set('by', 'fix');
     }
     return this.http.get<Fix[]>(
       `${this.base}/devices/${encodeURIComponent(deviceId)}/locations`,
