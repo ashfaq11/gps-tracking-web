@@ -129,11 +129,12 @@ export class Dashboard {
   });
   protected readonly summary = this.store.summary;
 
-  /** The eight most recently seen devices, each with what it is doing -- the whole list has its own page. */
+  /** The vehicles, most recently seen first, each with what it is doing. */
   protected readonly recent = computed(() =>
     this.store
       .fleet()
-      .slice(0, 8)
+      // An account's own vehicles: all of them. An admin's whole fleet: the most recent twelve.
+      .slice(0, this.isAdmin() ? 12 : undefined)
       .map((entry) => ({ ...entry, state: driveStateOf(entry) })),
   );
 
