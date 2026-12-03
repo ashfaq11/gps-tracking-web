@@ -201,7 +201,7 @@
 
 .fab.active {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent, #fff);
 }
 
 /* The selected vehicle, as the app's bottom card: beside the panel on a wide screen,
@@ -278,7 +278,7 @@
   padding: 6px 16px;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent, #fff);
   font-size: 0.8125rem;
   font-weight: 600;
   text-decoration: none;
