@@ -1662,3 +1662,16 @@ nav a.active {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Wide screens: the theme and notifications buttons sit in the top-right
+   corner (app.html), so map controls and page-head actions there step aside. */
+@media (min-width: 861px) {
+  .leaflet-top.leaflet-right,
+  .maplibregl-ctrl-top-right {
+    top: 52px;
+  }
+
+  .page > .page-head:first-child {
+    padding-right: 96px;
+  }
+}

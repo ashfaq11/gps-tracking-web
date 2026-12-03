@@ -42,8 +42,29 @@
     <span class="brand-name">{{
       pageTitle().key ? (pageTitle().key! | translate) : pageTitle().text
     }}</span>
-    <app-alerts-bell [open]="alertsOpen()" (toggled)="alertsOpen() ? closeAlerts() : openAlerts()" />
+    <ng-container *ngTemplateOutlet="topActions" />
   </header>
+
+  <!-- Wide screens have no top bar: theme and notifications sit in the top-right corner. -->
+  <div class="top-actions-corner">
+    <ng-container *ngTemplateOutlet="topActions" />
+  </div>
+
+  <ng-template #topActions>
+    <div class="top-actions">
+      <button
+        mat-icon-button
+        type="button"
+        class="shell-icon"
+        (click)="theme.next()"
+        [title]="themeButton().label + ' — click to change'"
+        [attr.aria-label]="themeButton().label + ', click to change'"
+      >
+        {{ themeButton().icon }}
+      </button>
+      <app-alerts-bell [open]="alertsOpen()" (toggled)="alertsOpen() ? closeAlerts() : openAlerts()" />
+    </div>
+  </ng-template>
 
   @if (panelOpen()) {
     <button
@@ -175,17 +196,6 @@
         @if (saver.active()) {
           <span class="saver-chip" [title]="'native.saver.hint' | translate">🔋 {{ 'native.saver.chip' | translate }}</span>
         }
-        <button
-          mat-icon-button
-          type="button"
-          class="shell-icon"
-          (click)="theme.next()"
-          [title]="themeButton().label + ' — click to change'"
-          [attr.aria-label]="themeButton().label + ', click to change'"
-        >
-          {{ themeButton().icon }}
-        </button>
-        <app-alerts-bell [open]="alertsOpen()" (toggled)="alertsOpen() ? closeAlerts() : openAlerts()" />
       </div>
 
       <button mat-stroked-button type="button" class="sign-out" (click)="signOut()">
