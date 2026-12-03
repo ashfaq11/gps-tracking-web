@@ -25,7 +25,8 @@
   transition: opacity 0.15s ease;
 }
 
-.kpis.stale {
+.kpis.stale,
+.per-vehicle.stale {
   opacity: 0.55;
 }
 
@@ -90,4 +91,88 @@
   .kpi:last-child {
     grid-column: 1 / -1;
   }
+}
+
+/* --- each vehicle's day ---------------------------------------------------- */
+.per-vehicle {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+  transition: opacity 0.15s ease;
+}
+
+.vrow {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(140px, 1.4fr);
+  grid-template-areas: 'name bar' 'stats stats';
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.vrow + .vrow {
+  border-top: 1px solid var(--border);
+}
+
+.vrow:hover {
+  background: var(--bg-raised-2);
+}
+
+.vname {
+  grid-area: name;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 650;
+}
+
+.bar {
+  grid-area: bar;
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg-raised-2);
+}
+
+.vstats {
+  grid-area: stats;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.vstats b {
+  color: var(--text);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.key {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 2px;
+}
+
+.run {
+  background: var(--live);
+}
+
+.halt {
+  background: var(--idle);
+}
+
+.short {
+  background: color-mix(in srgb, var(--idle) 45%, var(--bg-raised-2));
+}
+
+.nodata {
+  background: var(--offline);
 }
