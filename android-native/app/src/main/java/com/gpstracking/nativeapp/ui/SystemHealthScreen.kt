@@ -115,7 +115,7 @@ fun SystemHealthScreen(app: App) {
                     if (i > 0) HorizontalDivider()
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(value, fontWeight = FontWeight.SemiBold, color = if (bad) Color(0xFFDC2626) else MaterialTheme.colorScheme.onSurface)
+                        Text(value, fontWeight = FontWeight.SemiBold, color = if (bad) Tones.danger else MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
@@ -155,7 +155,7 @@ fun SystemHealthScreen(app: App) {
                             r.route.replace(" /api/v1", " "),
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (bad) Color(0xFFDC2626) else MaterialTheme.colorScheme.onSurface,
+                            color = if (bad) Tones.danger else MaterialTheme.colorScheme.onSurface,
                         )
                         Muted(
                             buildList {

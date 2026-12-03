@@ -122,7 +122,7 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                     Text(
                         tr("gps.noLock.note", "No GPS lock - this position may be old"),
                         style = MaterialTheme.typography.bodySmall,
-                        color = androidx.compose.ui.graphics.Color(0xFFD97706),
+                        color = Tones.warning,
                         fontWeight = FontWeight.Medium,
                     )
                 } else {

@@ -140,7 +140,7 @@ fun AuditLogScreen(app: App) {
                                 Text(
                                     line,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = if (f.attempts >= ALARMING_ATTEMPTS) Color(0xFFDC2626) else MaterialTheme.colorScheme.onSurface,
+                                    color = if (f.attempts >= ALARMING_ATTEMPTS) Tones.danger else MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                         }
@@ -158,7 +158,7 @@ fun AuditLogScreen(app: App) {
                             Text(e.actor, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             Text(
                                 tr("audit.action.${e.action}", e.action),
-                                color = if (bad) Color(0xFFDC2626) else MaterialTheme.colorScheme.primary,
+                                color = if (bad) Tones.danger else MaterialTheme.colorScheme.primary,
                             )
                         }
                         Muted(listOfNotNull(parseTime(e.at)?.let { formatDateTime(it) }, e.target, e.ip).joinToString(" · "))

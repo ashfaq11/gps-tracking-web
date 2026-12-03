@@ -223,7 +223,7 @@ fun apiDay(iso: String?): String =
 fun expiryColor(days: Long?): androidx.compose.ui.graphics.Color = when {
     days == null -> MaterialTheme.colorScheme.onSurfaceVariant
     days < 0 -> MaterialTheme.colorScheme.error
-    days <= 30 -> androidx.compose.ui.graphics.Color(0xFFD97706)
+    days <= 30 -> Tones.warning
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 

@@ -16,7 +16,6 @@
   flex-direction: column;
   gap: 4px;
   padding: 14px 10px 12px;
-  background: var(--bg-raised);
   border-right: 1px solid var(--border);
   overflow-y: auto;
 }

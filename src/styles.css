@@ -186,24 +186,15 @@ a:hover {
 /* --- layout ------------------------------------------------------------- */
 
 .page {
-  padding: 20px;
-  max-width: 1500px;
   margin: 0 auto;
 }
 
 .page-head {
   display: flex;
-  align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
   flex-wrap: wrap;
-  margin-bottom: 18px;
 }
 
-.page-head .sub {
-  color: var(--text-muted);
-  margin-top: 2px;
-}
 
 .grid {
   display: grid;
@@ -226,7 +217,6 @@ a:hover {
 .card {
   background: var(--bg-raised);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
   overflow: hidden;
 }
 
@@ -235,13 +225,9 @@ a:hover {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 16px;
   border-bottom: 1px solid var(--border);
 }
 
-.card-body {
-  padding: 16px;
-}
 
 /* --- controls ----------------------------------------------------------- */
 
@@ -257,7 +243,6 @@ button,
   background: var(--bg-raised-2);
   color: var(--text);
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
   white-space: nowrap;
 }
 
@@ -370,7 +355,6 @@ table {
 
 th,
 td {
-  padding: 9px 16px;
   text-align: left;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
@@ -441,12 +425,6 @@ td app-device-name {
 }
 
 th {
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-faint);
-  font-weight: 600;
-  background: var(--bg-raised-2);
   position: sticky;
   top: 0;
   z-index: 1;
@@ -461,13 +439,7 @@ th.sortable:hover {
   color: var(--text-muted);
 }
 
-tbody tr:hover {
-  background: var(--accent-soft);
-}
 
-tbody tr:last-child td {
-  border-bottom: 0;
-}
 
 /* The header must align with its column, or a numeric column reads as
    misregistered even though every value in it is correct. */
@@ -954,9 +926,6 @@ td.num {
    them. */
 @media (max-width: 600px) {
   /* 20px each side is a sixth of a 360px screen. */
-  .page {
-    padding: 12px;
-  }
 
   /* Title and refresh controls share one row: the controls are compact
      at this width (see RefreshBar), so wrapping them onto a line of their
@@ -964,7 +933,6 @@ td.num {
   .page-head {
     flex-wrap: nowrap;
     gap: 10px;
-    margin-bottom: 12px;
   }
 
   .page-head > :first-child {
@@ -973,15 +941,11 @@ td.num {
   }
 
   .page-head h1 {
-    font-size: 1.125rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .page-head .sub {
-    font-size: 0.8125rem;
-  }
 
   .hide-phone {
     display: none !important;
@@ -1192,18 +1156,15 @@ textarea {
 }
 
 .page-head .sub {
-  color: var(--text-muted);
   line-height: 1.5;
 }
 
 .card {
   border-color: var(--border);
-  box-shadow: var(--surface-shadow);
 }
 
 .card-head {
   min-width: 0;
-  background: color-mix(in srgb, var(--bg-raised) 94%, var(--bg-raised-2));
 }
 
 .card-head > :first-child {
@@ -1425,15 +1386,6 @@ textarea {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
   }
 }
 

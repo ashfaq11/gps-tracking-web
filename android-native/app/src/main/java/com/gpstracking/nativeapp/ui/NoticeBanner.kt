@@ -33,7 +33,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.delay
 
-private val SUCCESS = Color(0xFF16A34A)
+// Deep enough for white text (5:1).
+private val SUCCESS = Color(0xFF15803D)
 private val FAILURE = Color(0xFFDC2626)
 
 /**

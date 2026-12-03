@@ -215,7 +215,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                             Text(
                                 tr("gps.noLock.note", "No GPS lock - this position may be old"),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = androidx.compose.ui.graphics.Color(0xFFD97706),
+                                color = Tones.warning,
                                 fontWeight = FontWeight.Medium,
                             )
                         } else {
@@ -234,7 +234,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                             Text(
                                 tr("position.old", "Old position · last heard {ago}", "ago" to agoText(parseTime(device.lastSeen), now)),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = androidx.compose.ui.graphics.Color(0xFFD97706),
+                                color = Tones.warning,
                                 fontWeight = FontWeight.Medium,
                             )
                         }
@@ -279,7 +279,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                                     if ((device.gsmLevel ?: 4) <= 1) tr("signal.attention.signal", "Weak signal") else null,
                                 ).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = androidx.compose.ui.graphics.Color(0xFFDC2626),
+                                color = Tones.danger,
                                 fontWeight = FontWeight.Medium,
                             )
                         }
