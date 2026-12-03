@@ -200,3 +200,144 @@
     justify-content: flex-start;
   }
 }
+
+
+/* --- production UI polish -------------------------------------------------
+   Stronger hierarchy and calmer surfaces without changing dashboard data or
+   the underlying map behaviour. */
+.page {
+  padding: clamp(16px, 2vw, 28px);
+}
+
+.page-head {
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.page-head h1 {
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
+  letter-spacing: -0.035em;
+}
+
+.page-head .sub {
+  max-width: 58ch;
+  line-height: 1.55;
+}
+
+.tiles {
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.tiles app-stat-tile {
+  min-width: 0;
+}
+
+.map-card,
+.split > .card,
+.page > .card:last-child {
+  border-radius: 14px;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent),
+    0 10px 28px color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+.map-frame {
+  height: clamp(320px, 48vh, 520px);
+  min-height: 300px;
+}
+
+.map-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: 38px;
+}
+
+.split {
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.split .card-head,
+.page > .card .card-head {
+  min-height: 52px;
+}
+
+.statuses {
+  gap: 12px;
+}
+
+.status-row {
+  min-height: 34px;
+}
+
+.status-row .badge {
+  min-width: 92px;
+}
+
+.selection-chip {
+  max-width: calc(100% - 24px);
+  flex-wrap: wrap;
+}
+
+.selection-chip > span:nth-child(2) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .page {
+    padding: 14px;
+  }
+
+  .map-frame {
+    height: clamp(300px, 46dvh, 460px);
+  }
+}
+
+@media (max-width: 600px) {
+  .page {
+    padding: 12px 12px calc(18px + var(--bottom-nav-h, 0px));
+  }
+
+  .page-head {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .page-head h1 {
+    font-size: 1.25rem;
+  }
+
+  .tiles {
+    gap: 9px;
+    margin-bottom: 12px;
+  }
+
+  .map-card,
+  .split > .card,
+  .page > .card:last-child {
+    border-radius: 12px;
+  }
+
+  .map-frame {
+    height: clamp(290px, 45dvh, 400px);
+    min-height: 270px;
+  }
+
+  .split {
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .selection-chip {
+    left: 8px;
+    bottom: 8px;
+    gap: 6px;
+    padding: 6px;
+    font-size: 0.75rem;
+  }
+}
