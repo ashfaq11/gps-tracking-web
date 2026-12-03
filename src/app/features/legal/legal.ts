@@ -9,7 +9,7 @@ export type LegalKind = 'privacy' | 'terms';
 
 /**
  * DRAFT legal texts. Not legal advice: have them checked before relying on them.
- * Fill every [bracketed] placeholder, then set this to false to drop the draft banner.
+ * Set this to false to drop the draft banner once the text is checked.
  * When the privacy policy or terms change materially, bump TERMS_VERSION in the API
  * (gps-tracking: api/routers/users.py) so new signups record the version they agreed to.
  */
