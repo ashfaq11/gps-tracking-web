@@ -71,6 +71,9 @@ function saveDismissed(ids: number[]): void {
   `,
   styles: `
     :host { display: block; }
+    /* Desktop keeps the theme and language pill fixed at the top right; it sat
+       over this banner's close button, so the banner stops short of it. */
+    @media (min-width: 861px) { :host { padding-right: 96px; } }
     .stack { display: grid; gap: 6px; margin: 12px 20px 0; max-width: 1460px; }
     @media (min-width: 1540px) { .stack { margin-inline: auto; } }
     .item { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-radius: var(--radius-sm);
@@ -87,7 +90,9 @@ function saveDismissed(ids: number[]): void {
       :host-context(:root:not([data-theme='light'])) .warning { background: #4a3a10; border-color: #b45309; color: #fef3c7; }
       :host-context(:root:not([data-theme='light'])) .critical { background: #4c1d1d; border-color: #b91c1c; color: #fee2e2; }
     }
-    .x { border: 0; background: transparent; color: inherit; font-size: 1.25rem; line-height: 1; padding: 0 4px; cursor: pointer; }
+    .x { border: 0; background: transparent; color: inherit; font-size: 1.25rem; line-height: 1; min-width: 32px; min-height: 32px;
+      margin: -6px -6px -6px 0; border-radius: 999px; cursor: pointer; }
+    .x:hover { background: rgba(127, 127, 127, 0.18); }
     .more { justify-self: start; border: 0; background: transparent; color: var(--accent); cursor: pointer; padding: 2px 4px; }
   `,
 })

@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { AddressService } from '../../core/address.service';
@@ -11,6 +11,8 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { SavePlaceForm } from '../../shared/ui/save-place-form';
 
 const PERIODS = [7, 14, 30] as const;
+/** Places shown at a time; the pager below the list moves through the rest. */
+const PAGE_SIZE = 5;
 
 /**
  * Where a vehicle stands most: the spots it stopped for 10+ minutes over the last 7, 14 or 30
@@ -44,16 +46,16 @@ const PERIODS = [7, 14, 30] as const;
           <p class="faint">{{ 'places.empty' | translate }}</p>
         } @else {
           <ol class="places">
-            @for (place of places(); track $index) {
+            @for (place of shown(); track $index; let i = $index) {
               <li>
                 <a [href]="mapUrl(place)" target="_blank" rel="noopener">
-                  <strong>{{ $index + 1 }}. {{ name(place) }}</strong>
+                  <strong>{{ first() + i + 1 }}. {{ name(place) }}</strong>
                 </a>
                 <span class="faint">
                   {{ summary(place) }}
                 </span>
                 @if (!auth.isReadOnly()) {
-                  @if (naming() === $index) {
+                  @if (naming() === first() + i) {
                     <app-save-place-form
                       [latitude]="place.latitude"
                       [longitude]="place.longitude"
@@ -61,7 +63,7 @@ const PERIODS = [7, 14, 30] as const;
                       (cancelled)="naming.set(null)"
                     />
                   } @else {
-                    <button type="button" class="link" (click)="naming.set($index)">
+                    <button type="button" class="link" (click)="naming.set(first() + i)">
                       {{ 'saved.nameThis' | translate }}
                     </button>
                   }
@@ -69,6 +71,33 @@ const PERIODS = [7, 14, 30] as const;
               </li>
             }
           </ol>
+          @if (pages().length > 1) {
+            <nav class="pager" [attr.aria-label]="'places.title' | translate">
+              <button
+                type="button"
+                class="page-btn"
+                [disabled]="page() === 0"
+                (click)="goTo(page() - 1)"
+                [attr.aria-label]="'pager.prev' | translate"
+              >‹</button>
+              @for (n of pages(); track n) {
+                <button
+                  type="button"
+                  class="page-btn"
+                  [class.active]="page() === n"
+                  [attr.aria-current]="page() === n ? 'page' : null"
+                  (click)="goTo(n)"
+                >{{ n + 1 }}</button>
+              }
+              <button
+                type="button"
+                class="page-btn"
+                [disabled]="page() === pages().length - 1"
+                (click)="goTo(page() + 1)"
+                [attr.aria-label]="'pager.next' | translate"
+              >›</button>
+            </nav>
+          }
         }
       </section>
     }
@@ -103,6 +132,39 @@ const PERIODS = [7, 14, 30] as const;
       color: inherit;
       text-decoration: none;
     }
+    .pager {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 14px;
+    }
+    .page-btn {
+      min-width: 34px;
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg-raised);
+      color: var(--text);
+      font: inherit;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+    .page-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .page-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .page-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
     .link {
       justify-self: start;
       background: none;
@@ -126,6 +188,20 @@ export class TopPlaces {
   protected readonly places = signal<readonly TopPlace[]>([]);
   protected readonly loading = signal(true);
   protected readonly available = signal(true);
+  /** The page of places on show, from 0. */
+  protected readonly page = signal(0);
+  protected readonly pages = computed(() =>
+    Array.from({ length: Math.ceil(this.places().length / PAGE_SIZE) }, (_, n) => n),
+  );
+  /** Index of the first place on this page. */
+  protected readonly first = computed(() => this.page() * PAGE_SIZE);
+  protected readonly shown = computed(() => this.places().slice(this.first(), this.first() + PAGE_SIZE));
+
+  protected goTo(n: number): void {
+    this.page.set(Math.min(Math.max(n, 0), Math.max(this.pages().length - 1, 0)));
+    this.naming.set(null);
+  }
+
   /** The row whose "Name this place" form is open. */
   protected readonly naming = signal<number | null>(null);
 
@@ -143,6 +219,7 @@ export class TopPlaces {
       next: (rows) => {
         if (this.deviceId() !== id || this.days() !== days) return;
         this.places.set(rows);
+        this.page.set(0);
         this.loading.set(false);
       },
       error: (e: HttpErrorResponse) => {

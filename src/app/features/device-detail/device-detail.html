@@ -127,19 +127,6 @@
 
   <div class="split">
     <section class="card map-card" [class.maximized]="maximized()">
-      <div class="map-tools">
-        <button
-          type="button"
-          class="ghost maximize"
-          (click)="maximized.set(!maximized())"
-          [attr.aria-pressed]="maximized()"
-          [title]="(maximized() ? 'detail.map.restore' : 'detail.map.maximize') | translate"
-          [attr.aria-label]="(maximized() ? 'detail.map.restore' : 'detail.map.maximize') | translate"
-        >
-          {{ maximized() ? '🗗' : '⛶' }}
-          <span class="maximize-text">{{ (maximized() ? 'detail.map.restore' : 'detail.map.maximize') | translate }}</span>
-        </button>
-      </div>
       <!-- Nothing to replay until a window's history is loaded. -->
       @if (!isCurrent()) {
         <div class="replay">
@@ -200,6 +187,23 @@
         (pointClick)="selectFix($event)"
         (zoomChange)="onMapZoom($event)"
       />
+
+      <!-- Over the map, above its re-centre button, rather than in a strip of
+           its own above it. -->
+      <button
+        type="button"
+        class="maximize"
+        (click)="maximized.set(!maximized())"
+        [attr.aria-pressed]="maximized()"
+        [title]="(maximized() ? 'detail.map.restore' : 'detail.map.maximize') | translate"
+        [attr.aria-label]="(maximized() ? 'detail.map.restore' : 'detail.map.maximize') | translate"
+      >
+        @if (maximized()) {
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></svg>
+        } @else {
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+        }
+      </button>
     </section>
 
     <section class="stats">

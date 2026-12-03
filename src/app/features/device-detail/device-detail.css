@@ -199,8 +199,11 @@ tr.pinned td:first-child {
 /* --- trip replay --------------------------------------------------------- */
 
 .map-card {
+  position: relative;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  border-radius: 18px;
 }
 
 .map-card app-map {
@@ -213,21 +216,38 @@ tr.pinned td:first-child {
 .replay {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: 10px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg-raised-2);
+  background: var(--bg-raised);
   flex: none;
   /* Seven speed steps do not fit beside the scrubber on a laptop; wrapping
      keeps the scrubber usable instead of crushing it to nothing. */
   flex-wrap: wrap;
 }
 
+/* Round and filled: the one control this bar is for. */
 .replay .play {
-  width: 32px;
+  width: 36px;
+  height: 36px;
+  flex: none;
   justify-content: center;
-  padding: 6px 0;
-  font-size: 0.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.8rem;
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+.replay .play:hover:not(:disabled) {
+  background: var(--accent-strong);
+}
+
+.replay .play:disabled {
+  opacity: 0.45;
+  box-shadow: none;
 }
 
 .replay .scrubber {
@@ -244,6 +264,10 @@ tr.pinned td:first-child {
   font-size: 0.75rem;
   color: var(--text-muted);
   white-space: nowrap;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-raised-2);
+  font-variant-numeric: tabular-nums;
 }
 
 /* The speed dropdown: a pill with the value and a chevron, so it reads as a menu. */
@@ -266,7 +290,6 @@ tr.pinned td:first-child {
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
-  /* The chevron, drawn as the select's own background so it follows no theme. */
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1.5l5 5 5-5' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
   background-repeat: no-repeat;
   background-position: right 10px center;
@@ -373,22 +396,38 @@ tr.pinned td:first-child {
 
 /* --- maximized map ------------------------------------------------------- */
 
-/* A thin row above the map (and the replay bar): the map's own controls sit
-   in its corners, and a button floating on the bar would cover its buttons. */
-.map-tools {
-  display: flex;
-  justify-content: flex-end;
-  padding: 4px 8px 0;
-}
-
+/* On the map, above its re-centre button (shared/map/map.ts). */
 .maximize {
-  padding: 3px 8px;
-  font-size: 0.75rem;
-  line-height: 1.2;
+  position: absolute;
+  z-index: 1100;
+  right: 10px;
+  bottom: 72px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
 }
 
-.maximize-text {
-  margin-inline-start: 4px;
+.maximize:hover {
+  color: var(--accent);
+  background: var(--bg-raised);
+}
+
+.maximize svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* The map and its replay bar over the whole window. The z-index clears the

@@ -526,6 +526,8 @@ export const TE: Record<string, string> = {
   'dash.tile.recent.hint': 'గత {hours} గం',
   'dash.liveLocation.title': 'అన్ని వాహనాలతో లైవ్ మ్యాప్ తెరవండి',
   'dash.clear': 'క్లియర్',
+  'pager.prev': 'మునుపటి పేజీ',
+  'pager.next': 'తదుపరి పేజీ',
   'dash.strip.moving': 'కదులుతున్నవి',
   'dash.strip.parked': 'ఆగినవి',
   'dash.fleetStatus': 'ఫ్లీట్ స్థితి',
