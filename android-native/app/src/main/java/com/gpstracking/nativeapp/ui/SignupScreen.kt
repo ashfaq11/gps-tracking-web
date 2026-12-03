@@ -1,19 +1,16 @@
 package com.gpstracking.nativeapp.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,22 +57,32 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
     fun shown(key: String) = if (tried) problems[key] else null
     val fixFields = fixFieldsText()
 
-    Column(
-        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    AuthLayout(
+        title = tr("signup.submit", "Create account"),
+        tagline = tr("signup.tagline", "Create an account for your tracker."),
     ) {
-        Text(tr("signup.submit", "Create account"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Muted(tr("signup.tagline", "Create an account for your tracker."))
+        FormAlert(error)
         Field(required(tr("login.username", "Username")), username, error = problemText(shown("username"))) { username = it }
         Field(tr("signup.fullName", "Full name"), fullName, error = problemText(shown("fullName"))) { fullName = it }
         Field(tr("signup.email", "Email"), email, KeyboardType.Email, error = problemText(shown("email"))) { email = it }
         Field(tr("signup.mobile", "Mobile number"), mobile, KeyboardType.Phone, error = problemText(shown("mobile"))) { mobile = it }
-        Field(tr("signup.deviceIdOptional", "Device IMEI (optional)"), imei, KeyboardType.Number, error = problemText(shown("imei"))) { imei = it.filter(Char::isDigit) }
-        Muted(tr("signup.deviceId.hintOptional", "Have a tracker? Enter the IMEI on its label. No tracker yet? Leave it empty and order one."))
-        Field(required(tr("login.password", "Password")), password, KeyboardType.Password, secret = true, error = problemText(shown("password"))) { password = it }
+        Field(
+            tr("signup.deviceIdOptional", "Device IMEI (optional)"),
+            imei,
+            KeyboardType.Number,
+            error = problemText(shown("imei")),
+            hint = tr("signup.deviceId.hintOptional", "Have a tracker? Enter the IMEI on its label. No tracker yet? Leave it empty and order one."),
+        ) { imei = it.filter(Char::isDigit) }
+        // The rule sits under the password field, as on the web; a problem replaces it in red.
+        Field(
+            required(tr("login.password", "Password")),
+            password,
+            KeyboardType.Password,
+            secret = true,
+            error = problemText(shown("password")),
+            hint = tr("signup.password.hint", "At least 8 characters, with an upper-case letter, a lower-case letter, a digit and a symbol."),
+        ) { password = it }
         Field(required(tr("signup.confirmPassword", "Confirm password")), confirm, KeyboardType.Password, secret = true, error = problemText(shown("confirm"))) { confirm = it }
-        Muted(tr("signup.password.hint", "At least 8 characters, with an upper-case letter, a lower-case letter, a digit and a symbol."))
-        ErrorText(error)
         Button(
             onClick = {
                 tried = true
@@ -107,15 +114,24 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
                 }
             },
             enabled = !busy,
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (busy) tr("signup.submitting", "Creating account…") else tr("signup.submit", "Create account")) }
-        TextButton(onClick = onSignIn) {
-            Text("${tr("signup.haveAccount", "Already have an account?")} ${tr("signup.signInLink", "Sign in")}")
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) {
+            if (busy) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                Text(tr("signup.submitting", "Creating account…"), modifier = Modifier.padding(start = 10.dp))
+            } else {
+                Text(tr("signup.submit", "Create account"), fontWeight = FontWeight.SemiBold)
+            }
         }
+        SwitchAuthLink(tr("signup.haveAccount", "Already have an account?"), tr("signup.signInLink", "Sign in"), onSignIn)
     }
 }
 
-/** A form's text field; `secret` hides what is typed, with an eye at its end to show it. */
+/**
+ * A form's text field; `secret` hides what is typed, with an eye at its end to show it.
+ * `hint` sits under the field, lined up with its text, until a problem replaces it.
+ */
 @Composable
 fun Field(
     label: String,
@@ -125,6 +141,7 @@ fun Field(
     modifier: Modifier = Modifier.fillMaxWidth(),
     singleLine: Boolean = true,
     error: String? = null,
+    hint: String? = null,
     onChange: (String) -> Unit,
 ) {
     var reveal by remember { mutableStateOf(false) }
@@ -141,7 +158,7 @@ fun Field(
         },
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
         isError = error != null,
-        supportingText = error?.let { { Text(it) } },
+        supportingText = (error ?: hint)?.let { { Text(it) } },
         modifier = modifier,
     )
 }
