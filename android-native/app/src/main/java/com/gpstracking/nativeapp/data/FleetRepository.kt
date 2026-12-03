@@ -261,11 +261,16 @@ class FleetRepository(
         return try {
             val sorted = withContext(Dispatchers.Default) {
                 val newest = cached?.maxOfOrNull { parseTime(it.receivedAt)?.toEpochMilli() ?: 0L } ?: 0L
-                val fresh = api.history(
-                    deviceId,
-                    if (newest > 0L) Instant.ofEpochMilli(newest) else window.since,
-                    window.until,
-                )
+                val fresh = when {
+                    // First open: the day by GPS time, so fixes the tracker buffered and
+                    // uploaded late (even after midnight) are in the day they belong to.
+                    newest == 0L -> api.history(deviceId, window.since, window.until, byFixTime = true)
+                    // Reopened: only what arrived since the newest cached fix, by arrival.
+                    Instant.ofEpochMilli(newest).isBefore(window.until) ->
+                        api.history(deviceId, Instant.ofEpochMilli(newest), window.until)
+                    // A late upload already reached past the day's end: nothing newer to ask for.
+                    else -> emptyList()
+                }
                 // Thousands of fixes on a busy day: merge and sort off the main thread.
                 (cached.orEmpty() + fresh).distinctBy { it.id }.byFixTime()
             }
