@@ -59,6 +59,8 @@ fun cleanRoute(fixes: List<Fix>): List<Fix> {
 const val GAP_SILENCE_S = 15 * 60
 const val GAP_MIN_METRES = 500.0
 const val IMPLAUSIBLE_KMH = 150.0
+/** Leaving a halt, a tracker's first fix on the move can come this far down the road; nearer is a departure, not a gap. */
+const val GAP_PARKED_MIN_METRES = 3000.0
 
 /**
  * Indices where the line should break: the fix at that index is not known to
@@ -75,7 +77,9 @@ fun gapIndices(fixes: List<Fix>): List<Int> {
         if (metres < GAP_MIN_METRES) continue
         val seconds = secondsBetween(fixes[i - 1], fixes[i])
         val impliedKmh = if (seconds > 0) metres / seconds * 3.6 else Double.POSITIVE_INFINITY
-        if (impliedKmh > IMPLAUSIBLE_KMH || seconds > GAP_SILENCE_S) gaps += i
+        // A silence that starts parked is the halt itself, not missing fixes.
+        val parked = (fixes[i - 1].speedKmh ?: 0) == 0 && metres < GAP_PARKED_MIN_METRES
+        if (impliedKmh > IMPLAUSIBLE_KMH || (seconds > GAP_SILENCE_S && !parked)) gaps += i
     }
     return gaps
 }
