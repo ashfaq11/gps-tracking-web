@@ -49,7 +49,8 @@ fun AnnouncementBanner(app: App, modifier: Modifier = Modifier) {
         shown.forEach { a ->
             val (container, content) = when (a.level) {
                 "critical" -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-                "warning" -> Color(0xFFFEF3C7) to Color(0xFF78350F)
+                // Dark mode: a deep amber with light text, not the pale light-mode yellow.
+                "warning" -> if (LocalDarkTheme.current) Color(0xFF422006) to Color(0xFFFDE68A) else Color(0xFFFEF3C7) to Color(0xFF78350F)
                 else -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
             }
             Surface(color = container, shape = RoundedCornerShape(8.dp)) {
