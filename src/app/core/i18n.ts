@@ -545,6 +545,7 @@ export const HI: Record<string, string> = {
   'ignition.since': '{time} से',
 
   'login.tagline': 'अपने वाहन कहाँ हैं, यह देखने के लिए साइन इन करें।',
+  'login.welcomeBack': 'फिर से स्वागत है',
   'login.username': 'उपयोगकर्ता नाम',
   'login.password': 'पासवर्ड',
   'login.showPassword': 'पासवर्ड दिखाएँ',
@@ -1958,6 +1959,7 @@ export const KN: Record<string, string> = {
   'ignition.since': '{time} ರಿಂದ',
 
   'login.tagline': 'ನಿಮ್ಮ ವಾಹನಗಳು ಎಲ್ಲಿವೆ ಎಂದು ನೋಡಲು ಸೈನ್ ಇನ್ ಮಾಡಿ.',
+  'login.welcomeBack': 'ಮತ್ತೆ ಸ್ವಾಗತ',
   'login.username': 'ಬಳಕೆದಾರ ಹೆಸರು',
   'login.password': 'ಪಾಸ್‌ವರ್ಡ್',
   'login.showPassword': 'ಪಾಸ್‌ವರ್ಡ್ ತೋರಿಸಿ',
@@ -3710,6 +3712,7 @@ export const MR: Record<string, string> = {
   'ignition.since': '{time} पासून',
 
   'login.tagline': 'तुमची वाहने कुठे आहेत हे पाहण्यासाठी साइन इन करा.',
+  'login.welcomeBack': 'पुन्हा स्वागत आहे',
   'login.username': 'वापरकर्तानाव',
   'login.password': 'पासवर्ड',
   'login.showPassword': 'पासवर्ड दाखवा',
@@ -5258,6 +5261,7 @@ export const TA: Record<string, string> = {
   'ignition.since': '{time} முதல்',
 
   'login.tagline': 'உங்கள் வாகனங்கள் எங்கே உள்ளன என்பதைப் பார்க்க உள்நுழையவும்.',
+  'login.welcomeBack': 'மீண்டும் வருக',
   'login.username': 'பயனர்பெயர்',
   'login.password': 'கடவுச்சொல்',
   'login.showPassword': 'கடவுச்சொல்லைக் காட்டு',
@@ -6806,6 +6810,7 @@ export const ML: Record<string, string> = {
   'ignition.since': '{time} മുതൽ',
 
   'login.tagline': 'നിങ്ങളുടെ വാഹനങ്ങൾ എവിടെയാണെന്ന് കാണാൻ സൈൻ ഇൻ ചെയ്യുക.',
+  'login.welcomeBack': 'വീണ്ടും സ്വാഗതം',
   'login.username': 'ഉപയോക്തൃനാമം',
   'login.password': 'പാസ്‌വേഡ്',
   'login.showPassword': 'പാസ്‌വേഡ് കാണിക്കുക',
@@ -8354,6 +8359,7 @@ export const UR: Record<string, string> = {
   'ignition.since': '{time} سے',
 
   'login.tagline': 'اپنی گاڑیاں کہاں ہیں، یہ دیکھنے کے لیے سائن ان کریں۔',
+  'login.welcomeBack': 'دوبارہ خوش آمدید',
   'login.username': 'صارف نام',
   'login.password': 'پاس ورڈ',
   'login.showPassword': 'پاس ورڈ دکھائیں',
