@@ -336,3 +336,23 @@ td.actions {
     scrollbar-width: none;
   }
 }
+
+
+/* Operational table refinement: clearer hierarchy without changing row data or actions. */
+.vehicle-row td { transition: background-color 120ms ease; }
+.vehicle-row:hover td { background: color-mix(in srgb, var(--accent-soft) 52%, transparent); }
+.vehicle-row td:first-child { min-width: 220px; }
+.table-wrap { border-radius: inherit; }
+.phone-cards thead th { white-space: nowrap; }
+.phone-cards th.sortable { cursor: pointer; user-select: none; }
+.phone-cards th.sortable:hover { color: var(--accent); }
+.vehicle-row a { text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.vehicle-row a:hover { color: var(--accent); }
+.pin:focus-visible, .vehicle-row a:focus-visible, .actions a:focus-visible, .actions button:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 5px;
+}
+@media (max-width: 600px) {
+  .vehicle-row { border-radius: 12px; }
+  .vehicle-row td:first-child { padding-top: 12px; padding-bottom: 12px; }
+  .controls { border-bottom: 1px solid var(--border); }
+}

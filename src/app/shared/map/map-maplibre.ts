@@ -1320,19 +1320,27 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
 
       const existing = this.pins.get(marker.id);
       if (existing) {
-        if (this.animateMoves()) {
-          this.animateMarkerTo(existing, marker.id, marker.lat, marker.lng);
-        } else {
-          existing.setLngLat([marker.lng, marker.lat]);
+        const currentPosition = existing.getLngLat();
+        const positionChanged =
+          currentPosition.lat !== marker.lat || currentPosition.lng !== marker.lng;
+        if (positionChanged) {
+          if (this.animateMoves()) {
+            this.animateMarkerTo(existing, marker.id, marker.lat, marker.lng);
+          } else {
+            existing.setLngLat([marker.lng, marker.lat]);
+          }
         }
         if (this.iconKeys.get(marker.id) !== iconKey) {
           existing.getElement().innerHTML = this.pinHtml(marker, isSelected);
           this.iconKeys.set(marker.id, iconKey);
         }
         existing.setRotation(this.screenRotation(marker));
-        // Speed, heading and last-seen all move with the vehicle, so the
-        // popup is rebuilt each sync rather than left as it was at creation.
-        existing.getPopup()?.setDOMContent(popupFor(marker));
+        // Popup DOM is only visible while open. Rebuilding it on every GPS
+        // sync creates needless DOM work for every vehicle in the fleet.
+        const popup = existing.getPopup();
+        if (popup?.isOpen()) {
+          popup.setDOMContent(popupFor(marker));
+        }
         this.syncHaltedLabel(marker);
         continue;
       }
@@ -1420,13 +1428,21 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     const zoom = map.getZoom();
     const fontSize = `${haltLabelFontSize(zoom, text.length)}rem`;
     if (existing) {
-      existing.setLngLat([marker.lng, marker.lat]);
+      const position = existing.getLngLat();
+      if (position.lat !== marker.lat || position.lng !== marker.lng) {
+        existing.setLngLat([marker.lng, marker.lat]);
+      }
       const element = existing.getElement();
       if (element.textContent !== text) {
         element.textContent = text;
       }
-      element.style.fontSize = fontSize;
-      element.classList.toggle('speed-label', caption.kind === 'speed');
+      if (element.style.fontSize !== fontSize) {
+        element.style.fontSize = fontSize;
+      }
+      const isSpeedLabel = element.classList.contains('speed-label');
+      if (isSpeedLabel !== (caption.kind === 'speed')) {
+        element.classList.toggle('speed-label', caption.kind === 'speed');
+      }
       return;
     }
 

@@ -264,8 +264,8 @@ fun AnnouncementsScreen(app: App) {
                             tr("announce.level.${a.level}", a.level),
                             style = MaterialTheme.typography.labelMedium,
                             color = when (a.level) {
-                                "critical" -> Color(0xFFDC2626)
-                                "warning" -> Color(0xFFB45309)
+                                "critical" -> Tones.danger
+                                "warning" -> Tones.warning
                                 else -> MaterialTheme.colorScheme.primary
                             },
                             fontWeight = FontWeight.SemiBold,
@@ -274,7 +274,7 @@ fun AnnouncementsScreen(app: App) {
                         Text(
                             if (live) tr("announce.live", "Live") else tr("announce.ended", "Ended"),
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (live) Color(0xFF047857) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (live) Tones.success else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     if (a.body.isNotBlank()) Text(a.body, style = MaterialTheme.typography.bodyMedium)

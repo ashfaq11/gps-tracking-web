@@ -25,7 +25,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gpstracking.core.DeviceCommand
@@ -96,7 +95,7 @@ fun EngineLogScreen(app: App) {
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f),
                             )
-                            Text(tr("engineLog.action.${c.action}", c.action), color = if (c.action == "cut") Color(0xFFDC2626) else MaterialTheme.colorScheme.primary)
+                            Text(tr("engineLog.action.${c.action}", c.action), color = if (c.action == "cut") Tones.danger else MaterialTheme.colorScheme.primary)
                         }
                         Muted(listOfNotNull(parseTime(c.requestedAt)?.let { formatDateTime(it) }, c.requestedBy).joinToString(" · "))
                         Text(resultText(c), style = MaterialTheme.typography.bodyMedium)

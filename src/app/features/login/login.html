@@ -1,30 +1,51 @@
-<div class="shell">
-  <form class="card panel" (ngSubmit)="submit()">
-    <div class="head">
-      <span class="mark" aria-hidden="true"></span>
-      <h1>GPS Tracking</h1>
-      <p class="muted">{{ 'login.tagline' | translate }}</p>
+<main class="login-page">
+  <!-- The brand side: a wide screen only (hidden on a phone, where the form
+       comes first). Decoration and a short pitch; nothing here is needed to
+       sign in. -->
+  <aside class="story" [attr.aria-label]="'login.story.label' | translate">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><span class="dot"></span></span>GPS Tracking</div>
+    <div class="story-copy">
+      <span class="eyebrow">{{ 'login.story.eyebrow' | translate }}</span>
+      <h2>{{ 'login.story.title1' | translate }}<br />{{ 'login.story.title2' | translate }}</h2>
+      <p>{{ 'login.story.body' | translate }}</p>
+      <ul class="feature-list">
+        <li class="feature"><span class="feature-icon" aria-hidden="true">◉</span>{{ 'login.story.live' | translate }}</li>
+        <li class="feature"><span class="feature-icon" aria-hidden="true">↝</span>{{ 'login.story.history' | translate }}</li>
+        <li class="feature"><span class="feature-icon" aria-hidden="true">⚑</span>{{ 'login.story.alerts' | translate }}</li>
+        <li class="feature"><span class="feature-icon" aria-hidden="true">▤</span>{{ 'login.story.reports' | translate }}</li>
+      </ul>
     </div>
+    <div class="story-foot">{{ 'login.story.foot' | translate }}</div>
+  </aside>
 
-    @if (error(); as message) {
-      <p class="alert" role="alert">{{ message }}</p>
-    }
+  <section class="form-side">
+    <form class="card login-card" (ngSubmit)="submit()" aria-labelledby="login-title">
+      <div class="mobile-brand"><span class="brand-mark" aria-hidden="true"><span class="dot"></span></span>GPS Tracking</div>
+      <div class="form-eyebrow">{{ 'login.welcomeBack' | translate }}</div>
+      <h1 id="login-title">{{ 'login.signIn' | translate }}</h1>
+      <p class="intro">{{ 'login.tagline' | translate }}</p>
 
-    <mat-form-field appearance="outline">
-      <mat-label>{{ 'login.username' | translate }}</mat-label>
-      <input
-        matInput
-        name="username"
-        autocomplete="username"
-        autofocus
-        required
-        [ngModel]="username()"
-        (ngModelChange)="username.set($event)"
-      />
-    </mat-form-field>
+      @if (error(); as message) {
+        <p class="alert" role="alert">{{ message }}</p>
+      }
 
-    <mat-form-field appearance="outline">
-      <mat-label>{{ 'login.password' | translate }}</mat-label>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'login.username' | translate }}</mat-label>
+        <input
+          matInput
+          name="username"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          autofocus
+          required
+          [ngModel]="username()"
+          (ngModelChange)="username.set($event)"
+        />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'login.password' | translate }}</mat-label>
         <input
           matInput
           name="password"
@@ -61,52 +82,58 @@
             </svg>
           }
         </button>
-    </mat-form-field>
+      </mat-form-field>
 
-    <button type="submit" class="primary" [disabled]="submitting() || !username() || !password()">
-      {{ (submitting() ? 'login.signingIn' : 'login.signIn') | translate }}
-    </button>
-
-    @if (quickLoginCreds) {
-      <div class="quick-login">
-        <span class="quick-login-label">{{ 'login.quickLogin.title' | translate }}</span>
-        <div class="quick-login-row">
-          <button type="button" class="ghost" [disabled]="submitting()" (click)="quickLogin('admin')">
-            {{ 'login.quickLogin.admin' | translate }}
-          </button>
-          <button type="button" class="ghost" [disabled]="submitting()" (click)="quickLogin('user')">
-            {{ 'login.quickLogin.user' | translate }}
-          </button>
-        </div>
-      </div>
-    }
-
-    <p class="footnote faint">
-      {{ 'login.noAccount' | translate }}
-      <a routerLink="/signup">{{ 'login.signUpLink' | translate }}</a>
-    </p>
-  </form>
-
-  <!-- Separate form, deliberately outside the sign-in one: this needs no
-       account at all, and nesting it would submit the wrong thing. -->
-  <form class="card panel track-panel" (ngSubmit)="trackByCode()">
-    <div class="track-head">
-      <span class="track-label">{{ 'login.haveTrackingCode' | translate }}</span>
-      <span class="faint track-hint">{{ 'login.trackingCodeHint' | translate }}</span>
-    </div>
-    <div class="track-row">
-      <input
-        name="trackingCode"
-        [placeholder]="'login.trackingCodePlaceholder' | translate"
-        autocomplete="off"
-        [ngModel]="trackingCode()"
-        (ngModelChange)="trackingCode.set($event)"
-        [attr.aria-label]="'login.trackVehicle' | translate"
-      />
-      <button type="submit" [disabled]="!trackingCode().trim()">
-        {{ 'login.trackVehicle' | translate }}
+      <button type="submit" class="primary submit" [disabled]="submitting() || !username() || !password()">
+        @if (submitting()) {
+          <span class="spinner" aria-hidden="true"></span>
+          <span>{{ 'login.signingIn' | translate }}</span>
+        } @else {
+          <span>{{ 'login.signIn' | translate }}</span>
+          <span aria-hidden="true">→</span>
+        }
       </button>
-    </div>
-  </form>
 
-</div>
+      @if (quickLoginCreds) {
+        <div class="quick-login">
+          <span class="quick-login-label">{{ 'login.quickLogin.title' | translate }}</span>
+          <div class="quick-login-row">
+            <button type="button" class="ghost" [disabled]="submitting()" (click)="quickLogin('admin')">
+              {{ 'login.quickLogin.admin' | translate }}
+            </button>
+            <button type="button" class="ghost" [disabled]="submitting()" (click)="quickLogin('user')">
+              {{ 'login.quickLogin.user' | translate }}
+            </button>
+          </div>
+        </div>
+      }
+
+      <p class="footnote">
+        {{ 'login.noAccount' | translate }}
+        <a routerLink="/signup">{{ 'login.signUpLink' | translate }}</a>
+      </p>
+    </form>
+
+    <!-- Separate form, deliberately outside the sign-in one: this needs no
+         account at all, and nesting it would submit the wrong thing. -->
+    <form class="card track-panel" (ngSubmit)="trackByCode()">
+      <div class="track-head">
+        <span class="track-label">{{ 'login.haveTrackingCode' | translate }}</span>
+        <span class="faint track-hint">{{ 'login.trackingCodeHint' | translate }}</span>
+      </div>
+      <div class="track-row">
+        <input
+          name="trackingCode"
+          [placeholder]="'login.trackingCodePlaceholder' | translate"
+          autocomplete="off"
+          [ngModel]="trackingCode()"
+          (ngModelChange)="trackingCode.set($event)"
+          [attr.aria-label]="'login.trackVehicle' | translate"
+        />
+        <button type="submit" [disabled]="!trackingCode().trim()">
+          {{ 'login.trackVehicle' | translate }}
+        </button>
+      </div>
+    </form>
+  </section>
+</main>

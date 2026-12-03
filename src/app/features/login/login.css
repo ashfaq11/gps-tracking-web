@@ -200,3 +200,287 @@ mat-form-field {
   transform: none;
   color: var(--text-muted);
 }
+
+/* --- sign-in: the brand side and the form side ----------------------------
+   Two columns on a wide screen, the form alone on a phone. The classes
+   above stay for the sign-up page, which shares this file. */
+.login-page {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(400px, 0.92fr);
+  background: var(--bg);
+}
+
+/* Always dark, whatever the theme: it is the brand panel, not a surface. */
+.story {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 100dvh;
+  padding: clamp(28px, 5vw, 64px);
+  color: #fff;
+  background:
+    radial-gradient(ellipse at 16% 84%, rgba(56, 189, 248, 0.22), transparent 36%),
+    radial-gradient(ellipse at 88% 12%, rgba(255, 255, 255, 0.1), transparent 28%),
+    linear-gradient(145deg, #08131f 0%, #0b2a44 55%, #075985 100%);
+}
+
+/* Range rings: a quiet nod to a position on a map. */
+.story::before,
+.story::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.story::before {
+  width: 560px;
+  height: 560px;
+  right: -210px;
+  bottom: -210px;
+  box-shadow: 0 0 0 42px rgba(255, 255, 255, 0.025), 0 0 0 86px rgba(255, 255, 255, 0.02);
+}
+
+.story::after {
+  width: 260px;
+  height: 260px;
+  right: 9%;
+  top: 15%;
+  box-shadow: 0 0 0 24px rgba(255, 255, 255, 0.025);
+}
+
+.brand,
+.mobile-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 750;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+
+.brand-mark {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.brand-mark .dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 0 5px rgba(52, 211, 153, 0.2);
+}
+
+.story-copy {
+  max-width: 580px;
+  margin: 64px 0;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #7dd3fc;
+  font-size: 0.7rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+}
+
+.eyebrow::before {
+  content: '';
+  width: 22px;
+  height: 1px;
+  background: currentColor;
+}
+
+.story h2 {
+  margin: 18px 0;
+  max-width: 560px;
+  font-size: clamp(2.3rem, 4.6vw, 3.8rem);
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+  color: #fff;
+}
+
+.story-copy > p {
+  max-width: 470px;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.feature-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 500px;
+  margin: 34px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feature {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.feature-icon {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #7dd3fc;
+}
+
+.story-foot {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.form-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 36px 28px;
+}
+
+.login-card {
+  width: min(100%, 420px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: clamp(24px, 4vw, 40px);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+}
+
+.mobile-brand {
+  display: none;
+  margin-bottom: 18px;
+  color: var(--text);
+}
+
+.mobile-brand .brand-mark {
+  background: var(--accent-soft);
+  border: 0;
+}
+
+.form-eyebrow {
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 750;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.login-card h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+
+.intro {
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.submit {
+  width: 100%;
+  min-height: 48px;
+  gap: 10px;
+  margin-top: 4px;
+  border-radius: 12px;
+  font-weight: 700;
+}
+
+.spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: login-spin 0.7s linear infinite;
+}
+
+@keyframes login-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.login-card .footnote {
+  margin-top: 8px;
+  color: var(--text-muted);
+}
+
+.login-card .footnote a {
+  font-weight: 700;
+}
+
+.form-side .track-panel {
+  width: min(100%, 420px);
+  border-radius: 16px;
+}
+
+@media (max-width: 860px) {
+  .login-page {
+    grid-template-columns: 1fr;
+  }
+
+  .story {
+    display: none;
+  }
+
+  .form-side {
+    min-height: 100dvh;
+    padding: 24px 16px;
+  }
+
+  .mobile-brand {
+    display: flex;
+  }
+}
+
+@media (max-width: 420px) {
+  .login-card {
+    padding: 22px 18px;
+    border-radius: 18px;
+  }
+
+  .login-card h1 {
+    font-size: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

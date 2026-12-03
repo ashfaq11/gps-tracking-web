@@ -39,7 +39,7 @@ private class Renewal(val device: Device, val subDays: Long?, val simDays: Long?
 private fun renewalColor(days: Long?) = when {
     days == null -> MaterialTheme.colorScheme.onSurfaceVariant
     days <= 7 -> MaterialTheme.colorScheme.error
-    days <= 30 -> androidx.compose.ui.graphics.Color(0xFFD97706)
+    days <= 30 -> Tones.warning
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 

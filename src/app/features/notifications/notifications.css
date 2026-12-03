@@ -110,3 +110,19 @@
   --mat-chip-label-text-size: 0.875rem;
   margin: 4px 0 8px;
 }
+
+
+/* Notification inbox: make unread state, timestamp and tap targets easier to scan. */
+.entry { min-height: 54px; border-radius: 10px; transition: background-color 140ms ease, border-color 140ms ease; }
+.entry.unread { border-left-width: 4px; border-left-color: var(--accent); }
+.entry.unread .text { font-weight: 650; }
+.entry:hover { background: color-mix(in srgb, var(--accent-soft) 58%, var(--bg-raised)); }
+.text:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.when { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  .filters { align-items: stretch; }
+  .filters select, .day-pick { min-height: 40px; }
+  .entry { align-items: flex-start; padding: 12px; gap: 8px; }
+  .when { white-space: normal; text-align: right; }
+}
+@media (prefers-reduced-motion: reduce) { .entry { transition: none; } }

@@ -459,7 +459,7 @@ private fun EngineHoursView(app: App, span: ReportSpan, deviceId: String?) {
             Text(
                 tr("enghrs.checkTotal", "Vehicles with a very long engine-on stretch: {count}. See the list below.", "count" to checks),
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFFB45309),
+                color = Tones.warning,
             )
         }
     }
@@ -476,7 +476,7 @@ private fun EngineHoursView(app: App, span: ReportSpan, deviceId: String?) {
                 Text(
                     tr("enghrs.check", "Engine on for 24 hours or more in one stretch. If this is a vehicle, check the tracker's ignition wire. If it is a generator or machine, you can ignore this."),
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFB45309),
+                    color = Tones.warning,
                 )
             }
             if (d.days.size > 1) {
@@ -544,7 +544,7 @@ private fun DrivingView(app: App, span: ReportSpan, deviceId: String?) {
                     score == null -> MaterialTheme.colorScheme.onSurfaceVariant
                     score >= 80 -> StatusColors.live
                     score >= 60 -> StatusColors.idle
-                    else -> Color(0xFFDC2626)
+                    else -> Tones.danger
                 },
             )
             // Every figure, zero or not, in the web report's order.

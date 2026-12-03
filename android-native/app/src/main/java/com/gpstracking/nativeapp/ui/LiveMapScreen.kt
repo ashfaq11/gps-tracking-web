@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.gpstracking.core.Fix
 import com.gpstracking.core.byFixTime
 import com.gpstracking.core.cleanRoute
@@ -95,6 +96,19 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     var listening by remember { mutableStateOf<MapLibreMap?>(null) }
 
     LaunchedEffect(Unit) { if (app.fleet.loadedAt.value == null) app.fleet.refresh() }
+    // Positions come over the live socket. While it is down (a network change, a
+    // reconnect backing off), look the way the vehicle list does, so the markers
+    // never freeze: every 30 s while a vehicle moves, every 3 minutes when all are
+    // parked, and only while the app is in front.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                delay(app.fleet.refreshDelayMs())
+                if (!app.fleet.live.value) app.fleet.refresh()
+            }
+        }
+    }
     // The server sends the tapped vehicle in real time and the rest every 30 s.
     LaunchedEffect(selectedId) { app.fleet.setFocus(selectedId) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { app.fleet.setFocus(null) } }
@@ -159,6 +173,9 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     // not only the tapped one, and from when the map was opened rather than from the tap. Kept per
     // vehicle and capped; arrivals are appended (a late one is sorted in), duplicates dropped.
     var trails by remember { mutableStateOf<Map<String, List<Fix>>>(emptyMap()) }
+    // withTrail replaces only the changed vehicle's immutable list. Reuse its cleaned
+    // geometry for every other vehicle instead of cleaning the whole fleet on each fix.
+    val cleanedTrailCache = remember { mutableMapOf<String, Pair<List<Fix>, List<Fix>>>() }
     // The vehicles' current positions seed their trails (and add every refresh's new position).
     LaunchedEffect(latest) { trails = withTrail(trails, latest.values) }
     // Each live fix as it arrives.
@@ -182,8 +199,12 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         val (selected, others) = withContext(Dispatchers.Default) {
             var picked: List<Fix> = emptyList()
             val rest = ArrayList<Pair<String, List<LatLng>>>()
+            cleanedTrailCache.keys.retainAll(trails.keys)
             trails.forEach { (id, fixes) ->
-                val route = cleanRoute(fixes)
+                val cached = cleanedTrailCache[id]
+                val route = if (cached?.first === fixes) cached.second else cleanRoute(fixes).also {
+                    cleanedTrailCache[id] = fixes to it
+                }
                 // A parked vehicle has no line: it must really have moved.
                 if (!hasMoved(route)) return@forEach
                 if (id == target) picked = route else rest += trailColor(id) to route.map { LatLng(it.latitude, it.longitude) }

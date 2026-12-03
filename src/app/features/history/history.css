@@ -71,3 +71,17 @@
 .empty {
   padding: 18px 16px;
 }
+
+
+/* Playback list: stronger scan hierarchy and keyboard affordance. */
+.vehicles a { min-height: 68px; border-radius: 10px; transition: background-color 140ms ease, transform 140ms ease; }
+.vehicles a:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; background: var(--accent-soft); }
+.vehicles a:hover .play { border-color: var(--accent); background: var(--accent-soft); }
+.vehicles a:active { transform: scale(.997); }
+.play { min-height: 34px; }
+@media (max-width: 480px) {
+  .days { gap: 8px; padding: 10px 12px; }
+  .vehicles a { padding: 12px; gap: 8px; }
+  .play { padding-inline: 8px; font-size: .75rem; }
+}
+@media (prefers-reduced-motion: reduce) { .vehicles a { transition: none; } }

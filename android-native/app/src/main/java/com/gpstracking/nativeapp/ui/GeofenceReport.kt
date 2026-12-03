@@ -59,8 +59,9 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 
-private val ENTERED = Color(0xFF16A34A)
-private val LEFT = Color(0xFFD97706)
+// Badges with white text: deep enough to read (5:1).
+private val ENTERED = Color(0xFF15803D)
+private val LEFT = Color(0xFFB45309)
 
 /** The most crossings one report reads, and lists. */
 private const val CROSSINGS = 200

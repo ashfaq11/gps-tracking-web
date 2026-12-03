@@ -108,3 +108,13 @@
   border-color: var(--accent);
   color: var(--accent);
 }
+
+
+/* Geofence report: compact event rows with consistent event-state emphasis. */
+.recent li { min-height: 36px; padding-block: 3px; }
+.recent .when { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.recent a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+@media (max-width: 600px) {
+  .recent { padding-inline: 12px; }
+  .recent li { font-size: .8125rem; }
+}

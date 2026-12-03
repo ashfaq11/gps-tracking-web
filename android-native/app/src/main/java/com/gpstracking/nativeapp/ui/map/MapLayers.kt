@@ -77,6 +77,12 @@ object MapLayers {
     private const val LONG_HALT_MIN = 30.0
     private val FONT = arrayOf("Noto Sans Regular")
 
+    // A style owns its own cached GeoJSON. Weak keys let MapLibre style reloads
+    // release the old feature snapshots instead of retaining them for the app lifetime.
+    private val vehicleFeatures = java.util.WeakHashMap<Style, Map<String, Pair<VehicleMarker, Feature>>>()
+    private val routeSnapshots = java.util.WeakHashMap<Style, Pair<List<Fix>, List<Stop>>>()
+    private val otherRouteSnapshots = java.util.WeakHashMap<Style, List<Pair<String, List<LatLng>>>>()
+
     /**
      * Marker images: a status-coloured disc (with a heading pointer when
      * moving) that turns with the vehicle, and on top of it, upright, the
@@ -230,12 +236,15 @@ object MapLayers {
 
     /** Each line as (colour like "#2563EB", its points); an empty list clears them. */
     fun setOtherRoutes(style: Style, routes: List<Pair<String, List<LatLng>>>) {
+        val geoJson = source(style, OTHER_ROUTES) ?: return
+        if (otherRouteSnapshots[style] == routes) return
         val features = routes.filter { it.second.size >= 2 }.map { (color, points) ->
             Feature.fromGeometry(LineString.fromLngLats(points.map { Point.fromLngLat(it.longitude, it.latitude) })).apply {
                 addStringProperty("color", color)
             }
         }
-        source(style, OTHER_ROUTES)?.setGeoJson(FeatureCollection.fromFeatures(features))
+        geoJson.setGeoJson(FeatureCollection.fromFeatures(features))
+        otherRouteSnapshots[style] = routes
     }
 
     /**
@@ -481,19 +490,31 @@ object MapLayers {
 
     /** False when the style is not ready for it (yet): the caller tries again. */
     fun setVehicles(style: Style, markers: List<VehicleMarker>): Boolean {
-        val features = markers.map { m ->
-            Feature.fromGeometry(Point.fromLngLat(m.lng, m.lat)).apply {
-                addStringProperty("id", m.id)
-                addStringProperty("label", m.label)
-                addStringProperty("icon", iconFor(m.moving && m.bearing != null, m.status))
-                addNumberProperty("bearing", m.bearing ?: 0.0)
-                addStringProperty("vtype", m.vehicleType)
-                addBooleanProperty("live", m.status == DeviceStatus.LIVE)
-                addStringProperty("speed", m.speedText)
-            }
-        }
         val vehicles = source(style, VEHICLES) ?: return false
-        vehicles.setGeoJson(FeatureCollection.fromFeatures(features))
+        val previous = vehicleFeatures[style].orEmpty()
+        var changed = previous.size != markers.size
+        val next = LinkedHashMap<String, Pair<VehicleMarker, Feature>>(markers.size)
+        val features = markers.map { marker ->
+            val cached = previous[marker.id]
+            val feature = if (cached?.first == marker) {
+                cached.second
+            } else {
+                changed = true
+                Feature.fromGeometry(Point.fromLngLat(marker.lng, marker.lat)).apply {
+                    addStringProperty("id", marker.id)
+                    addStringProperty("label", marker.label)
+                    addStringProperty("icon", iconFor(marker.moving && marker.bearing != null, marker.status))
+                    addNumberProperty("bearing", marker.bearing ?: 0.0)
+                    addStringProperty("vtype", marker.vehicleType)
+                    addBooleanProperty("live", marker.status == DeviceStatus.LIVE)
+                    addStringProperty("speed", marker.speedText)
+                }
+            }
+            next[marker.id] = marker to feature
+            feature
+        }
+        if (changed) vehicles.setGeoJson(FeatureCollection.fromFeatures(features))
+        vehicleFeatures[style] = next
         return true
     }
 
@@ -529,6 +550,7 @@ object MapLayers {
     }
 
     fun setRoute(style: Style, route: List<Fix>, stops: List<Stop>, haltRadiusM: Double = HALT_CLUSTER_NEAR_M) {
+        if (routeSnapshots[style] == (route to stops)) return
         // One solid line per stretch the tracker reported through; the breaks between
         // them are the dashed gap connectors.
         val breaks = gapIndices(route)
@@ -571,6 +593,7 @@ object MapLayers {
             emptyList()
         }
         source(style, ENDS)?.setGeoJson(FeatureCollection.fromFeatures(ends))
+        routeSnapshots[style] = route to stops
     }
 
     /** The top-speed mark, or none when `fix` is null. */

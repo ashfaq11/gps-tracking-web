@@ -104,3 +104,19 @@ input[type='date'] {
 .tabs {
   margin-bottom: 14px;
 }
+
+
+/* Geofence controls and event timeline polish. */
+.filters { border-color: var(--border); }
+.day, .narrow { min-width: 0; }
+.narrow label { min-width: min(160px, 100%); }
+.step { min-width: 36px; min-height: 36px; border-radius: 9px; }
+.timeline .table-wrap { max-width: 100%; }
+.timeline tbody tr { transition: background-color 120ms ease; }
+.timeline tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 48%, transparent); }
+.timeline button:focus-visible, .timeline a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 600px) {
+  .filters { padding: 12px; }
+  .day { width: 100%; }
+  .day app-segmented { max-width: 100%; overflow-x: auto; }
+}

@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.nativeapp.App
@@ -35,7 +34,7 @@ fun IgnitionChip(app: App, deviceId: String) {
             Text(
                 "\u26A0 " + tr("ignition.chip", "Ignition?"),
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFFB45309),
+                color = Tones.warning,
                 fontWeight = FontWeight.Medium,
             )
             if (open) Muted(tr("ignition.hint.$status", IGNITION_HINTS[status].orEmpty()))

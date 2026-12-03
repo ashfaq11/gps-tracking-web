@@ -8,6 +8,9 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur' | 'te';
 
 export const EN: Record<string, string> = {
+  'map.search': 'Search vehicles or device ID',
+  'map.search.noResults': 'No vehicles match your search.',
+  'map.search.clear': 'Clear vehicle search',
   'native.nav.reportsHint': 'Trips, halts, driving, engine hours, trend',
   'signal.stale': 'last known',
   'signal.lastKnown': 'last known {ago}',
@@ -504,6 +507,17 @@ export const EN: Record<string, string> = {
   'ignition.since': 'Since {time}',
 
   'login.tagline': 'Sign in to see where your vehicles are.',
+  'login.welcomeBack': 'Welcome back',
+  'login.story.label': 'About GPS Tracking',
+  'login.story.eyebrow': 'Live vehicle tracking',
+  'login.story.title1': 'Every vehicle.',
+  'login.story.title2': 'One live map.',
+  'login.story.body': 'See where each vehicle is right now, replay its routes and get alerted the moment something needs you.',
+  'login.story.live': 'Live map',
+  'login.story.history': 'Route history',
+  'login.story.alerts': 'Alerts and geofences',
+  'login.story.reports': 'Trip and fleet reports',
+  'login.story.foot': 'Live positions, routes and alerts for your whole fleet.',
   'login.username': 'Username',
   'login.password': 'Password',
   'login.showPassword': 'Show password',
