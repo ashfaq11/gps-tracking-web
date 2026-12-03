@@ -66,6 +66,18 @@ export class LiveMap {
   private readonly api = inject(ApiService);
 
   protected readonly selected = signal<string | null>(null);
+  /** Client-side fleet search; it never triggers another API request. */
+  protected readonly search = signal('');
+  protected readonly visibleEntries = computed(() => {
+    const query = this.search().trim().toLocaleLowerCase();
+    const entries = this.store.positioned();
+    if (!query) return entries;
+    return entries.filter(({ device }) => {
+      const id = device.device_id.toLocaleLowerCase();
+      const label = this.names.labelFor(device.device_id).toLocaleLowerCase();
+      return id.includes(query) || label.includes(query);
+    });
+  });
   protected readonly follow = signal(false);
   protected readonly panelCollapsed = signal(false);
   protected readonly refreshMs = signal(environment.refreshMs);
