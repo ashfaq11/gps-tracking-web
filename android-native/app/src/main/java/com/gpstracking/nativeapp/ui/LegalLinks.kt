@@ -14,7 +14,7 @@ import com.gpstracking.nativeapp.BuildConfig
 /** The web app's public legal pages (src/app/features/legal), opened in the browser. */
 fun legalUrl(page: String) = "${BuildConfig.WEB_BASE_URL}/$page"
 
-/** Privacy Policy · Terms of Service · Refunds & Cancellation, as links that open the web pages. */
+/** Privacy Policy · Terms of Service, as links that open the web pages. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LegalLinks(modifier: Modifier = Modifier) {
@@ -25,9 +25,6 @@ fun LegalLinks(modifier: Modifier = Modifier) {
         }
         TextButton(onClick = { runCatching { uri.openUri(legalUrl("terms")) } }) {
             Text(tr("legal.terms", "Terms of Service"))
-        }
-        TextButton(onClick = { runCatching { uri.openUri(legalUrl("refunds")) } }) {
-            Text(tr("legal.refunds", "Refunds & Cancellation"))
         }
     }
 }

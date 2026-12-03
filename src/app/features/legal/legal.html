@@ -3,7 +3,6 @@
     <nav class="legal-nav">
       <a routerLink="/privacy" [class.on]="kind() === 'privacy'">Privacy Policy</a>
       <a routerLink="/terms" [class.on]="kind() === 'terms'">Terms of Service</a>
-      <a routerLink="/refunds" [class.on]="kind() === 'refunds'">Refunds &amp; Cancellation</a>
     </nav>
 
     @if (draft) {
@@ -186,7 +185,6 @@
             renewed. We send reminders 7 days and 1 day before it ends.
           </li>
           <li>Trackers bought in the app are paid for as cash on delivery.</li>
-          <li>Refunds and cancellations follow our <a routerLink="/refunds">Refund &amp; Cancellation Policy</a>.</li>
         </ul>
 
         <h2>5. Commands to the vehicle</h2>
@@ -226,52 +224,6 @@
 
         <h2>11. Contact</h2>
         <p>[Business name], [full postal address], [email address], [phone number].</p>
-      }
-
-      @case ('refunds') {
-        <h1>Refund &amp; Cancellation Policy</h1>
-        <p class="muted">Last updated: {{ updated }}</p>
-
-        <h2>1. Tracker orders</h2>
-        <ul>
-          <li>
-            You can cancel an order yourself in the app (Shop, My orders) until we confirm it. After
-            that, contact Support; once it has shipped it cannot be cancelled, but you can refuse
-            delivery.
-          </li>
-          <li>Orders are cash on delivery, so nothing is charged for a cancelled or refused order.</li>
-          <li>
-            If a tracker arrives damaged or does not work, tell us within [7] days of delivery and we
-            will replace it, or refund it once it is returned.
-          </li>
-          <li>Faults after that are handled under the warranty in our <a routerLink="/terms">Terms of Service</a>.</li>
-        </ul>
-
-        <h2>2. Subscriptions</h2>
-        <ul>
-          <li>
-            A subscription is for a fixed period (normally one year) and is not renewed automatically.
-            To cancel, simply do not renew it.
-          </li>
-          <li>
-            [Subscription fees are not refundable once the period has started, except where the Service
-            could not be provided because of a fault on our side, in which case we refund the unused
-            months.]
-          </li>
-          <li>If you were charged twice or by mistake, we refund the extra amount in full.</li>
-        </ul>
-
-        <h2>3. How refunds are paid</h2>
-        <p>
-          Approved refunds are paid within [7] working days to [the original payment method / your bank
-          account or UPI ID].
-        </p>
-
-        <h2>4. Contact</h2>
-        <p>
-          Ask from the app (More, Support), or write to [email address] or call [phone number].
-          [Business name], [full postal address].
-        </p>
       }
     }
 

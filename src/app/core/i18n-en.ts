@@ -552,7 +552,6 @@ export const EN: Record<string, string> = {
   'signup.terms.required': 'Please tick the box to accept the Privacy Policy and Terms of Service.',
   'legal.privacy': 'Privacy Policy',
   'legal.terms': 'Terms of Service',
-  'legal.refunds': 'Refunds & Cancellation',
   'settings.delete.title': 'Delete my account',
   'settings.delete.hint':
     'Removes your account, geofences, saved places, alerts, orders and support messages, and releases your trackers. Their location history is deleted on the normal 180-day schedule. This cannot be undone.',

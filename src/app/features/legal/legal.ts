@@ -5,7 +5,7 @@ import { map } from 'rxjs';
 
 import { AuthService } from '../../core/auth.service';
 
-export type LegalKind = 'privacy' | 'terms' | 'refunds';
+export type LegalKind = 'privacy' | 'terms';
 
 /**
  * DRAFT legal texts. Not legal advice: have them checked before relying on them.
@@ -19,7 +19,7 @@ export const LEGAL_DRAFT = true;
 export const LEGAL_UPDATED = '3 December 2026';
 
 /**
- * The privacy policy, terms of service and refund policy: public pages (no sign-in), linked
+ * The privacy policy and terms of service: public pages (no sign-in), linked
  * from sign-in, sign-up and Settings, and from the Android app. English only, as is usual for
  * legal text; the app's own language setting does not translate them.
  */

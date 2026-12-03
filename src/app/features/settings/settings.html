@@ -153,8 +153,7 @@
 
         <p class="row-hint legal-links">
           <a routerLink="/privacy">{{ 'legal.privacy' | translate }}</a> ·
-          <a routerLink="/terms">{{ 'legal.terms' | translate }}</a> ·
-          <a routerLink="/refunds">{{ 'legal.refunds' | translate }}</a>
+          <a routerLink="/terms">{{ 'legal.terms' | translate }}</a>
         </p>
 
         @if (!auth.isAdmin() && !auth.viewing()) {
