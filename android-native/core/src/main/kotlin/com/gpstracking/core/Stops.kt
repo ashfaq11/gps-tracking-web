@@ -41,6 +41,10 @@ fun fixNear(fixes: List<Fix>, at: Instant): Fix? =
 /** How close the fix after a stop must be for the vehicle to count as having stood until then (as the trip report's parked radius). */
 const val STOP_ENDS_WITHIN_M = 200.0
 
+/** A fix under this speed and within [PARKED_JITTER_M] of a stop's first fix is parking jitter, not a departure. */
+const val PARKED_JITTER_KMH = 5
+const val PARKED_JITTER_M = 20.0
+
 /**
  * Every stop in a day, the vehicle page's rule: two or more stationary fixes
  * in a row, or one if it is the newest fix (a stop still going on, measured
@@ -87,7 +91,11 @@ fun findStops(
         run = mutableListOf()
     }
     for (fix in fixes) {
-        if ((fix.speedKmh ?: 0) == 0) run += fix else flush(false, fix)
+        // A parked tracker reads a jittery 1-4 km/h as often as 0: still within
+        // PARKED_JITTER_M of where the stop began, it is the same stop.
+        val speed = fix.speedKmh ?: 0
+        val jitter = speed < PARKED_JITTER_KMH && run.isNotEmpty() && haversineMetres(run.first(), fix) <= PARKED_JITTER_M
+        if (speed == 0 || jitter) run += fix else flush(false, fix)
     }
     flush(true)
     return stops

@@ -119,6 +119,8 @@ const DATE_PICKER_MAX_DAYS_BACK = 90;
  * only *sometimes* counts as one would play back inconsistently.
  */
 const PARKED_RADIUS_M = 20;
+/** Under this, a fix within PARKED_RADIUS_M of a stop is parking jitter, not a departure. */
+const PARKED_JITTER_KMH = 5;
 
 /**
  * Above this, the vehicle did not drive there -- fixes are missing.
@@ -145,7 +147,6 @@ const GAP_PARKED_MIN_METRES = 3000;
  * holding more fixes than this is thinned evenly across its whole span, not
  * truncated at one end. */
 const MAX_TRAIL_DOTS = 400;
-const RECENT_HALT_LABEL_WINDOW_MS = 2 * 24 * 60 * 60_000;
 
 /**
  * The longest a replay will dwell on a single halt, however many fixes the
@@ -678,7 +679,10 @@ export class DeviceDetail {
       run = [];
     };
     for (const fix of this.chronological()) {
-      if ((fix.speed_kmh ?? 0) === 0) {
+      // A parked tracker reads a jittery 1-4 km/h as often as 0: still within
+      // PARKED_RADIUS_M of where the stop began, it is the same stop.
+      const speed = fix.speed_kmh ?? 0;
+      if (speed === 0 || (speed < PARKED_JITTER_KMH && run.length > 0 && haversineMetres(run[0], fix) <= PARKED_RADIUS_M)) {
         run.push(fix);
       } else {
         flush(false, fix);
@@ -774,22 +778,16 @@ export class DeviceDetail {
    * the same threshold the live map badges gets one, and the stop still going on right now is left
    * to the vehicle's own marker -- which shows it with its own "Halted for" label (map.ts's
    * syncHaltedLabel) -- when the marker really does; a second badge from a trail dot would sit right
-   * on top of it. Older than two days gets none (the dots remain clickable).
+   * on top of it. Every halt of the day shown gets one, however old the day.
    */
   private readonly haltClusters = computed<HaltCluster[]>(() => {
     const latestId = this.latest()?.id;
-    const latestHistoryTime = this.latest() ? parseTime(fixTime(this.latest()!)) : null;
-    const recentHaltCutoff =
-      latestHistoryTime === null ? null : latestHistoryTime - RECENT_HALT_LABEL_WINDOW_MS;
     const markerShowsHalt =
       (this.store.haltedMinutes(this.deviceId()) ?? -1) >= HALTED_THRESHOLD_MIN;
     const halts: HaltInput[] = [];
     for (const stop of this.stops()) {
       const isOngoing = stop.fixes[stop.fixes.length - 1]?.id === latestId && markerShowsHalt;
       if (stop.minutes >= HISTORY_HALT_MIN && !isOngoing) {
-        if (recentHaltCutoff !== null && Date.parse(stop.midpoint.received_at) < recentHaltCutoff) {
-          continue;
-        }
         halts.push(this.haltInput(stop));
       }
     }

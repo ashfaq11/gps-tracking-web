@@ -1,4 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
+import { Capacitor } from '@capacitor/core';
 
 const STORAGE_KEY = 'gps.batterySaver';
 
@@ -30,13 +31,20 @@ function restore(): SaverMode {
  * Active when the viewer chose 'on', or in 'auto' when `navigator.getBattery()` (Chrome and
  * Android browsers; absent elsewhere, where 'auto' simply never saves) reports 20% or less and
  * not charging. A hidden tab already stops polling altogether (core/polling.ts).
+ *
+ * Phone app only: in a browser a laptop's battery is no reason to show a battery chip or slow
+ * the dashboard, so on the web it is never active and Settings hides it.
  */
 @Injectable({ providedIn: 'root' })
 export class BatterySaver {
+  readonly supported = Capacitor.isNativePlatform();
   readonly mode = signal<SaverMode>(restore());
   private readonly low = signal(false);
 
   readonly active = computed(() => {
+    if (!this.supported) {
+      return false;
+    }
     const mode = this.mode();
     return mode === 'on' || (mode === 'auto' && this.low());
   });
@@ -46,7 +54,7 @@ export class BatterySaver {
 
   constructor() {
     const getBattery = (navigator as unknown as { getBattery?: () => Promise<BatteryLike> }).getBattery;
-    if (typeof getBattery === 'function') {
+    if (this.supported && typeof getBattery === 'function') {
       getBattery
         .call(navigator)
         .then((battery) => {

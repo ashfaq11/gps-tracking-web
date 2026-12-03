@@ -601,3 +601,35 @@ main.with-panel.nav-collapsed {
     transition: none !important;
   }
 }
+
+/* --- theme and notifications: top right ---------------------------------- */
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.top-actions .shell-icon {
+  margin-left: 0;
+}
+
+.top-actions-corner {
+  position: fixed;
+  top: 10px;
+  right: 12px;
+  z-index: 1400; /* above the map, below the alerts scrim (1490) */
+  padding: 2px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+}
+
+@media (max-width: 860px) {
+  /* Phones have the top bar, which carries the same two buttons. */
+  .top-actions-corner {
+    display: none;
+  }
+}

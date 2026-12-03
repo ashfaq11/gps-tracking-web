@@ -228,35 +228,37 @@
   }
 
   @if (activeTab() === 'notifications') {
-    <section class="card">
-      <div class="card-head tab-title">
-        <h2>{{ 'native.saver.title' | translate }}</h2>
-      </div>
-      <div class="card-body">
-        <p class="row-hint">{{ 'native.saver.hint' | translate }}</p>
-        <div
-          class="language-list"
-          role="radiogroup"
-          [attr.aria-label]="'native.saver.title' | translate"
-        >
-          @for (option of saverModes; track option) {
-            <button
-              type="button"
-              role="radio"
-              class="language-row"
-              [attr.aria-checked]="saver.mode() === option"
-              [class.active]="saver.mode() === option"
-              (click)="saver.set(option)"
-            >
-              <span>{{ 'native.saver.' + option | translate }}</span>
-              @if (saver.mode() === option) {
-                <span class="tick" aria-hidden="true">✓</span>
-              }
-            </button>
-          }
+    @if (saver.supported) {
+      <section class="card">
+        <div class="card-head tab-title">
+          <h2>{{ 'native.saver.title' | translate }}</h2>
         </div>
-      </div>
-    </section>
+        <div class="card-body">
+          <p class="row-hint">{{ 'native.saver.hint' | translate }}</p>
+          <div
+            class="language-list"
+            role="radiogroup"
+            [attr.aria-label]="'native.saver.title' | translate"
+          >
+            @for (option of saverModes; track option) {
+              <button
+                type="button"
+                role="radio"
+                class="language-row"
+                [attr.aria-checked]="saver.mode() === option"
+                [class.active]="saver.mode() === option"
+                (click)="saver.set(option)"
+              >
+                <span>{{ 'native.saver.' + option | translate }}</span>
+                @if (saver.mode() === option) {
+                  <span class="tick" aria-hidden="true">✓</span>
+                }
+              </button>
+            }
+          </div>
+        </div>
+      </section>
+    }
 
     <section class="card">
       <div class="card-head tab-title">
