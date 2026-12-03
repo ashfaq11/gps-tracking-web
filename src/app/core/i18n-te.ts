@@ -1176,6 +1176,7 @@ export const TE: Record<string, string> = {
   'time.justNow': 'ఇప్పుడే',
   'time.never': 'ఎప్పుడూ కాదు',
   'login.tagline': 'మీ వాహనాలు ఎక్కడ ఉన్నాయో చూడటానికి సైన్ ఇన్ చేయండి.',
+  'login.welcomeBack': 'మళ్ళీ స్వాగతం',
   'login.hidePassword': 'పాస్‌వర్డ్ దాచండి',
   'login.quickLogin.title': 'డెవ్ క్విక్ లాగిన్',
   'login.trackingCodeHint': 'వాహనాన్ని లైవ్‌గా అనుసరించండి — ఖాతా అవసరం లేదు.',
