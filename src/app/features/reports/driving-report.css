@@ -222,3 +222,18 @@
     width: 100%;
   }
 }
+
+
+/* Driving report: align controls and make each vehicle section read as one unit. */
+.vehicles > li { border-bottom: 1px solid var(--border); transition: background-color 140ms ease; }
+.vehicles > li:hover { background: color-mix(in srgb, var(--accent-soft) 42%, transparent); }
+.top { min-height: 38px; }
+.vehicle:focus-visible, .events a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.factors { row-gap: 7px; }
+.events li { padding-block: 3px; }
+@media (max-width: 600px) {
+  .vehicles > li { padding: 12px; }
+  .factors { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .top { flex-wrap: wrap; }
+  .score { min-width: 40px; }
+}
