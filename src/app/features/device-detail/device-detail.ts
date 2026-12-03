@@ -137,6 +137,8 @@ const GAP_SILENCE_S = 15 * 60;
 /** Under this, a move is parking drift or a slow crawl, never a gap --
  * whatever the clock says. */
 const GAP_MIN_METRES = 500;
+/** Leaving a halt, a tracker's first fix on the move can come this far down the road; nearer is a departure, not a gap. */
+const GAP_PARKED_MIN_METRES = 3000;
 
 /** Trail dots are canvas-rendered, but a few hundred is still the point at
  * which panning starts to cost -- see `preferCanvas` in map.ts. A window
@@ -1536,7 +1538,9 @@ function gapIndices(fixes: readonly Fix[]): number[] {
     const after = parseTime(fixTime(fixes[i]));
     const seconds = before !== null && after !== null ? (after - before) / 1000 : 0;
     const impliedKmh = seconds > 0 ? (metres / seconds) * 3.6 : Infinity;
-    if (impliedKmh > IMPLAUSIBLE_KMH || seconds > GAP_SILENCE_S) {
+    // A silence that starts parked is the halt itself, not missing fixes.
+    const parked = (fixes[i - 1].speed_kmh ?? 0) === 0 && metres < GAP_PARKED_MIN_METRES;
+    if (impliedKmh > IMPLAUSIBLE_KMH || (seconds > GAP_SILENCE_S && !parked)) {
       gaps.push(i);
     }
   }
