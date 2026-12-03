@@ -1436,3 +1436,241 @@ textarea {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* -------------------------------------------------------------------------
+   GPS web visual refinement — shared presentation only.
+   Keeps existing component contracts, routes, permissions and interactions.
+------------------------------------------------------------------------- */
+:root {
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 12px 30px rgba(15, 23, 42, .07);
+  --surface-shadow: 0 2px 8px rgba(15, 23, 42, .035), 0 14px 34px rgba(15, 23, 42, .055);
+}
+
+body {
+  letter-spacing: -0.006em;
+  background-image: radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--accent) 4%, transparent), transparent 34rem);
+  background-attachment: fixed;
+}
+
+:root[data-theme='dark'] body,
+:root[data-theme='dark'] {
+  --shadow: 0 2px 8px rgba(0, 0, 0, .22), 0 16px 36px rgba(0, 0, 0, .18);
+  --surface-shadow: 0 2px 10px rgba(0, 0, 0, .18), 0 16px 38px rgba(0, 0, 0, .14);
+}
+
+.page {
+  padding: clamp(18px, 2.2vw, 32px);
+}
+
+.page-head {
+  gap: 18px;
+  margin-bottom: 22px;
+}
+
+.page-head h1 {
+  font-size: clamp(1.35rem, 1.8vw, 1.7rem);
+  font-weight: 700;
+  letter-spacing: -.04em;
+  line-height: 1.2;
+}
+
+.page-head .sub {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: .875rem;
+}
+
+.card {
+  border-radius: var(--radius);
+  box-shadow: var(--surface-shadow);
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+.card-head {
+  min-height: 54px;
+  padding: 14px 18px;
+  background: color-mix(in srgb, var(--bg-raised-2) 42%, var(--bg-raised));
+}
+
+.card-head h2,
+.card-head h3 {
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+
+.card-body {
+  padding: 18px;
+}
+
+button,
+.btn,
+input,
+select,
+textarea {
+  border-radius: var(--radius-sm);
+}
+
+button,
+.btn {
+  min-height: 36px;
+  font-weight: 550;
+  transition: transform .16s ease, background .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+
+button.primary,
+.btn.primary {
+  color: #fff;
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--accent-strong) 22%, transparent);
+}
+
+button.primary:hover:not(:disabled),
+.btn.primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 12px color-mix(in srgb, var(--accent-strong) 24%, transparent);
+}
+
+button:active:not(:disabled),
+.btn:active {
+  transform: translateY(0);
+}
+
+input,
+select,
+textarea {
+  min-height: 38px;
+  transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  outline: 0;
+}
+
+table {
+  font-size: .875rem;
+}
+
+th {
+  color: var(--text-muted);
+  background: var(--bg-raised-2);
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+}
+
+th,
+td {
+  padding: 11px 16px;
+}
+
+tbody tr {
+  transition: background .14s ease;
+}
+
+tbody tr:hover {
+  background: color-mix(in srgb, var(--accent) 4%, var(--bg-raised));
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.badge,
+.status-badge,
+[class*='status-pill'] {
+  font-weight: 650;
+  letter-spacing: .005em;
+}
+
+.panel {
+  background: color-mix(in srgb, var(--bg-raised) 96%, var(--accent));
+  box-shadow: 5px 0 24px rgba(15, 23, 42, .035);
+}
+
+.brand {
+  min-height: 46px;
+  font-size: .95rem;
+  letter-spacing: -.025em;
+}
+
+.brand-mark {
+  width: 11px;
+  height: 11px;
+}
+
+nav a {
+  min-height: 42px;
+  border-radius: 9px;
+  font-size: .875rem;
+  transition: color .15s ease, background .15s ease, border-color .15s ease;
+}
+
+nav a.active {
+  font-weight: 650;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 13%, transparent);
+}
+
+.panel-foot {
+  padding-top: 14px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 860px) {
+  .page {
+    padding: 16px;
+  }
+  .card-body {
+    padding: 15px;
+  }
+  .card-head {
+    padding: 12px 15px;
+  }
+}
+
+@media (max-width: 600px) {
+  body {
+    background-attachment: scroll;
+  }
+  .page {
+    padding: 13px 12px calc(20px + var(--bottom-nav-h, 0px));
+  }
+  .page-head {
+    margin-bottom: 14px;
+  }
+  .page-head h1 {
+    font-size: 1.28rem;
+  }
+  .card-body {
+    padding: 13px;
+  }
+  .card-head {
+    min-height: 48px;
+    padding: 11px 13px;
+  }
+  button,
+  .btn {
+    min-height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
