@@ -28,8 +28,8 @@ function saveDismissed(ids: number[]): void {
 }
 
 /**
- * The notices an admin wrote (GET /announcements), as a slim banner above the
- * page: blue for info, amber for a warning, red for critical. Info and
+ * The notices an admin wrote (GET /announcements), as a slim banner pinned to
+ * the top of the page: blue for info, amber for a warning, red for critical. Info and
  * warning can be dismissed (remembered on this device by id); a critical one
  * stays until it ends. Fetched when it appears (that is, on sign-in), every
  * five minutes and when the tab comes back into view; a failure is silent --
@@ -70,11 +70,15 @@ function saveDismissed(ids: number[]): void {
     }
   `,
   styles: `
-    :host { display: block; }
+    /* Pinned to the top of the screen so it stays in view while the page
+       scrolls, above maps and cards. */
+    :host { display: block; position: sticky; top: 0; z-index: 1300; }
+    @media (max-width: 860px) { :host { top: calc(var(--header-h) + env(safe-area-inset-top, 0px)); } }
     /* Desktop keeps the theme and language pill fixed at the top right; it sat
        over this banner's close button, so the banner stops short of it. */
     @media (min-width: 861px) { :host { padding-right: 96px; } }
-    .stack { display: grid; gap: 6px; margin: 12px 20px 0; max-width: 1460px; }
+    .stack { display: grid; gap: 6px; margin: 8px 20px 0; max-width: 1460px; }
+    .item { box-shadow: var(--shadow); }
     @media (min-width: 1540px) { .stack { margin-inline: auto; } }
     .item { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-radius: var(--radius-sm);
       border: 1px solid; font-size: 0.875rem; }
