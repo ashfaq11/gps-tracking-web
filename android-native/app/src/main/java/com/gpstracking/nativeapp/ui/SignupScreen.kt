@@ -1,5 +1,6 @@
 package com.gpstracking.nativeapp.ui
 
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -18,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,6 +43,7 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
     var imei by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var confirm by rememberSaveable { mutableStateOf("") }
+    var accepted by rememberSaveable { mutableStateOf(false) }
     var busy by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -56,6 +60,7 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
     )
     fun shown(key: String) = if (tried) problems[key] else null
     val fixFields = fixFieldsText()
+    val acceptFirst = tr("signup.terms.required", "Please tick the box to accept the Privacy Policy and Terms of Service.")
 
     AuthLayout(
         title = tr("signup.submit", "Create account"),
@@ -83,12 +88,28 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
             hint = tr("signup.password.hint", "At least 8 characters, with an upper-case letter, a lower-case letter, a digit and a symbol."),
         ) { password = it }
         Field(required(tr("signup.confirmPassword", "Confirm password")), confirm, KeyboardType.Password, secret = true, error = problemText(shown("confirm"))) { confirm = it }
+        // Consent (DPDP Act): the account cannot be made without it; the links open the web pages.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = accepted, onCheckedChange = { accepted = it })
+            Text(
+                tr("signup.terms.agree", "I agree to the") + " " + tr("legal.privacy", "Privacy Policy") + " " +
+                    tr("signup.terms.and", "and") + " " + tr("legal.terms", "Terms of Service") +
+                    tr("signup.terms.location", ", and to my vehicle's location being stored to provide the service."),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        LegalLinks()
         Button(
             onClick = {
                 tried = true
                 if (problems.values.any { it != null }) {
                     error = fixFields
                     app.notices.show(fixFields, isError = true)
+                    return@Button
+                }
+                if (!accepted) {
+                    error = acceptFirst
+                    app.notices.show(acceptFirst, isError = true)
                     return@Button
                 }
                 busy = true
@@ -103,6 +124,7 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
                                 email = email.trim().ifBlank { null },
                                 mobile = mobile.trim().ifBlank { null },
                                 deviceId = imei.ifBlank { null },
+                                acceptedTerms = true,
                             ),
                         )
                         app.session.save(login)

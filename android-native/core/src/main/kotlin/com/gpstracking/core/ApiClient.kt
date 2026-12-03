@@ -108,6 +108,11 @@ class ApiClient(
     suspend fun signup(request: SignupRequest): LoginResponse =
         send("POST", "auth/signup", body(SignupRequest.serializer(), request), LoginResponse.serializer())
 
+    /** "Delete my account": removes the account and its data; every session ends with it. */
+    suspend fun deleteMe(currentPassword: String) {
+        send<Unit>("DELETE", "auth/me", body(DeleteAccountRequest.serializer(), DeleteAccountRequest(currentPassword)), null)
+    }
+
     suspend fun updateMe(update: SelfUpdate): User =
         send("PATCH", "auth/me", body(SelfUpdate.serializer(), update), User.serializer())
 

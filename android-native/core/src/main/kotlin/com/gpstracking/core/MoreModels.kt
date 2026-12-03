@@ -23,6 +23,14 @@ data class SignupRequest(
     val email: String? = null,
     val mobile: String? = null,
     @SerialName("device_id") val deviceId: String? = null,
+    /** The "I agree to the Privacy Policy and Terms" box; no default, so it is always sent. */
+    @SerialName("accepted_terms") val acceptedTerms: Boolean,
+)
+
+/** DELETE /auth/me: the password again before the account and its data go. */
+@Serializable
+data class DeleteAccountRequest(
+    @SerialName("current_password") val currentPassword: String,
 )
 
 @Serializable

@@ -6,7 +6,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,6 +47,10 @@ fun AccountScreen(app: App) {
     var passwordMessage by remember { mutableStateOf<String?>(null) }
     var imei by remember { mutableStateOf("") }
     var claimMessage by remember { mutableStateOf<String?>(null) }
+    var deletePassword by remember { mutableStateOf("") }
+    var deleteMessage by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
     val fixFields = fixFieldsText()
     val passwordChanged = tr("native.account.passwordChanged", "Password changed. Please sign in again.")
     // Each form's problems show once its button has been tapped.
@@ -131,5 +139,52 @@ fun AccountScreen(app: App) {
                 }
             }) { Text(tr("settings.addDevice.add", "Add device")) }
         }
+
+        SectionCard(null) {
+            LegalLinks()
+        }
+
+        // "Delete my account" (Play Store and the DPDP Act): not for an admin, whom another admin deactivates.
+        if (user?.isAdmin == false) {
+            SectionCard(tr("settings.delete.title", "Delete my account")) {
+                Muted(tr("settings.delete.hint", "Removes your account, geofences, saved places, alerts, orders and support messages, and releases your trackers. Their location history is deleted on the normal 180-day schedule. This cannot be undone."))
+                Field(required(tr("settings.account.currentPassword", "Current password")), deletePassword, KeyboardType.Password, secret = true) { deletePassword = it }
+                deleteMessage?.let { ErrorText(it) }
+                Button(
+                    onClick = { if (deletePassword.isNotEmpty()) confirmDelete = true },
+                    enabled = !deleting && deletePassword.isNotEmpty(),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                ) { Text(tr("settings.delete.start", "Delete my account")) }
+            }
+        }
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(tr("settings.delete.title", "Delete my account")) },
+            text = { Text(tr("settings.delete.areYouSure", "Delete your account and its data permanently? This cannot be undone.")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    deleting = true
+                    scope.launch {
+                        try {
+                            app.api.deleteMe(deletePassword)
+                            // The account and every session are gone: back to sign-in.
+                            app.fleet.clear()
+                            app.session.clear()
+                        } catch (e: Exception) {
+                            deleteMessage = messageFor(e)
+                        } finally {
+                            deleting = false
+                        }
+                    }
+                }) { Text(tr("settings.delete.confirm", "Delete permanently"), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text(tr("settings.delete.cancel", "Cancel")) }
+            },
+        )
     }
 }

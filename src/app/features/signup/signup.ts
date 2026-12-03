@@ -42,6 +42,7 @@ export class Signup {
   protected readonly email = signal('');
   protected readonly mobile = signal('');
   protected readonly deviceId = signal('');
+  protected readonly acceptedTerms = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly submitting = signal(false);
 
@@ -52,6 +53,10 @@ export class Signup {
     // Caught here, not left to the API: a typo in the confirmation field is
     // the one mistake this form can actually see and the backend cannot --
     // it never receives the second copy.
+    if (!this.acceptedTerms()) {
+      this.error.set(this.language.t('signup.terms.required'));
+      return;
+    }
     if (this.password() !== this.confirmPassword()) {
       this.error.set(this.language.t('signup.passwordMismatch'));
       return;
@@ -72,6 +77,7 @@ export class Signup {
         email: this.email().trim() || null,
         mobile: this.mobile().trim() || null,
         device_id: this.deviceId().trim() || null,
+        accepted_terms: true,
       })
       .subscribe((failure) => {
         this.submitting.set(false);

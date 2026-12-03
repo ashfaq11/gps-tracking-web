@@ -18,3 +18,16 @@
 .mismatch-hint {
   color: var(--danger);
 }
+
+.consent {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.consent input {
+  margin-top: 3px;
+  flex: none;
+}

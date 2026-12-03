@@ -106,10 +106,32 @@
       <mat-hint>{{ 'signup.deviceId.hintOptional' | translate }}</mat-hint>
     </mat-form-field>
 
+    <label class="consent">
+      <input
+        type="checkbox"
+        name="acceptedTerms"
+        required
+        [ngModel]="acceptedTerms()"
+        (ngModelChange)="acceptedTerms.set($event)"
+      />
+      <span>
+        {{ 'signup.terms.agree' | translate }}
+        <a routerLink="/privacy" target="_blank">{{ 'legal.privacy' | translate }}</a>
+        {{ 'signup.terms.and' | translate }}
+        <a routerLink="/terms" target="_blank">{{ 'legal.terms' | translate }}</a>{{ 'signup.terms.location' | translate }}
+      </span>
+    </label>
+
     <button
       type="submit"
       class="primary"
-      [disabled]="submitting() || !username() || !password() || password() !== confirmPassword()"
+      [disabled]="
+        submitting() ||
+        !acceptedTerms() ||
+        !username() ||
+        !password() ||
+        password() !== confirmPassword()
+      "
     >
       {{ (submitting() ? 'signup.submitting' : 'signup.submit') | translate }}
     </button>
