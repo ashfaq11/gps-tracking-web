@@ -309,6 +309,22 @@ input::placeholder {
   color: var(--text-faint);
 }
 
+/* The base input look (padding, border, fill, focus outline) is for the
+   app's plain inputs; inside a Material field it would draw a second box. */
+input.mat-mdc-input-element,
+textarea.mat-mdc-input-element {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+input.mat-mdc-input-element:focus,
+textarea.mat-mdc-input-element:focus {
+  outline: 0;
+}
+
 label.field {
   display: flex;
   flex-direction: column;
@@ -1505,17 +1521,20 @@ button:active:not(:disabled),
 }
 
 /* Text-like fields only: a checkbox, radio, slider or colour swatch must
-   keep its own size and the base focus outline. */
-input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+   keep its own size and the base focus outline. A Material field's input
+   (sign-in, sign-up and other forms) is left out: its outlined box already
+   draws the height and the focus, and these rules out-rank Material's own
+   reset, which pushed the label, the text and the hint out of line. */
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not(.mat-mdc-input-element),
 select,
-textarea {
+textarea:not(.mat-mdc-input-element) {
   min-height: 38px;
   transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
 }
 
-input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):focus,
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not(.mat-mdc-input-element):focus,
 select:focus,
-textarea:focus {
+textarea:not(.mat-mdc-input-element):focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
   outline: 0;
