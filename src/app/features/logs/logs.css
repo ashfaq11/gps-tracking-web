@@ -128,3 +128,23 @@
   align-items: center;
   margin-top: 12px;
 }
+
+
+/* Log explorer: make dense diagnostic content easier to scan and inspect. */
+.entry { border-radius: 10px; transition: background-color 120ms ease, border-color 120ms ease; }
+.entry:hover { background: color-mix(in srgb, var(--accent-soft) 36%, var(--bg-raised)); }
+.entry-head { min-height: 34px; cursor: pointer; }
+.entry-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.badge { letter-spacing: .035em; }
+.when { color: var(--text-muted); }
+.message, .details { line-height: 1.55; tab-size: 2; }
+.details { padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--bg-raised-2) 72%, transparent); }
+.pager button { min-height: 38px; }
+@media (max-width: 600px) {
+  .filters { align-items: stretch; }
+  .filters select, .search { width: 100%; flex-basis: 100%; }
+  .search button { flex: none; }
+  .entry { padding: 12px; }
+  .pager { gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .entry { transition: none; } }

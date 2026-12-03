@@ -113,3 +113,18 @@
   margin: 4px 0 0;
   font-size: 0.8125rem;
 }
+
+
+/* Engine-hours report: consistent numeric alignment and clearer per-vehicle grouping. */
+.total { padding-bottom: 12px; }
+.total .value { font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+.vehicles > li { border-radius: 8px; transition: background-color 140ms ease; }
+.vehicles > li:hover { background: color-mix(in srgb, var(--accent-soft) 42%, transparent); }
+.hours { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.per-day li { gap: 12px; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.per-day li:last-child { border-bottom: 0; }
+@media (max-width: 600px) {
+  .vehicles { padding-inline: 12px; }
+  .top { align-items: flex-start; }
+  .total .value { font-size: 1.6rem; }
+}
