@@ -376,6 +376,13 @@ export class ApiService {
    * session, this one included; the caller is responsible for reacting to
    * that (see Settings' changePassword()).
    */
+  /** DELETE /auth/me: the account holder deletes their own account and its data. */
+  deleteMe(currentPassword: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/auth/me`, {
+      body: { current_password: currentPassword },
+    });
+  }
+
   updateMe(body: SelfUpdate): Observable<User> {
     return this.http.patch<User>(`${this.base}/auth/me`, body);
   }

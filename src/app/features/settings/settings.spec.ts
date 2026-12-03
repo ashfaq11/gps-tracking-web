@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
@@ -106,7 +107,14 @@ describe('Settings — my account', () => {
       },
     };
     let appliedUser: unknown;
-    const fakeAuth = { applyUser: (u: unknown) => (appliedUser = u), signOut: () => of(undefined), current: () => null, isReadOnly: () => false };
+    const fakeAuth = {
+      applyUser: (u: unknown) => (appliedUser = u),
+      signOut: () => of(undefined),
+      current: () => null,
+      isReadOnly: () => false,
+      isAdmin: () => false,
+      viewing: () => false,
+    };
     const fakeNotifications = {
       supported: false,
       busy: () => false,
@@ -124,6 +132,7 @@ describe('Settings — my account', () => {
         { provide: ApiService, useValue: fakeApi },
         { provide: AuthService, useValue: fakeAuth },
         { provide: VehicleNotifications, useValue: fakeNotifications },
+        provideRouter([]),
       ],
     }).compileComponents();
 

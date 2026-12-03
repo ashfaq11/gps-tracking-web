@@ -275,6 +275,8 @@ export interface SignupRequest {
   mobile?: string | null;
   /** Leave out to sign up without a tracker (and order one in the app). */
   device_id?: string | null;
+  /** The "I agree to the Privacy Policy and Terms" box; the API refuses a signup without it. */
+  accepted_terms: boolean;
 }
 
 /** POST /devices/claim -- the same claim, for an account that already exists. */

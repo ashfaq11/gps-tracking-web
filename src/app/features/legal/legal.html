@@ -1,0 +1,282 @@
+<div class="legal-page">
+  <article class="card legal">
+    <nav class="legal-nav">
+      <a routerLink="/privacy" [class.on]="kind() === 'privacy'">Privacy Policy</a>
+      <a routerLink="/terms" [class.on]="kind() === 'terms'">Terms of Service</a>
+      <a routerLink="/refunds" [class.on]="kind() === 'refunds'">Refunds &amp; Cancellation</a>
+    </nav>
+
+    @if (draft) {
+      <p class="draft" role="note">
+        DRAFT: this text is being reviewed and is not final. Items in [brackets] are still to be
+        filled in.
+      </p>
+    }
+
+    @switch (kind()) {
+      @case ('privacy') {
+        <h1>Privacy Policy</h1>
+        <p class="muted">Last updated: {{ updated }}</p>
+
+        <p>
+          This policy explains what personal data [Business name] ("we", "us") collects through the
+          GPS Tracking website and apps (the "Service"), why, how long we keep it, and your rights
+          under India's Digital Personal Data Protection Act, 2023 (DPDP Act). By creating an account
+          and ticking the consent box you agree to this processing. You can withdraw that consent at
+          any time by deleting your account (see "Your rights").
+        </p>
+
+        <h2>1. What we collect</h2>
+        <ul>
+          <li>
+            <strong>Account details:</strong> username, full name, email address, mobile number, and
+            your password (stored only as a one-way hash).
+          </li>
+          <li>
+            <strong>Vehicle location data:</strong> from the GPS tracker fitted to your vehicle, we
+            receive its position, speed, direction, ignition and power status, battery and signal
+            readings, and the tracker's IMEI. This shows where the vehicle goes, and so may show where
+            its driver goes.
+          </li>
+          <li>
+            <strong>Things you create:</strong> geofences, saved places, vehicle names, alert settings,
+            support messages and orders (including the delivery name, phone and address you give).
+          </li>
+          <li>
+            <strong>Technical data:</strong> the app version you use, crash reports from the Android
+            app, your notification subscription, and the IP address of each sign-in.
+          </li>
+        </ul>
+        <p>
+          The apps do not read your phone's own location, contacts, photos or messages. Location data
+          comes only from the GPS tracker in the vehicle.
+        </p>
+
+        <h2>2. Why we use it</h2>
+        <ul>
+          <li>To show your vehicles on the map, their history, trips and reports.</li>
+          <li>To send the alerts you switch on (ignition, overspeed, geofence, power cut and others).</li>
+          <li>To run your account, subscriptions and orders, and to answer support requests.</li>
+          <li>To keep the Service secure and working, and to fix faults.</li>
+        </ul>
+        <p>We do not sell your data and we do not use it for advertising.</p>
+
+        <h2>3. Who we share it with</h2>
+        <p>We share data only with service providers who help us run the Service:</p>
+        <ul>
+          <li>Cloud hosting: Amazon Web Services, on servers in [India (Mumbai)]; Cloudflare, which serves the website.</li>
+          <li>Backups: copies of the database kept in [Google Drive].</li>
+          <li>
+            Map and address services: OpenStreetMap-based services turn a position into a street
+            address; map tiles are loaded from free map providers.
+          </li>
+          <li>Notification services (Google and browser push services) to deliver alerts.</li>
+        </ul>
+        <p>
+          We may also disclose data when the law requires it, for example to comply with a valid
+          order from a court or government authority.
+        </p>
+
+        <h2>4. How long we keep it</h2>
+        <ul>
+          <li>Vehicle location history: 180 days, then deleted automatically.</li>
+          <li>Alerts (notifications history): 90 days.</li>
+          <li>Security and admin logs, including sign-in IP addresses: 90 days.</li>
+          <li>Database backups: up to 7 days on our server and up to 30 days off-site.</li>
+          <li>
+            Account details, geofences, saved places, orders and support messages: for as long as your
+            account exists. [Order and invoice records may be kept longer where tax law requires.]
+          </li>
+        </ul>
+
+        <h2>5. Your rights</h2>
+        <p>Under the DPDP Act you can:</p>
+        <ul>
+          <li>See and correct your account details in Settings, or ask us for a summary of your data.</li>
+          <li>
+            Delete your account and withdraw consent: Settings, Account, "Delete my account". This
+            removes your account, geofences, saved places, alerts, orders and support messages straight
+            away and releases your trackers. Their location history is deleted on the normal 180-day
+            schedule, and backups roll off within 30 days.
+          </li>
+          <li>Nominate someone to exercise these rights for you if you die or cannot act.</li>
+          <li>Complain to our Grievance Officer, and then to the Data Protection Board of India.</li>
+        </ul>
+
+        <h2>6. Tracking other people</h2>
+        <p>
+          Only fit a tracker to a vehicle you own or are allowed to track. If someone else drives it,
+          you are responsible for telling them that the vehicle is tracked and, where the law needs it,
+          getting their consent.
+        </p>
+
+        <h2>7. Children</h2>
+        <p>The Service is not meant for anyone under 18. Please do not create an account if you are under 18.</p>
+
+        <h2>8. Security</h2>
+        <p>
+          Connections between the apps and our servers are encrypted, passwords are hashed, and each account sees only
+          its own vehicles. No system is perfectly secure; if we learn of a breach that affects you, we
+          will tell you and the Data Protection Board as the law requires.
+        </p>
+
+        <h2>9. Changes</h2>
+        <p>
+          If we change this policy in a way that matters, we will show the new version in the app and
+          ask for your consent again where needed.
+        </p>
+
+        <h2>10. Contact and Grievance Officer</h2>
+        <p>
+          [Business name], [full postal address].<br />
+          Grievance Officer: [name], [email address], [phone number].<br />
+          You can also write to us from the app: More, Support.
+        </p>
+      }
+
+      @case ('terms') {
+        <h1>Terms of Service</h1>
+        <p class="muted">Last updated: {{ updated }}</p>
+
+        <p>
+          These terms are an agreement between you and [Business name] ("we", "us") for the GPS
+          Tracking website and apps (the "Service"). By creating an account you accept them, together
+          with our <a routerLink="/privacy">Privacy Policy</a>.
+        </p>
+
+        <h2>1. The Service</h2>
+        <p>
+          The Service shows the location of vehicles fitted with a compatible GPS tracker, with history,
+          reports and alerts. It depends on the tracker, its SIM and mobile network, GPS signal and the
+          internet, so positions may be late, missing or inaccurate.
+        </p>
+        <p>
+          <strong>Do not rely on the Service for emergencies or for the safety of life.</strong> In an
+          emergency, call 112.
+        </p>
+
+        <h2>2. Your account</h2>
+        <ul>
+          <li>You must be 18 or older and give true details.</li>
+          <li>Keep your password secret. You are responsible for what is done with your account.</li>
+          <li>
+            A tracker can be added to only one account. If you sell or give away a vehicle or tracker,
+            ask us to release it.
+          </li>
+        </ul>
+
+        <h2>3. Lawful use</h2>
+        <p>You agree to:</p>
+        <ul>
+          <li>Track only vehicles you own or have the right to track.</li>
+          <li>Tell anyone who drives a tracked vehicle that it is tracked, and get consent where the law requires it.</li>
+          <li>Not use the Service to stalk, harass or unlawfully monitor any person.</li>
+          <li>Not try to break into, overload or copy the Service.</li>
+        </ul>
+        <p>We may suspend or close an account that breaks these rules.</p>
+
+        <h2>4. Subscriptions and payment</h2>
+        <ul>
+          <li>
+            Each tracker needs an active subscription, normally for one year at a time. Prices are
+            [shown in the app / on our price list] and include [GST at the applicable rate].
+          </li>
+          <li>
+            When a subscription ends, the tracker's location and history are hidden until it is
+            renewed. We send reminders 7 days and 1 day before it ends.
+          </li>
+          <li>Trackers bought in the app are paid for as cash on delivery.</li>
+          <li>Refunds and cancellations follow our <a routerLink="/refunds">Refund &amp; Cancellation Policy</a>.</li>
+        </ul>
+
+        <h2>5. Commands to the vehicle</h2>
+        <p>
+          Some trackers can cut the engine or fuel supply on command. Only use this when the vehicle is
+          stopped and it is safe. You are responsible for any command you send.
+        </p>
+
+        <h2>6. Hardware and warranty</h2>
+        <p>
+          Trackers we sell carry a [12-month] warranty against manufacturing defects from delivery. It
+          does not cover damage from wrong installation, tampering, water or accidents.
+        </p>
+
+        <h2>7. Our liability</h2>
+        <p>
+          We provide the Service "as is". To the extent the law allows, we are not liable for indirect
+          loss, or for loss caused by missing or wrong location data, and our total liability is limited
+          to the amount you paid us in the 12 months before the claim. Nothing here limits rights you
+          have under the Consumer Protection Act, 2019.
+        </p>
+
+        <h2>8. Ending the agreement</h2>
+        <p>
+          You can stop at any time by deleting your account in Settings. We may end the Service for you
+          with notice, or at once if you break these terms.
+        </p>
+
+        <h2>9. Changes</h2>
+        <p>We may update these terms. If a change matters, we will tell you in the app before it applies.</p>
+
+        <h2>10. Law and disputes</h2>
+        <p>
+          These terms are governed by the laws of India. Courts at [city, e.g. Raichur, Karnataka] have
+          jurisdiction. Please contact us first; most problems can be solved quickly.
+        </p>
+
+        <h2>11. Contact</h2>
+        <p>[Business name], [full postal address], [email address], [phone number].</p>
+      }
+
+      @case ('refunds') {
+        <h1>Refund &amp; Cancellation Policy</h1>
+        <p class="muted">Last updated: {{ updated }}</p>
+
+        <h2>1. Tracker orders</h2>
+        <ul>
+          <li>
+            You can cancel an order yourself in the app (Shop, My orders) until we confirm it. After
+            that, contact Support; once it has shipped it cannot be cancelled, but you can refuse
+            delivery.
+          </li>
+          <li>Orders are cash on delivery, so nothing is charged for a cancelled or refused order.</li>
+          <li>
+            If a tracker arrives damaged or does not work, tell us within [7] days of delivery and we
+            will replace it, or refund it once it is returned.
+          </li>
+          <li>Faults after that are handled under the warranty in our <a routerLink="/terms">Terms of Service</a>.</li>
+        </ul>
+
+        <h2>2. Subscriptions</h2>
+        <ul>
+          <li>
+            A subscription is for a fixed period (normally one year) and is not renewed automatically.
+            To cancel, simply do not renew it.
+          </li>
+          <li>
+            [Subscription fees are not refundable once the period has started, except where the Service
+            could not be provided because of a fault on our side, in which case we refund the unused
+            months.]
+          </li>
+          <li>If you were charged twice or by mistake, we refund the extra amount in full.</li>
+        </ul>
+
+        <h2>3. How refunds are paid</h2>
+        <p>
+          Approved refunds are paid within [7] working days to [the original payment method / your bank
+          account or UPI ID].
+        </p>
+
+        <h2>4. Contact</h2>
+        <p>
+          Ask from the app (More, Support), or write to [email address] or call [phone number].
+          [Business name], [full postal address].
+        </p>
+      }
+    }
+
+    <p class="back">
+      <a [routerLink]="signedIn() ? '/dashboard' : '/login'">{{ signedIn() ? 'Back to the app' : 'Back to sign in' }}</a>
+    </p>
+  </article>
+</div>

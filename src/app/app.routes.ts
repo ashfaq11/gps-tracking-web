@@ -12,6 +12,15 @@ export const routes: Routes = [
     title: 'Track - GPS Tracking',
     loadComponent: () => import('./features/track/track').then((m) => m.Track),
   },
+  // Public: no sign-in needed (Play Store and the DPDP Act ask for these to be reachable by anyone).
+  ...(['privacy', 'terms', 'refunds'] as const).map((kind) => ({
+    path: kind,
+    data: { kind },
+    title: `${
+      kind === 'privacy' ? 'Privacy Policy' : kind === 'terms' ? 'Terms of Service' : 'Refunds & Cancellation'
+    } - GPS Tracking`,
+    loadComponent: () => import('./features/legal/legal').then((m) => m.Legal),
+  })),
   {
     path: 'login',
     canActivate: [guestGuard],

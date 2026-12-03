@@ -355,6 +355,33 @@ export class Settings {
     () => this.confirmNewPassword().length > 0 && this.newPassword() !== this.confirmNewPassword(),
   );
 
+  protected readonly deleteOpen = signal(false);
+  protected readonly deletePassword = signal('');
+  protected readonly deleting = signal(false);
+  protected readonly deleteError = signal<string | null>(null);
+
+  /** "Delete my account": the API removes the account and its data; then sign out here too. */
+  protected deleteAccount(): void {
+    if (this.deleting() || !this.deletePassword()) {
+      return;
+    }
+    if (!confirm(this.language.t('settings.delete.areYouSure'))) {
+      return;
+    }
+    this.deleting.set(true);
+    this.deleteError.set(null);
+    this.api.deleteMe(this.deletePassword()).subscribe({
+      next: () => {
+        this.auth.signOut().subscribe();
+        void this.router.navigateByUrl('/login');
+      },
+      error: (error: unknown) => {
+        this.deleting.set(false);
+        this.deleteError.set(messageFor(error));
+      },
+    });
+  }
+
   protected changePassword(): void {
     if (this.changingPassword() || this.passwordMismatch()) {
       return;

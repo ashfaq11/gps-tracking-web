@@ -148,6 +148,53 @@
         <div class="form-actions">
           <button type="button" (click)="tour.show()">{{ 'tour.again' | translate }}</button>
         </div>
+
+        <hr />
+
+        <p class="row-hint legal-links">
+          <a routerLink="/privacy">{{ 'legal.privacy' | translate }}</a> ·
+          <a routerLink="/terms">{{ 'legal.terms' | translate }}</a> ·
+          <a routerLink="/refunds">{{ 'legal.refunds' | translate }}</a>
+        </p>
+
+        @if (!auth.isAdmin() && !auth.viewing()) {
+          <hr />
+          <h3>{{ 'settings.delete.title' | translate }}</h3>
+          <p class="row-hint">{{ 'settings.delete.hint' | translate }}</p>
+          @if (!deleteOpen()) {
+            <div class="form-actions">
+              <button type="button" class="danger" (click)="deleteOpen.set(true)">
+                {{ 'settings.delete.start' | translate }}
+              </button>
+            </div>
+          } @else {
+            @if (deleteError(); as message) {
+              <p class="alert" role="alert">{{ message }}</p>
+            }
+            <form (ngSubmit)="deleteAccount()">
+              <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'settings.account.currentPassword' | translate }}</mat-label>
+                <input
+                  matInput
+                  name="deletePassword"
+                  type="password"
+                  autocomplete="current-password"
+                  required
+                  [ngModel]="deletePassword()"
+                  (ngModelChange)="deletePassword.set($event)"
+                />
+              </mat-form-field>
+              <div class="form-actions">
+                <button type="button" [disabled]="deleting()" (click)="deleteOpen.set(false)">
+                  {{ 'settings.delete.cancel' | translate }}
+                </button>
+                <button type="submit" class="danger" [disabled]="deleting() || !deletePassword()">
+                  {{ (deleting() ? 'settings.delete.deleting' : 'settings.delete.confirm') | translate }}
+                </button>
+              </div>
+            </form>
+          }
+        }
       </div>
     </section>
   }
