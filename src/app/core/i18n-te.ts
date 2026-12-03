@@ -525,6 +525,8 @@ export const TE: Record<string, string> = {
   'dash.tile.recent.hint': 'గత {hours} గం',
   'dash.liveLocation.title': 'అన్ని వాహనాలతో లైవ్ మ్యాప్ తెరవండి',
   'dash.clear': 'క్లియర్',
+  'dash.strip.moving': 'కదులుతున్నవి',
+  'dash.strip.parked': 'ఆగినవి',
   'dash.fleetStatus': 'ఫ్లీట్ స్థితి',
   'dash.status.offline.hint': '24 గం కంటే ఎక్కువ',
   'dash.empty.admin': 'ఒక పరికరం మొదటిసారి నివేదించినప్పుడు ఇక్కడ కనిపిస్తుంది. GT06 ట్రాకర్‌ను పోర్ట్ 5023 లోని గేట్‌వేకు సూచించండి, లేదా స్థానాన్ని ఇక్కడికి POST చేయండి:',

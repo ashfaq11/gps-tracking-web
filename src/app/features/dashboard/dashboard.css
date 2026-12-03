@@ -1,68 +1,215 @@
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-  gap: 12px;
-  margin-bottom: 14px;
+.page {
+  padding: clamp(14px, 2vw, 28px);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 2.2fr) minmax(240px, 1fr);
-  gap: 14px;
-  margin-bottom: 14px;
+.page > * {
+  margin: 0;
 }
 
-/* A user account has no Fleet status card, so the chart is alone here. */
-.split:has(> :only-child) {
-  grid-template-columns: minmax(0, 1fr);
+/* --- brand band: the sign-in screen's panel, always dark ----------------- */
+.hero {
+  /* Dark-theme tokens inside the band, so the refresh bar reads on it in
+     either theme. */
+  --text: #e6edf5;
+  --text-muted: #a9bacd;
+  --text-faint: #7f93ab;
+  --border: rgba(255, 255, 255, 0.16);
+  --border-strong: rgba(255, 255, 255, 0.24);
+  --bg-raised: rgba(255, 255, 255, 0.08);
+  --bg-raised-2: rgba(255, 255, 255, 0.12);
+  --accent: #7dd3fc;
+  --live: #34d399;
+  color: var(--text);
+  border-radius: 22px;
+  padding: clamp(18px, 2.4vw, 28px);
+  background:
+    radial-gradient(ellipse at 12% 110%, rgba(56, 189, 248, 0.24), transparent 42%),
+    radial-gradient(ellipse at 92% -10%, rgba(255, 255, 255, 0.1), transparent 34%),
+    linear-gradient(140deg, #08131f 0%, #0b2a44 58%, #075985 100%);
+  box-shadow: 0 18px 40px -22px rgba(8, 19, 31, 0.7);
 }
 
-@media (max-width: 900px) {
-  .split {
-    grid-template-columns: 1fr;
+:host-context([data-theme='dark']) .hero {
+  border: 1px solid rgba(125, 211, 252, 0.14);
+}
+
+.hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #7dd3fc;
+  font-size: 0.7rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.2);
+}
+
+.hero h1 {
+  margin: 8px 0 4px;
+  color: #fff;
+  font-size: clamp(1.4rem, 2.4vw, 2rem);
+  letter-spacing: -0.035em;
+}
+
+.hero .sub {
+  margin: 0;
+  max-width: 58ch;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.live-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #34d399;
+  color: #052e1f;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.live-link:hover {
+  background: #6ee7b7;
+}
+
+.live-link .dot {
+  animation: pulse 1.8s ease-out infinite;
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(5, 46, 31, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 8px rgba(5, 46, 31, 0);
   }
 }
 
-.statuses {
+/* --- the fleet at a glance ----------------------------------------------- */
+.strip {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.strip-item {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: inherit;
+  text-decoration: none;
 }
 
-.status-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+a.strip-item:hover {
+  background: rgba(255, 255, 255, 0.12);
 }
 
-.status-row .hint {
-  font-size: 0.75rem;
-}
-
-.status-row .count {
-  margin-left: auto;
-  font-size: 1.125rem;
-  font-weight: 600;
+.strip-value {
+  color: #fff;
+  font-size: clamp(1.4rem, 2.2vw, 1.85rem);
+  font-weight: 750;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
+  line-height: 1.1;
 }
 
-.empty p {
-  max-width: 460px;
-  margin: 6px auto 0;
+.strip-value.small {
+  font-size: clamp(1rem, 1.5vw, 1.2rem);
+  padding-top: 0.3em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* --- current-location map ------------------------------------------------ */
+.strip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.strip .state-moving .dot {
+  color: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.22);
+}
+
+.strip .state-parked .dot {
+  color: #fbbf24;
+}
+
+.strip .state-offline .dot {
+  color: #94a3b8;
+}
+
+/* --- admin tiles ---------------------------------------------------------- */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+/* --- cards ---------------------------------------------------------------- */
+.page > .card,
+.split > .card {
+  border-radius: 18px;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent),
+    0 12px 32px -12px color-mix(in srgb, var(--text) 12%, transparent);
+}
 
 .map-card {
-  margin-bottom: 14px;
+  overflow: hidden;
 }
 
-/* Tall enough to be a map rather than a decoration, but not so tall that the
-   numbers above it scroll off a laptop screen. */
+/* The map is what the app is opened for: most of a laptop screen. */
 .map-frame {
   position: relative;
-  height: min(52vh, 440px);
-  min-height: 280px;
+  height: clamp(380px, 62vh, 680px);
 }
 
 .map-frame app-map {
@@ -71,13 +218,15 @@
 }
 
 .map-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   font-size: 0.75rem;
-  padding: 9px 16px;
+  padding: 10px 16px;
   border-top: 1px solid var(--border);
 }
 
-/* Sits over the map, so it needs to clear Leaflet's panes without reaching
-   the app header. */
+/* Over the map, so it clears Leaflet's panes without reaching the header. */
 .map-empty {
   position: absolute;
   inset: 0;
@@ -101,19 +250,29 @@
   bottom: 12px;
   z-index: 430;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 6px 8px 6px 10px;
-  border-radius: var(--radius-sm);
+  max-width: calc(100% - 24px);
+  padding: 6px 8px 6px 12px;
+  border-radius: 999px;
   background: var(--bg-raised);
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow);
   font-size: 0.8125rem;
 }
 
+.selection-chip > span:nth-child(2) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .selection-chip button {
-  padding: 3px 8px;
+  padding: 3px 10px;
   font-size: 0.75rem;
+  border-radius: 999px;
 }
 
 /* The violet the selected marker takes, so the chip and the pin match. */
@@ -126,149 +285,31 @@
   flex: none;
 }
 
-@media (max-width: 600px) {
-  /* A share of the screen rather than a fixed 320px: about half of
-     whatever phone it is, so there is always a usable map and always some
-     page left around it to scroll by. */
-  .map-frame {
-    height: clamp(280px, 48dvh, 440px);
-  }
-
-  /* Vehicles first on a phone: the map moves above the count tiles, which
-     is what the app is opened for; the tiles are one short scroll down.
-     A wide screen fits both at once and keeps the tiles on top. */
-  .page {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .page-head {
-    order: -2;
-  }
-
-  .map-card {
-    order: -1;
-  }
-
-  /* Always two across. On a 360px phone the tiles fell to one column, and
-     four full-width tiles pushed the map entirely off the first screen. */
-  .tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-}
-
-/* Refresh controls, the locate button and the live-location link share the
-   header's right side, in that order. */
-.head-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.live-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--live) 35%, transparent);
-  background: color-mix(in srgb, var(--live) 10%, transparent);
-  color: var(--live);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.live-link:hover {
-  background: color-mix(in srgb, var(--live) 18%, transparent);
-}
-
-/* On a phone the header's controls (refresh, live location) take
-   a row of their own under the title, rather than squeezing the welcome
-   down to "Welc…". */
-@media (max-width: 600px) {
-  .page-head {
-    flex-wrap: wrap;
-  }
-
-  .head-actions {
-    width: 100%;
-    justify-content: flex-start;
-  }
-}
-
-
-/* --- production UI polish -------------------------------------------------
-   Stronger hierarchy and calmer surfaces without changing dashboard data or
-   the underlying map behaviour. */
-.page {
-  padding: clamp(16px, 2vw, 28px);
-}
-
-.page-head {
-  align-items: center;
-  margin-bottom: 20px;
-}
-
-.page-head h1 {
-  font-size: clamp(1.35rem, 2vw, 1.75rem);
-  letter-spacing: -0.035em;
-}
-
-.page-head .sub {
-  max-width: 58ch;
-  line-height: 1.55;
-}
-
-.tiles {
-  gap: 14px;
-  margin-bottom: 18px;
-}
-
-.tiles app-stat-tile {
-  min-width: 0;
-}
-
-.map-card,
-.split > .card,
-.page > .card:last-child {
-  border-radius: 14px;
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent),
-    0 10px 28px color-mix(in srgb, var(--text) 4%, transparent);
-}
-
-.map-frame {
-  height: clamp(320px, 48vh, 520px);
-  min-height: 300px;
-}
-
-.map-foot {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  min-height: 38px;
-}
-
 .split {
-  gap: 16px;
-  margin-bottom: 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(240px, 1fr);
+  gap: 18px;
 }
 
-.split .card-head,
-.page > .card .card-head {
+/* A user account has no Fleet status card, so the chart is alone here. */
+.split:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.card-head {
   min-height: 52px;
 }
 
 .statuses {
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 
 .status-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   min-height: 34px;
 }
 
@@ -276,68 +317,180 @@
   min-width: 92px;
 }
 
-.selection-chip {
-  max-width: calc(100% - 24px);
-  flex-wrap: wrap;
+.status-row .hint {
+  font-size: 0.75rem;
 }
 
-.selection-chip > span:nth-child(2) {
+.status-row .count {
+  margin-left: auto;
+  font-size: 1.125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.empty p {
+  max-width: 460px;
+  margin: 6px auto 0;
+}
+
+/* --- recently seen: a card per vehicle ----------------------------------- */
+.vehicle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+  padding: 4px 16px 16px;
+}
+
+.vehicle {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--bg-raised-2);
+  color: var(--text);
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+
+.vehicle:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  transform: translateY(-1px);
+  box-shadow: var(--shadow);
+}
+
+.vehicle-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vehicle-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: 650;
 }
 
-@media (max-width: 860px) {
-  .page {
-    padding: 14px;
-  }
+.state-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--state);
+  background: color-mix(in srgb, var(--state) 12%, transparent);
+}
 
-  .map-frame {
-    height: clamp(300px, 46dvh, 460px);
+.state-moving {
+  --state: var(--live);
+}
+
+.state-parked {
+  --state: var(--idle);
+}
+
+.state-offline {
+  --state: var(--offline);
+}
+
+.vehicle-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+  gap: 8px;
+}
+
+.vehicle-stats .label {
+  display: block;
+  color: var(--text-faint);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.vehicle-stats .value {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.vehicle-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.vehicle-foot .coords {
+  margin-left: auto;
+  font-size: 0.7rem;
+}
+
+@media (max-width: 1100px) {
+  .strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .split {
+    grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 600px) {
   .page {
+    gap: 12px;
     padding: 12px 12px calc(18px + var(--bottom-nav-h, 0px));
   }
 
-  .page-head {
-    gap: 10px;
-    margin-bottom: 12px;
+  .hero {
+    border-radius: 18px;
+    padding: 16px;
   }
 
-  .page-head h1 {
-    font-size: 1.25rem;
+  .head-actions {
+    width: 100%;
   }
 
-  .tiles {
-    gap: 9px;
-    margin-bottom: 12px;
+  .strip {
+    margin-top: 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 
-  .map-card,
-  .split > .card,
-  .page > .card:last-child {
-    border-radius: 12px;
+  .strip-item {
+    padding: 11px 12px;
+    border-radius: 13px;
+  }
+
+  .strip-item.total {
+    grid-column: span 2;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .page > .card,
+  .split > .card {
+    border-radius: 14px;
   }
 
   .map-frame {
-    height: clamp(290px, 45dvh, 400px);
-    min-height: 270px;
+    height: clamp(300px, 52dvh, 460px);
   }
 
-  .split {
-    gap: 12px;
-    margin-bottom: 12px;
-  }
-
-  .selection-chip {
-    left: 8px;
-    bottom: 8px;
-    gap: 6px;
-    padding: 6px;
-    font-size: 0.75rem;
+  .vehicle-grid {
+    padding: 4px 12px 12px;
+    grid-template-columns: 1fr;
   }
 }
