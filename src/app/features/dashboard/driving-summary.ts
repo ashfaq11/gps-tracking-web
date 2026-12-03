@@ -53,6 +53,15 @@ export class DrivingSummary {
   /** "19 Nov": the heading reads "Today, 19 Nov". */
   protected readonly todayLabel = () => istTodayLabel();
 
+  /**
+   * Running, parked, short-stop and no-data time per vehicle: summed over the fleet they ran past
+   * 24 hours a day ("Parked 1 day 14 h" for two vehicles), which read as a bug. Averaged, each one
+   * fits the day like a single vehicle's does.
+   */
+  protected perVehicle(minutes: number | undefined, devices: number): number {
+    return (minutes ?? 0) / Math.max(1, devices);
+  }
+
   constructor() {
     effect(() => {
       this.refreshKey();
