@@ -1218,6 +1218,7 @@ export const EN: Record<string, string> = {
   'dash.drive.title': 'Today, {date}',
   'dash.drive.all': 'All reports →',
   'dash.drive.parked': 'Parked time',
+  'dash.drive.perVehicle': 'average per vehicle',
   'geo.report.full': 'Full report →',
   'geo.page.title': 'Geofences',
   'geo.page.subtitle': 'Draw geofences, and see every entry and exit by day.',

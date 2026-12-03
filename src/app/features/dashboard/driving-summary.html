@@ -17,8 +17,8 @@
       </div>
       <div class="kpi">
         <span class="label">{{ 'report.kpi.running' | translate }}</span>
-        <span class="value">{{ formatDuration(data.totals.running_minutes) }}</span>
-        <span class="hint">{{ 'report.kpi.runningHint' | translate }}</span>
+        <span class="value">{{ formatDuration(perVehicle(data.totals.running_minutes, data.totals.devices)) }}</span>
+        <span class="hint">{{ (data.totals.devices > 1 ? 'dash.drive.perVehicle' : 'report.kpi.runningHint') | translate }}</span>
       </div>
       <div class="kpi">
         <span class="label">{{ 'report.kpi.halts' | translate }}</span>
@@ -27,21 +27,21 @@
       </div>
       <div class="kpi">
         <span class="label">{{ 'dash.drive.parked' | translate }}</span>
-        <span class="value">{{ formatDuration(data.totals.halt_minutes) }}</span>
-        <span class="hint">{{ 'report.kpi.haltedHint' | translate }}</span>
+        <span class="value">{{ formatDuration(perVehicle(data.totals.halt_minutes, data.totals.devices)) }}</span>
+        <span class="hint">{{ (data.totals.devices > 1 ? 'dash.drive.perVehicle' : 'report.kpi.haltedHint') | translate }}</span>
       </div>
       @if (data.totals.no_data_minutes !== undefined) {
         <!-- With running and halted, these account for every minute of the
              period (see api/reports.py). -->
         <div class="kpi">
           <span class="label">{{ 'report.kpi.shortStops' | translate }}</span>
-          <span class="value">{{ formatDuration(data.totals.short_stop_minutes ?? 0) }}</span>
-          <span class="hint">{{ 'report.kpi.shortStopsHint' | translate: { minutes: data.halt_threshold_minutes } }}</span>
+          <span class="value">{{ formatDuration(perVehicle(data.totals.short_stop_minutes ?? 0, data.totals.devices)) }}</span>
+          <span class="hint">{{ (data.totals.devices > 1 ? 'dash.drive.perVehicle' : 'report.kpi.shortStopsHint') | translate: { minutes: data.halt_threshold_minutes } }}</span>
         </div>
         <div class="kpi">
           <span class="label">{{ 'report.kpi.noData' | translate }}</span>
-          <span class="value">{{ formatDuration(data.totals.no_data_minutes) }}</span>
-          <span class="hint">{{ 'report.kpi.noDataHint' | translate }}</span>
+          <span class="value">{{ formatDuration(perVehicle(data.totals.no_data_minutes, data.totals.devices)) }}</span>
+          <span class="hint">{{ (data.totals.devices > 1 ? 'dash.drive.perVehicle' : 'report.kpi.noDataHint') | translate }}</span>
         </div>
       }
       <div class="kpi">

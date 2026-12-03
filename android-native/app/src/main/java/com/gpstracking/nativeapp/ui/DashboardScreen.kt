@@ -119,7 +119,12 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
                 KpiGrid(
                     listOfNotNull(
                         Triple(tr("report.kpi.distance", "Distance"), formatDistanceKm(totals.distanceKm), null),
-                        Triple(tr("report.kpi.running", "Running time"), formatDurationMin(totals.runningMinutes), null),
+                        // Per vehicle: summed over the fleet it ran past 24 hours a day.
+                        Triple(
+                            tr("report.kpi.running", "Running time"),
+                            formatDurationMin(totals.runningMinutes / maxOf(1, totals.devices)),
+                            if (totals.devices > 1) tr("dash.drive.perVehicle", "average per vehicle") else null,
+                        ),
                         Triple(tr("report.kpi.halts", "Halts"), totals.haltCount.toString(), null),
                         totals.maxSpeedKmh.shownSpeed()?.let { top ->
                             Triple(
