@@ -153,3 +153,16 @@ th.num {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+
+/* Trip report: KPI values and data table remain legible at all breakpoints. */
+.kpi { min-width: 0; }
+.kpi .value { letter-spacing: -.025em; }
+.bar { flex: none; }
+.vehicle a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+@media (max-width: 600px) {
+  .kpi { padding: 12px; }
+  .kpi .value { font-size: 1.2rem; }
+  .distance { min-width: 64px; }
+  .bar { width: 64px; }
+}
