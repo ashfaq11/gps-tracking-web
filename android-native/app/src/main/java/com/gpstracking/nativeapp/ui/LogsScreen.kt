@@ -58,7 +58,7 @@ import java.time.LocalDate
 
 private const val PAGE_SIZE = 50
 private val ERROR_RED = Color(0xFFDC2626)
-private val WARNING_AMBER = Color(0xFFD97706)
+private val WARNING_AMBER = Color(0xFFB45309)
 
 /**
  * Administrators: the server's log files -- one per week, the API's and the
@@ -222,17 +222,18 @@ private fun sizeText(bytes: Long): String = when {
 @Composable
 private fun LogEntryCard(entry: LogEntry, onShare: () -> Unit) {
     var open by rememberSaveable(entry.line) { mutableStateOf(false) }
-    val color = when (entry.level) {
-        "ERROR", "CRITICAL" -> ERROR_RED
-        "WARNING" -> WARNING_AMBER
-        else -> MaterialTheme.colorScheme.outline
+    // White on the red and amber; the quiet levels take the theme's own pair, readable in both themes.
+    val (color, onColor) = when (entry.level) {
+        "ERROR", "CRITICAL" -> ERROR_RED to Color.White
+        "WARNING" -> WARNING_AMBER to Color.White
+        else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Card(Modifier.fillMaxWidth().clickable { open = !open }) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     entry.level ?: entry.source.uppercase(),
-                    color = Color.White,
+                    color = onColor,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.background(color, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),

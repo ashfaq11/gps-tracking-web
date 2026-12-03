@@ -141,6 +141,17 @@ object StatusColors {
     val offline = Color(0xFF94A3B8)
 }
 
+/**
+ * Coloured text that stays readable in both themes: the deeper shade on the
+ * light theme, a lighter one on the dark (each at least 4.5:1 on its surface).
+ * For text only; status dots and bars keep [StatusColors].
+ */
+object Tones {
+    val warning: Color @Composable get() = if (LocalDarkTheme.current) Color(0xFFFBBF24) else Color(0xFFB45309)
+    val danger: Color @Composable get() = if (LocalDarkTheme.current) Color(0xFFF87171) else Color(0xFFDC2626)
+    val success: Color @Composable get() = if (LocalDarkTheme.current) Color(0xFF34D399) else Color(0xFF047857)
+}
+
 /** Whether the app is showing its dark theme -- the user's choice, or the phone's. */
 val LocalDarkTheme = staticCompositionLocalOf { false }
 

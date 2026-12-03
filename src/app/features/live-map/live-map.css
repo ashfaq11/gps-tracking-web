@@ -26,17 +26,12 @@
   z-index: 450;
   top: 12px;
   left: 56px;
-  width: 300px;
   max-height: calc(100% - 24px);
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px;
   border: 1px solid var(--border);
   border-radius: 16px;
-  background: color-mix(in srgb, var(--bg-raised) 94%, transparent);
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(6px);
   overflow-y: auto;
 }
 
@@ -44,7 +39,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px 8px;
 }
 
 .panel-head app-refresh-bar {
@@ -54,7 +48,6 @@
 
 .panel-head h1 {
   margin: 0;
-  font-size: 1.0625rem;
 }
 
 .panel-head .sub {
@@ -103,7 +96,6 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
 
 .device-list li {
@@ -118,8 +110,6 @@
   grid-template-columns: 1fr auto;
   gap: 2px 8px;
   text-align: left;
-  padding: 8px 12px;
-  border-radius: 12px;
   background: var(--bg-raised-2);
   border-color: transparent;
 }
@@ -127,7 +117,6 @@
 /* The same violet the selected marker takes on the map, so the row and the
    pin are obviously the same vehicle. */
 .device.selected {
-  border-color: #a855f7;
   background: color-mix(in srgb, #a855f7 14%, transparent);
 }
 
@@ -170,10 +159,7 @@
 .fab {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
   padding: 0;
-  border: 0;
   border-radius: 50%;
   background: var(--bg-raised);
   color: var(--text-muted);
@@ -215,12 +201,8 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: 16px;
-  background: color-mix(in srgb, var(--bg-raised) 94%, transparent);
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(6px);
 }
 
 .vc-head {
@@ -255,7 +237,6 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
   font-size: 0.875rem;
 }
 
@@ -289,11 +270,7 @@
      the vehicle card, as in the app. */
   .panel {
     top: auto;
-    left: 8px;
-    right: 8px;
-    bottom: 8px;
     width: auto;
-    max-height: 38dvh;
   }
 
   .panel-collapsed .panel {
@@ -311,9 +288,6 @@
     width: auto;
   }
 
-  .fabs {
-    top: 150px;
-  }
 }
 
 

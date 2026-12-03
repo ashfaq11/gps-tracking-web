@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gpstracking.core.ApiException
@@ -92,7 +91,7 @@ fun AttentionScreen(app: App, onOpen: (String) -> Unit) {
                             Text(
                                 issueText(issue),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = Color(0xFFB45309),
+                                color = Tones.warning,
                                 fontWeight = FontWeight.Medium,
                             )
                         }
