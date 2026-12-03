@@ -1098,3 +1098,341 @@ td.num {
     animation-duration: 2s;
   }
 }
+
+
+/* -------------------------------------------------------------------------
+   Production UI system — shared finish across every route.
+   Deliberately presentation-only: no component state, API, or navigation
+   behavior is changed here.
+------------------------------------------------------------------------- */
+
+/* Keep long data and identifiers readable without allowing one value to
+   widen an entire screen. */
+:root {
+  --content-max: 1560px;
+  --surface-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent),
+    0 8px 24px color-mix(in srgb, var(--text) 5%, transparent);
+  --surface-shadow-hover: 0 8px 26px color-mix(in srgb, var(--text) 9%, transparent);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--header-h) + 12px);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100%;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+button,
+a,
+input,
+select,
+textarea,
+summary,
+[role='button'] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+.btn,
+a,
+input,
+select,
+textarea {
+  transition:
+    color 140ms ease,
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  color: var(--text);
+}
+
+:where(img, svg, video, canvas) {
+  max-width: 100%;
+}
+
+:where(.page, main, .card, .card-body, .card-head, .page-head, .row) {
+  min-width: 0;
+}
+
+.page {
+  width: 100%;
+  max-width: var(--content-max);
+}
+
+.page-head {
+  align-items: center;
+}
+
+.page-head > :first-child {
+  min-width: 0;
+}
+
+.page-head .sub {
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.card {
+  border-color: var(--border);
+  box-shadow: var(--surface-shadow);
+}
+
+.card-head {
+  min-width: 0;
+  background: color-mix(in srgb, var(--bg-raised) 94%, var(--bg-raised-2));
+}
+
+.card-head > :first-child {
+  min-width: 0;
+}
+
+.card-body {
+  min-width: 0;
+}
+
+:where(.card, .map-card, .vehicle-card, .panel, .drawer, .dialog) {
+  color: var(--text);
+}
+
+:where(.empty, .empty-state) {
+  color: var(--text-muted);
+  text-align: center;
+}
+
+:where(.empty h2, .empty h3, .empty-state h2, .empty-state h3) {
+  color: var(--text);
+}
+
+:where(.empty p, .empty-state p) {
+  max-width: 54ch;
+  margin-inline: auto;
+  line-height: 1.55;
+}
+
+:where(.hint, .sub, .muted, .faint) {
+  overflow-wrap: anywhere;
+}
+
+:where(input, select, textarea) {
+  max-width: 100%;
+}
+
+textarea {
+  min-height: 88px;
+}
+
+:where(input, select, textarea):disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+:where(button, .btn):disabled {
+  filter: saturate(0.65);
+}
+
+:where(button, .btn).primary {
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--accent-strong) 18%, transparent);
+}
+
+:where(button, .btn):not(:disabled):active {
+  transform: translateY(1px);
+}
+
+:where(.alert, .notice, .toast) {
+  overflow-wrap: anywhere;
+}
+
+:where(.alert) {
+  border-radius: var(--radius-sm);
+  line-height: 1.5;
+}
+
+:where(.badge, .chip, .saver-chip) {
+  max-width: 100%;
+}
+
+:where(.table-wrap, .scroll, .device-picker, .panel) {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+:where(.table-wrap, .scroll) {
+  max-width: 100%;
+}
+
+:where(table) {
+  font-variant-numeric: tabular-nums;
+}
+
+:where(td, th) {
+  overflow-wrap: anywhere;
+}
+
+:where(td app-device-name, .vehicle .name, .who, .row-text) {
+  min-width: 0;
+}
+
+:where(.form, form) {
+  min-width: 0;
+}
+
+:where(.form-actions, .range-actions, .controls, .filters, .tools) {
+  min-width: 0;
+}
+
+:where(.form-actions) {
+  flex-wrap: wrap;
+}
+
+:where(.form-actions button, .range-actions button) {
+  min-height: 40px;
+}
+
+:where(.drawer, .dialog) {
+  max-height: 100dvh;
+  max-height: 100svh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+:where(.drawer .card-head, .dialog .card-head) {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-raised);
+}
+
+:where(.loading, .skeleton) {
+  border-radius: var(--radius-sm);
+}
+
+:where(a, button) {
+  touch-action: manipulation;
+}
+
+/* Keep native map canvases and their controls inside their owning cards. */
+:where(app-map, .map-frame, .map-card) {
+  min-width: 0;
+}
+
+:where(.map-frame, .map-card) {
+  overflow: hidden;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card:has(> .card-head):hover {
+    box-shadow: var(--surface-shadow);
+  }
+
+  :where(.section-list a, .vehicles a, .entry, .order) {
+    transition: background-color 140ms ease;
+  }
+}
+
+@media (max-width: 860px) {
+  .page {
+    max-width: none;
+  }
+
+  :where(.drawer, .dialog) {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+@media (max-width: 600px) {
+  html {
+    scroll-padding-top: calc(var(--header-h) + 8px);
+  }
+
+  .page {
+    width: 100%;
+    padding-inline: 12px;
+  }
+
+  .page-head {
+    align-items: flex-start;
+  }
+
+  .page-head .sub {
+    font-size: 0.78rem;
+  }
+
+  :where(.card-head, .tools, .filters, .controls) {
+    gap: 8px;
+  }
+
+  :where(.card-body) {
+    padding: 12px;
+  }
+
+  :where(.filters input, .filters select, .controls input, .controls select) {
+    min-width: 0;
+  }
+
+  :where(.form-actions) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  :where(.form-actions button) {
+    justify-content: center;
+    min-width: 0;
+  }
+
+  :where(.drawer, .dialog) {
+    width: 100%;
+    max-width: 100vw;
+  }
+
+  :where(.toast-stack) {
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    right: 8px;
+    left: 8px;
+    max-width: none;
+  }
+
+  :where(.toast) {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

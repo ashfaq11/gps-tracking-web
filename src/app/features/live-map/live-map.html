@@ -28,12 +28,36 @@
       </button>
     </div>
 
+    <label class="fleet-search">
+      <span class="sr-only">{{ 'map.search' | translate }}</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 4 4"></path></svg>
+      <input
+        type="search"
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+        [placeholder]="'map.search' | translate"
+        [attr.aria-label]="'map.search' | translate"
+      />
+      @if (search()) {
+        <button type="button" class="search-clear" (click)="search.set('')" [attr.aria-label]="'map.search.clear' | translate">×</button>
+      }
+    </label>
+
+    @if (isAdmin()) {
+      <div class="fleet-summary" aria-label="Fleet status summary">
+        <span class="fleet-count live"><i></i>{{ store.statusCounts().live }}</span>
+        <span class="fleet-count idle"><i></i>{{ store.statusCounts().idle }}</span>
+        <span class="fleet-count stale"><i></i>{{ store.statusCounts().stale }}</span>
+        <span class="fleet-count offline"><i></i>{{ store.statusCounts().offline }}</span>
+      </div>
+    }
+
     @if (store.error(); as message) {
       <p class="alert" role="alert">{{ message }}</p>
     }
 
     <ul class="device-list">
-      @for (entry of store.positioned(); track entry.device.device_id) {
+      @for (entry of visibleEntries(); track entry.device.device_id) {
         <li>
           <button
             type="button"
@@ -53,7 +77,9 @@
         </li>
       } @empty {
         <li class="empty muted">
-          @if (store.hasLoaded()) {
+          @if (search().trim()) {
+            {{ 'map.search.noResults' | translate }}
+          } @else if (store.hasLoaded()) {
             {{ 'map.empty' | translate }}
           } @else {
             <app-loading>{{ 'map.loading' | translate }}</app-loading>

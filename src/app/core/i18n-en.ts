@@ -8,6 +8,9 @@
 export type Lang = 'en' | 'hi' | 'kn' | 'mr' | 'ta' | 'ml' | 'ur' | 'te';
 
 export const EN: Record<string, string> = {
+  'map.search': 'Search vehicles or device ID',
+  'map.search.noResults': 'No vehicles match your search.',
+  'map.search.clear': 'Clear vehicle search',
   'native.nav.reportsHint': 'Trips, halts, driving, engine hours, trend',
   'signal.stale': 'last known',
   'signal.lastKnown': 'last known {ago}',
