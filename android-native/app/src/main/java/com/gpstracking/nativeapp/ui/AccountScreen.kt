@@ -50,6 +50,12 @@ fun AccountScreen(app: App) {
     var deletePassword by remember { mutableStateOf("") }
     var deleteMessage by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var question by remember { mutableStateOf<String?>(null) }
+    var answer by remember { mutableStateOf("") }
+    var recoveryPassword by remember { mutableStateOf("") }
+    var recoveryMessage by remember { mutableStateOf<String?>(null) }
+    var hasRecovery by remember(user) { mutableStateOf(user?.hasRecovery == true) }
+    val recoverySaved = tr("settings.recovery.saved", "Security question saved.")
     var deleting by remember { mutableStateOf(false) }
     val fixFields = fixFieldsText()
     val passwordChanged = tr("native.account.passwordChanged", "Password changed. Please sign in again.")
@@ -138,6 +144,39 @@ fun AccountScreen(app: App) {
                     }
                 }
             }) { Text(tr("settings.addDevice.add", "Add device")) }
+        }
+
+        // Security question for "Forgot password" (no email or SMS): not for an admin, reset by another admin.
+        if (user?.isAdmin == false) {
+            SectionCard(tr("settings.recovery.title", "Security question")) {
+                Muted(
+                    tr("settings.recovery.hint", "Lets you reset a forgotten password yourself from the sign-in page.") + " " +
+                        if (hasRecovery) tr("settings.recovery.isSet", "Set. Save a new one below to change it.")
+                        else tr("settings.recovery.notSet", "Not set yet. Without it, a forgotten password needs our help."),
+                )
+                QuestionPicker(question) { question = it }
+                Field(tr("recovery.answer", "Secret answer"), answer) { answer = it.take(64) }
+                Field(required(tr("settings.account.currentPassword", "Current password")), recoveryPassword, KeyboardType.Password, secret = true) { recoveryPassword = it }
+                recoveryMessage?.let { ErrorText(it) }
+                Button(
+                    enabled = question != null && answerOk(answer) && recoveryPassword.isNotEmpty(),
+                    onClick = {
+                        val q = question ?: return@Button
+                        scope.launch {
+                            try {
+                                app.api.setRecovery(q, answer.trim(), recoveryPassword)
+                                answer = ""
+                                recoveryPassword = ""
+                                recoveryMessage = null
+                                hasRecovery = true
+                                app.notices.show(recoverySaved, isError = false)
+                            } catch (e: Exception) {
+                                recoveryMessage = messageFor(e)
+                            }
+                        }
+                    },
+                ) { Text(tr("settings.recovery.save", "Save security question")) }
+            }
         }
 
         SectionCard(null) {

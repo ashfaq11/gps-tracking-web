@@ -12,6 +12,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,7 +32,7 @@ import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.launch
 
 @Composable
-fun LoginScreen(app: App, onSignUp: () -> Unit) {
+fun LoginScreen(app: App, onForgot: () -> Unit = {}, onSignUp: () -> Unit) {
     var username by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var reveal by remember { mutableStateOf(false) }
@@ -105,6 +106,7 @@ fun LoginScreen(app: App, onSignUp: () -> Unit) {
                 Text(tr("login.signIn", "Sign in"), fontWeight = FontWeight.SemiBold)
             }
         }
+        TextButton(onClick = onForgot, modifier = Modifier.fillMaxWidth()) { Text(tr("login.forgotPassword", "Forgot password?")) }
         SwitchAuthLink(tr("login.noAccount", "Don't have an account?"), tr("login.signUpLink", "Sign up"), onSignUp)
     }
 }

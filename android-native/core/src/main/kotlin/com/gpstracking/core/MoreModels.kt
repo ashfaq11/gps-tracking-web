@@ -25,6 +25,29 @@ data class SignupRequest(
     @SerialName("device_id") val deviceId: String? = null,
     /** The "I agree to the Privacy Policy and Terms" box; no default, so it is always sent. */
     @SerialName("accepted_terms") val acceptedTerms: Boolean,
+    /** Security question and secret answer for "Forgot password" (there is no email or SMS reset). */
+    @SerialName("recovery_question") val recoveryQuestion: String? = null,
+    @SerialName("recovery_answer") val recoveryAnswer: String? = null,
+)
+
+/** The security questions the API accepts (api/schemas.py's RecoveryQuestion). */
+val RECOVERY_QUESTIONS = listOf("first_pet", "birth_city", "first_school", "favourite_food")
+
+@Serializable
+data class RecoveryStartRequest(val identifier: String)
+
+/** POST /auth/recovery/start: the account, and its question (null: none set, ask an admin). */
+@Serializable
+data class RecoveryStartResponse(val username: String, val question: String? = null)
+
+@Serializable
+data class RecoveryResetRequest(val identifier: String, val answer: String, val password: String)
+
+@Serializable
+data class RecoverySetRequest(
+    val question: String,
+    val answer: String,
+    @SerialName("current_password") val currentPassword: String,
 )
 
 /** DELETE /auth/me: the password again before the account and its data go. */

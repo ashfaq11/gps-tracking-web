@@ -26,6 +26,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/login/login').then((m) => m.Login),
   },
   {
+    path: 'forgot-password',
+    canActivate: [guestGuard],
+    title: 'Reset password - GPS Tracking',
+    loadComponent: () => import('./features/forgot-password/forgot-password').then((m) => m.ForgotPassword),
+  },
+  {
     path: 'signup',
     canActivate: [guestGuard],
     title: 'Sign up - GPS Tracking',

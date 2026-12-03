@@ -1,5 +1,6 @@
 import { MatFormField, MatLabel, MatHint } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
+import { MatOption, MatSelect } from '@angular/material/select';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -7,6 +8,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { digitsOnly } from '../../core/format';
 import { Language } from '../../core/language.service';
+import { RECOVERY_QUESTIONS, RecoveryQuestion } from '../../core/models';
 import { isStrongPassword } from '../../core/password-rule';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
@@ -23,7 +25,7 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
  */
 @Component({
   selector: 'app-signup',
-  imports: [FormsModule, RouterLink, TranslatePipe, MatFormField, MatLabel, MatHint, MatInput],
+  imports: [FormsModule, RouterLink, TranslatePipe, MatFormField, MatLabel, MatHint, MatInput, MatSelect, MatOption],
   templateUrl: './signup.html',
   styleUrls: ['../login/login.css', './signup.css'],
 })
@@ -43,6 +45,10 @@ export class Signup {
   protected readonly mobile = signal('');
   protected readonly deviceId = signal('');
   protected readonly acceptedTerms = signal(false);
+  /** Security question for "Forgot password" (there is no email or SMS reset). */
+  protected readonly questions = RECOVERY_QUESTIONS;
+  protected readonly recoveryQuestion = signal<RecoveryQuestion | null>(null);
+  protected readonly recoveryAnswer = signal('');
   protected readonly error = signal<string | null>(null);
   protected readonly submitting = signal(false);
 
@@ -55,6 +61,10 @@ export class Signup {
     // it never receives the second copy.
     if (!this.acceptedTerms()) {
       this.error.set(this.language.t('signup.terms.required'));
+      return;
+    }
+    if (!this.recoveryQuestion() || this.recoveryAnswer().trim().length < 2) {
+      this.error.set(this.language.t('signup.recovery.required'));
       return;
     }
     if (this.password() !== this.confirmPassword()) {
@@ -78,6 +88,8 @@ export class Signup {
         mobile: this.mobile().trim() || null,
         device_id: this.deviceId().trim() || null,
         accepted_terms: true,
+        recovery_question: this.recoveryQuestion(),
+        recovery_answer: this.recoveryAnswer().trim(),
       })
       .subscribe((failure) => {
         this.submitting.set(false);

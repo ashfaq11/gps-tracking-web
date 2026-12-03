@@ -60,6 +60,8 @@ import {
   SecretCodeResponse,
   SelfUpdate,
   ServerLogLevel,
+  RecoveryQuestion,
+  RecoveryStartOut,
   SignupRequest,
   StatsSummary,
   TrackerSettings,
@@ -350,6 +352,30 @@ export class ApiService {
    */
   signup(body: SignupRequest): Observable<LoginResponse> {
     return this.http.post<LoginResponse>(`${this.base}/auth/signup`, body);
+  }
+
+  /** Forgot password, step 1: the account's security question (null when it has none). */
+  recoveryStart(identifier: string): Observable<RecoveryStartOut> {
+    return this.http.post<RecoveryStartOut>(`${this.base}/auth/recovery/start`, { identifier });
+  }
+
+  /** Forgot password, step 2: the secret answer and a new password. */
+  recoveryReset(identifier: string, answer: string, password: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/auth/recovery/reset`, { identifier, answer, password });
+  }
+
+  /** Forgot password, no answer: asks the admins to reset it (always succeeds). */
+  recoveryHelp(identifier: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/auth/recovery/help`, { identifier });
+  }
+
+  /** Set or change the signed-in account's security question. */
+  setRecovery(question: RecoveryQuestion, answer: string, currentPassword: string): Observable<void> {
+    return this.http.put<void>(`${this.base}/auth/me/recovery`, {
+      question,
+      answer,
+      current_password: currentPassword,
+    });
   }
 
   /** A second (or third...) device for an account that already exists. */

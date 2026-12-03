@@ -113,6 +113,25 @@ class ApiClient(
         send<Unit>("DELETE", "auth/me", body(DeleteAccountRequest.serializer(), DeleteAccountRequest(currentPassword)), null)
     }
 
+    /** Forgot password, step 1: the account's security question (null when it has none). */
+    suspend fun recoveryStart(identifier: String): RecoveryStartResponse =
+        send("POST", "auth/recovery/start", body(RecoveryStartRequest.serializer(), RecoveryStartRequest(identifier.trim())), RecoveryStartResponse.serializer())
+
+    /** Forgot password, step 2: the secret answer and a new password. */
+    suspend fun recoveryReset(identifier: String, answer: String, password: String) {
+        send<Unit>("POST", "auth/recovery/reset", body(RecoveryResetRequest.serializer(), RecoveryResetRequest(identifier.trim(), answer, password)), null)
+    }
+
+    /** Forgot password, no answer: asks the admins to reset it. */
+    suspend fun recoveryHelp(identifier: String) {
+        send<Unit>("POST", "auth/recovery/help", body(RecoveryStartRequest.serializer(), RecoveryStartRequest(identifier.trim())), null)
+    }
+
+    /** Set or change the signed-in account's security question. */
+    suspend fun setRecovery(question: String, answer: String, currentPassword: String) {
+        send<Unit>("PUT", "auth/me/recovery", body(RecoverySetRequest.serializer(), RecoverySetRequest(question, answer, currentPassword)), null)
+    }
+
     suspend fun updateMe(update: SelfUpdate): User =
         send("PATCH", "auth/me", body(SelfUpdate.serializer(), update), User.serializer())
 

@@ -137,8 +137,12 @@ private val TITLES = mapOf(
 fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) {
     val user by app.session.user.collectAsStateWithLifecycle()
     if (user == null) {
-        var signingUp by rememberSaveable { mutableStateOf(false) }
-        if (signingUp) SignupScreen(app) { signingUp = false } else LoginScreen(app) { signingUp = true }
+        var screen by rememberSaveable { mutableStateOf("login") }
+        when (screen) {
+            "signup" -> SignupScreen(app) { screen = "login" }
+            "forgot" -> ForgotPasswordScreen(app) { screen = "login" }
+            else -> LoginScreen(app, onForgot = { screen = "forgot" }) { screen = "signup" }
+        }
         return
     }
 

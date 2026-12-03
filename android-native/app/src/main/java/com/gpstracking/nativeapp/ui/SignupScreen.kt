@@ -44,6 +44,8 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
     var password by rememberSaveable { mutableStateOf("") }
     var confirm by rememberSaveable { mutableStateOf("") }
     var accepted by rememberSaveable { mutableStateOf(false) }
+    var question by rememberSaveable { mutableStateOf<String?>(null) }
+    var answer by rememberSaveable { mutableStateOf("") }
     var busy by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -60,6 +62,7 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
     )
     fun shown(key: String) = if (tried) problems[key] else null
     val fixFields = fixFieldsText()
+    val needAnswer = tr("signup.recovery.required", "Pick a security question and enter an answer (at least 2 letters).")
     val acceptFirst = tr("signup.terms.required", "Please tick the box to accept the Privacy Policy and Terms of Service.")
 
     AuthLayout(
@@ -71,6 +74,13 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
         Field(tr("signup.fullName", "Full name"), fullName, error = problemText(shown("fullName"))) { fullName = it }
         Field(tr("signup.email", "Email"), email, KeyboardType.Email, error = problemText(shown("email"))) { email = it }
         Field(tr("signup.mobile", "Mobile number"), mobile, KeyboardType.Phone, error = problemText(shown("mobile"))) { mobile = it }
+        // Security question: the only way to reset a forgotten password without an admin (no email or SMS).
+        QuestionPicker(question) { question = it }
+        Field(
+            required(tr("recovery.answer", "Secret answer")),
+            answer,
+            hint = tr("recovery.answerHint", "Used to reset your password if you forget it. Capitals and spaces do not matter."),
+        ) { answer = it.take(64) }
         Field(
             tr("signup.deviceIdOptional", "Device IMEI (optional)"),
             imei,
@@ -107,6 +117,11 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
                     app.notices.show(fixFields, isError = true)
                     return@Button
                 }
+                if (question == null || !answerOk(answer)) {
+                    error = needAnswer
+                    app.notices.show(needAnswer, isError = true)
+                    return@Button
+                }
                 if (!accepted) {
                     error = acceptFirst
                     app.notices.show(acceptFirst, isError = true)
@@ -125,6 +140,8 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
                                 mobile = mobile.trim().ifBlank { null },
                                 deviceId = imei.ifBlank { null },
                                 acceptedTerms = true,
+                                recoveryQuestion = question,
+                                recoveryAnswer = answer.trim(),
                             ),
                         )
                         app.session.save(login)

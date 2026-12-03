@@ -158,6 +158,63 @@
 
         @if (!auth.isAdmin() && !auth.viewing()) {
           <hr />
+          <h3>{{ 'settings.recovery.title' | translate }}</h3>
+          <p class="row-hint">
+            {{ 'settings.recovery.hint' | translate }}
+            {{ (me()?.has_recovery ? 'settings.recovery.isSet' : 'settings.recovery.notSet') | translate }}
+          </p>
+          @if (recoveryError(); as message) {
+            <p class="alert" role="alert">{{ message }}</p>
+          }
+          @if (recoverySaved()) {
+            <p class="row-hint" role="status">{{ 'settings.recovery.saved' | translate }}</p>
+          }
+          <form (ngSubmit)="saveRecovery()">
+            <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'recovery.question' | translate }}</mat-label>
+              <mat-select name="recoveryQuestion" [ngModel]="recoveryQuestion()" (ngModelChange)="recoveryQuestion.set($event)">
+                @for (q of questions; track q) {
+                  <mat-option [value]="q">{{ 'recovery.q.' + q | translate }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'recovery.answer' | translate }}</mat-label>
+              <input
+                matInput
+                name="recoveryAnswer"
+                autocomplete="off"
+                maxlength="64"
+                [ngModel]="recoveryAnswer()"
+                (ngModelChange)="recoveryAnswer.set($event)"
+              />
+              <mat-hint>{{ 'recovery.answerHint' | translate }}</mat-hint>
+            </mat-form-field>
+            <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'settings.account.currentPassword' | translate }}</mat-label>
+              <input
+                matInput
+                name="recoveryPassword"
+                type="password"
+                autocomplete="current-password"
+                [ngModel]="recoveryPassword()"
+                (ngModelChange)="recoveryPassword.set($event)"
+              />
+            </mat-form-field>
+            <div class="form-actions">
+              <button
+                type="submit"
+                class="primary"
+                [disabled]="savingRecovery() || !recoveryQuestion() || recoveryAnswer().trim().length < 2 || !recoveryPassword()"
+              >
+                {{ (savingRecovery() ? 'settings.recovery.saving' : 'settings.recovery.save') | translate }}
+              </button>
+            </div>
+          </form>
+        }
+
+        @if (!auth.isAdmin() && !auth.viewing()) {
+          <hr />
           <h3>{{ 'settings.delete.title' | translate }}</h3>
           <p class="row-hint">{{ 'settings.delete.hint' | translate }}</p>
           @if (!deleteOpen()) {

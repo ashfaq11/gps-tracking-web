@@ -221,6 +221,8 @@ export interface User {
   last_active_at?: string | null;
   /** The app version each platform (android, ios, web) of this account last reported; absent on an older server. */
   app_versions?: AppSeen[];
+  /** A security question is set, so a forgotten password can be reset without an admin. */
+  has_recovery?: boolean;
 }
 
 /** The app version one platform of an account last reported. */
@@ -277,6 +279,19 @@ export interface SignupRequest {
   device_id?: string | null;
   /** The "I agree to the Privacy Policy and Terms" box; the API refuses a signup without it. */
   accepted_terms: boolean;
+  /** Security question and secret answer for "Forgot password" (no email or SMS). */
+  recovery_question?: RecoveryQuestion | null;
+  recovery_answer?: string | null;
+}
+
+/** The security questions the API accepts (api/schemas.py's RecoveryQuestion). */
+export const RECOVERY_QUESTIONS = ['first_pet', 'birth_city', 'first_school', 'favourite_food'] as const;
+export type RecoveryQuestion = (typeof RECOVERY_QUESTIONS)[number];
+
+/** POST /auth/recovery/start: which account, and its question (null: none set, ask an admin). */
+export interface RecoveryStartOut {
+  username: string;
+  question: RecoveryQuestion | null;
 }
 
 /** POST /devices/claim -- the same claim, for an account that already exists. */

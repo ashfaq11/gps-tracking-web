@@ -79,6 +79,8 @@ data class User(
     @SerialName("last_active_at") val lastActiveAt: String? = null,
     /** The app builds this account last ran, one per platform (android, ios, web); empty from an older server. */
     @SerialName("app_versions") val appVersions: List<AppSeen> = emptyList(),
+    /** A security question is set, so a forgotten password can be reset without an admin. */
+    @SerialName("has_recovery") val hasRecovery: Boolean = false,
 ) {
     val isAdmin: Boolean get() = role == "admin"
 

@@ -7,7 +7,7 @@ import { environment } from '../../../environments/environment';
 import { AlertSound } from '../../core/alert-sound.service';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { DeviceSubscription, User } from '../../core/models';
+import { DeviceSubscription, RECOVERY_QUESTIONS, RecoveryQuestion, User } from '../../core/models';
 import { DeviceNames } from '../../core/device-names.service';
 import { Lang } from '../../core/i18n-en';
 import { isStrongPassword } from '../../core/password-rule';
@@ -29,6 +29,7 @@ import { VehicleNotifications } from '../../core/vehicle-notifications.service';
 import { AlertCenter, AlertKind } from '../../core/alert-center.service';
 import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
+import { MatOption, MatSelect } from '@angular/material/select';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
 import { DeviceSubscriptionPanel } from '../device-detail/device-subscription';
@@ -36,7 +37,7 @@ import { Loading } from '../../shared/ui/loading';
 
 @Component({
   selector: 'app-settings',
-  imports: [MatFormField, MatLabel, MatHint, MatInput, Loading, FormsModule, RouterLink, DeviceName, TranslatePipe,
+  imports: [MatFormField, MatLabel, MatHint, MatInput, MatSelect, MatOption, Loading, FormsModule, RouterLink, DeviceName, TranslatePipe,
     MarkerPreview, DeviceSubscriptionPanel,
   ],
   templateUrl: './settings.html',
@@ -354,6 +355,38 @@ export class Settings {
   protected readonly passwordMismatch = computed(
     () => this.confirmNewPassword().length > 0 && this.newPassword() !== this.confirmNewPassword(),
   );
+
+  /** Security question for "Forgot password" (no email or SMS reset). */
+  protected readonly questions = RECOVERY_QUESTIONS;
+  protected readonly recoveryQuestion = signal<RecoveryQuestion | null>(null);
+  protected readonly recoveryAnswer = signal('');
+  protected readonly recoveryPassword = signal('');
+  protected readonly savingRecovery = signal(false);
+  protected readonly recoveryError = signal<string | null>(null);
+  protected readonly recoverySaved = signal(false);
+
+  protected saveRecovery(): void {
+    const question = this.recoveryQuestion();
+    if (this.savingRecovery() || !question || this.recoveryAnswer().trim().length < 2 || !this.recoveryPassword()) {
+      return;
+    }
+    this.savingRecovery.set(true);
+    this.recoveryError.set(null);
+    this.recoverySaved.set(false);
+    this.api.setRecovery(question, this.recoveryAnswer().trim(), this.recoveryPassword()).subscribe({
+      next: () => {
+        this.savingRecovery.set(false);
+        this.recoverySaved.set(true);
+        this.recoveryAnswer.set('');
+        this.recoveryPassword.set('');
+        this.me.update((user) => (user ? { ...user, has_recovery: true } : user));
+      },
+      error: (error: unknown) => {
+        this.savingRecovery.set(false);
+        this.recoveryError.set(messageFor(error));
+      },
+    });
+  }
 
   protected readonly deleteOpen = signal(false);
   protected readonly deletePassword = signal('');

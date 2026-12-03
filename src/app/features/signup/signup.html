@@ -93,6 +93,29 @@
     </mat-form-field>
 
     <mat-form-field appearance="outline">
+      <mat-label>{{ 'recovery.question' | translate }}</mat-label>
+      <mat-select name="recoveryQuestion" required [ngModel]="recoveryQuestion()" (ngModelChange)="recoveryQuestion.set($event)">
+        @for (q of questions; track q) {
+          <mat-option [value]="q">{{ 'recovery.q.' + q | translate }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'recovery.answer' | translate }}</mat-label>
+      <input
+        matInput
+        name="recoveryAnswer"
+        autocomplete="off"
+        required
+        maxlength="64"
+        [ngModel]="recoveryAnswer()"
+        (ngModelChange)="recoveryAnswer.set($event)"
+      />
+      <mat-hint>{{ 'recovery.answerHint' | translate }}</mat-hint>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
       <mat-label>{{ 'signup.deviceIdOptional' | translate }}</mat-label>
       <input
         matInput
@@ -128,6 +151,8 @@
       [disabled]="
         submitting() ||
         !acceptedTerms() ||
+        !recoveryQuestion() ||
+        recoveryAnswer().trim().length < 2 ||
         !username() ||
         !password() ||
         password() !== confirmPassword()
