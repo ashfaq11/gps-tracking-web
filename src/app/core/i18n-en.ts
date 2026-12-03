@@ -773,6 +773,8 @@ export const EN: Record<string, string> = {
   'dash.map.empty.body': 'No device has reported a position the map can plot.',
   'dash.history': 'History',
   'dash.clear': 'Clear',
+  'pager.prev': 'Previous page',
+  'pager.next': 'Next page',
   'dash.strip.moving': 'Moving',
   'dash.strip.parked': 'Parked',
   'dash.map.foot': '{count} vehicles shown.',

@@ -50,6 +50,36 @@
         <span class="hint">{{ 'report.kpi.topSpeedHint' | translate }}</span>
       </div>
     </div>
+
+    <!-- Every vehicle's own day: the totals above add the vehicles together,
+         so two parked cars read as a day and more of halt. -->
+    @if (data.devices.length) {
+      <div class="per-vehicle" [class.stale]="loading()">
+        @for (row of data.devices; track row.device_id) {
+          <a class="vrow" [routerLink]="['/devices', row.device_id]">
+            <span class="vname"><app-device-name [deviceId]="row.device_id" /></span>
+            <span class="bar" aria-hidden="true">
+              <span class="seg run" [style.width.%]="share(row, row.running_minutes)"></span>
+              <span class="seg halt" [style.width.%]="share(row, row.halt_minutes)"></span>
+              <span class="seg short" [style.width.%]="share(row, row.short_stop_minutes)"></span>
+              <span class="seg nodata" [style.width.%]="share(row, row.no_data_minutes)"></span>
+            </span>
+            <span class="vstats">
+              <span><i class="key run"></i>{{ 'report.col.running' | translate }} <b>{{ formatDuration(row.running_minutes) }}</b></span>
+              <span><i class="key halt"></i>{{ 'report.col.halted' | translate }} <b>{{ formatDuration(row.halt_minutes) }}</b></span>
+              @if (row.short_stop_minutes !== undefined) {
+                <span><i class="key short"></i>{{ 'report.col.shortStops' | translate }} <b>{{ formatDuration(row.short_stop_minutes) }}</b></span>
+              }
+              @if (row.no_data_minutes !== undefined) {
+                <span><i class="key nodata"></i>{{ 'report.col.noData' | translate }} <b>{{ formatDuration(row.no_data_minutes) }}</b></span>
+              }
+              <span>{{ 'report.col.distance' | translate }} <b>{{ formatDistance(row.distance_km) }}</b></span>
+              <span>{{ 'report.col.topSpeed' | translate }} <b>{{ formatSpeed(row.max_speed_kmh) }}</b></span>
+            </span>
+          </a>
+        }
+      </div>
+    }
   } @else if (loading() && !error()) {
     <p class="empty muted"><app-loading>{{ 'report.loading' | translate }}</app-loading></p>
   }

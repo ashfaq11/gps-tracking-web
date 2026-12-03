@@ -28,8 +28,8 @@ function saveDismissed(ids: number[]): void {
 }
 
 /**
- * The notices an admin wrote (GET /announcements), as a slim banner above the
- * page: blue for info, amber for a warning, red for critical. Info and
+ * The notices an admin wrote (GET /announcements), as a slim banner pinned to
+ * the top of the page: blue for info, amber for a warning, red for critical. Info and
  * warning can be dismissed (remembered on this device by id); a critical one
  * stays until it ends. Fetched when it appears (that is, on sign-in), every
  * five minutes and when the tab comes back into view; a failure is silent --
@@ -70,8 +70,15 @@ function saveDismissed(ids: number[]): void {
     }
   `,
   styles: `
-    :host { display: block; }
-    .stack { display: grid; gap: 6px; margin: 12px 20px 0; max-width: 1460px; }
+    /* Pinned to the top of the screen so it stays in view while the page
+       scrolls, above maps and cards. */
+    :host { display: block; position: sticky; top: 0; z-index: 1300; }
+    @media (max-width: 860px) { :host { top: calc(var(--header-h) + env(safe-area-inset-top, 0px)); } }
+    /* Desktop keeps the theme and language pill fixed at the top right; it sat
+       over this banner's close button, so the banner stops short of it. */
+    @media (min-width: 861px) { :host { padding-right: 96px; } }
+    .stack { display: grid; gap: 6px; margin: 8px 20px 0; max-width: 1460px; }
+    .item { box-shadow: var(--shadow); }
     @media (min-width: 1540px) { .stack { margin-inline: auto; } }
     .item { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-radius: var(--radius-sm);
       border: 1px solid; font-size: 0.875rem; }
@@ -87,7 +94,9 @@ function saveDismissed(ids: number[]): void {
       :host-context(:root:not([data-theme='light'])) .warning { background: #4a3a10; border-color: #b45309; color: #fef3c7; }
       :host-context(:root:not([data-theme='light'])) .critical { background: #4c1d1d; border-color: #b91c1c; color: #fee2e2; }
     }
-    .x { border: 0; background: transparent; color: inherit; font-size: 1.25rem; line-height: 1; padding: 0 4px; cursor: pointer; }
+    .x { border: 0; background: transparent; color: inherit; font-size: 1.25rem; line-height: 1; min-width: 32px; min-height: 32px;
+      margin: -6px -6px -6px 0; border-radius: 999px; cursor: pointer; }
+    .x:hover { background: rgba(127, 127, 127, 0.18); }
     .more { justify-self: start; border: 0; background: transparent; color: var(--accent); cursor: pointer; padding: 2px 4px; }
   `,
 })
