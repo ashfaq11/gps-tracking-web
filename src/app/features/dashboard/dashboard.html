@@ -1,63 +1,72 @@
 <div class="page">
-  <div class="page-head">
-    <div>
-      @if (displayName(); as name) {
-        <h1>Welcome, {{ name }}</h1>
-      } @else {
-        <h1>{{ (summary()?.scoped ? 'dash.title.scoped' : 'dash.title.fleet') | translate }}</h1>
-      }
-      <p class="sub hide-phone">
-        {{ (summary()?.scoped ? 'dash.sub.scoped' : 'dash.sub.fleet') | translate }}
-      </p>
+  <!-- The brand band, as on the sign-in screen: always dark, whatever the
+       theme. The greeting and refresh controls, then the fleet at a glance. -->
+  <section class="hero">
+    <div class="hero-top">
+      <div class="hero-title">
+        <span class="eyebrow"><span class="live-dot" aria-hidden="true"></span>{{ 'login.story.eyebrow' | translate }}</span>
+        @if (displayName(); as name) {
+          <h1>Welcome, {{ name }}</h1>
+        } @else {
+          <h1>{{ (summary()?.scoped ? 'dash.title.scoped' : 'dash.title.fleet') | translate }}</h1>
+        }
+        <p class="sub hide-phone">
+          {{ (summary()?.scoped ? 'dash.sub.scoped' : 'dash.sub.fleet') | translate }}
+        </p>
+      </div>
+      <div class="head-actions">
+        <app-refresh-bar
+          [lastLoadedAt]="store.lastLoadedAt()"
+          [loading]="store.loading()"
+          [auto]="poller.enabled()"
+          [intervalMs]="refreshMs()"
+          (refresh)="poller.runNow()"
+          (toggleAuto)="poller.toggle()"
+        />
+        <a class="live-link" routerLink="/map" [title]="'dash.liveLocation.title' | translate">
+          <span class="dot" aria-hidden="true"></span>{{ 'dash.liveLocation' | translate }}
+        </a>
+      </div>
     </div>
-    <div class="head-actions">
-      <app-refresh-bar
-        [lastLoadedAt]="store.lastLoadedAt()"
-        [loading]="store.loading()"
-        [auto]="poller.enabled()"
-        [intervalMs]="refreshMs()"
-        (refresh)="poller.runNow()"
-        (toggleAuto)="poller.toggle()"
-      />
-      <!-- The way into the full-screen live map, next to the freshness it
-           shares -- replaces the old "Full map" link under the map card. -->
-      <a class="live-link pulse" routerLink="/map" [title]="'dash.liveLocation.title' | translate">
-        <span class="dot" aria-hidden="true"></span>{{ 'dash.liveLocation' | translate }}
+
+    <div class="strip">
+      <a class="strip-item total" routerLink="/devices">
+        <span class="strip-value">{{ format(summary()?.devices_total ?? store.devices().length) }}</span>
+        <span class="strip-label">{{ 'nav.devices' | translate }}</span>
       </a>
+      @for (state of driveCounts(); track state.key) {
+        <div class="strip-item state-{{ state.key }}">
+          <span class="strip-value">{{ state.count }}</span>
+          <span class="strip-label"><span class="dot" aria-hidden="true"></span>{{ state.label | translate }}</span>
+        </div>
+      }
+      <div class="strip-item updated" [title]="lastFixLabel()">
+        <span class="strip-value small">{{ summary()?.last_fix_at | relativeTime }}</span>
+        <span class="strip-label">{{ 'dash.tile.lastUpdate' | translate }}</span>
+      </div>
     </div>
-  </div>
+  </section>
 
   @if (store.error(); as message) {
     <p class="alert" role="alert">{{ message }}</p>
   }
 
-  <div class="tiles">
-    <app-stat-tile
-      [label]="'dash.tile.devices' | translate"
-      [value]="format(summary()?.devices_total ?? store.devices().length)"
-      [hint]="isAdmin() ? ('dash.tile.devices.hint' | translate: { count: counts().live }) : ''"
-    />
-    <!-- Reporting and storage figures are for running the fleet (admin);
-         a user account keeps the vehicle count and the last update. -->
-    @if (isAdmin()) {
-    <app-stat-tile
-      [label]="'dash.tile.active' | translate"
-      [value]="format(summary()?.devices_active)"
-      [hint]="'dash.tile.active.hint' | translate: { minutes: summary()?.active_window_minutes ?? 15 }"
-      [accent]="true"
-    />
-    <app-stat-tile
-      [label]="'dash.tile.recent' | translate"
-      [value]="format(summary()?.fixes_recent)"
-      [hint]="'dash.tile.recent.hint' | translate: { hours: summary()?.recent_window_hours ?? 24 }"
-    />
-    }
-    <app-stat-tile
-      [label]="'dash.tile.lastUpdate' | translate"
-      [value]="summary()?.last_fix_at | relativeTime"
-      [hint]="lastFixLabel()"
-    />
-  </div>
+  <!-- Reporting and storage figures are for running the fleet (admin). -->
+  @if (isAdmin()) {
+    <div class="tiles">
+      <app-stat-tile
+        [label]="'dash.tile.active' | translate"
+        [value]="format(summary()?.devices_active)"
+        [hint]="'dash.tile.active.hint' | translate: { minutes: summary()?.active_window_minutes ?? 15 }"
+        [accent]="true"
+      />
+      <app-stat-tile
+        [label]="'dash.tile.recent' | translate"
+        [value]="format(summary()?.fixes_recent)"
+        [hint]="'dash.tile.recent.hint' | translate: { hours: summary()?.recent_window_hours ?? 24 }"
+      />
+    </div>
+  }
 
   <section class="card map-card">
     <div class="map-frame">
@@ -144,7 +153,7 @@
   </div>
   }
 
-  <section class="card">
+  <section class="card vehicles-card">
     <div class="card-head">
       <h2>{{ 'dash.recentlySeen' | translate }}</h2>
       <a routerLink="/devices">{{ 'dash.allDevices' | translate }}</a>
@@ -170,67 +179,42 @@
         }
       </div>
     } @else {
-      <div class="table-wrap">
-        <table class="phone-cards">
-          <thead>
-            <tr>
-              <th>{{ 'dash.col.device' | translate }}</th>
+      <div class="vehicle-grid">
+        @for (entry of recent(); track entry.device.device_id) {
+          <a class="vehicle" [routerLink]="['/devices', entry.device.device_id]">
+            <div class="vehicle-top">
+              <span class="vehicle-name"><app-device-name [deviceId]="entry.device.device_id" /></span>
+              <span class="state-pill state-{{ entry.state }}">
+                <span class="dot" aria-hidden="true"></span>{{ (entry.state === 'offline' ? 'status.offline' : 'dash.strip.' + entry.state) | translate }}
+              </span>
+            </div>
+            <div class="vehicle-stats">
+              <div>
+                <span class="label">{{ 'dash.col.speed' | translate }}</span>
+                <span class="value">{{ formatSpeed(entry.latest?.speed_kmh) }}</span>
+              </div>
+              <div>
+                <span class="label">{{ 'dash.col.lastSeen' | translate }}</span>
+                <span class="value">{{ entry.device.last_seen | relativeTime }}</span>
+              </div>
               @if (isAdmin()) {
-                <th>{{ 'dash.col.status' | translate }}</th>
+                <div>
+                  <span class="label">{{ 'dash.col.points' | translate }}</span>
+                  <span class="value">{{ formatNumber(entry.device.fix_count) }}</span>
+                </div>
               }
-              <th>{{ 'dash.col.lastSeen' | translate }}</th>
-              @if (isAdmin()) {
-                <th>{{ 'dash.col.position' | translate }}</th>
+            </div>
+            <div class="vehicle-foot">
+              @if (entry.device.ignition != null) {
+                <app-ignition-badge [ignition]="entry.device.ignition" [changedAt]="entry.device.ignition_changed_at" />
               }
-              <th class="num">{{ 'dash.col.speed' | translate }}</th>
-              <th>{{ 'dash.col.ignition' | translate }}</th>
-              @if (isAdmin()) {
-                <th class="num" [title]="'dash.col.points.title' | translate">
-                  {{ 'dash.col.points' | translate }}
-                </th>
+              <app-tracker-signal [device]="entry.device" />
+              @if (isAdmin() && entry.latest; as fix) {
+                <span class="mono faint coords">{{ fix.latitude.toFixed(4) }}, {{ fix.longitude.toFixed(4) }}</span>
               }
-            </tr>
-          </thead>
-          <tbody>
-            @for (entry of recent(); track entry.device.device_id) {
-              <tr>
-                <td>
-                  <a [routerLink]="['/devices', entry.device.device_id]">
-                    <app-device-name [deviceId]="entry.device.device_id" />
-                  </a>
-                </td>
-                @if (isAdmin()) {
-                  <td><app-status-badge [lastSeen]="entry.device.last_seen" /></td>
-                }
-                <td>{{ entry.device.last_seen | relativeTime }}</td>
-                @if (isAdmin()) {
-                  <td class="mono faint">
-                    @if (entry.latest; as fix) {
-                      {{ fix.latitude.toFixed(5) }}, {{ fix.longitude.toFixed(5) }}
-                    } @else {
-                      --
-                    }
-                  </td>
-                }
-                <td class="num">{{ formatSpeed(entry.latest?.speed_kmh) }}</td>
-                <td>
-                  @if (entry.device.ignition != null) {
-                    <app-ignition-badge
-                      [ignition]="entry.device.ignition"
-                      [changedAt]="entry.device.ignition_changed_at"
-                    />
-                  } @else {
-                    <span class="faint">--</span>
-                  }
-                  <app-tracker-signal [device]="entry.device" />
-                </td>
-                @if (isAdmin()) {
-                  <td class="num">{{ formatNumber(entry.device.fix_count) }}</td>
-                }
-              </tr>
-            }
-          </tbody>
-        </table>
+            </div>
+          </a>
+        }
       </div>
     }
   </section>

@@ -7,8 +7,8 @@ import { AuthService } from '../../core/auth.service';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { Language } from '../../core/language.service';
-import { formatNumber, formatSpeed, formatTimestamp, istDayStart, trackSummary } from '../../core/format';
-import { FixBucket } from '../../core/models';
+import { formatNumber, formatSpeed, formatTimestamp, istDayStart, statusOf, trackSummary } from '../../core/format';
+import { DeviceWithFix, FixBucket } from '../../core/models';
 import { createPoller } from '../../core/polling';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { environment } from '../../../environments/environment';
@@ -24,9 +24,26 @@ import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { StatTile } from '../../shared/ui/stat-tile';
 import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { TrackerSignal } from '../../shared/ui/tracker-signal';
-import { StatusBadge } from '../../shared/ui/status-badge';
 import { DrivingSummary } from './driving-summary';
 import { Loading } from '../../shared/ui/loading';
+
+/** What the dashboard says a vehicle is doing: reporting and moving, reporting and stopped, or not reporting. */
+type DriveState = 'moving' | 'parked' | 'offline';
+
+function driveStateOf(entry: DeviceWithFix): DriveState {
+  const status = statusOf(entry.device.last_seen);
+  if (status === 'stale' || status === 'offline') {
+    return 'offline';
+  }
+  return (entry.latest?.speed_kmh ?? 0) > 0 ? 'moving' : 'parked';
+}
+
+/** Each state's label key, in the order the summary strip shows them. */
+const DRIVE_STATES: { key: DriveState; label: string }[] = [
+  { key: 'moving', label: 'dash.strip.moving' },
+  { key: 'parked', label: 'dash.strip.parked' },
+  { key: 'offline', label: 'status.offline' },
+];
 
 interface Range {
   label: string;
@@ -48,7 +65,6 @@ const RANGES: Range[] = [
     RouterLink,
     MapView,
     StatTile,
-    StatusBadge,
     IgnitionBadge,
     TrackerSignal,
     DrivingSummary,
@@ -113,8 +129,22 @@ export class Dashboard {
   });
   protected readonly summary = this.store.summary;
 
-  /** The eight most recently seen devices -- the whole list has its own page. */
-  protected readonly recent = computed(() => this.store.fleet().slice(0, 8));
+  /** The eight most recently seen devices, each with what it is doing -- the whole list has its own page. */
+  protected readonly recent = computed(() =>
+    this.store
+      .fleet()
+      .slice(0, 8)
+      .map((entry) => ({ ...entry, state: driveStateOf(entry) })),
+  );
+
+  /** The summary strip: how many vehicles are moving, parked and not reporting. */
+  protected readonly driveCounts = computed(() => {
+    const counts: Record<DriveState, number> = { moving: 0, parked: 0, offline: 0 };
+    for (const entry of this.store.fleet()) {
+      counts[driveStateOf(entry)]++;
+    }
+    return DRIVE_STATES.map((state) => ({ ...state, count: counts[state.key] }));
+  });
 
   protected readonly lastFixLabel = computed(() =>
     formatTimestamp(this.summary()?.last_fix_at ?? null),
