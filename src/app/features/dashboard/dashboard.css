@@ -435,6 +435,14 @@ a.strip-item:hover {
   font-size: 0.7rem;
 }
 
+/* Wide screens: the theme and notifications buttons float in the top-right
+   corner (app.html), over the band; the refresh controls step aside for them. */
+@media (min-width: 861px) {
+  .hero-top {
+    padding-right: 96px;
+  }
+}
+
 @media (max-width: 1100px) {
   .strip {
     grid-template-columns: repeat(3, minmax(0, 1fr));
