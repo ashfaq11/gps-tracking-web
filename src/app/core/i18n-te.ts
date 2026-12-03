@@ -262,7 +262,6 @@ export const TE: Record<string, string> = {
   'tracker.action.timer': 'వ్యవధి సెట్ చేయి',
   'reports.title': 'నివేదికలు',
   'dash.drive.parked': 'పార్క్ సమయం',
-  'dash.drive.perVehicle': 'ఒక్కో వాహనానికి సగటు',
   'geo.tab.manage': 'జియోఫెన్స్‌లను నిర్వహించండి',
   'geo.page.next': 'మరుసటి రోజు',
   'geo.page.summary': 'రోజు సారాంశం',
