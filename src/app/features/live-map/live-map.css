@@ -315,3 +315,161 @@
     top: 150px;
   }
 }
+
+
+/* --- monitor UI polish ----------------------------------------------------
+   Keep the map dominant while making the fleet controls feel like a
+   deliberate, readable operations surface. */
+.panel {
+  width: 320px;
+  padding: 14px;
+  border-color: color-mix(in srgb, var(--border-strong) 72%, transparent);
+  background: color-mix(in srgb, var(--bg-raised) 96%, transparent);
+  box-shadow: 0 12px 34px color-mix(in srgb, #000 18%, transparent);
+  backdrop-filter: blur(12px) saturate(1.15);
+}
+
+.panel-head {
+  gap: 8px 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-head h1 {
+  font-size: 1.125rem;
+  letter-spacing: -0.025em;
+}
+
+.device-list {
+  gap: 7px;
+}
+
+.device-list li {
+  min-width: 0;
+}
+
+.device {
+  min-height: 58px;
+  padding: 9px 11px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
+    transform 140ms ease;
+}
+
+.device:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.device.selected {
+  border-color: color-mix(in srgb, #a855f7 65%, var(--border));
+  box-shadow: inset 3px 0 0 #a855f7;
+}
+
+.id {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.meta {
+  line-height: 1.4;
+}
+
+.open {
+  padding: 6px 2px 6px 4px;
+  font-weight: 600;
+}
+
+.fab {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  transition:
+    color 140ms ease,
+    background 140ms ease,
+    transform 140ms ease;
+}
+
+.fab:hover {
+  transform: translateY(-1px);
+}
+
+.vehicle-card {
+  padding: 16px 18px;
+  border-color: color-mix(in srgb, var(--border-strong) 72%, transparent);
+  background: color-mix(in srgb, var(--bg-raised) 97%, transparent);
+  box-shadow: 0 14px 38px color-mix(in srgb, #000 20%, transparent);
+  backdrop-filter: blur(14px) saturate(1.15);
+}
+
+.vc-meta {
+  gap: 6px 14px;
+  color: var(--text-muted);
+}
+
+.vc-history {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 860px) {
+  .panel {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    max-height: min(42dvh, 360px);
+    padding: 12px;
+    border-radius: 16px;
+  }
+
+  .has-selection .vehicle-card {
+    bottom: 10px;
+    padding: 14px;
+  }
+
+  .fabs {
+    right: 10px;
+    top: 112px;
+  }
+}
+
+@media (max-width: 420px) {
+  .panel {
+    max-height: 40dvh;
+  }
+
+  .device {
+    min-height: 54px;
+    padding: 8px 10px;
+  }
+
+  .fabs {
+    gap: 6px;
+  }
+
+  .fab {
+    width: 40px;
+    height: 40px;
+  }
+
+  .vehicle-card {
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .device,
+  .fab {
+    transition: none;
+  }
+
+  .device:hover,
+  .fab:hover {
+    transform: none;
+  }
+}
