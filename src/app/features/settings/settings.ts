@@ -16,6 +16,7 @@ import { LANGS, Language } from '../../core/language.service';
 import { TourService } from '../../core/tour.service';
 import { MapEngine } from '../../core/map-engine.service';
 import { MapSettingsStore } from '../../core/map-settings.service';
+import { AiStore } from '../../core/ai-store';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
 import {
   VEHICLE_ICONS,
@@ -128,6 +129,30 @@ export class Settings {
       this.mapMessage.set('settings.mapEngine.saveFailed');
     } finally {
       this.mapSaving.set(false);
+    }
+  }
+
+  /** Admin: the Gemini key for Ask AI. Never shown back: the server only says whether one is saved. */
+  protected readonly ai = inject(AiStore);
+  protected readonly geminiKeyDraft = signal('');
+  protected readonly aiSaving = signal(false);
+  protected readonly aiMessage = signal<string | null>(null);
+
+  protected async saveGeminiKey(remove = false): Promise<void> {
+    const key = remove ? '' : this.geminiKeyDraft().trim();
+    if (!remove && !key) {
+      return;
+    }
+    this.aiSaving.set(true);
+    this.aiMessage.set(null);
+    try {
+      const on = await this.ai.saveKey(key);
+      this.geminiKeyDraft.set('');
+      this.aiMessage.set(on ? 'settings.ai.saved' : 'settings.ai.removed');
+    } catch {
+      this.aiMessage.set('settings.ai.saveFailed');
+    } finally {
+      this.aiSaving.set(false);
     }
   }
 

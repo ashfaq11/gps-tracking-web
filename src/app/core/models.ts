@@ -589,6 +589,17 @@ export interface MapSettings {
   changed_by?: string | null;
 }
 
+/** GET /ai/status: Ask AI is offered only while an admin has saved a Gemini key. */
+export interface AiStatus {
+  enabled: boolean;
+}
+
+/** One line of an Ask AI conversation, as sent back with the next question. */
+export interface AskTurn {
+  role: 'user' | 'model';
+  text: string;
+}
+
 export interface TrackerSettings {
   auto_approve: boolean;
   changed_at: string | null;
