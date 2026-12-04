@@ -88,8 +88,8 @@ class SparseReporterStopTest {
 
     @Test
     fun aBriefPauseIsNotAStop() {
-        val fixes = listOf(fix(1, 0, speed = 30), fix(2, 10, speed = 0), fix(3, 20, speed = 25))
-        assertEquals(0, findStops(fixes, now = now).size)
+        val fixes = listOf(fix(1, 0, speed = 30), fix(2, 10, speed = 0), fix(3, 20, metresNorth = 150.0, speed = 25))
+        assertEquals(0, findStops(fixes, now = Instant.parse("2026-10-11T00:01:00Z")).size)
     }
 
     @Test
