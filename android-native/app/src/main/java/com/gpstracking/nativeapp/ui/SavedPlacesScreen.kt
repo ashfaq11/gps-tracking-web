@@ -192,7 +192,7 @@ fun SavedPlacesScreen(app: App) {
                     Muted("%.5f, %.5f".format(place.latitude, place.longitude))
                     Muted(tr("saved.radius", "Within {m} m", "m" to place.radiusM))
                     if (canChange) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ButtonRow {
                             TextButton(onClick = { editing = place }) { Text(tr("users.edit", "Edit")) }
                             TextButton(onClick = { deleting = place }) { Text(tr("geofence.delete", "Delete")) }
                         }

@@ -60,7 +60,7 @@ fun UpdateStatus(app: App, status: UpdateInstaller.State, modifier: Modifier = M
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ButtonRow {
                     Button(onClick = { app.installer.start(app.updates.downloadUrl) }) { Text(tr("native.update.retry", "Retry")) }
                     TextButton(onClick = { app.installer.dismiss() }) { Text(tr("native.update.cancel", "Cancel")) }
                     if (status.failures >= 2) {
