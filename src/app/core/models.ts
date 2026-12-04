@@ -578,6 +578,17 @@ export interface AllowedTracker {
 
 /** How the gateway treats a tracker nobody approved -- GET /trackers/settings.
  * auto_approve false is "hold": refused until an admin approves it. */
+/** The three maps the app can draw. */
+export type MapChoice = 'leaflet' | 'maplibre' | 'ola';
+
+/** GET /map-settings: which maps an admin switched on, and the Ola key (Ola needs one). */
+export interface MapSettings {
+  ola_maps_key: string | null;
+  maps_enabled: MapChoice[];
+  changed_at?: string | null;
+  changed_by?: string | null;
+}
+
 export interface TrackerSettings {
   auto_approve: boolean;
   changed_at: string | null;

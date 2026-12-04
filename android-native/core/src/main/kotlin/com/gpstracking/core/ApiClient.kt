@@ -348,6 +348,9 @@ class ApiClient(
             ListSerializer(AddressAnswer.serializer()),
         )
 
+    /** Which maps the admin switched on, and the Ola Maps key (any signed-in account). */
+    suspend fun mapSettings(): MapSettings = get(url("map-settings"), MapSettings.serializer())
+
     /** The notices showing now, critical first (any signed-in account). */
     suspend fun announcements(): List<Announcement> =
         get(url("announcements"), ListSerializer(Announcement.serializer()))

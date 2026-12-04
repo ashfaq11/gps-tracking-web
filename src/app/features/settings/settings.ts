@@ -7,7 +7,7 @@ import { environment } from '../../../environments/environment';
 import { AlertSound } from '../../core/alert-sound.service';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { DeviceSubscription, User } from '../../core/models';
+import { DeviceSubscription, MapChoice, MapSettings, User } from '../../core/models';
 import { DeviceNames } from '../../core/device-names.service';
 import { Lang } from '../../core/i18n-en';
 import { isStrongPassword } from '../../core/password-rule';
@@ -15,6 +15,7 @@ import { DeviceIcons } from '../../core/device-icons.service';
 import { LANGS, Language } from '../../core/language.service';
 import { TourService } from '../../core/tour.service';
 import { MapEngine } from '../../core/map-engine.service';
+import { MapSettingsStore } from '../../core/map-settings.service';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
 import {
   VEHICLE_ICONS,
@@ -72,6 +73,63 @@ export class Settings {
   protected readonly saverModes = ['auto', 'on', 'off'] as const;
   protected readonly names = inject(DeviceNames);
   protected readonly mapEngine = inject(MapEngine);
+  protected readonly mapSettings = inject(MapSettingsStore);
+  protected readonly isAdmin = inject(AuthService).isAdmin;
+  /** The rows of Settings > Map, in this order, each shown only while the admin has it on. */
+  protected readonly mapRows: readonly { id: MapChoice; labelKey: string }[] = [
+    { id: 'maplibre', labelKey: 'settings.mapEngine.maplibre' },
+    { id: 'ola', labelKey: 'settings.mapEngine.ola' },
+    { id: 'leaflet', labelKey: 'settings.mapEngine.leaflet' },
+  ];
+  /** What the admin is typing into the Ola key box, starting from the saved key. */
+  protected readonly olaKeyDraft = signal(this.mapSettings.olaKey() ?? '');
+  /** The saved key arrives after this page may have opened: show it when it does. */
+  private readonly syncOlaDraft = effect(() => {
+    const key = this.mapSettings.olaKey();
+    untracked(() => this.olaKeyDraft.set(key ?? ''));
+  });
+  protected readonly mapSaving = signal(false);
+  /** A translation key: saved, removed, or could not save. */
+  protected readonly mapMessage = signal<string | null>(null);
+
+  protected pickMap(map: MapChoice): void {
+    if (map === 'ola') {
+      this.mapEngine.useOla();
+    } else {
+      this.mapEngine.set(map);
+    }
+  }
+
+  /** Admin: a map may be switched off only while another one stays usable. */
+  protected canSwitchOff(map: MapChoice): boolean {
+    return this.mapEngine.usable().some((other) => other !== map);
+  }
+
+  protected async toggleMap(map: MapChoice, on: boolean): Promise<void> {
+    const enabled = this.mapSettings.enabled().filter((m) => m !== map);
+    await this.saveMaps({ maps_enabled: on ? [...enabled, map] : enabled }, 'settings.mapEngine.saved');
+  }
+
+  protected async saveOlaKey(): Promise<void> {
+    const key = this.olaKeyDraft().trim();
+    await this.saveMaps(
+      { ola_maps_key: key },
+      key ? 'settings.mapEngine.olaKeySaved' : 'settings.mapEngine.olaKeyRemoved',
+    );
+  }
+
+  private async saveMaps(changes: Partial<MapSettings>, done: string): Promise<void> {
+    this.mapSaving.set(true);
+    this.mapMessage.set(null);
+    try {
+      await this.mapSettings.save(changes);
+      this.mapMessage.set(done);
+    } catch {
+      this.mapMessage.set('settings.mapEngine.saveFailed');
+    } finally {
+      this.mapSaving.set(false);
+    }
+  }
 
   protected readonly icons = inject(DeviceIcons);
   protected readonly markerIcons = VEHICLE_ICONS;
