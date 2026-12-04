@@ -251,7 +251,7 @@ private fun UserForm(
             }
         }
         ErrorText(saveError)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ButtonRow {
             Button(
                 enabled = !saving,
                 onClick = {
@@ -505,7 +505,7 @@ private fun ProductsSection(products: List<Product>, onSave: (Long?, ProductIn) 
                 Text(tr("native.products.onSale", "On sale"), Modifier.weight(1f))
                 Switch(checked = active, onCheckedChange = { active = it })
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ButtonRow {
                 Button(onClick = {
                     tried = true
                     if (nameProblem != null || priceProblem != null) return@Button

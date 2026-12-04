@@ -386,7 +386,7 @@ private fun EngineSection(app: App, deviceId: String) {
         })
     }
     Muted(tr("native.engine.safety", "A cut only goes out while the ignition is off, and a command expires after 5 minutes."))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    ButtonRow {
         Button(enabled = s.enabled, onClick = { password = ""; error = null; confirm = "cut" }) { Text(tr("native.engine.cut", "Immobilize")) }
         OutlinedButton(onClick = { confirm = "restore" }) { Text(tr("native.engine.restore", "Restore")) }
     }
@@ -452,7 +452,7 @@ private fun TrackerSection(app: App, deviceId: String) {
         OutlinedTextField(parked, { parked = it.filter(Char::isDigit) }, label = { Text(tr("native.tracker.parked", "While parked")) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    ButtonRow {
         Button(onClick = {
             scope.launch {
                 runCatching { app.api.setTrackerInterval(deviceId, moving.toIntOrNull() ?: 10, parked.toIntOrNull() ?: 3600) }.onFailure { error = messageFor(it) }
@@ -485,7 +485,7 @@ private fun TrackerSection(app: App, deviceId: String) {
         OutlinedTextField(center, { center = it.filter { ch -> ch.isDigit() || ch == '+' } },
             label = { Text(tr("tracker.security.field", "Authorised number (with country code, digits only)")) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ButtonRow {
             Button(onClick = { confirmCenter = true }, enabled = TRACKER_CENTER.matches(center)) {
                 Text(tr("tracker.security.setBtn", "Set number"))
             }

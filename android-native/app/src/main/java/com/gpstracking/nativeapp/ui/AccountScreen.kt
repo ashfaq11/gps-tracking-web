@@ -92,7 +92,7 @@ fun AccountScreen(app: App) {
 
         SectionCard(tr("settings.account.changePassword", "Change password")) {
             Field(required(tr("settings.account.currentPassword", "Current password")), current, KeyboardType.Password, secret = true, error = problemText(currentProblem.takeIf { triedPassword })) { current = it }
-            Field(required(tr("settings.account.newPassword", "New password")), next, KeyboardType.Password, secret = true, error = problemText(nextProblem.takeIf { triedPassword })) { next = it }
+            Field(required(tr("settings.account.newPassword", "New password")), next, KeyboardType.Password, secret = true, error = problemText(nextProblem.takeIf { triedPassword }), hint = tr("signup.password.hint", "At least 8 characters, with an upper-case letter, a lower-case letter, a digit and a symbol.")) { next = it }
             Field(required(tr("settings.account.confirmPassword", "Confirm new password")), confirm, KeyboardType.Password, secret = true, error = problemText(confirmProblem.takeIf { triedPassword })) { confirm = it }
             Muted(tr("settings.account.passwordHint", "Changing your password signs you out everywhere."))
             passwordMessage?.let { ErrorText(it) }

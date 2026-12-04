@@ -275,7 +275,7 @@ fun GeofenceEditScreen(app: App, fenceId: Long?, onDone: () -> Unit) {
                 )
             } else {
                 Muted(tr("native.geofence.tapCorners", "Tap the map to add corners."))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ButtonRow {
                     OutlinedButton(onClick = { if (corners.isNotEmpty()) corners.removeAt(corners.lastIndex) }) { Text(tr("geofence.undo", "Undo")) }
                     OutlinedButton(onClick = { corners.clear() }) { Text(tr("geofence.clear", "Clear")) }
                 }
@@ -298,7 +298,7 @@ fun GeofenceEditScreen(app: App, fenceId: Long?, onDone: () -> Unit) {
             }
             problems.firstOrNull()?.let { Muted(it) }
             ErrorText(error)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ButtonRow {
                 Button(
                     enabled = problems.isEmpty() && !saving,
                     onClick = {

@@ -74,7 +74,7 @@ fun SettingsScreen(app: App) {
             SectionCard(tr("native.crash.title", "The app closed unexpectedly")) {
                 Muted(tr("native.crash.hint", "Send this report so the problem can be fixed."))
                 Text(report.lineSequence().take(8).joinToString("\n"), style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ButtonRow {
                     Button(onClick = { shareText(context, "GPS Tracking crash report", report) }) {
                         Text(tr("native.crash.send", "Send report"))
                     }
@@ -152,7 +152,7 @@ private fun UpdateCard(app: App) {
             UpdateChecker.Outcome.Failed -> ErrorText(tr("native.update.failed", "Could not check. Try again when you are online."))
             null -> Unit
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ButtonRow {
             Button(
                 enabled = !checking,
                 onClick = {

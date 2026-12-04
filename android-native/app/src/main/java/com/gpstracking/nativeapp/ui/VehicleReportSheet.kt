@@ -135,7 +135,7 @@ fun VehicleReportSheet(app: App, deviceId: String, day: LocalDate, onDismiss: ()
             }
             // Read here, in composition: a click handler is not a @Composable context.
             val pdfHeader = tr("native.report.pdfHeader", "Report")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ButtonRow {
                 Button(onClick = { shareText(context, "$label — $dayLabel", vehicleReportText(label, dayLabel, t, d, e)) }) {
                     Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text("  " + tr("native.report.share", "Share report"))
