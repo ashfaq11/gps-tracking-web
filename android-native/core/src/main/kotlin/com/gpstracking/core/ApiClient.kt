@@ -326,6 +326,15 @@ class ApiClient(
             GeofenceReport.serializer(),
         )
 
+    // --- Ask AI -----------------------------------------------------------
+
+    /** Whether an administrator has configured the server-side Gemini key. The key is never sent to the phone. */
+    suspend fun aiStatus(): AiStatus = get(url("ai/status"), AiStatus.serializer())
+
+    /** Ask about this signed-in account's vehicles; the server enforces account scope. */
+    suspend fun askAi(question: String, history: List<AskTurn> = emptyList()): AskResponse =
+        send("POST", "ai/ask", body(AskRequest.serializer(), AskRequest(question.trim(), history.takeLast(10))), AskResponse.serializer())
+
     // --- server logs (admin) --------------------------------------------
 
     /** The weekly log files, newest first. */

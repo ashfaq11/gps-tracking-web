@@ -101,6 +101,7 @@ private val TABS = listOf(
 /** Page titles for routes that are not tabs. */
 private val TITLES = mapOf(
     "reports" to ("nav.reports" to "Reports"),
+    "ask-ai" to ("native.ai.title" to "Ask AI"),
     "geofences" to ("nav.geofences" to "Geofences"),
     "geofence/{id}" to ("geofence.editTitle" to "Edit geofence"),
     "alerts" to ("native.nav.notifications" to "Notifications"),
@@ -323,7 +324,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
         val twoPane = widthDp >= 840
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         NavHost(nav, startDestination = "dashboard", modifier = if (fullWidth) Modifier.fillMaxSize() else Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-            composable("dashboard") { PullRefresh({ reload("dashboard") }) { key(reloads["dashboard"]) { DashboardScreen(app, open, onAllReports = { nav.navigate("reports") { launchSingleTop = true } }, onOrder = { nav.navigate("shop") }) } } }
+            composable("dashboard") { PullRefresh({ reload("dashboard") }) { key(reloads["dashboard"]) { DashboardScreen(app, open, onAllReports = { nav.navigate("reports") { launchSingleTop = true } }, onOrder = { nav.navigate("shop") }, onAskAi = { nav.navigate("ask-ai") { launchSingleTop = true } }) } } }
             composable("vehicles") {
                 if (twoPane) {
                     // Wide screens: the list beside the live map.
@@ -338,6 +339,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             composable("map") { key(reloads["map"]) { LiveMapScreen(app, open) } }
             composable("history") { PullRefresh({ scope.launch { app.fleet.refresh() } }) { HistoryScreen(app) { id, day -> nav.navigate("vehicle/$id?day=$day") } } }
             composable("reports") { PullRefresh({ reload("reports") }) { key(reloads["reports"]) { ReportsScreen(app) } } }
+            composable("ask-ai") { AskAiScreen(app) }
             composable("more") { key(reloads["more"]) { MoreScreen(app) { nav.navigate(it) } } }
             composable("geofences") { GeofencesScreen(app) { id -> nav.navigate(if (id == null) "geofence/new" else "geofence/$id") } }
             composable("geofence/new") { GeofenceEditScreen(app, null) { nav.popBackStack() } }
