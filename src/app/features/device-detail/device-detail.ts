@@ -122,12 +122,12 @@ const PARKED_RADIUS_M = 20;
 /** Under this, a fix within PARKED_RADIUS_M of a stop is parking jitter, not a departure. */
 const PARKED_JITTER_KMH = 5;
 /**
- * For trackers whose speed and ignition cannot be trusted (an ignition wire
- * not connected): this many fixes in a row inside PARKED_RADIUS_M of the
- * first, over a minute or more, are a stop whatever speed they report.
+ * A tracker that goes silent while parked (28212: no ignition wire) leaves a
+ * gap of this many minutes or more that starts and ends within
+ * STOP_ENDS_WITHIN_M: it stood there for the whole gap, whatever speed its
+ * last fix before the gap read. The same silence after the latest fix shows
+ * it parked at its last spot.
  */
-const SAME_SPOT_MIN_FIXES = 3;
-/** A tracker silent this long since its last fix is shown parked there. */
 const QUIET_PARKED_MIN = 10;
 
 /**
@@ -697,7 +697,7 @@ export class DeviceDetail {
       }
     }
     flush(true); // a still-ongoing stop, if the most recent fix is also stationary
-    return addSameSpotStops(this.chronological(), stops, latestId);
+    return addGapStops(this.chronological(), stops, latestId);
   });
 
   /**
@@ -1588,51 +1588,56 @@ export function historyPieces(
 type Stop = { fixes: Fix[]; minutes: number; midpoint: Fix };
 
 /**
- * Stops the speed rule misses, for trackers that report a speed while parked
- * (no ignition wire): a run of SAME_SPOT_MIN_FIXES or more fixes that never
- * leaves PARKED_RADIUS_M of its first, lasting HISTORY_HALT_MIN or more, and
- * the latest position once the tracker has been silent QUIET_PARKED_MIN.
- * Fixes already in a stop are left alone, so speed-0 stops read as before.
+ * Stops the speed rule misses, for trackers that go silent while parked: a
+ * gap of QUIET_PARKED_MIN or more that ends within STOP_ENDS_WITHIN_M of where
+ * it began is a stop from the fix before the gap to the fix after it (joined
+ * to a stop that starts at that fix), and the latest fix is a stop once the
+ * tracker has been silent QUIET_PARKED_MIN. Speed-0 stops are left as they were.
  */
-function addSameSpotStops(fixes: Fix[], stops: Stop[], latestId: number | undefined): Stop[] {
-  const taken = new Set<number>();
+function addGapStops(fixes: Fix[], stops: Stop[], latestId: number | undefined): Stop[] {
+  const at = (fix: Fix) => parseTime(fixTime(fix));
+  const inStop = new Map<number, Stop>();
   for (const stop of stops) {
     for (const fix of stop.fixes) {
-      taken.add(fix.id);
+      inStop.set(fix.id, stop);
     }
   }
-  const added: Stop[] = [];
-  let cluster: Fix[] = [];
-  const flush = (trailing: boolean) => {
-    const lastFix = cluster[cluster.length - 1];
-    if (lastFix) {
-      const first = parseTime(fixTime(cluster[0]));
-      const lastAt = parseTime(fixTime(lastFix));
-      const ongoing = trailing && lastFix.id === latestId;
-      const quiet = ongoing && lastAt !== null && (Date.now() - lastAt) / 60_000 >= QUIET_PARKED_MIN;
-      const end = ongoing ? Date.now() : lastAt;
-      const minutes = first !== null && end !== null ? (end - first) / 60_000 : 0;
-      if ((cluster.length >= SAME_SPOT_MIN_FIXES && minutes >= HISTORY_HALT_MIN) || quiet) {
-        added.push({ fixes: cluster, minutes, midpoint: cluster[Math.floor(cluster.length / 2)] });
-      }
+  const result = [...stops];
+  const replace = (old: Stop, next: Stop) => {
+    result[result.indexOf(old)] = next;
+    for (const fix of next.fixes) {
+      inStop.set(fix.id, next);
     }
-    cluster = [];
   };
-  for (const fix of fixes) {
-    if (taken.has(fix.id)) {
-      flush(false);
-    } else if (cluster.length > 0 && haversineMetres(cluster[0], fix) <= PARKED_RADIUS_M) {
-      cluster.push(fix);
+  for (let i = 1; i < fixes.length; i++) {
+    const before = fixes[i - 1];
+    const after = fixes[i];
+    const from = at(before);
+    const to = at(after);
+    if (from === null || to === null || (to - from) / 60_000 < QUIET_PARKED_MIN) {
+      continue;
+    }
+    if (haversineMetres(before, after) > STOP_ENDS_WITHIN_M || inStop.has(before.id)) {
+      continue; // moved during the gap, or the stop already spans it
+    }
+    const next = inStop.get(after.id);
+    if (next && next.fixes[0].id === after.id) {
+      // Silent on arrival, seen again only once stationary: the stop began at the gap.
+      const fixesOf = [before, ...next.fixes];
+      const end = (at(after) ?? to) + next.minutes * 60_000;
+      replace(next, { fixes: fixesOf, minutes: (end - from) / 60_000, midpoint: fixesOf[Math.floor(fixesOf.length / 2)] });
     } else {
-      flush(false);
-      cluster = [fix];
+      const stop = { fixes: [before], minutes: (to - from) / 60_000, midpoint: before };
+      result.push(stop);
+      inStop.set(before.id, stop);
     }
   }
-  flush(true);
-  if (added.length === 0) {
-    return stops;
+  const last = fixes[fixes.length - 1];
+  const lastAt = last ? at(last) : null;
+  if (last && last.id === latestId && !inStop.has(last.id) && lastAt !== null && (Date.now() - lastAt) / 60_000 >= QUIET_PARKED_MIN) {
+    result.push({ fixes: [last], minutes: (Date.now() - lastAt) / 60_000, midpoint: last });
   }
-  const at = (stop: Stop) => parseTime(fixTime(stop.fixes[0])) ?? 0;
-  return [...stops, ...added].sort((a, b) => at(a) - at(b));
+  const start = (stop: Stop) => at(stop.fixes[0]) ?? 0;
+  return result.sort((x, y) => start(x) - start(y));
 }
 

@@ -98,27 +98,25 @@ fun findStops(
         if (speed == 0 || jitter) run += fix else flush(false, fix)
     }
     flush(true)
-    return addSameSpotStops(fixes, stops, latestId, now, since, until)
+    return addGapStops(fixes, stops, latestId, now, since, until)
 }
 
 /**
- * For trackers whose speed and ignition cannot be trusted (an ignition wire not
- * connected): this many fixes in a row inside [PARKED_JITTER_M] of the first,
- * over a minute or more, are a stop whatever speed they report.
+ * A tracker that goes silent while parked (no ignition wire) leaves a gap of
+ * this many minutes or more that starts and ends within [STOP_ENDS_WITHIN_M]:
+ * it stood there for the whole gap. The same silence after the newest fix
+ * (today only) shows it parked at its last spot.
  */
-const val SAME_SPOT_MIN_FIXES = 3
-
-/** A tracker silent this long since its newest fix is shown parked there. */
 const val QUIET_PARKED_MIN = 10.0
 
 /**
- * Stops the speed rule misses, for trackers that report a speed while parked:
- * a run of [SAME_SPOT_MIN_FIXES] or more fixes that never leaves
- * [PARKED_JITTER_M] of its first, lasting [HISTORY_HALT_MIN] or more, and the
- * newest position once the tracker has been silent [QUIET_PARKED_MIN].
- * Fixes already in a stop are left alone, so speed-0 stops read as before.
+ * Stops the speed rule misses, for trackers that go silent while parked: a gap
+ * of [QUIET_PARKED_MIN] or more that ends within [STOP_ENDS_WITHIN_M] of where
+ * it began is a stop from the fix before the gap to the fix after it (joined to
+ * a stop that starts at that fix), and the newest fix is a stop once the
+ * tracker has been silent [QUIET_PARKED_MIN] today. Speed-0 stops are left as they were.
  */
-private fun addSameSpotStops(
+private fun addGapStops(
     fixes: List<Fix>,
     stops: List<Stop>,
     latestId: Long?,
@@ -126,34 +124,34 @@ private fun addSameSpotStops(
     since: Instant?,
     until: Instant?,
 ): List<Stop> {
-    val taken = stops.flatMapTo(HashSet()) { stop -> stop.fixes.map { it.id } }
-    val end = if (until != null && until.isBefore(now)) until else now
-    val added = mutableListOf<Stop>()
-    var cluster = mutableListOf<Fix>()
-    fun flush(trailing: Boolean) {
-        val lastFix = cluster.lastOrNull()
-        if (lastFix != null) {
-            val ongoing = trailing && lastFix.id == latestId
-            val quiet = ongoing && end == now && Duration.between(lastFix.time(), now).toMillis() / 60_000.0 >= QUIET_PARKED_MIN
-            val first = cluster.first().time().let { if (since != null && it.isBefore(since)) since else it }
-            val last = (if (ongoing) end else lastFix.time()).let { if (it.isAfter(end)) end else it }
-            val stop = Stop(cluster, first, maxOf(first, last), ongoing && until != null && until.isBefore(now))
-            if ((cluster.size >= SAME_SPOT_MIN_FIXES && stop.minutes >= HISTORY_HALT_MIN) || quiet) added += stop
+    val result = stops.toMutableList()
+    val inStop = HashMap<Long, Stop>()
+    stops.forEach { stop -> stop.fixes.forEach { inStop[it.id] = stop } }
+    fun clip(at: Instant) = if (since != null && at.isBefore(since)) since else at
+    for (i in 1 until fixes.size) {
+        val before = fixes[i - 1]
+        val after = fixes[i]
+        val gapMin = Duration.between(before.time(), after.time()).toMillis() / 60_000.0
+        if (gapMin < QUIET_PARKED_MIN || haversineMetres(before, after) > STOP_ENDS_WITHIN_M || before.id in inStop) continue
+        val next = inStop[after.id]
+        val stop = if (next != null && next.fixes.first().id == after.id) {
+            // Silent on arrival, seen again only once stationary: the stop began at the gap.
+            next.copy(fixes = listOf(before) + next.fixes, from = clip(before.time())).also { result[result.indexOf(next)] = it }
+        } else {
+            val from = clip(before.time())
+            Stop(listOf(before), from, maxOf(from, after.time())).also { result += it }
         }
-        cluster = mutableListOf()
+        stop.fixes.forEach { inStop[it.id] = stop }
     }
-    for (fix in fixes) {
-        when {
-            fix.id in taken -> flush(false)
-            cluster.isNotEmpty() && haversineMetres(cluster.first(), fix) <= PARKED_JITTER_M -> cluster += fix
-            else -> {
-                flush(false)
-                cluster = mutableListOf(fix)
-            }
-        }
+    val last = fixes.lastOrNull()
+    val today = until == null || !until.isBefore(now)
+    if (last != null && last.id == latestId && today && last.id !in inStop &&
+        Duration.between(last.time(), now).toMillis() / 60_000.0 >= QUIET_PARKED_MIN
+    ) {
+        val from = clip(last.time())
+        result += Stop(listOf(last), from, maxOf(from, now))
     }
-    flush(true)
-    return if (added.isEmpty()) stops else (stops + added).sortedBy { it.from }
+    return result.sortedBy { it.from }
 }
 
 /**
