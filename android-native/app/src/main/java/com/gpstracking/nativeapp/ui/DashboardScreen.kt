@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 /** The first screen: the fleet at a glance and the last 24 hours. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit, onOrder: () -> Unit) {
+fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit, onOrder: () -> Unit, onAskAi: () -> Unit) {
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
     val latest by app.fleet.latest.collectAsStateWithLifecycle()
     val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
@@ -78,7 +78,7 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
         }
         if (askAiEnabled) SectionCard(tr("native.ai.title", "Ask AI")) {
             Muted(tr("native.ai.dashboardHint", "Ask questions about your fleet and vehicle activity."))
-            TextButton(onClick = { onOpen("ask-ai") }) { Text(tr("native.ai.open", "Open Ask AI →")) }
+            TextButton(onClick = onAskAi) { Text(tr("native.ai.open", "Open Ask AI →")) }
         }
 
         if (loadedAt == null && devices.isEmpty()) {
