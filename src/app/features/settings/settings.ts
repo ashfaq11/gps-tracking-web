@@ -15,6 +15,7 @@ import { DeviceIcons } from '../../core/device-icons.service';
 import { LANGS, Language } from '../../core/language.service';
 import { TourService } from '../../core/tour.service';
 import { MapEngine } from '../../core/map-engine.service';
+import { OlaMaps } from '../../core/ola-maps.service';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
 import {
   VEHICLE_ICONS,
@@ -72,6 +73,33 @@ export class Settings {
   protected readonly saverModes = ['auto', 'on', 'off'] as const;
   protected readonly names = inject(DeviceNames);
   protected readonly mapEngine = inject(MapEngine);
+  protected readonly olaMaps = inject(OlaMaps);
+  protected readonly isAdmin = inject(AuthService).isAdmin;
+  /** What the admin is typing into the Ola key box, starting from the saved key. */
+  protected readonly olaKeyDraft = signal(this.olaMaps.key() ?? '');
+  /** The saved key arrives after this page may have opened: show it when it does. */
+  private readonly syncOlaDraft = effect(() => {
+    const key = this.olaMaps.key();
+    untracked(() => this.olaKeyDraft.set(key ?? ''));
+  });
+  protected readonly olaKeySaving = signal(false);
+  /** A translation key: saved, removed, or could not save. */
+  protected readonly olaKeyMessage = signal<string | null>(null);
+
+  protected async saveOlaKey(): Promise<void> {
+    this.olaKeySaving.set(true);
+    this.olaKeyMessage.set(null);
+    try {
+      await this.olaMaps.save(this.olaKeyDraft());
+      this.olaKeyMessage.set(
+        this.olaMaps.key() ? 'settings.mapEngine.olaKeySaved' : 'settings.mapEngine.olaKeyRemoved',
+      );
+    } catch {
+      this.olaKeyMessage.set('settings.mapEngine.olaKeyFailed');
+    } finally {
+      this.olaKeySaving.set(false);
+    }
+  }
 
   protected readonly icons = inject(DeviceIcons);
   protected readonly markerIcons = VEHICLE_ICONS;

@@ -618,6 +618,13 @@ export const EN: Record<string, string> = {
     'Your choice is saved and remembered.',
   'settings.mapEngine.leaflet': 'Leaflet (Raster tiles, no rotation)',
   'settings.mapEngine.maplibre': 'MapLibre GL (Vector tiles, rotation)',
+  'settings.mapEngine.ola': 'Ola Maps (Vector maps of India, rotation)',
+  'settings.mapEngine.olaKey': 'Ola Maps API key',
+  'settings.mapEngine.olaKeyHint':
+    'Paste the key from your Ola Maps (Krutrim) account. With a key saved, everyone gets Ola Maps as a map choice; leave it empty and save to remove it.',
+  'settings.mapEngine.olaKeySaved': 'Saved. Ola Maps is now a map choice for everyone.',
+  'settings.mapEngine.olaKeyRemoved': 'Removed. Ola Maps is no longer offered.',
+  'settings.mapEngine.olaKeyFailed': 'Could not save the key. Try again.',
   'settings.language.title': 'Language',
   'settings.language.hint': 'Choose the language for the interface.',
   'settings.language.english': 'English',

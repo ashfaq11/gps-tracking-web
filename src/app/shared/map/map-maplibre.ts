@@ -25,6 +25,7 @@ import { environment } from '../../../environments/environment';
 import { formatDurationMin } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { MapEngine } from '../../core/map-engine.service';
+import { OlaMaps } from '../../core/ola-maps.service';
 import { MapFallback } from '../../core/map-fallback.service';
 import { Theme } from '../../core/theme.service';
 import { COMPACT_SCALE, effectiveMarkerScale } from './marker-zoom-scale';
@@ -179,6 +180,59 @@ const BASEMAPS: {
 const AVAILABLE_BASEMAPS = environment.mapTile.url
   ? [{ name: environment.mapTile.name || 'Custom', style: environment.mapTile.url }, ...BASEMAPS]
   : BASEMAPS;
+
+/**
+ * Ola Maps' vector styles, offered only while an admin has saved an Ola key
+ * (Settings > Map). The key is not in these URLs: olaRequest adds it to every
+ * request that goes to Ola, the style itself and its tiles, sprites and fonts.
+ */
+const OLA = 'https://api.olamaps.io/tiles/vector/v1/styles';
+const OLA_HOST = 'api.olamaps.io';
+const OLA_BASEMAPS = [
+  { name: 'Ola Streets', style: `${OLA}/default-light-standard/style.json`, theme: 'light' as const },
+  { name: 'Ola Dark', style: `${OLA}/default-dark-standard/style.json`, theme: 'dark' as const },
+];
+const OLA_ATTRIBUTION = '© Ola Maps © OpenStreetMap contributors';
+
+/** Ola's address with the key added; any other address untouched. */
+export function olaRequest(url: string, key: string | null): { url: string } {
+  if (!key || !isOlaUrl(url) || /[?&]api_key=/.test(url)) {
+    return { url };
+  }
+  return { url: `${url}${url.includes('?') ? '&' : '?'}api_key=${encodeURIComponent(key)}` };
+}
+
+function isOlaUrl(url: string): boolean {
+  try {
+    return new URL(url).hostname === OLA_HOST;
+  } catch {
+    return false;
+  }
+}
+
+/** Ola's style carries no credit line of its own; its licence asks for one. */
+function creditOla(style: StyleSpecification): StyleSpecification {
+  const sources = style.sources ?? {};
+  const isOla = Object.values(sources).some((source) => {
+    const s = source as { url?: string; tiles?: string[] };
+    return (s.url && isOlaUrl(s.url)) || s.tiles?.some(isOlaUrl);
+  });
+  if (!isOla) {
+    return style;
+  }
+  const credited: StyleSpecification['sources'] = {};
+  let first = true;
+  for (const [id, source] of Object.entries(sources)) {
+    credited[id] =
+      first && 'type' in source && (source.type === 'vector' || source.type === 'raster')
+        ? { ...source, attribution: OLA_ATTRIBUTION }
+        : source;
+    if (credited[id] !== source) {
+      first = false;
+    }
+  }
+  return { ...style, sources: credited };
+}
 
 /**
  * The basemap switcher the raster build had via `L.control.layers` --
@@ -715,6 +769,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
   private readonly theme = inject(Theme);
   private readonly language = inject(Language);
   private readonly engineService = inject(MapEngine);
+  private readonly ola = inject(OlaMaps);
   private readonly mapFallback = inject(MapFallback);
   /** OpenFreeMap's vector tiles, then Leaflet's raster ones (see tile-fallback.ts). */
   private readonly sourceFallback = new TileFallback(ENGINE_CHAIN);
@@ -782,6 +837,10 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     this.baseName.set(name);
   }
   private userPickedBase = false;
+  /** OpenFreeMap or Ola, as the map was last built for (see applyProvider). */
+  private lastProvider: 'ofm' | 'ola' = 'ofm';
+  /** The switcher's current list, to tell when it needs rebuilding. */
+  private switcherNames = '';
   private basemapControl?: BasemapSwitcherControl;
 
   private userMovedMap = false;
@@ -929,6 +988,14 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     });
 
     effect(() => {
+      this.engineService.vectorProvider();
+      this.ola.key();
+      if (this.ready()) {
+        untracked(() => this.applyProvider());
+      }
+    });
+
+    effect(() => {
       this.viewer();
       if (this.ready()) {
         this.syncViewer();
@@ -1002,8 +1069,12 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     const gl = await import('maplibre-gl');
     this.gl = gl;
 
+    // The Ola key decides whether Ola Maps is on offer; wait for it briefly,
+    // never long enough to hold up a map that does not need it.
+    await Promise.race([this.ola.load(), new Promise((resolve) => setTimeout(resolve, 2000))]);
+    this.lastProvider = this.engineService.vectorProvider();
     const base = this.basemapForTheme();
-    const style = AVAILABLE_BASEMAPS.find((b) => b.name === base) ?? AVAILABLE_BASEMAPS[0];
+    const style = this.basemaps().find((b) => b.name === base) ?? this.basemaps()[0];
     this.currentBase = style.name;
 
     const map = new gl.Map({
@@ -1014,6 +1085,9 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       // The map can be turned (right-drag or two fingers); the compass in
       // NavigationControl below is the way back to north.
       attributionControl: { compact: true },
+      // Ola needs its key on every request (style, tiles, sprites, fonts).
+      transformRequest: (url) => olaRequest(url, this.ola.key()),
+      transformStyle: (_previous, next) => creditOla(next),
     });
     this.map = map;
 
@@ -1042,10 +1116,11 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     map.addControl(new gl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
     this.basemapControl = new BasemapSwitcherControl(
-      AVAILABLE_BASEMAPS.map((b) => b.name),
+      this.basemaps().map((b) => b.name),
       (name) => this.pickBasemap(name),
     );
     map.addControl(this.basemapControl, 'top-right');
+    this.switcherNames = this.basemaps().map((b) => b.name).join('|');
     map.addControl(new gl.FullscreenControl(), 'top-right');
     this.basemapControl.setActive(this.currentBase);
 
@@ -1267,16 +1342,50 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
    * pale cyan all but vanished. The pale set is for dark imagery only.
    */
   private trailColors() {
-    return ['Dark'].includes(this.baseName()) ? TRAIL.dark : TRAIL.light;
+    return ['Dark', 'Ola Dark'].includes(this.baseName()) ? TRAIL.dark : TRAIL.light;
   }
 
   private basemapForTheme(): string {
-    if (this.userPickedBase) {
-      return this.currentBase || AVAILABLE_BASEMAPS[0].name;
+    const names = this.basemaps().map((b) => b.name);
+    if (this.userPickedBase && names.includes(this.currentBase)) {
+      return this.currentBase;
+    }
+    if (this.engineService.vectorProvider() === 'ola') {
+      return 'Ola Streets';
     }
     // A configured style wins, as in the raster build; otherwise Streets in
     // either theme, by request -- Dark stays one tap away in the switcher.
     return environment.mapTile.url ? AVAILABLE_BASEMAPS[0].name : 'Streets';
+  }
+
+  /** The built-in styles, plus Ola's while an admin has saved an Ola key. */
+  private basemaps(): { name: string; style: string; theme?: 'dark' | 'light' }[] {
+    return this.ola.key() ? [...AVAILABLE_BASEMAPS, ...OLA_BASEMAPS] : AVAILABLE_BASEMAPS;
+  }
+
+  /**
+   * Settings > Map changed between MapLibre and Ola Maps, or the Ola key came
+   * or went: rebuild the switcher's list and move to the style that now fits.
+   */
+  private applyProvider(): void {
+    const map = this.map;
+    if (!map) {
+      return;
+    }
+    const provider = this.engineService.vectorProvider();
+    if (provider !== this.lastProvider) {
+      this.lastProvider = provider;
+      this.userPickedBase = false;
+    }
+    const names = this.basemaps().map((b) => b.name);
+    if (names.join('|') !== this.switcherNames && this.basemapControl) {
+      map.removeControl(this.basemapControl);
+      this.basemapControl = new BasemapSwitcherControl(names, (name) => this.pickBasemap(name));
+      map.addControl(this.basemapControl, 'top-right');
+      this.basemapControl.setActive(this.currentBase);
+      this.switcherNames = names.join('|');
+    }
+    this.applyThemeBasemap();
   }
 
   private applyThemeBasemap(): void {
@@ -1285,7 +1394,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     if (!map || want === this.currentBase) {
       return;
     }
-    const basemap = AVAILABLE_BASEMAPS.find((b) => b.name === want);
+    const basemap = this.basemaps().find((b) => b.name === want);
     if (!basemap) {
       return;
     }
@@ -1301,7 +1410,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     this.userPickedBase = true;
     this.basemapControl?.setActive(name);
     const map = this.map;
-    const basemap = AVAILABLE_BASEMAPS.find((b) => b.name === name);
+    const basemap = this.basemaps().find((b) => b.name === name);
     if (!map || !basemap || name === this.currentBase) {
       return;
     }

@@ -63,6 +63,7 @@ import {
   SignupRequest,
   StatsSummary,
   TrackerSettings,
+  MapSettings,
   TrackerIntervalRow,
   TrackerIntervalsResult,
   TrackerState,
@@ -549,6 +550,16 @@ export class ApiService {
 
   trackerSettings(): Observable<TrackerSettings> {
     return this.http.get<TrackerSettings>(`${this.base}/trackers/settings`);
+  }
+
+  /** The admin's Ola Maps key, readable by any signed-in viewer (the browser sends it with each tile). */
+  mapSettings(): Observable<MapSettings> {
+    return this.http.get<MapSettings>(`${this.base}/map-settings`);
+  }
+
+  /** Admin only. Empty removes the key, which hides Ola Maps from everyone. */
+  setOlaMapsKey(key: string): Observable<MapSettings> {
+    return this.http.put<MapSettings>(`${this.base}/map-settings`, { ola_maps_key: key });
   }
 
   /** On: any new tracker is admitted at once. Off: held for approval. */

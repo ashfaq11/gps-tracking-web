@@ -847,6 +847,13 @@ export const TE: Record<string, string> = {
   'geofence.alert.title': 'జియోఫెన్స్ హెచ్చరిక',
   'settings.vehicle.iconHint': 'వాహన చిహ్నం',
   'settings.mapEngine.maplibre': 'MapLibre GL (వెక్టర్ టైల్స్, తిప్పడం)',
+  'settings.mapEngine.ola': 'Ola Maps (భారతదేశ వెక్టర్ మ్యాప్‌లు, తిప్పడం)',
+  'settings.mapEngine.olaKey': 'Ola Maps API కీ',
+  'settings.mapEngine.olaKeyHint':
+    'మీ Ola Maps (Krutrim) ఖాతా నుండి కీని అతికించండి. కీ సేవ్ చేస్తే అందరికీ Ola Maps ఎంపిక వస్తుంది; తీసివేయడానికి ఖాళీగా ఉంచి సేవ్ చేయండి.',
+  'settings.mapEngine.olaKeySaved': 'సేవ్ అయింది. ఇప్పుడు అందరికీ Ola Maps ఎంపిక ఉంది.',
+  'settings.mapEngine.olaKeyRemoved': 'తీసివేయబడింది. Ola Maps ఇక ఎంపికలో లేదు.',
+  'settings.mapEngine.olaKeyFailed': 'కీని సేవ్ చేయలేకపోయాం. మళ్ళీ ప్రయత్నించండి.',
   'settings.language.hindi': 'హిన్దీ (Hindi)',
   'settings.language.malayalam': 'మలయాళం (Malayalam)',
   'users.field.driving': 'డ్రైవింగ్ నివేదిక',

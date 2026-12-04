@@ -351,3 +351,13 @@ input.mismatch {
 .test-sound {
   margin-top: 8px;
 }
+
+.ola-key {
+  margin-top: 1.25rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.ola-key h3 {
+  margin: 0;
+  font-size: 1rem;
+}

@@ -578,6 +578,13 @@ export interface AllowedTracker {
 
 /** How the gateway treats a tracker nobody approved -- GET /trackers/settings.
  * auto_approve false is "hold": refused until an admin approves it. */
+/** GET /map-settings: keys for map providers. Ola Maps is offered only with a key. */
+export interface MapSettings {
+  ola_maps_key: string | null;
+  changed_at?: string | null;
+  changed_by?: string | null;
+}
+
 export interface TrackerSettings {
   auto_approve: boolean;
   changed_at: string | null;

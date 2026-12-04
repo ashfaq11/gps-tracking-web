@@ -1,5 +1,6 @@
-import { Injectable, effect, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 
+import { OlaMaps } from './ola-maps.service';
 import { ENGINE_CHAIN, browserStore, forgetSource, rememberSource, rememberedSource } from '../shared/map/tile-fallback';
 
 /**
@@ -11,6 +12,14 @@ import { ENGINE_CHAIN, browserStore, forgetSource, rememberSource, rememberedSou
 const STORAGE_KEY = 'gps.mapEngine.v2';
 
 export type MapEngineKind = 'leaflet' | 'maplibre';
+
+/** Whose vector maps MapLibre draws: OpenFreeMap (no key) or Ola Maps (the admin's key). */
+export type VectorProvider = 'ofm' | 'ola';
+
+/** The three choices in Settings > Map. */
+export type MapChoice = 'leaflet' | 'maplibre' | 'ola';
+
+const PROVIDER_KEY = 'gps.mapProvider';
 
 /**
  * Which map renderer the app draws with, as a per-browser preference.
@@ -31,7 +40,25 @@ export class MapEngine {
    */
   readonly current = signal<MapEngineKind>(this.startingEngine());
 
+  private readonly ola = inject(OlaMaps);
+  private readonly provider = signal<VectorProvider>(restoreProvider());
+  /** Ola Maps only while a key is saved; without one the choice falls back to OpenFreeMap. */
+  readonly vectorProvider = computed<VectorProvider>(() =>
+    this.provider() === 'ola' && this.ola.key() ? 'ola' : 'ofm',
+  );
+  /** Which of the three Settings > Map rows is ticked. */
+  readonly choice = computed<MapChoice>(() =>
+    this.current() === 'leaflet' ? 'leaflet' : this.vectorProvider() === 'ola' ? 'ola' : 'maplibre',
+  );
+
   constructor() {
+    effect(() => {
+      try {
+        localStorage.setItem(PROVIDER_KEY, this.provider());
+      } catch {
+        /* private browsing; the choice lasts for this tab */
+      }
+    });
     effect(() => {
       try {
         localStorage.setItem(STORAGE_KEY, this.preferred());
@@ -43,9 +70,16 @@ export class MapEngine {
 
   /** The person's own choice (Settings, the engine switch): saved, and it ends any fallback. */
   set(engine: MapEngineKind): void {
+    this.provider.set('ofm');
     forgetSource(browserStore(), ENGINE_CHAIN[0]);
     this.preferred.set(engine);
     this.current.set(engine);
+  }
+
+  /** Ola Maps: MapLibre drawing Ola's vector maps with the admin's key. */
+  useOla(): void {
+    this.set('maplibre');
+    this.provider.set('ola');
   }
 
   /**
@@ -88,5 +122,13 @@ function restore(): MapEngineKind {
     return stored === 'leaflet' || stored === 'maplibre' ? stored : 'maplibre';
   } catch {
     return 'maplibre';
+  }
+}
+
+function restoreProvider(): VectorProvider {
+  try {
+    return localStorage.getItem(PROVIDER_KEY) === 'ola' ? 'ola' : 'ofm';
+  } catch {
+    return 'ofm';
   }
 }

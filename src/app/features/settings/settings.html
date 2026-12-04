@@ -678,12 +678,12 @@
             type="button"
             role="radio"
             class="language-row"
-            [attr.aria-checked]="mapEngine.current() === 'leaflet'"
-            [class.active]="mapEngine.current() === 'leaflet'"
+            [attr.aria-checked]="mapEngine.choice() === 'leaflet'"
+            [class.active]="mapEngine.choice() === 'leaflet'"
             (click)="mapEngine.set('leaflet')"
           >
             <span>{{ 'settings.mapEngine.leaflet' | translate }}</span>
-            @if (mapEngine.current() === 'leaflet') {
+            @if (mapEngine.choice() === 'leaflet') {
               <span class="tick" aria-hidden="true">✓</span>
             }
           </button>
@@ -691,16 +691,56 @@
             type="button"
             role="radio"
             class="language-row"
-            [attr.aria-checked]="mapEngine.current() === 'maplibre'"
-            [class.active]="mapEngine.current() === 'maplibre'"
+            [attr.aria-checked]="mapEngine.choice() === 'maplibre'"
+            [class.active]="mapEngine.choice() === 'maplibre'"
             (click)="mapEngine.set('maplibre')"
           >
             <span>{{ 'settings.mapEngine.maplibre' | translate }}</span>
-            @if (mapEngine.current() === 'maplibre') {
+            @if (mapEngine.choice() === 'maplibre') {
               <span class="tick" aria-hidden="true">✓</span>
             }
           </button>
+          @if (olaMaps.key()) {
+            <button
+              type="button"
+              role="radio"
+              class="language-row"
+              [attr.aria-checked]="mapEngine.choice() === 'ola'"
+              [class.active]="mapEngine.choice() === 'ola'"
+              (click)="mapEngine.useOla()"
+            >
+              <span>{{ 'settings.mapEngine.ola' | translate }}</span>
+              @if (mapEngine.choice() === 'ola') {
+                <span class="tick" aria-hidden="true">✓</span>
+              }
+            </button>
+          }
         </div>
+        @if (isAdmin()) {
+          <form class="ola-key" (submit)="$event.preventDefault(); saveOlaKey()">
+            <h3>{{ 'settings.mapEngine.olaKey' | translate }}</h3>
+            <p class="row-hint">{{ 'settings.mapEngine.olaKeyHint' | translate }}</p>
+            <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'settings.mapEngine.olaKey' | translate }}</mat-label>
+              <input
+                matInput
+                name="olaKey"
+                autocomplete="off"
+                spellcheck="false"
+                [ngModel]="olaKeyDraft()"
+                (ngModelChange)="olaKeyDraft.set($event)"
+              />
+            </mat-form-field>
+            <div class="form-actions">
+              <button type="submit" class="primary" [disabled]="olaKeySaving()">
+                {{ (olaKeySaving() ? 'common.saving' : 'common.save') | translate }}
+              </button>
+            </div>
+            @if (olaKeyMessage()) {
+              <p class="row-hint" role="status">{{ olaKeyMessage()! | translate }}</p>
+            }
+          </form>
+        }
       </div>
     </section>
   }
