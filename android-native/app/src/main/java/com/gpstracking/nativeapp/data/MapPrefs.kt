@@ -1,20 +1,29 @@
 package com.gpstracking.nativeapp.data
 
 import android.content.Context
+import com.gpstracking.core.ApiClient
+import com.gpstracking.core.MapSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** How maps are drawn: MapLibre vector maps (default), or Leaflet-style raster tiles. */
-enum class MapEngine(val key: String, val fallback: String) {
-    MAPLIBRE("native.map.engine.maplibre", "MapLibre (vector)"),
-    LEAFLET("native.map.engine.leaflet", "Leaflet (classic tiles)"),
+/**
+ * How maps are drawn: MapLibre with OpenFreeMap's vector maps (default), MapLibre with Ola Maps'
+ * vector maps (the admin's key), or Leaflet-style raster tiles. `server` is the name the admin's
+ * map settings use.
+ */
+enum class MapEngine(val key: String, val fallback: String, val server: String) {
+    MAPLIBRE("native.map.engine.maplibre", "MapLibre (vector)", "maplibre"),
+    OLA("native.map.engine.ola", "Ola Maps", "ola"),
+    LEAFLET("native.map.engine.leaflet", "Leaflet (classic tiles)", "leaflet"),
 }
 
 /**
  * The basemap. MapLibre ones are free OpenFreeMap vector styles (AUTO is
- * Liberty by day, Dark in dark mode). Leaflet ones are the web dashboard's
- * Leaflet basemaps, as raster tiles: Esri light/dark and
+ * Liberty by day, Dark in dark mode). Ola ones are Ola Maps' vector styles,
+ * offered only while an admin has saved an Ola key. Leaflet ones are the web
+ * dashboard's Leaflet basemaps, as raster tiles: Esri light/dark and
  * satellite imagery, OpenTopoMap -- all free, no key.
  */
 enum class MapStyle(val key: String, val fallback: String, val engine: MapEngine) {
@@ -22,51 +31,93 @@ enum class MapStyle(val key: String, val fallback: String, val engine: MapEngine
     STREETS("native.map.streets", "Streets", MapEngine.MAPLIBRE),
     LIGHT("native.map.light", "Light", MapEngine.MAPLIBRE),
     DARK("native.map.dark", "Dark", MapEngine.MAPLIBRE),
+    OLA_STREETS("native.map.streets", "Streets", MapEngine.OLA),
+    OLA_DARK("native.map.dark", "Dark", MapEngine.OLA),
     ESRI_LIGHT("native.map.light", "Light", MapEngine.LEAFLET),
     ESRI_DARK("native.map.dark", "Dark", MapEngine.LEAFLET),
     SATELLITE("native.map.satellite", "Satellite", MapEngine.LEAFLET),
     TERRAIN("native.map.terrain", "Terrain", MapEngine.LEAFLET),
 }
 
+/**
+ * The basemap this phone draws, within the maps an admin has switched on
+ * (Settings > Map on the website). A pick that the admin later switches off
+ * moves to the first map still on: MapLibre, then Ola Maps, then Leaflet.
+ */
 class MapPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("map", Context.MODE_PRIVATE)
-    private val extrasState = MutableStateFlow(prefs.getBoolean(EXTRAS_KEY, false))
+    private val allowedState = MutableStateFlow(restoreAllowed())
+
+    /** The Ola Maps key, added to every request to Ola (see App's map HTTP client). */
+    @Volatile
+    var olaKey: String? = prefs.getString(OLA_KEY, null)
+        private set
+
     private val state = MutableStateFlow(
         // OpenFreeMap Streets by default, as on the web: free with no key and no limits, meant for
         // apps. OpenStreetMap's own raster tiles are not offered: their usage
-        // policy asks a widely installed app not to use them. The Leaflet
-        // maps (satellite, terrain, Esri) are fair-use tiles, so they are
-        // hidden until switched on in Settings.
+        // policy asks a widely installed app not to use them.
         prefs.getString(KEY, null)
             ?.let { name -> MapStyle.entries.firstOrNull { it.name == name } }
-            ?.takeIf { extrasState.value || it.engine == MapEngine.MAPLIBRE }
-            ?: MapStyle.STREETS,
+            ?.takeIf { it.engine in allowedState.value }
+            ?: defaultStyle(allowedState.value.first()),
     )
     val style: StateFlow<MapStyle> = state.asStateFlow()
 
-    /** Whether the fair-use satellite, terrain and Esri maps are offered. Off by default. */
-    val extras: StateFlow<Boolean> = extrasState.asStateFlow()
-
-    fun setExtras(on: Boolean) {
-        prefs.edit().putBoolean(EXTRAS_KEY, on).apply()
-        extrasState.value = on
-        if (!on && state.value.engine == MapEngine.LEAFLET) set(MapStyle.STREETS)
-    }
+    /** The engines this phone may offer, in order; never empty. */
+    val allowed: StateFlow<List<MapEngine>> = allowedState.asStateFlow()
 
     val engine: MapEngine get() = state.value.engine
 
+    /** Reads the admin's map settings; a failed look keeps the last ones known. */
+    suspend fun refresh(api: ApiClient) {
+        try {
+            apply(api.mapSettings())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Keep what is shown.
+        }
+    }
+
+    private fun apply(settings: MapSettings) {
+        olaKey = settings.olaMapsKey?.trim()?.ifEmpty { null }
+        val usable = settings.usable()
+        prefs.edit()
+            .putString(OLA_KEY, olaKey)
+            .putString(ALLOWED_KEY, usable.joinToString(","))
+            .apply()
+        val engines = toEngines(usable)
+        allowedState.value = engines
+        if (state.value.engine !in engines) set(defaultStyle(engines.first()))
+    }
+
     /** Switch engine, landing on that engine's default basemap. */
     fun setEngine(engine: MapEngine) {
-        if (engine != state.value.engine) set(if (engine == MapEngine.LEAFLET) MapStyle.SATELLITE else MapStyle.STREETS)
+        if (engine != state.value.engine && engine in allowedState.value) set(defaultStyle(engine))
     }
 
     fun set(style: MapStyle) {
+        if (style.engine !in allowedState.value) return
         prefs.edit().putString(KEY, style.name).apply()
         state.value = style
     }
 
+    private fun restoreAllowed(): List<MapEngine> =
+        toEngines(prefs.getString(ALLOWED_KEY, null)?.split(",") ?: MapSettings().usable())
+
+    private fun toEngines(names: List<String>): List<MapEngine> =
+        MapEngine.entries.filter { it.server in names }.ifEmpty { listOf(MapEngine.MAPLIBRE) }
+
+    private fun defaultStyle(engine: MapEngine): MapStyle = when (engine) {
+        MapEngine.MAPLIBRE -> MapStyle.STREETS
+        MapEngine.OLA -> MapStyle.OLA_STREETS
+        MapEngine.LEAFLET -> MapStyle.SATELLITE
+    }
+
     private companion object {
         const val KEY = "style"
-        const val EXTRAS_KEY = "extras"
+        const val ALLOWED_KEY = "allowed"
+        const val OLA_KEY = "ola_key"
     }
 }

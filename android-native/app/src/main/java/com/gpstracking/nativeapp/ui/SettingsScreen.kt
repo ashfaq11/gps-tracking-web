@@ -215,22 +215,18 @@ fun VehicleIconsCard(app: App) {
 }
 
 /**
- * Which map engine draws every map, and its basemap: MapLibre vector maps
- * (the default), or the web dashboard's Leaflet basemaps as classic tiles --
- * including satellite imagery. The corner button on each map switches the
- * basemap within the chosen engine.
+ * Which map draws every map, and its basemap: MapLibre vector maps, Ola Maps
+ * (with the admin's key) or the web dashboard's Leaflet basemaps as classic
+ * tiles -- only the ones an admin switched on (website Settings > Map). The
+ * corner button on each map switches the basemap within the chosen one.
  */
 @Composable
 fun MapSettingsCard(app: App) {
     val style by app.map.style.collectAsStateWithLifecycle()
-    val extras by app.map.extras.collectAsStateWithLifecycle()
+    val allowed by app.map.allowed.collectAsStateWithLifecycle()
     SectionCard(tr("native.map.title", "Map")) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("native.map.extras", "More maps: satellite and terrain"), Modifier.weight(1f))
-            Switch(checked = extras, onCheckedChange = { app.map.setExtras(it) })
-        }
-        if (extras) {
-            MapEngine.entries.forEach { engine ->
+        if (allowed.size > 1) {
+            allowed.forEach { engine ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = style.engine == engine, onClick = { app.map.setEngine(engine) })
                     Text(tr(engine.key, engine.fallback))
@@ -242,7 +238,7 @@ fun MapSettingsCard(app: App) {
                 FilterChip(selected = style == s, onClick = { app.map.set(s) }, label = { Text(tr(s.key, s.fallback)) })
             }
         }
-        Muted(tr("native.map.hint", "Street maps are free and unlimited. Satellite and terrain come from fair-use providers, so they are off unless you switch them on."))
+        Muted(tr("native.map.adminHint", "Your admin chooses which maps are offered."))
     }
 }
 

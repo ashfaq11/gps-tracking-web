@@ -870,3 +870,21 @@ data class SupportStatusIn(val status: String)
 
 @Serializable
 data class SupportUnreadOut(val unread: Int = 0)
+
+/** `GET /map-settings`: the maps an admin switched on, and the Ola Maps key (Ola needs one). */
+@Serializable
+data class MapSettings(
+    @SerialName("ola_maps_key") val olaMapsKey: String? = null,
+    @SerialName("maps_enabled") val mapsEnabled: List<String> = listOf("maplibre", "leaflet"),
+) {
+    /** The maps a viewer may pick, in fallback order; Ola only with a key. Never empty. */
+    fun usable(): List<String> {
+        val on = MAP_ORDER.filter { it in mapsEnabled && (it != "ola" || !olaMapsKey.isNullOrBlank()) }
+        return on.ifEmpty { listOf("maplibre") }
+    }
+
+    companion object {
+        /** Which map takes over, in order, when the one picked is switched off. */
+        val MAP_ORDER = listOf("maplibre", "ola", "leaflet")
+    }
+}

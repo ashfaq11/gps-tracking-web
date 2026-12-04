@@ -60,6 +60,11 @@ const val STYLE_DARK = "$OFM/dark"
 const val STYLE_STREETS = "$OFM/bright"
 const val STYLE_POSITRON = "$OFM/positron"
 
+/** Ola Maps' vector styles. The key is not here: App's map HTTP client adds it to every Ola request. */
+const val OLA_HOST = "api.olamaps.io"
+private const val OLA = "https://$OLA_HOST/tiles/vector/v1/styles"
+private const val OLA_CREDIT = "© Ola Maps © OpenStreetMap contributors"
+
 private const val ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services"
 private const val OSM_CREDIT = "© OpenStreetMap contributors"
 
@@ -91,8 +96,9 @@ private fun rasterSource(name: String, dark: Boolean): MapSource? = when (name) 
  * raster basemap to the same ordering as the web's.
  */
 private fun sourcesFor(selected: MapStyle, dark: Boolean): List<MapSource> {
-    if (selected.engine == MapEngine.MAPLIBRE) {
-        val vector = MapSource("vector:${selected.name}", "OpenFreeMap", selected.url(dark), null)
+    if (selected.engine != MapEngine.LEAFLET) {
+        val label = if (selected.engine == MapEngine.OLA) "Ola Maps" else "OpenFreeMap"
+        val vector = MapSource("vector:${selected.name}", label, selected.url(dark), null)
         return listOf(vector) + listOfNotNull(rasterSource(if (dark) "Dark" else "Light", dark), rasterSource("Streets", dark))
     }
     val name = when (selected) {
@@ -126,6 +132,8 @@ fun MapStyle.url(darkTheme: Boolean): String = when (this) {
     MapStyle.STREETS -> STYLE_STREETS
     MapStyle.LIGHT -> STYLE_POSITRON
     MapStyle.DARK -> STYLE_DARK
+    MapStyle.OLA_STREETS -> "$OLA/default-light-standard/style.json"
+    MapStyle.OLA_DARK -> "$OLA/default-dark-standard/style.json"
     MapStyle.ESRI_LIGHT -> rasterStyle(
         "$ESRI/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", 16, attribution()!!,
         labels = "$ESRI/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
@@ -181,7 +189,7 @@ fun MapLibreView(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val prefs = (context.applicationContext as App).map
     val mapStyle by prefs.style.collectAsStateWithLifecycle()
-    val extras by prefs.extras.collectAsStateWithLifecycle()
+    val allowed by prefs.allowed.collectAsStateWithLifecycle()
     val dark = LocalDarkTheme.current
     val app = context.applicationContext as App
     // A map source that is blocked or down is replaced by the next in its chain, so the screen is never an
@@ -293,13 +301,12 @@ fun MapLibreView(
             AppLoadingMark(Modifier.align(Alignment.Center))
         }
         StylePicker(
-            mapStyle, extras,
+            mapStyle, allowed,
             { picked ->
                 // Your own pick is shown as chosen: forget any fallback remembered for it.
                 forgetSource(store, sourcesFor(picked, dark).first().id)
                 prefs.set(picked)
             },
-            { prefs.setExtras(true) },
             Modifier.align(Alignment.TopStart).padding(8.dp),
         )
         // The Leaflet maps' mark, where the MapLibre logo sits on the others,
@@ -310,6 +317,9 @@ fun MapLibreView(
         }
         if (styleUrl.startsWith("{")) {
             active.credit?.let { TileCredit(it, Modifier.align(Alignment.BottomEnd)) }
+        } else if (active.label == "Ola Maps") {
+            // Ola's licence asks for its credit on the map.
+            TileCredit(OLA_CREDIT, Modifier.align(Alignment.BottomEnd).padding(bottom = 18.dp))
         }
     }
 }
@@ -344,7 +354,7 @@ private fun LeafletMark(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun StylePicker(current: MapStyle, extras: Boolean, onPick: (MapStyle) -> Unit, onEnableExtras: () -> Unit, modifier: Modifier = Modifier) {
+private fun StylePicker(current: MapStyle, allowed: List<MapEngine>, onPick: (MapStyle) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         Surface(
@@ -360,8 +370,8 @@ private fun StylePicker(current: MapStyle, extras: Boolean, onPick: (MapStyle) -
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            // The MapLibre vector maps, then (when switched on in Settings) the Leaflet tiles.
-            MapEngine.entries.filter { extras || it == MapEngine.MAPLIBRE }.forEach { engine ->
+            // Only the maps the admin switched on (website Settings > Map).
+            allowed.forEach { engine ->
                 DropdownMenuItem(
                     text = { Text(tr(engine.key, engine.fallback), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) },
                     onClick = {},
@@ -373,13 +383,6 @@ private fun StylePicker(current: MapStyle, extras: Boolean, onPick: (MapStyle) -
                         onClick = { onPick(s); open = false },
                     )
                 }
-            }
-            // Satellite and terrain are off until switched on: do it right here, and say what it costs.
-            if (!extras) {
-                DropdownMenuItem(
-                    text = { Text(tr("native.map.enableExtras", "Enable satellite & terrain maps (free)"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) },
-                    onClick = { onEnableExtras(); open = false },
-                )
             }
             DropdownMenuItem(
                 text = { Text(tr("native.map.freeNote", "All maps are free. Satellite and terrain use more mobile data."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
