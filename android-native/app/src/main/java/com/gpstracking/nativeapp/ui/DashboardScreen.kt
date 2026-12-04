@@ -48,6 +48,8 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
     val report by app.fleet.last24h.collectAsStateWithLifecycle()
     val error by app.fleet.error.collectAsStateWithLifecycle()
     val retryScope = androidx.compose.runtime.rememberCoroutineScope()
+    var askAiEnabled by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(Unit) { askAiEnabled = runCatching { app.api.aiStatus().enabled }.getOrDefault(false) }
 
     // The fleet and its last-24-hours figures, fresh on opening and then
     // every minute while on screen.
@@ -74,6 +76,11 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
         app.session.user.value?.let {
             Text(tr("native.welcome", "Welcome, {name}", "name" to it.displayName), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         }
+        if (askAiEnabled) SectionCard(tr("native.ai.title", "Ask AI")) {
+            Muted(tr("native.ai.dashboardHint", "Ask questions about your fleet and vehicle activity."))
+            TextButton(onClick = { onOpen("ask-ai") }) { Text(tr("native.ai.open", "Open Ask AI →")) }
+        }
+
         if (loadedAt == null && devices.isEmpty()) {
             // A failed first load: say so with a Retry instead of zero counts that look real.
             if (error != null) RetryPanel { retryScope.launch { app.fleet.refresh() } } else Loading()
