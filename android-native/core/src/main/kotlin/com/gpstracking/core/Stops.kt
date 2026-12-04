@@ -98,7 +98,60 @@ fun findStops(
         if (speed == 0 || jitter) run += fix else flush(false, fix)
     }
     flush(true)
-    return stops
+    return addGapStops(fixes, stops, latestId, now, since, until)
+}
+
+/**
+ * A tracker that goes silent while parked (no ignition wire) leaves a gap of
+ * this many minutes or more that starts and ends within [STOP_ENDS_WITHIN_M]:
+ * it stood there for the whole gap. The same silence after the newest fix
+ * (today only) shows it parked at its last spot.
+ */
+const val QUIET_PARKED_MIN = 10.0
+
+/**
+ * Stops the speed rule misses, for trackers that go silent while parked: a gap
+ * of [QUIET_PARKED_MIN] or more that ends within [STOP_ENDS_WITHIN_M] of where
+ * it began is a stop from the fix before the gap to the fix after it (joined to
+ * a stop that starts at that fix), and the newest fix is a stop once the
+ * tracker has been silent [QUIET_PARKED_MIN] today. Speed-0 stops are left as they were.
+ */
+private fun addGapStops(
+    fixes: List<Fix>,
+    stops: List<Stop>,
+    latestId: Long?,
+    now: Instant,
+    since: Instant?,
+    until: Instant?,
+): List<Stop> {
+    val result = stops.toMutableList()
+    val inStop = HashMap<Long, Stop>()
+    stops.forEach { stop -> stop.fixes.forEach { inStop[it.id] = stop } }
+    fun clip(at: Instant) = if (since != null && at.isBefore(since)) since else at
+    for (i in 1 until fixes.size) {
+        val before = fixes[i - 1]
+        val after = fixes[i]
+        val gapMin = Duration.between(before.time(), after.time()).toMillis() / 60_000.0
+        if (gapMin < QUIET_PARKED_MIN || haversineMetres(before, after) > STOP_ENDS_WITHIN_M || before.id in inStop) continue
+        val next = inStop[after.id]
+        val stop = if (next != null && next.fixes.first().id == after.id) {
+            // Silent on arrival, seen again only once stationary: the stop began at the gap.
+            next.copy(fixes = listOf(before) + next.fixes, from = clip(before.time())).also { result[result.indexOf(next)] = it }
+        } else {
+            val from = clip(before.time())
+            Stop(listOf(before), from, maxOf(from, after.time())).also { result += it }
+        }
+        stop.fixes.forEach { inStop[it.id] = stop }
+    }
+    val last = fixes.lastOrNull()
+    val today = until == null || !until.isBefore(now)
+    if (last != null && last.id == latestId && today && last.id !in inStop &&
+        Duration.between(last.time(), now).toMillis() / 60_000.0 >= QUIET_PARKED_MIN
+    ) {
+        val from = clip(last.time())
+        result += Stop(listOf(last), from, maxOf(from, now))
+    }
+    return result.sortedBy { it.from }
 }
 
 /**

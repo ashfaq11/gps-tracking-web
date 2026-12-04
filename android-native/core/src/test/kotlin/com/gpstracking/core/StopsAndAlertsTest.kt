@@ -16,7 +16,8 @@ class StopsAndAlertsTest {
             fix(5, 1100, speed = 0), // one stationary fix, seen standing until the next at 1200: 100 s
             fix(6, 1200, speed = 10),
         )
-        val stops = findStops(fixes, now = Instant.parse("2026-10-12T00:00:00Z"))
+        // A minute after the last fix: not yet quiet long enough to count as parked.
+        val stops = findStops(fixes, now = Instant.parse("2026-10-11T00:21:00Z"))
         assertEquals(2, stops.size)
         assertEquals(940.0 / 60, stops[0].minutes, 0.01)
         assertEquals(true, stops[0].isHalt)
@@ -30,13 +31,13 @@ class StopsAndAlertsTest {
         // IST day of 12 Oct: 00:00 to 24:00 IST is 18:30Z on the 11th to 18:30Z on the 12th.
         val day = dayWindow(java.time.LocalDate.parse("2026-10-12"), now = Instant.parse("2026-10-20T00:00:00Z"))
         val midnight = day.since
-        fun at(seconds: Long, speed: Int, id: Long) = fix(id, 0, speed = speed).copy(
+        fun at(seconds: Long, speed: Int, id: Long, north: Double = 0.0) = fix(id, 0, metresNorth = north, speed = speed).copy(
             fixedAt = midnight.plusSeconds(seconds).toString(), receivedAt = midnight.plusSeconds(seconds).toString(),
         )
         // Parked overnight: the first fix of the day is 06:00 and stationary; it drives off at 07:00,
         // and the last stop of the day goes on past the last fix at 22:00.
         val fixes = listOf(
-            at(6 * 3600, 0, 1), at(6 * 3600 + 600, 0, 2), at(7 * 3600, 30, 3),
+            at(6 * 3600, 0, 1), at(6 * 3600 + 600, 0, 2), at(7 * 3600, 30, 3, north = 150.0), at(7 * 3600 + 60, 30, 6, north = 5000.0),
             at(22 * 3600, 0, 4), at(22 * 3600 + 600, 0, 5),
         )
         val stops = findStops(fixes, now = Instant.parse("2026-10-20T00:00:00Z"), since = day.since, until = day.until)
@@ -60,7 +61,7 @@ class StopsAndAlertsTest {
         val until = Instant.parse("2026-10-12T00:00:00Z")
         val now = Instant.parse("2026-10-29T12:00:00Z") // 18 days on
         // A past day's last stop: it counts to the end of that day, not to now.
-        val parked = listOf(fix(1, 0, speed = 30), fix(2, 82_800, speed = 0), fix(3, 84_000, speed = 0))
+        val parked = listOf(fix(1, 0, metresNorth = 5000.0, speed = 30), fix(2, 82_800, speed = 0), fix(3, 84_000, speed = 0))
         assertEquals(60.0, findStops(parked, now = now, since = since, until = until).single().minutes, 0.01)
         // Parked without a GPS lock: the tracker stamps the last lock's time,
         // 18 days back -- the halt still starts no earlier than the day.
@@ -73,7 +74,8 @@ class StopsAndAlertsTest {
 }
 
 class SparseReporterStopTest {
-    private val now = Instant.parse("2026-10-12T00:00:00Z")
+    // A minute after the last fix below: not yet quiet long enough to count as parked.
+    private val now = Instant.parse("2026-10-11T00:12:00Z")
 
     @Test
     fun aParkedTrackerThatReportsOnceIsStillAStop() {
@@ -86,8 +88,8 @@ class SparseReporterStopTest {
 
     @Test
     fun aBriefPauseIsNotAStop() {
-        val fixes = listOf(fix(1, 0, speed = 30), fix(2, 10, speed = 0), fix(3, 20, speed = 25))
-        assertEquals(0, findStops(fixes, now = now).size)
+        val fixes = listOf(fix(1, 0, speed = 30), fix(2, 10, speed = 0), fix(3, 20, metresNorth = 150.0, speed = 25))
+        assertEquals(0, findStops(fixes, now = Instant.parse("2026-10-11T00:01:00Z")).size)
     }
 
     @Test
@@ -95,6 +97,47 @@ class SparseReporterStopTest {
         // Stationary, then seen 5 km away ten minutes later: it moved in between, so nothing says how long it stood.
         val fixes = listOf(fix(1, 0, speed = 30), fix(2, 60, speed = 0), fix(3, 660, metresNorth = 5000.0, speed = 25))
         assertEquals(0, findStops(fixes, now = now).size)
+    }
+}
+
+class GapStopTest {
+    @Test
+    fun aTrackerSilentOnArrivalIsParkedForTheWholeGap() {
+        // 28212: arrives at 11 km/h, silent 3 hours, then two stationary fixes and it drives off.
+        val back = 60L + 3 * 3600
+        val fixes = listOf(
+            fix(1, 0, metresNorth = 0.0), fix(2, 60, metresNorth = 500.0, speed = 11),
+            fix(3, back, metresNorth = 500.0, speed = 0), fix(4, back + 20, metresNorth = 500.0, speed = 1),
+            fix(5, back + 50, metresNorth = 1200.0),
+        )
+        val stop = findStops(fixes, now = Instant.parse("2026-10-11T03:03:00Z")).single()
+        assertEquals(listOf(2L, 3L, 4L), stop.fixes.map { it.id })
+        assertEquals(180.0 + 20.0 / 60, stop.minutes, 0.01)
+    }
+
+    @Test
+    fun aGapThatEndsFarAwayIsNotAStop() {
+        val fixes = listOf(fix(1, 0), fix(2, 60, metresNorth = 500.0), fix(3, 1260, metresNorth = 5000.0), fix(4, 1320, metresNorth = 5500.0))
+        assertEquals(0, findStops(fixes, now = Instant.parse("2026-10-11T00:23:00Z")).size)
+    }
+
+    @Test
+    fun drivingWithARepeatedPositionIsNotAStop() {
+        // 28212 repeats one position for a couple of minutes while driving at 50 km/h.
+        val fixes = listOf(
+            fix(1, 0, speed = 48), fix(2, 20, speed = 50), fix(3, 40, speed = 46),
+            fix(4, 80, speed = 49), fix(5, 120, speed = 45), fix(6, 140, metresNorth = 1600.0, speed = 52),
+        )
+        assertEquals(0, findStops(fixes, now = Instant.parse("2026-10-11T00:03:00Z")).size)
+    }
+
+    @Test
+    fun aTrackerQuietTenMinutesIsParkedAtItsLastSpot() {
+        val fixes = listOf(fix(1, 0, metresNorth = 0.0), fix(2, 60, metresNorth = 500.0, speed = 25))
+        assertEquals(0, findStops(fixes, now = Instant.parse("2026-10-11T00:10:00Z")).size) // 9 min quiet
+        val stop = findStops(fixes, now = Instant.parse("2026-10-11T00:31:00Z")).single() // 30 min quiet
+        assertEquals(2L, stop.fixes.single().id)
+        assertEquals(30.0, stop.minutes, 0.01)
     }
 }
 
