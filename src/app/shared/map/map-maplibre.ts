@@ -49,6 +49,7 @@ import { markerCaption } from './marker-caption';
 import { MapMarker, MapPin, MapPoint, MapTrack, MapTrail } from './map.types';
 import { DEFAULT_VEHICLE_ICON, vehicleSvg } from './vehicle-icons';
 import { Loading } from '../ui/loading';
+import { widenRoads } from './road-width';
 
 /**
  * Traffic-light-style status colours, one shade more saturated than the
@@ -1130,6 +1131,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     // not declare, so the trail has to be rebuilt each time one lands. HTML
     // markers are DOM overlays and survive untouched.
     const onStyle = () => {
+      widenRoads(map);
       this.styleReady = true;
       if (!this.ready()) {
         return;
@@ -1213,6 +1215,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
 
     // Belt and braces for the very first style, whose 'style.load' can fire
     // before the handler above is registered when the style is cached.
+    widenRoads(map);
     this.styleReady = true;
     this.ready.set(true);
     this.syncMarkers();
