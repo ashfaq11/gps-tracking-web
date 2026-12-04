@@ -22,6 +22,8 @@ import { RefreshBar } from '../../shared/ui/refresh-bar';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { Loading } from '../../shared/ui/loading';
+import { AskAi } from '../../shared/ui/ask-ai';
+import { AiStore } from '../../core/ai-store';
 
 /** The most positions kept per vehicle for its live line. */
 const MAX_TRAIL_FIXES = 600;
@@ -42,6 +44,7 @@ function trailColor(deviceId: string): string {
 @Component({
   selector: 'app-live-map',
   imports: [
+    AskAi,
     Loading,
     RouterLink,
     MapView,
@@ -64,6 +67,8 @@ export class LiveMap {
   private readonly icons = inject(DeviceIcons);
   private readonly language = inject(Language);
   private readonly api = inject(ApiService);
+  /** Ask AI shows only on the web, and only once an admin saved a Gemini key. */
+  protected readonly ai = inject(AiStore);
 
   protected readonly selected = signal<string | null>(null);
   /** Client-side fleet search; it never triggers another API request. */

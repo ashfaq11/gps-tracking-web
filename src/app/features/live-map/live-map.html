@@ -127,6 +127,10 @@
       }
     </div>
 
+    @if (ai.enabled()) {
+      <app-ask-ai />
+    }
+
     @if (selectedEntry(); as entry) {
       <section class="vehicle-card" aria-live="polite">
         <div class="vc-head">

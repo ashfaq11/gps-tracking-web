@@ -738,6 +738,39 @@
             }
           </div>
         }
+        @if (isAdmin()) {
+          <div class="map-admin">
+            <h3>{{ 'settings.ai.title' | translate }}</h3>
+            <form class="ola-key" (submit)="$event.preventDefault(); saveGeminiKey()">
+              <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'settings.ai.key' | translate }}</mat-label>
+                <input
+                  matInput
+                  type="password"
+                  name="geminiKey"
+                  autocomplete="off"
+                  spellcheck="false"
+                  [ngModel]="geminiKeyDraft()"
+                  (ngModelChange)="geminiKeyDraft.set($event)"
+                />
+              </mat-form-field>
+              <p class="row-hint">{{ (ai.enabled() ? 'settings.ai.isSet' : 'settings.ai.hint') | translate }}</p>
+              <div class="form-actions">
+                <button type="submit" class="primary" [disabled]="aiSaving() || !geminiKeyDraft().trim()">
+                  {{ (aiSaving() ? 'common.saving' : 'common.save') | translate }}
+                </button>
+                @if (ai.enabled()) {
+                  <button type="button" [disabled]="aiSaving()" (click)="saveGeminiKey(true)">
+                    {{ 'settings.ai.remove' | translate }}
+                  </button>
+                }
+              </div>
+            </form>
+            @if (aiMessage()) {
+              <p class="row-hint" role="status">{{ aiMessage()! | translate }}</p>
+            }
+          </div>
+        }
       </div>
     </section>
   }

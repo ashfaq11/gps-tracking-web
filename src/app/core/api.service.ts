@@ -7,6 +7,8 @@ import { environment } from '../../environments/environment';
 import { ApiCache } from './api-cache';
 import {
   AddressAnswer,
+  AiStatus,
+  AskTurn,
   TopPlace,
   IgnitionHealthEntry,
   IgnitionHealthStatus,
@@ -560,6 +562,21 @@ export class ApiService {
   /** Admin only; only the fields sent change. An empty key hides Ola Maps from everyone. */
   setMapSettings(changes: Partial<MapSettings>): Observable<MapSettings> {
     return this.http.put<MapSettings>(`${this.base}/map-settings`, changes);
+  }
+
+  /** Whether Ask AI is set up. The Gemini key itself never reaches the browser. */
+  aiStatus(): Observable<AiStatus> {
+    return this.http.get<AiStatus>(`${this.base}/ai/status`);
+  }
+
+  /** Admin only. An empty key removes it and hides Ask AI. */
+  setGeminiKey(key: string): Observable<AiStatus> {
+    return this.http.put<AiStatus>(`${this.base}/ai/settings`, { gemini_api_key: key });
+  }
+
+  /** A question about the caller's own vehicles; the server asks Gemini. */
+  askAi(question: string, history: AskTurn[]): Observable<{ answer: string }> {
+    return this.http.post<{ answer: string }>(`${this.base}/ai/ask`, { question, history });
   }
 
   /** On: any new tracker is admitted at once. Off: held for approval. */
