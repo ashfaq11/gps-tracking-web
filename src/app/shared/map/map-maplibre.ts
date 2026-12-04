@@ -35,7 +35,6 @@ import { ENGINE_CHAIN, TileFallback } from './tile-fallback';
 import { geofenceFeatures } from './geofence-shapes';
 import { markerCaption } from './marker-caption';
 import { MapMarker, MapPin, MapPoint, MapTrack, MapTrail } from './map.types';
-import { trailArrows } from './trail-arrows';
 import { DEFAULT_VEHICLE_ICON, vehicleSvg } from './vehicle-icons';
 import { Loading } from '../ui/loading';
 
@@ -462,10 +461,13 @@ const FOCUS_ZOOM = 16;
     }
 
     /* The dropped pin: the standard red teardrop, tip on the spot. */
+    /* No position here: MapLibre's .maplibregl-marker is position:absolute
+       and places the pin with a transform. A component rule setting
+       position:relative outranked it, so every pin sat in the page flow,
+       pushed down by the pins before it, and slid off its spot on zoom. */
     :host ::ng-deep .drop-pin {
       width: 22px;
       height: 30px;
-      position: relative;
       filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
     }
 
@@ -498,7 +500,6 @@ const FOCUS_ZOOM = 16;
     :host ::ng-deep .stop-pin {
       width: 22px;
       height: 28px;
-      position: relative;
       filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
     }
 
@@ -1598,16 +1599,27 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     if (!track || track.points.length < 2) {
       this.setGeoJson('trail-line', empty);
       this.setGeoJson('trail-gap', empty);
+      this.setGeoJson('trail-ends', empty);
       return;
     }
 
     const points = track.points.map((p) => [p[0], p[1]] as [number, number]);
 
+    // The trip's two ends, as the Android app draws them: green start and red
+    // end teardrops, tip on the spot. A map layer, not DOM markers, so they
+    // stay exactly on their points at every zoom.
     if (this.tripEnds()) {
       const first = points[0];
       const last = points[points.length - 1];
-      this.trailOverlays.push(this.teardrop(first[1], first[0], '#34a853'));
-      this.trailOverlays.push(this.teardrop(last[1], last[0], '#ea4335'));
+      this.setGeoJson('trail-ends', {
+        type: 'FeatureCollection',
+        features: [
+          { type: 'Feature', properties: { pin: 'trail-pin-start' }, geometry: { type: 'Point', coordinates: [first[1], first[0]] } },
+          { type: 'Feature', properties: { pin: 'trail-pin-end' }, geometry: { type: 'Point', coordinates: [last[1], last[0]] } },
+        ],
+      });
+    } else {
+      this.setGeoJson('trail-ends', empty);
     }
 
     // One line per stretch the device actually reported through, rather than
@@ -1663,32 +1675,20 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     }
     this.setGeoJson('trail-gap', { type: 'FeatureCollection', features: gapFeatures });
 
-    // Direction arrows. A line alone does not say which end is the
-    // beginning, and on a route that doubles back the two legs overlap and
-    // the trail is genuinely ambiguous without them. Spaced by distance
-    // travelled, not fix index, so a vehicle parked overnight emitting
-    // heartbeats from one spot does not collect a stack of them pointing
-    // nowhere.
-    const arrowCount = Math.min(10, Math.max(2, Math.floor(points.length / 25)));
-    for (const arrow of trailArrows(routes, arrowCount)) {
-      const element = document.createElement('div');
-      element.style.cssText = 'width:16px;height:16px;display:grid;place-items:center';
-      element.innerHTML = `<span class="trail-arrow" style="border-bottom-color:${palette.arrow}"></span>`;
+    // Direction arrows are the 'trail-arrows' layer (ensureTrailLayers): small
+    // chevrons repeated along the line and turned with it, as the Android app
+    // draws them, so they follow the line at every zoom.
+
+    // Where the trail starts and ends, so a loop is readable. A trip's own
+    // start and end pins (above) already say this.
+    if (!this.tripEnds()) {
+      const [start] = points;
+      const end = points[points.length - 1];
       this.trailOverlays.push(
-        new gl.Marker({ element, rotationAlignment: 'map' })
-          .setLngLat([arrow.at[1], arrow.at[0]])
-          .setRotation(Math.round(bearing(arrow.from, arrow.at)))
-          .addTo(map),
+        this.endpointMarker(start, '#94a3b8', palette.outline, 'Start of trail'),
+        this.endpointMarker(end, palette.line, palette.outline, 'Most recent position'),
       );
     }
-
-    // Where the trail starts and ends, so a loop is readable.
-    const [start] = points;
-    const end = points[points.length - 1];
-    this.trailOverlays.push(
-      this.endpointMarker(start, '#94a3b8', palette.outline, 'Start of trail'),
-      this.endpointMarker(end, palette.line, palette.outline, 'Most recent position'),
-    );
   }
 
   private endpointMarker(
@@ -1720,7 +1720,8 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     }
     const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
 
-    for (const id of ['live-trails', 'trail-line', 'trail-gap', 'trail-points', 'viewer-accuracy']) {
+    this.ensureTrailImages(map);
+    for (const id of ['live-trails', 'trail-line', 'trail-gap', 'trail-points', 'trail-stops', 'trail-ends', 'viewer-accuracy']) {
       if (!map.getSource(id)) {
         map.addSource(id, { type: 'geojson', data: empty });
       }
@@ -1783,7 +1784,9 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
         paint: {
           'circle-radius': ['case', ['get', 'halted'], 4.5, 3.5],
           'circle-color': ['case', ['get', 'halted'], HALTED_INDIGO, palette.dot],
-          'circle-opacity': 0.9,
+          // A stop shows the P pin (trail-stops) instead of a dot.
+          'circle-opacity': ['case', ['get', 'halted'], 0, 0.9],
+          'circle-stroke-opacity': ['case', ['get', 'halted'], 0, 1],
           'circle-stroke-width': ['case', ['get', 'halted'], 1.5, 1],
           'circle-stroke-color': ['case', ['get', 'halted'], '#ffffff', palette.outline],
         },
@@ -1816,6 +1819,155 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
         palette.outline,
       ]);
     }
+
+    // The Android app's route marks, drawn by the map itself so they stay on
+    // their spots at every zoom: chevrons along the line (left out when zoomed
+    // far out), blue P pins on stops, green and red teardrops on a trip's ends.
+    if (!map.getLayer('trail-arrows')) {
+      map.addLayer({
+        id: 'trail-arrows',
+        type: 'symbol',
+        source: 'trail-line',
+        minzoom: 11,
+        layout: {
+          'symbol-placement': 'line',
+          'symbol-spacing': 110,
+          'icon-image': 'trail-chevron',
+          'icon-rotation-alignment': 'map',
+          'icon-allow-overlap': false,
+          'icon-ignore-placement': true,
+          'icon-padding': 4,
+        },
+      });
+    }
+    if (!map.getLayer('trail-stops')) {
+      map.addLayer({
+        id: 'trail-stops',
+        type: 'symbol',
+        source: 'trail-stops',
+        layout: {
+          'icon-image': 'trail-pin-park',
+          'icon-anchor': 'bottom',
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.75, 14, 0.95, 17, 1.25],
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+        },
+      });
+    }
+    if (!map.getLayer('trail-ends')) {
+      map.addLayer({
+        id: 'trail-ends',
+        type: 'symbol',
+        source: 'trail-ends',
+        layout: {
+          'icon-image': ['get', 'pin'],
+          'icon-anchor': 'bottom',
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+        },
+      });
+    }
+  }
+
+  /**
+   * The route marks' pictures, drawn once per style (a style swap drops them),
+   * in the Android app's shapes and colours (ui/map/MapLayers.kt).
+   */
+  private ensureTrailImages(map: GlMap): void {
+    const ratio = 2;
+    const draw = (w: number, h: number, paint: (c: CanvasRenderingContext2D) => void) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = w * ratio;
+      canvas.height = h * ratio;
+      const c = canvas.getContext('2d');
+      if (!c) {
+        return null;
+      }
+      c.scale(ratio, ratio);
+      paint(c);
+      return c.getImageData(0, 0, canvas.width, canvas.height);
+    };
+    const add = (name: string, image: ImageData | null) => {
+      if (image && !map.hasImage(name)) {
+        map.addImage(name, image, { pixelRatio: ratio });
+      }
+    };
+    // The drop shape shared by the pins: a circle of radius r whose lower sides
+    // run to a point at the bottom centre.
+    const drop = (c: CanvasRenderingContext2D, w: number, h: number, r: number) => {
+      const cx = w / 2;
+      const cy = r + 1.5;
+      c.beginPath();
+      c.moveTo(cx, h - 1);
+      c.lineTo(cx - r * 0.87, cy + r * 0.5);
+      c.arc(cx, cy, r, (150 * Math.PI) / 180, (30 * Math.PI) / 180);
+      c.closePath();
+      return { cx, cy };
+    };
+    add(
+      'trail-chevron',
+      draw(12, 12, (c) => {
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+        const path = () => {
+          c.beginPath();
+          c.moveTo(3.5, 2.5);
+          c.lineTo(8.5, 6);
+          c.lineTo(3.5, 9.5);
+        };
+        path();
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 3.6;
+        c.stroke();
+        path();
+        c.strokeStyle = '#0369a1';
+        c.lineWidth = 1.8;
+        c.stroke();
+      }),
+    );
+    const teardrop = (fill: string) =>
+      draw(24, 32, (c) => {
+        const { cx, cy } = drop(c, 24, 32, 10);
+        c.fillStyle = fill;
+        c.fill();
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 1.6;
+        c.lineJoin = 'round';
+        c.stroke();
+        c.beginPath();
+        c.arc(cx, cy, 3.6, 0, Math.PI * 2);
+        c.fillStyle = '#ffffff';
+        c.fill();
+      });
+    add('trail-pin-start', teardrop('#34a853'));
+    add('trail-pin-end', teardrop('#ea4335'));
+    add(
+      'trail-pin-park',
+      draw(36, 46, (c) => {
+        const { cx, cy } = drop(c, 36, 46, 16);
+        const gradient = c.createLinearGradient(0, 0, 0, 46);
+        gradient.addColorStop(0, '#00c2ff');
+        gradient.addColorStop(1, '#0a5cff');
+        c.fillStyle = gradient;
+        c.fill();
+        c.strokeStyle = '#e5e7eb';
+        c.lineWidth = 1.2;
+        c.stroke();
+        c.beginPath();
+        c.arc(cx, cy, 11, 0, Math.PI * 2);
+        c.fillStyle = '#ffffff';
+        c.fill();
+        c.beginPath();
+        c.arc(cx, cy, 8.6, 0, Math.PI * 2);
+        c.fillStyle = '#34699a';
+        c.fill();
+        c.fillStyle = '#ffffff';
+        c.font = 'bold 14px sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('P', cx, cy + 0.5);
+      }),
+    );
   }
 
   /**
@@ -1893,6 +2045,18 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       })),
     });
 
+    // A blue P pin on each recent stop, as in the Android app.
+    this.setGeoJson('trail-stops', {
+      type: 'FeatureCollection',
+      features: points
+        .filter((point) => point.haltedMinutes != null)
+        .map((point) => ({
+          type: 'Feature',
+          properties: {},
+          geometry: { type: 'Point', coordinates: [point.lng, point.lat] },
+        })),
+    });
+
     // These are DOM markers, not style layers, so replacing the GeoJSON
     // above leaves them behind -- without this each sync stacks another copy
     // on top of the last and stops from an earlier trip never go away.
@@ -1914,18 +2078,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
           .setLngLat([point.lng, point.lat])
           .addTo(map),
       );
-      this.pointOverlays.push(this.teardrop(point.lng, point.lat, '#ea4335'));
     }
-  }
-
-  /** A Google-style teardrop pin, tip on the spot. */
-  private teardrop(lng: number, lat: number, fill: string): GlMarker {
-    const element = document.createElement('div');
-    element.className = 'stop-pin';
-    element.style.setProperty('--pin-fill', fill);
-    return new this.gl!.Marker({ element, anchor: 'bottom', rotationAlignment: 'viewport' })
-      .setLngLat([lng, lat])
-      .addTo(this.map!);
   }
 
   /**
@@ -2271,17 +2424,6 @@ function geodesicCircle(lat: number, lng: number, metres: number, steps = 64): [
     ring.push([lng + dLng * Math.cos(angle), lat + dLat * Math.sin(angle)]);
   }
   return ring;
-}
-
-/** Initial bearing from a to b, in degrees, 0 = north. */
-function bearing(a: readonly [number, number], b: readonly [number, number]): number {
-  const rad = (deg: number) => (deg * Math.PI) / 180;
-  const dLon = rad(b[1] - a[1]);
-  const y = Math.sin(dLon) * Math.cos(rad(b[0]));
-  const x =
-    Math.cos(rad(a[0])) * Math.sin(rad(b[0])) -
-    Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(dLon);
-  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
 /**
