@@ -43,6 +43,7 @@ import { Theme } from './core/theme.service';
 import { TrackingStore } from './core/tracking-store';
 import { VehicleNotifications } from './core/vehicle-notifications.service';
 import { TranslatePipe } from './shared/pipes/translate.pipe';
+import { startTableCards } from './shared/table-cards';
 import { AlertsBell } from './shared/ui/alerts-bell';
 import { AnnouncementBanner } from './shared/ui/announcement-banner';
 import { OfflineBanner } from './shared/ui/offline-banner';
@@ -406,6 +407,8 @@ export class App {
     // as the first frame is up, so the map is ready by the time it is shown.
     const mapEngine = inject(MapEngine);
     afterNextRender(() => mapEngine.warmUp());
+    // Data tables turn into one card per row on phones (see styles.css).
+    afterNextRender(() => startTableCards());
 
     // Following a link on a phone should reveal the page it went to, not
     // leave the panel covering it.
