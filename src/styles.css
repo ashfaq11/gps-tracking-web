@@ -1154,6 +1154,15 @@ textarea {
   max-width: 100%;
 }
 
+/* Leaflet draws the History route on one canvas sized past the map's edges
+   and inside a zero-width pane, so the rule above shrank it to nothing and
+   only the DOM markers showed. Map drawing surfaces keep their own size. */
+.leaflet-container canvas,
+.leaflet-container svg {
+  max-width: none !important;
+  max-height: none !important;
+}
+
 :where(.page, main, .card, .card-body, .card-head, .page-head, .row) {
   min-width: 0;
 }
