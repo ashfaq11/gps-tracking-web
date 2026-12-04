@@ -121,6 +121,14 @@ const DATE_PICKER_MAX_DAYS_BACK = 90;
 const PARKED_RADIUS_M = 20;
 /** Under this, a fix within PARKED_RADIUS_M of a stop is parking jitter, not a departure. */
 const PARKED_JITTER_KMH = 5;
+/**
+ * For trackers whose speed and ignition cannot be trusted (an ignition wire
+ * not connected): this many fixes in a row inside PARKED_RADIUS_M of the
+ * first, over a minute or more, are a stop whatever speed they report.
+ */
+const SAME_SPOT_MIN_FIXES = 3;
+/** A tracker silent this long since its last fix is shown parked there. */
+const QUIET_PARKED_MIN = 10;
 
 /**
  * Above this, the vehicle did not drive there -- fixes are missing.
@@ -689,7 +697,7 @@ export class DeviceDetail {
       }
     }
     flush(true); // a still-ongoing stop, if the most recent fix is also stationary
-    return stops;
+    return addSameSpotStops(this.chronological(), stops, latestId);
   });
 
   /**
@@ -1576,3 +1584,55 @@ export function historyPieces(
   }
   return pieces;
 }
+
+type Stop = { fixes: Fix[]; minutes: number; midpoint: Fix };
+
+/**
+ * Stops the speed rule misses, for trackers that report a speed while parked
+ * (no ignition wire): a run of SAME_SPOT_MIN_FIXES or more fixes that never
+ * leaves PARKED_RADIUS_M of its first, lasting HISTORY_HALT_MIN or more, and
+ * the latest position once the tracker has been silent QUIET_PARKED_MIN.
+ * Fixes already in a stop are left alone, so speed-0 stops read as before.
+ */
+function addSameSpotStops(fixes: Fix[], stops: Stop[], latestId: number | undefined): Stop[] {
+  const taken = new Set<number>();
+  for (const stop of stops) {
+    for (const fix of stop.fixes) {
+      taken.add(fix.id);
+    }
+  }
+  const added: Stop[] = [];
+  let cluster: Fix[] = [];
+  const flush = (trailing: boolean) => {
+    const lastFix = cluster[cluster.length - 1];
+    if (lastFix) {
+      const first = parseTime(fixTime(cluster[0]));
+      const lastAt = parseTime(fixTime(lastFix));
+      const ongoing = trailing && lastFix.id === latestId;
+      const quiet = ongoing && lastAt !== null && (Date.now() - lastAt) / 60_000 >= QUIET_PARKED_MIN;
+      const end = ongoing ? Date.now() : lastAt;
+      const minutes = first !== null && end !== null ? (end - first) / 60_000 : 0;
+      if ((cluster.length >= SAME_SPOT_MIN_FIXES && minutes >= HISTORY_HALT_MIN) || quiet) {
+        added.push({ fixes: cluster, minutes, midpoint: cluster[Math.floor(cluster.length / 2)] });
+      }
+    }
+    cluster = [];
+  };
+  for (const fix of fixes) {
+    if (taken.has(fix.id)) {
+      flush(false);
+    } else if (cluster.length > 0 && haversineMetres(cluster[0], fix) <= PARKED_RADIUS_M) {
+      cluster.push(fix);
+    } else {
+      flush(false);
+      cluster = [fix];
+    }
+  }
+  flush(true);
+  if (added.length === 0) {
+    return stops;
+  }
+  const at = (stop: Stop) => parseTime(fixTime(stop.fixes[0])) ?? 0;
+  return [...stops, ...added].sort((a, b) => at(a) - at(b));
+}
+

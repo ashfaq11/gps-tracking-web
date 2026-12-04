@@ -16,7 +16,8 @@ class StopsAndAlertsTest {
             fix(5, 1100, speed = 0), // one stationary fix, seen standing until the next at 1200: 100 s
             fix(6, 1200, speed = 10),
         )
-        val stops = findStops(fixes, now = Instant.parse("2026-10-12T00:00:00Z"))
+        // A minute after the last fix: not yet quiet long enough to count as parked.
+        val stops = findStops(fixes, now = Instant.parse("2026-10-11T00:21:00Z"))
         assertEquals(2, stops.size)
         assertEquals(940.0 / 60, stops[0].minutes, 0.01)
         assertEquals(true, stops[0].isHalt)
@@ -73,7 +74,8 @@ class StopsAndAlertsTest {
 }
 
 class SparseReporterStopTest {
-    private val now = Instant.parse("2026-10-12T00:00:00Z")
+    // A minute after the last fix below: not yet quiet long enough to count as parked.
+    private val now = Instant.parse("2026-10-11T00:12:00Z")
 
     @Test
     fun aParkedTrackerThatReportsOnceIsStillAStop() {
@@ -95,6 +97,36 @@ class SparseReporterStopTest {
         // Stationary, then seen 5 km away ten minutes later: it moved in between, so nothing says how long it stood.
         val fixes = listOf(fix(1, 0, speed = 30), fix(2, 60, speed = 0), fix(3, 660, metresNorth = 5000.0, speed = 25))
         assertEquals(0, findStops(fixes, now = now).size)
+    }
+}
+
+class SameSpotStopTest {
+    @Test
+    fun fixesThatStayInOneSpotAreAStopWhateverSpeedTheyReport() {
+        // No ignition wire: parked at 400 m, the tracker keeps reading 11-38 km/h.
+        val fixes = listOf(
+            fix(1, 0, metresNorth = 0.0), fix(2, 60, metresNorth = 200.0),
+            fix(3, 120, metresNorth = 400.0, speed = 38), fix(4, 180, metresNorth = 405.0, speed = 11),
+            fix(5, 240, metresNorth = 402.0, speed = 20), fix(6, 300, metresNorth = 800.0),
+        )
+        val stop = findStops(fixes, now = Instant.parse("2026-10-11T00:06:00Z")).single()
+        assertEquals(listOf(3L, 4L, 5L), stop.fixes.map { it.id })
+        assertEquals(2.0, stop.minutes, 0.01)
+    }
+
+    @Test
+    fun twoFixesInOneSpotAreNotEnough() {
+        val fixes = listOf(fix(1, 0, speed = 30), fix(2, 60, speed = 30), fix(3, 120, metresNorth = 900.0))
+        assertEquals(0, findStops(fixes, now = Instant.parse("2026-10-11T00:03:00Z")).size)
+    }
+
+    @Test
+    fun aTrackerQuietTenMinutesIsParkedAtItsLastSpot() {
+        val fixes = listOf(fix(1, 0, metresNorth = 0.0), fix(2, 60, metresNorth = 500.0, speed = 25))
+        assertEquals(0, findStops(fixes, now = Instant.parse("2026-10-11T00:10:00Z")).size) // 9 min quiet
+        val stop = findStops(fixes, now = Instant.parse("2026-10-11T00:31:00Z")).single() // 30 min quiet
+        assertEquals(2L, stop.fixes.single().id)
+        assertEquals(30.0, stop.minutes, 0.01)
     }
 }
 

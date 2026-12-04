@@ -98,7 +98,62 @@ fun findStops(
         if (speed == 0 || jitter) run += fix else flush(false, fix)
     }
     flush(true)
-    return stops
+    return addSameSpotStops(fixes, stops, latestId, now, since, until)
+}
+
+/**
+ * For trackers whose speed and ignition cannot be trusted (an ignition wire not
+ * connected): this many fixes in a row inside [PARKED_JITTER_M] of the first,
+ * over a minute or more, are a stop whatever speed they report.
+ */
+const val SAME_SPOT_MIN_FIXES = 3
+
+/** A tracker silent this long since its newest fix is shown parked there. */
+const val QUIET_PARKED_MIN = 10.0
+
+/**
+ * Stops the speed rule misses, for trackers that report a speed while parked:
+ * a run of [SAME_SPOT_MIN_FIXES] or more fixes that never leaves
+ * [PARKED_JITTER_M] of its first, lasting [HISTORY_HALT_MIN] or more, and the
+ * newest position once the tracker has been silent [QUIET_PARKED_MIN].
+ * Fixes already in a stop are left alone, so speed-0 stops read as before.
+ */
+private fun addSameSpotStops(
+    fixes: List<Fix>,
+    stops: List<Stop>,
+    latestId: Long?,
+    now: Instant,
+    since: Instant?,
+    until: Instant?,
+): List<Stop> {
+    val taken = stops.flatMapTo(HashSet()) { stop -> stop.fixes.map { it.id } }
+    val end = if (until != null && until.isBefore(now)) until else now
+    val added = mutableListOf<Stop>()
+    var cluster = mutableListOf<Fix>()
+    fun flush(trailing: Boolean) {
+        val lastFix = cluster.lastOrNull()
+        if (lastFix != null) {
+            val ongoing = trailing && lastFix.id == latestId
+            val quiet = ongoing && end == now && Duration.between(lastFix.time(), now).toMillis() / 60_000.0 >= QUIET_PARKED_MIN
+            val first = cluster.first().time().let { if (since != null && it.isBefore(since)) since else it }
+            val last = (if (ongoing) end else lastFix.time()).let { if (it.isAfter(end)) end else it }
+            val stop = Stop(cluster, first, maxOf(first, last), ongoing && until != null && until.isBefore(now))
+            if ((cluster.size >= SAME_SPOT_MIN_FIXES && stop.minutes >= HISTORY_HALT_MIN) || quiet) added += stop
+        }
+        cluster = mutableListOf()
+    }
+    for (fix in fixes) {
+        when {
+            fix.id in taken -> flush(false)
+            cluster.isNotEmpty() && haversineMetres(cluster.first(), fix) <= PARKED_JITTER_M -> cluster += fix
+            else -> {
+                flush(false)
+                cluster = mutableListOf(fix)
+            }
+        }
+    }
+    flush(true)
+    return if (added.isEmpty()) stops else (stops + added).sortedBy { it.from }
 }
 
 /**
