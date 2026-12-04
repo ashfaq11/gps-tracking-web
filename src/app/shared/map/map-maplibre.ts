@@ -28,7 +28,19 @@ import { MapEngine } from '../../core/map-engine.service';
 import { MapFallback } from '../../core/map-fallback.service';
 import { Theme } from '../../core/theme.service';
 import { COMPACT_SCALE, effectiveMarkerScale } from './marker-zoom-scale';
-import { haltBadgeText } from './halt-clusters';
+import {
+  ARROW_MIN_ZOOM,
+  ARROW_SPACING_PX,
+  GAP_COLOR,
+  GAP_WIDTH,
+  HISTORY_MARK_RATIO,
+  ROUTE_CASING_COLOR,
+  ROUTE_CASING_WIDTH,
+  ROUTE_WIDTH,
+  haltMarkElement,
+  historyMarkCanvas,
+  parkPinScale,
+} from './history-marks';
 import { haltLabelFontSize } from './halt-label-size';
 import { Geofence } from '../../core/models';
 import { ENGINE_CHAIN, TileFallback } from './tile-fallback';
@@ -1090,6 +1102,9 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     map.on('zoomstart', onZoomStart);
     map.on('wheel', markManualZoom);
     map.on('zoom', updateHaltLabelSizes);
+    map.on('zoom', () =>
+      map.getContainer().style.setProperty('--park-pin-scale', String(parkPinScale(map.getZoom()))),
+    );
     // Vehicles shrink as the view widens, same rule as the Leaflet engine.
     // MapLibre's zoom runs one below Leaflet's for the same view (512px vs
     // 256px tiles), hence the +1.
@@ -1721,7 +1736,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
 
     this.ensureTrailImages(map);
-    for (const id of ['live-trails', 'trail-line', 'trail-gap', 'trail-points', 'trail-stops', 'trail-ends', 'viewer-accuracy']) {
+    for (const id of ['live-trails', 'trail-line', 'trail-gap', 'trail-points', 'trail-ends', 'viewer-accuracy']) {
       if (!map.getSource(id)) {
         map.addSource(id, { type: 'geojson', data: empty });
       }
@@ -1752,14 +1767,21 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
         source: 'trail-gap',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: {
-          'line-color': palette.line,
-          'line-width': 2,
-          'line-opacity': 0.4,
-          'line-dasharray': [2, 3.5],
+          'line-color': GAP_COLOR,
+          'line-width': GAP_WIDTH,
+          'line-dasharray': [2, 2],
         },
       });
-    } else {
-      map.setPaintProperty('trail-gap', 'line-color', palette.line);
+    }
+    // As the app draws it: a white casing under a solid line.
+    if (!map.getLayer('trail-line-casing')) {
+      map.addLayer({
+        id: 'trail-line-casing',
+        type: 'line',
+        source: 'trail-line',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': ROUTE_CASING_COLOR, 'line-width': ROUTE_CASING_WIDTH },
+      });
     }
     if (!map.getLayer('trail-line')) {
       map.addLayer({
@@ -1769,8 +1791,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: {
           'line-color': this.track()?.color ?? palette.line,
-          'line-width': 3,
-          'line-opacity': 0.85,
+          'line-width': ROUTE_WIDTH,
         },
       });
     } else {
@@ -1784,7 +1805,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
         paint: {
           'circle-radius': ['case', ['get', 'halted'], 4.5, 3.5],
           'circle-color': ['case', ['get', 'halted'], HALTED_INDIGO, palette.dot],
-          // A stop shows the P pin (trail-stops) instead of a dot.
+          // A stop shows the P pin (a DOM mark, syncPoints) instead of a dot.
           'circle-opacity': ['case', ['get', 'halted'], 0, 0.9],
           'circle-stroke-opacity': ['case', ['get', 'halted'], 0, 1],
           'circle-stroke-width': ['case', ['get', 'halted'], 1.5, 1],
@@ -1828,29 +1849,15 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
         id: 'trail-arrows',
         type: 'symbol',
         source: 'trail-line',
-        minzoom: 11,
+        minzoom: ARROW_MIN_ZOOM,
         layout: {
           'symbol-placement': 'line',
-          'symbol-spacing': 110,
+          'symbol-spacing': ARROW_SPACING_PX,
           'icon-image': 'trail-chevron',
           'icon-rotation-alignment': 'map',
           'icon-allow-overlap': false,
           'icon-ignore-placement': true,
           'icon-padding': 4,
-        },
-      });
-    }
-    if (!map.getLayer('trail-stops')) {
-      map.addLayer({
-        id: 'trail-stops',
-        type: 'symbol',
-        source: 'trail-stops',
-        layout: {
-          'icon-image': 'trail-pin-park',
-          'icon-anchor': 'bottom',
-          'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.75, 14, 0.95, 17, 1.25],
-          'icon-allow-overlap': true,
-          'icon-ignore-placement': true,
         },
       });
     }
@@ -1874,100 +1881,20 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
    * in the Android app's shapes and colours (ui/map/MapLayers.kt).
    */
   private ensureTrailImages(map: GlMap): void {
-    const ratio = 2;
-    const draw = (w: number, h: number, paint: (c: CanvasRenderingContext2D) => void) => {
-      const canvas = document.createElement('canvas');
-      canvas.width = w * ratio;
-      canvas.height = h * ratio;
-      const c = canvas.getContext('2d');
-      if (!c) {
-        return null;
+    for (const [layerName, mark] of [
+      ['trail-chevron', 'chevron'],
+      ['trail-pin-start', 'start'],
+      ['trail-pin-end', 'end'],
+    ] as const) {
+      if (map.hasImage(layerName)) {
+        continue;
       }
-      c.scale(ratio, ratio);
-      paint(c);
-      return c.getImageData(0, 0, canvas.width, canvas.height);
-    };
-    const add = (name: string, image: ImageData | null) => {
-      if (image && !map.hasImage(name)) {
-        map.addImage(name, image, { pixelRatio: ratio });
+      const canvas = historyMarkCanvas(mark);
+      const image = canvas?.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height);
+      if (image) {
+        map.addImage(layerName, image, { pixelRatio: HISTORY_MARK_RATIO });
       }
-    };
-    // The drop shape shared by the pins: a circle of radius r whose lower sides
-    // run to a point at the bottom centre.
-    const drop = (c: CanvasRenderingContext2D, w: number, h: number, r: number) => {
-      const cx = w / 2;
-      const cy = r + 1.5;
-      c.beginPath();
-      c.moveTo(cx, h - 1);
-      c.lineTo(cx - r * 0.87, cy + r * 0.5);
-      c.arc(cx, cy, r, (150 * Math.PI) / 180, (30 * Math.PI) / 180);
-      c.closePath();
-      return { cx, cy };
-    };
-    add(
-      'trail-chevron',
-      draw(12, 12, (c) => {
-        c.lineCap = 'round';
-        c.lineJoin = 'round';
-        const path = () => {
-          c.beginPath();
-          c.moveTo(3.5, 2.5);
-          c.lineTo(8.5, 6);
-          c.lineTo(3.5, 9.5);
-        };
-        path();
-        c.strokeStyle = '#ffffff';
-        c.lineWidth = 3.6;
-        c.stroke();
-        path();
-        c.strokeStyle = '#0369a1';
-        c.lineWidth = 1.8;
-        c.stroke();
-      }),
-    );
-    const teardrop = (fill: string) =>
-      draw(24, 32, (c) => {
-        const { cx, cy } = drop(c, 24, 32, 10);
-        c.fillStyle = fill;
-        c.fill();
-        c.strokeStyle = '#ffffff';
-        c.lineWidth = 1.6;
-        c.lineJoin = 'round';
-        c.stroke();
-        c.beginPath();
-        c.arc(cx, cy, 3.6, 0, Math.PI * 2);
-        c.fillStyle = '#ffffff';
-        c.fill();
-      });
-    add('trail-pin-start', teardrop('#34a853'));
-    add('trail-pin-end', teardrop('#ea4335'));
-    add(
-      'trail-pin-park',
-      draw(36, 46, (c) => {
-        const { cx, cy } = drop(c, 36, 46, 16);
-        const gradient = c.createLinearGradient(0, 0, 0, 46);
-        gradient.addColorStop(0, '#00c2ff');
-        gradient.addColorStop(1, '#0a5cff');
-        c.fillStyle = gradient;
-        c.fill();
-        c.strokeStyle = '#e5e7eb';
-        c.lineWidth = 1.2;
-        c.stroke();
-        c.beginPath();
-        c.arc(cx, cy, 11, 0, Math.PI * 2);
-        c.fillStyle = '#ffffff';
-        c.fill();
-        c.beginPath();
-        c.arc(cx, cy, 8.6, 0, Math.PI * 2);
-        c.fillStyle = '#34699a';
-        c.fill();
-        c.fillStyle = '#ffffff';
-        c.font = 'bold 14px sans-serif';
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.fillText('P', cx, cy + 0.5);
-      }),
-    );
+    }
   }
 
   /**
@@ -2045,36 +1972,30 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       })),
     });
 
-    // A blue P pin on each recent stop, as in the Android app.
-    this.setGeoJson('trail-stops', {
-      type: 'FeatureCollection',
-      features: points
-        .filter((point) => point.haltedMinutes != null)
-        .map((point) => ({
-          type: 'Feature',
-          properties: {},
-          geometry: { type: 'Point', coordinates: [point.lng, point.lat] },
-        })),
-    });
-
     // These are DOM markers, not style layers, so replacing the GeoJSON
     // above leaves them behind -- without this each sync stacks another copy
     // on top of the last and stops from an earlier trip never go away.
     this.clearOverlays('points');
 
-    // Only recent stops carry a permanent label. Older halted dots remain on
-    // the trail without cluttering the map and are still clickable.
+    // Each recent stop, as in the app: a blue P pin with its duration above
+    // it, or a capsule when long or merged. Older halted dots remain on the
+    // trail unmarked and are still clickable.
+    map.getContainer().style.setProperty('--park-pin-scale', String(parkPinScale(map.getZoom())));
     for (const point of points) {
       if (point.haltedMinutes == null) {
         continue;
       }
-      const element = document.createElement('span');
-      element.className = 'halt-label';
-      const text = haltBadgeText(formatDurationMin(point.haltedMinutes), point.haltedCount);
-      element.textContent = text;
-      element.style.fontSize = `${haltLabelFontSize(map.getZoom(), text.length)}rem`;
+      const { element, anchor } = haltMarkElement(
+        formatDurationMin(point.haltedMinutes),
+        point.haltedCount,
+        point.haltedMinutes,
+      );
+      element.addEventListener('click', (event) => {
+        event.stopPropagation();
+        this.pointClick.emit(point.id);
+      });
       this.pointOverlays.push(
-        new this.gl!.Marker({ element, offset: [0, -32], rotationAlignment: 'viewport' })
+        new this.gl!.Marker({ element, anchor, rotationAlignment: 'viewport' })
           .setLngLat([point.lng, point.lat])
           .addTo(map),
       );
