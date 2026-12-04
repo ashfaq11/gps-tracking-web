@@ -116,6 +116,17 @@ class GapStopTest {
     }
 
     @Test
+    fun aFrozenLastPositionStillMakesTheGapAStop() {
+        // 28212 today: last fix 12:02 at a frozen position, silent 3 h 22 min, first fix after 650 m on.
+        val fixes = listOf(fix(1, 0, metresNorth = 0.0), fix(2, 60, metresNorth = 500.0, speed = 17),
+            fix(3, 60 + 202 * 60, metresNorth = 1150.0, speed = 7), fix(4, 60 + 202 * 60 + 5, metresNorth = 1173.0, speed = 21))
+        val stop = findStops(fixes, now = Instant.parse("2026-10-11T03:25:00Z")).single()
+        assertEquals(listOf(2L, 3L), stop.fixes.map { it.id })
+        assertEquals(3L, stop.midpoint.id)
+        assertEquals(202.0, stop.minutes, 0.01)
+    }
+
+    @Test
     fun aGapThatEndsFarAwayIsNotAStop() {
         val fixes = listOf(fix(1, 0), fix(2, 60, metresNorth = 500.0), fix(3, 1260, metresNorth = 5000.0), fix(4, 1320, metresNorth = 5500.0))
         assertEquals(0, findStops(fixes, now = Instant.parse("2026-10-11T00:23:00Z")).size)

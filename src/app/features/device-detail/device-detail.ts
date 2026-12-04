@@ -129,6 +129,10 @@ const PARKED_JITTER_KMH = 5;
  * it parked at its last spot.
  */
 const QUIET_PARKED_MIN = 10;
+/** A silence that ends farther than STOP_ENDS_WITHIN_M still counts as a stop
+ * up to this far, if covering it would have averaged GAP_STOP_MAX_KMH or less. */
+const GAP_STOP_MAX_M = 2000;
+const GAP_STOP_MAX_KMH = 3;
 
 /**
  * Above this, the vehicle did not drive there -- fixes are missing.
@@ -1594,6 +1598,19 @@ type Stop = { fixes: Fix[]; minutes: number; midpoint: Fix };
  * to a stop that starts at that fix), and the latest fix is a stop once the
  * tracker has been silent QUIET_PARKED_MIN. Speed-0 stops are left as they were.
  */
+/**
+ * Whether a silence of `minutes` that ends `metres` from where it began was
+ * spent standing: within STOP_ENDS_WITHIN_M, or a short way off at a crawl
+ * (28212 parked 3 h 22 min and its first fix after was 650 m from its frozen
+ * last one, 0.2 km/h on average).
+ */
+function stoodThroughGap(metres: number, minutes: number): boolean {
+  return (
+    metres <= STOP_ENDS_WITHIN_M ||
+    (metres <= GAP_STOP_MAX_M && metres / 1000 / (minutes / 60) <= GAP_STOP_MAX_KMH)
+  );
+}
+
 function addGapStops(fixes: Fix[], stops: Stop[], latestId: number | undefined): Stop[] {
   const at = (fix: Fix) => parseTime(fixTime(fix));
   const inStop = new Map<number, Stop>();
@@ -1617,7 +1634,7 @@ function addGapStops(fixes: Fix[], stops: Stop[], latestId: number | undefined):
     if (from === null || to === null || (to - from) / 60_000 < QUIET_PARKED_MIN) {
       continue;
     }
-    if (haversineMetres(before, after) > STOP_ENDS_WITHIN_M || inStop.has(before.id)) {
+    if (!stoodThroughGap(haversineMetres(before, after), (to - from) / 60_000) || inStop.has(before.id)) {
       continue; // moved during the gap, or the stop already spans it
     }
     const next = inStop.get(after.id);
@@ -1627,9 +1644,12 @@ function addGapStops(fixes: Fix[], stops: Stop[], latestId: number | undefined):
       const end = (at(after) ?? to) + next.minutes * 60_000;
       replace(next, { fixes: fixesOf, minutes: (end - from) / 60_000, midpoint: fixesOf[Math.floor(fixesOf.length / 2)] });
     } else {
-      const stop = { fixes: [before], minutes: (to - from) / 60_000, midpoint: before };
+      // The P goes on the first fix after the gap: a tracker like 28212 repeats a frozen
+      // position just before it falls silent, and the first fix after is a fresh one.
+      const stop = { fixes: [before, after], minutes: (to - from) / 60_000, midpoint: after };
       result.push(stop);
       inStop.set(before.id, stop);
+      inStop.set(after.id, stop);
     }
   }
   const last = fixes[fixes.length - 1];

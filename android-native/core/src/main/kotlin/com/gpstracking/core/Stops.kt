@@ -109,6 +109,19 @@ fun findStops(
  */
 const val QUIET_PARKED_MIN = 10.0
 
+/** A silence that ends farther than [STOP_ENDS_WITHIN_M] still counts as a stop up
+ * to this far, if covering it would have averaged [GAP_STOP_MAX_KMH] or less. */
+const val GAP_STOP_MAX_M = 2000.0
+const val GAP_STOP_MAX_KMH = 3.0
+
+/**
+ * Whether a silence of [minutes] that ends [metres] from where it began was spent
+ * standing: within [STOP_ENDS_WITHIN_M], or a short way off at a crawl (28212
+ * parked 3 h 22 min and its first fix after was 650 m from its frozen last one).
+ */
+fun stoodThroughGap(metres: Double, minutes: Double): Boolean =
+    metres <= STOP_ENDS_WITHIN_M || (metres <= GAP_STOP_MAX_M && metres / 1000 / (minutes / 60) <= GAP_STOP_MAX_KMH)
+
 /**
  * Stops the speed rule misses, for trackers that go silent while parked: a gap
  * of [QUIET_PARKED_MIN] or more that ends within [STOP_ENDS_WITHIN_M] of where
@@ -132,14 +145,16 @@ private fun addGapStops(
         val before = fixes[i - 1]
         val after = fixes[i]
         val gapMin = Duration.between(before.time(), after.time()).toMillis() / 60_000.0
-        if (gapMin < QUIET_PARKED_MIN || haversineMetres(before, after) > STOP_ENDS_WITHIN_M || before.id in inStop) continue
+        if (gapMin < QUIET_PARKED_MIN || !stoodThroughGap(haversineMetres(before, after), gapMin) || before.id in inStop) continue
         val next = inStop[after.id]
         val stop = if (next != null && next.fixes.first().id == after.id) {
             // Silent on arrival, seen again only once stationary: the stop began at the gap.
             next.copy(fixes = listOf(before) + next.fixes, from = clip(before.time())).also { result[result.indexOf(next)] = it }
         } else {
+            // The P goes on the first fix after the gap (the midpoint of two): a tracker like
+            // 28212 repeats a frozen position just before it falls silent, and the fix after is fresh.
             val from = clip(before.time())
-            Stop(listOf(before), from, maxOf(from, after.time())).also { result += it }
+            Stop(listOf(before, after), from, maxOf(from, after.time())).also { result += it }
         }
         stop.fixes.forEach { inStop[it.id] = stop }
     }
