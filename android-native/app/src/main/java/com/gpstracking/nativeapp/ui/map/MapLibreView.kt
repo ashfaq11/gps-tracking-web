@@ -280,6 +280,7 @@ fun MapLibreView(
             map.uiSettings.isAttributionEnabled = !leaflet
             val builder = if (leaflet) Style.Builder().fromJson(styleUrl) else Style.Builder().fromUri(styleUrl)
             map.setStyle(builder) { style ->
+                if (!leaflet) widenRoads(style)
                 styleReady = true
                 ready(map, style)
             }
