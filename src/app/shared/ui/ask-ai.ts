@@ -6,14 +6,24 @@ import { Language } from '../../core/language.service';
 import { AskTurn } from '../../core/models';
 import { TranslatePipe } from '../pipes/translate.pipe';
 
-/** The quick questions under the text box: [label key, question key]. */
-const CHIPS: readonly (readonly [string, string])[] = [
-  ['ai.chip.today', 'ai.chip.todayQuestion'],
-  ['ai.chip.where', 'ai.chip.whereQuestion'],
-];
+/** Quick prompts rotate in small batches so the panel stays compact. */
+const CHIPS = [
+  'ai.prompt.today',
+  'ai.prompt.yesterday',
+  'ai.prompt.weekDistance',
+  'ai.prompt.monthDriving',
+  'ai.prompt.longest',
+  'ai.prompt.longStops',
+  'ai.prompt.compare',
+  'ai.prompt.mostTravelled',
+  'ai.prompt.notMoved',
+  'ai.prompt.latest',
+  'ai.prompt.monthlyReport',
+  'ai.prompt.missingGps',
+] as const;
 
 /**
- * Ask AI on the live map: a button that opens a small chat panel. The server
+ * GPS AI on the live map: a button that opens a small chat panel. The server
  * answers with Gemini from the account's own trip data (POST /ai/ask); the
  * last few lines go back with each question so follow-ups make sense.
  */
@@ -55,11 +65,14 @@ const CHIPS: readonly (readonly [string, string])[] = [
           }
         </div>
         <div class="chips">
-          @for (chip of chips; track chip[0]) {
-            <button type="button" class="chip" [disabled]="busy()" (click)="send(language.t(chip[1]))">
-              {{ chip[0] | translate }}
+          @for (chip of visibleChips; track chip) {
+            <button type="button" class="chip" [disabled]="busy()" (click)="send(language.t(chip))">
+              {{ chip | translate }}
             </button>
           }
+          <button type="button" class="chip more" [disabled]="busy()" (click)="showMore()">
+            {{ 'ai.more' | translate }}
+          </button>
         </div>
         <form (submit)="$event.preventDefault(); send(draft())">
           <input
@@ -116,7 +129,14 @@ const CHIPS: readonly (readonly [string, string])[] = [
 export class AskAi {
   private readonly api = inject(ApiService);
   protected readonly language = inject(Language);
-  protected readonly chips = CHIPS;
+  protected readonly chipOffset = signal(0);
+  protected get visibleChips(): readonly string[] {
+    const start = this.chipOffset();
+    return Array.from({ length: 4 }, (_, i) => CHIPS[(start + i) % CHIPS.length]);
+  }
+  protected showMore(): void {
+    this.chipOffset.update((offset) => (offset + 4) % CHIPS.length);
+  }
 
   protected readonly open = signal(false);
   protected readonly turns = signal<AskTurn[]>([]);
