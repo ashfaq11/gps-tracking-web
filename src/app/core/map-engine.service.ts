@@ -1,6 +1,7 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { OlaMaps } from './ola-maps.service';
+import { MAP_ORDER, MapSettingsStore } from './map-settings.service';
+import { MapChoice } from './models';
 import { ENGINE_CHAIN, browserStore, forgetSource, rememberSource, rememberedSource } from '../shared/map/tile-fallback';
 
 /**
@@ -16,8 +17,7 @@ export type MapEngineKind = 'leaflet' | 'maplibre';
 /** Whose vector maps MapLibre draws: OpenFreeMap (no key) or Ola Maps (the admin's key). */
 export type VectorProvider = 'ofm' | 'ola';
 
-/** The three choices in Settings > Map. */
-export type MapChoice = 'leaflet' | 'maplibre' | 'ola';
+export type { MapChoice } from './models';
 
 const PROVIDER_KEY = 'gps.mapProvider';
 
@@ -38,20 +38,40 @@ export class MapEngine {
    * What is drawing now. Normally the preferred engine; for up to 30 minutes after MapLibre's
    * tile source failed it is Leaflet instead (see fallbackTo), without touching the saved choice.
    */
-  readonly current = signal<MapEngineKind>(this.startingEngine());
+  readonly current = signal<MapEngineKind>('maplibre');
 
-  private readonly ola = inject(OlaMaps);
+  private readonly mapSettings = inject(MapSettingsStore);
   private readonly provider = signal<VectorProvider>(restoreProvider());
-  /** Ola Maps only while a key is saved; without one the choice falls back to OpenFreeMap. */
-  readonly vectorProvider = computed<VectorProvider>(() =>
-    this.provider() === 'ola' && this.ola.key() ? 'ola' : 'ofm',
+  /** The map this person picked, whether or not the admin still has it switched on. */
+  private readonly picked = computed<MapChoice>(() =>
+    this.preferred() === 'leaflet' ? 'leaflet' : this.provider() === 'ola' ? 'ola' : 'maplibre',
   );
-  /** Which of the three Settings > Map rows is ticked. */
-  readonly choice = computed<MapChoice>(() =>
-    this.current() === 'leaflet' ? 'leaflet' : this.vectorProvider() === 'ola' ? 'ola' : 'maplibre',
-  );
+  /** The maps this person may pick from: the ones the admin switched on (Ola only with a key). */
+  readonly usable = this.mapSettings.usable;
+  /** The map drawn: their pick while it is switched on, otherwise the first one that is. */
+  readonly choice = computed<MapChoice>(() => {
+    const usable = this.usable();
+    return usable.includes(this.picked()) ? this.picked() : (MAP_ORDER.find((m) => usable.includes(m)) ?? 'maplibre');
+  });
+  /** Whose vector maps MapLibre draws. */
+  readonly vectorProvider = computed<VectorProvider>(() => (this.choice() === 'ola' ? 'ola' : 'ofm'));
 
   constructor() {
+    this.current.set(this.withFallback(this.choice() === 'leaflet' ? 'leaflet' : 'maplibre'));
+    // An admin switching a map off moves everyone on it to a map that is still on.
+    let first = true;
+    effect(() => {
+      const engine: MapEngineKind = this.choice() === 'leaflet' ? 'leaflet' : 'maplibre';
+      if (first) {
+        first = false;
+        return;
+      }
+      untracked(() => {
+        if (this.current() !== engine) {
+          this.current.set(engine === 'maplibre' ? this.withFallback(engine) : engine);
+        }
+      });
+    });
     effect(() => {
       try {
         localStorage.setItem(PROVIDER_KEY, this.provider());
@@ -93,8 +113,9 @@ export class MapEngine {
     this.current.set(engine);
   }
 
-  private startingEngine(): MapEngineKind {
-    const preferred = this.preferred();
+  /** MapLibre, unless its tiles failed in the last 30 minutes (then Leaflet for now). */
+  private withFallback(engine: MapEngineKind): MapEngineKind {
+    const preferred = engine;
     if (preferred !== 'maplibre') {
       return preferred;
     }

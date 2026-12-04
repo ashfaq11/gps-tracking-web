@@ -352,12 +352,23 @@ input.mismatch {
   margin-top: 8px;
 }
 
-.ola-key {
-  margin-top: 1.25rem;
+.map-admin {
+  margin-top: 1.5rem;
   display: grid;
   gap: 0.5rem;
 }
-.ola-key h3 {
+.map-admin h3 {
   margin: 0;
   font-size: 1rem;
+}
+.map-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+}
+.ola-key {
+  margin-top: 0.75rem;
+  display: grid;
+  gap: 0.5rem;
 }

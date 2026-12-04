@@ -25,7 +25,7 @@ import { environment } from '../../../environments/environment';
 import { formatDurationMin } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { MapEngine } from '../../core/map-engine.service';
-import { OlaMaps } from '../../core/ola-maps.service';
+import { MapSettingsStore } from '../../core/map-settings.service';
 import { MapFallback } from '../../core/map-fallback.service';
 import { Theme } from '../../core/theme.service';
 import { COMPACT_SCALE, effectiveMarkerScale } from './marker-zoom-scale';
@@ -769,7 +769,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
   private readonly theme = inject(Theme);
   private readonly language = inject(Language);
   private readonly engineService = inject(MapEngine);
-  private readonly ola = inject(OlaMaps);
+  private readonly mapSettings = inject(MapSettingsStore);
   private readonly mapFallback = inject(MapFallback);
   /** OpenFreeMap's vector tiles, then Leaflet's raster ones (see tile-fallback.ts). */
   private readonly sourceFallback = new TileFallback(ENGINE_CHAIN);
@@ -989,7 +989,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
 
     effect(() => {
       this.engineService.vectorProvider();
-      this.ola.key();
+      this.mapSettings.olaKey();
       if (this.ready()) {
         untracked(() => this.applyProvider());
       }
@@ -1071,7 +1071,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
 
     // The Ola key decides whether Ola Maps is on offer; wait for it briefly,
     // never long enough to hold up a map that does not need it.
-    await Promise.race([this.ola.load(), new Promise((resolve) => setTimeout(resolve, 2000))]);
+    await Promise.race([this.mapSettings.load(), new Promise((resolve) => setTimeout(resolve, 2000))]);
     this.lastProvider = this.engineService.vectorProvider();
     const base = this.basemapForTheme();
     const style = this.basemaps().find((b) => b.name === base) ?? this.basemaps()[0];
@@ -1086,7 +1086,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       // NavigationControl below is the way back to north.
       attributionControl: { compact: true },
       // Ola needs its key on every request (style, tiles, sprites, fonts).
-      transformRequest: (url) => olaRequest(url, this.ola.key()),
+      transformRequest: (url) => olaRequest(url, this.mapSettings.olaKey()),
       transformStyle: (_previous, next) => creditOla(next),
     });
     this.map = map;
@@ -1360,7 +1360,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
 
   /** The built-in styles, plus Ola's while an admin has saved an Ola key. */
   private basemaps(): { name: string; style: string; theme?: 'dark' | 'light' }[] {
-    return this.ola.key() ? [...AVAILABLE_BASEMAPS, ...OLA_BASEMAPS] : AVAILABLE_BASEMAPS;
+    return this.mapSettings.olaKey() ? [...AVAILABLE_BASEMAPS, ...OLA_BASEMAPS] : AVAILABLE_BASEMAPS;
   }
 
   /**
