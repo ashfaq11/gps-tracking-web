@@ -19,7 +19,6 @@ import { formatDurationMin } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { MapFallback } from '../../core/map-fallback.service';
 import { Theme } from '../../core/theme.service';
-import { haltBadgeText } from './halt-clusters';
 import { haltLabelFontSize } from './halt-label-size';
 import { cachedTileLayer } from './cached-tile-layer';
 import { COMPACT_SCALE, effectiveMarkerScale } from './marker-zoom-scale';
@@ -27,7 +26,18 @@ import { Geofence } from '../../core/models';
 import { markerCaption } from './marker-caption';
 import { MapMarker, MapPin, MapPoint, MapTrack, MapTrail } from './map.types';
 import { TileEvent, TileFallback, leafletChain, rememberSource, rememberedSource } from './tile-fallback';
-import { trailArrows } from './trail-arrows';
+import {
+  ARROW_MIN_ZOOM,
+  ARROW_SPACING_PX,
+  GAP_COLOR,
+  GAP_WIDTH,
+  ROUTE_CASING_COLOR,
+  ROUTE_CASING_WIDTH,
+  ROUTE_WIDTH,
+  haltMarkElement,
+  historyMarkUrl,
+  parkPinScale,
+} from './history-marks';
 import { DEFAULT_VEHICLE_ICON, vehicleSvg } from './vehicle-icons';
 import { Loading } from '../ui/loading';
 
@@ -744,6 +754,10 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
   private lines: Polyline[] = [];
   private endpoints: CircleMarker[] = [];
   private pointLayer?: LayerGroup;
+  /** The route's chevrons, laid out in screen pixels and so redrawn on every zoom. */
+  private arrowLayer?: LayerGroup;
+  /** The stretches the route line was drawn through, for the chevrons. */
+  private routes: [number, number][][] = [];
   private pinLayer?: LayerGroup;
   private geofenceLayer?: LayerGroup;
   private viewerLayer?: LayerGroup;
@@ -1112,7 +1126,13 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     this.geofenceLayer = L.layerGroup().addTo(map);
     this.trailsLayer = L.layerGroup().addTo(map);
     this.trackLayer = L.layerGroup().addTo(map);
+    this.arrowLayer = L.layerGroup().addTo(map);
     this.pointLayer = L.layerGroup().addTo(map);
+    const updatePinScale = () =>
+      map.getContainer().style.setProperty('--park-pin-scale', String(parkPinScale(map.getZoom() - 1)));
+    updatePinScale();
+    map.on('zoom', updatePinScale);
+    map.on('zoomend', () => this.syncArrows());
     this.markerLayer = L.layerGroup().addTo(map);
     this.pinLayer = L.layerGroup().addTo(map);
     this.viewerLayer = L.layerGroup().addTo(map);
@@ -1454,6 +1474,8 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
 
     const track = this.track();
     if (!track || track.points.length < 2) {
+      this.routes = [];
+      this.arrowLayer?.clearLayers();
       return;
     }
 
@@ -1461,20 +1483,16 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     const palette = this.trailColors();
 
     if (this.tripEnds()) {
-      const pin = (point: [number, number], fill: string) =>
+      // The app's green and red teardrops, tip on the spot.
+      const pin = (point: [number, number], url: string) =>
         L.marker(point, {
-          icon: L.divIcon({
-            className: '',
-            html: `<div class="stop-pin" style="--pin-fill:${fill}"></div>`,
-            iconSize: [22, 28],
-            iconAnchor: [11, 28],
-          }),
+          icon: L.icon({ iconUrl: url, iconSize: [24, 32], iconAnchor: [12, 32] }),
           interactive: false,
           keyboard: false,
           zIndexOffset: 400,
         }).addTo(this.trackLayer!);
-      pin(points[0], '#34a853');
-      pin(points[points.length - 1], '#ea4335');
+      pin(points[0], historyMarkUrl('start'));
+      pin(points[points.length - 1], historyMarkUrl('end'));
     }
 
     // One polyline per stretch the device actually reported through, rather
@@ -1502,13 +1520,25 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     // real stretch of trail rather than one reading with nothing to join it.
     const routes = segments.filter((segment) => segment.length >= 2);
 
+    // As the app draws it: a white casing under a solid line.
+    for (const segment of routes) {
+      L.polyline(segment, {
+        color: ROUTE_CASING_COLOR,
+        weight: ROUTE_CASING_WIDTH,
+        opacity: 1,
+        lineJoin: 'round',
+        lineCap: 'round',
+        interactive: false,
+      }).addTo(this.trackLayer);
+    }
     for (const segment of routes) {
       this.lines.push(
         L.polyline(segment, {
           color: track.color ?? palette.line,
-          weight: 3,
-          opacity: 0.85,
+          weight: ROUTE_WIDTH,
+          opacity: 1,
           lineJoin: 'round',
+          lineCap: 'round',
         }).addTo(this.trackLayer),
       );
     }
@@ -1520,50 +1550,27 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       const from = routes[i - 1][routes[i - 1].length - 1];
       const to = routes[i][0];
       L.polyline([from, to], {
-        color: palette.line,
-        weight: 2,
-        opacity: 0.4,
-        dashArray: '4 7',
+        color: GAP_COLOR,
+        weight: GAP_WIDTH,
+        opacity: 1,
+        dashArray: '6 6',
         lineJoin: 'round',
       })
         .bindTooltip('No positions received along here')
         .addTo(this.trackLayer);
     }
 
-    // Direction arrows along the trail. A polyline alone does not say which
-    // end is the beginning, and on a route that doubles back -- an
-    // out-and-back run -- the two legs overlap and the trail is genuinely
-    // ambiguous without them.
-    //
-    // Spaced by distance travelled, not by fix index. Evenly striding the
-    // index put them wherever the *fixes* were dense rather than wherever
-    // the *trail* was long: a vehicle parked overnight emits heartbeats
-    // from one spot, so a day with 60 parked pings and a 20-fix drive spent
-    // two of its three arrows stacked on the parking space -- pointing
-    // nowhere, on top of each other -- and gave the drive one. Walking
-    // metres instead puts them where there is actually trail to label, and
-    // a parked cluster (no distance between its points) gets none.
-    const arrowCount = this.hasPoints()
-      ? 0
-      : Math.min(10, Math.max(2, Math.floor(points.length / 25)));
-    for (const arrow of arrowCount ? trailArrows(routes, arrowCount) : []) {
-      L.marker(arrow.at as [number, number], {
-        interactive: false,
-        keyboard: false,
-        icon: L.divIcon({
-          className: '',
-          html:
-            `<div style="width:16px;height:16px;rotate:${Math.round(bearing(arrow.from, arrow.at))}deg;` +
-            'display:grid;place-items:center">' +
-            `<span class="trail-arrow" style="border-bottom-color:${palette.arrow}"></span>` +
-            '</div>',
-          iconSize: [16, 16],
-          iconAnchor: [8, 8],
-        }),
-      }).addTo(this.trackLayer);
-    }
+    // Which way the route went: the app's chevrons along the line, laid out
+    // by screen distance and so redrawn on each zoom (syncArrows).
+    this.routes = routes;
+    this.syncArrows();
 
-    // Where the trail starts and ends, so a loop is readable.
+    // Where the trail starts and ends, so a loop is readable -- unless the
+    // trip's teardrop pins already say it.
+    if (this.tripEnds()) {
+      this.endpoints = [];
+      return;
+    }
     const [start] = points;
     const end = points[points.length - 1];
     this.endpoints = [
@@ -1586,6 +1593,57 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
         .bindTooltip('Most recent position')
         .addTo(this.trackLayer),
     ];
+  }
+
+  /**
+   * A chevron every ARROW_SPACING_PX screen pixels along the route, turned
+   * with it, as the app's line-placed symbols are -- and none when zoomed far
+   * out. Only those on or near the screen are drawn.
+   */
+  private syncArrows(): void {
+    const L = this.leaflet;
+    const map = this.map;
+    if (!L || !map || !this.arrowLayer) {
+      return;
+    }
+    this.arrowLayer.clearLayers();
+    // Leaflet's zoom runs one above MapLibre's for the same view.
+    if (!this.track() || map.getZoom() - 1 < ARROW_MIN_ZOOM) {
+      return;
+    }
+    const view = map.getPixelBounds().pad(0.2);
+    const icon = historyMarkUrl('chevron');
+    for (const route of this.routes) {
+      let carried = ARROW_SPACING_PX / 2;
+      for (let i = 1; i < route.length; i++) {
+        const a = map.project(route[i - 1]);
+        const b = map.project(route[i]);
+        const length = a.distanceTo(b);
+        if (!length) {
+          continue;
+        }
+        const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+        let at = ARROW_SPACING_PX - carried;
+        while (at <= length) {
+          const t = at / length;
+          const point = L.point(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+          if (view.contains(point)) {
+            L.marker(map.unproject(point), {
+              interactive: false,
+              keyboard: false,
+              icon: L.divIcon({
+                className: '',
+                html: `<img src="${icon}" alt="" style="width:12px;height:12px;max-width:none;display:block;rotate:${Math.round(angle)}deg">`,
+                iconSize: [12, 12],
+                iconAnchor: [6, 6],
+              }),
+            }).addTo(this.arrowLayer);
+          }
+          at += ARROW_SPACING_PX;
+        }
+        carried = length - (at - ARROW_SPACING_PX);
+      }
+    }
   }
 
   /**
@@ -1617,70 +1675,34 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
         bubblingMouseEvents: false,
       }).on('click', () => this.pointClick.emit(point.id));
 
-      let mark: Layer;
+      // As on the MapLibre map and in the app: a halt is a blue P pin with
+      // its duration above it (a capsule when long or merged), and the other
+      // fixes are only hover and click targets -- the line and its chevrons
+      // already show the way.
       if (point.haltedMinutes != null) {
-        // One point per stop (see device-detail.ts's `stops`) carries the
-        // stop badge and a permanent duration caption, so every stop the
-        // trip made is visible at a glance -- the "P" pin navigation apps
-        // use for a place the vehicle sat, rather than a bigger dot.
+        const { element, anchor } = haltMarkElement(
+          formatDurationMin(point.haltedMinutes),
+          point.haltedCount,
+          point.haltedMinutes,
+        );
+        // A zero-size icon whose content is shifted onto the spot, so the
+        // anchor holds whatever the caption's width.
+        element.style.position = 'absolute';
+        element.style.left = '0';
+        element.style.top = '0';
+        element.style.transform = anchor === 'bottom' ? 'translate(-50%, -100%)' : 'translate(-50%, -50%)';
         const stop = L.marker([point.lat, point.lng], {
-          icon: L.divIcon({
-            className: '',
-            html: '<div class="stop-pin"></div>',
-            iconSize: [22, 28],
-            iconAnchor: [11, 28],
-            tooltipAnchor: [0, -28],
-          }),
-          interactive: false,
+          icon: L.divIcon({ className: '', html: element, iconSize: [0, 0], iconAnchor: [0, 0] }),
           keyboard: false,
           zIndexOffset: 500,
-        });
-        const text = haltBadgeText(formatDurationMin(point.haltedMinutes), point.haltedCount);
-        const tooltipOptions = { permanent: true, direction: 'top' as const, className: 'halt-label' as const };
-        stop.bindTooltip(text, tooltipOptions);
-        const el = stop.getTooltip()?.getElement();
-        if (el) {
-          el.style.fontSize = `${haltLabelFontSize(this.map?.getZoom?.() ?? 13, text.length)}rem`;
-        }
-        mark = stop;
-      } else if (point.halted) {
-        // The rest of a stop: the badge above already says "stopped here",
-        // so these only need to show where the fixes were, quietly.
-        mark = L.circleMarker([point.lat, point.lng], {
-          radius: 2.5,
-          color: '#fff',
-          weight: 0.8,
-          fillColor: HALTED_INDIGO,
-          fillOpacity: 0.7,
-          interactive: false,
-        });
-        hit.bindTooltip(point.label ?? '', { direction: 'top' });
-      } else {
-        const heading = headingAt(points, index);
-        mark =
-          heading === null
-            ? L.circleMarker([point.lat, point.lng], {
-                radius: 2.2,
-                color: palette.outline,
-                weight: 0.8,
-                fillColor: palette.dot,
-                fillOpacity: 0.9,
-                interactive: false,
-              })
-            : L.marker([point.lat, point.lng], {
-                icon: L.divIcon({
-                  className: '',
-                  html: trailArrowSvg(palette.arrow, heading),
-                  iconSize: [12, 12],
-                  iconAnchor: [6, 6],
-                }),
-                interactive: false,
-                keyboard: false,
-              });
-        hit.bindTooltip(point.label ?? '', { direction: 'top' });
+          bubblingMouseEvents: false,
+        }).on('click', () => this.pointClick.emit(point.id));
+        hit.addTo(this.pointLayer!);
+        stop.addTo(this.pointLayer!);
+        return;
       }
+      hit.bindTooltip(point.label ?? '', { direction: 'top' });
       hit.addTo(this.pointLayer!);
-      mark.addTo(this.pointLayer!);
     });
   }
 
@@ -2024,52 +2046,6 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       popupAnchor: [0, -boxSize * (30 / 65)],
     });
   }
-}
-
-/**
- * Which way to point a trail arrow at `points[index]`: the fix's own GPS
- * course when it has one, else the direction of travel from the fix
- * before it (the next one in the array -- history arrives newest-first),
- * else towards the fix after it. Null when there is no neighbour to go by,
- * or the neighbour sits on the same spot -- a bearing to yourself is noise.
- */
-function headingAt(points: readonly MapPoint[], index: number): number | null {
-  const point = points[index];
-  if (point.courseDeg !== null && point.courseDeg !== undefined) {
-    return point.courseDeg;
-  }
-  const here: [number, number] = [point.lat, point.lng];
-  const older = points[index + 1];
-  if (older && (older.lat !== point.lat || older.lng !== point.lng)) {
-    return bearing([older.lat, older.lng], here);
-  }
-  const newer = points[index - 1];
-  if (newer && (newer.lat !== point.lat || newer.lng !== point.lng)) {
-    return bearing(here, [newer.lat, newer.lng]);
-  }
-  return null;
-}
-
-/** A small navigation arrow -- the shape Google Maps and friends use for a
- * heading -- filled in the trail colour, white-edged so it reads on any
- * basemap, turned to `heading`. */
-function trailArrowSvg(color: string, heading: number): string {
-  return (
-    `<svg class="trail-heading" viewBox="0 0 12 12" style="rotate:${Math.round(heading)}deg" aria-hidden="true">` +
-    `<path d="M6 1.2 10.2 10.4 6 8.3 1.8 10.4Z" fill="${color}" stroke="#fff" ` +
-    'stroke-width="1.1" stroke-linejoin="round"/></svg>'
-  );
-}
-
-/** Initial bearing from a to b, in degrees, 0 = north. */
-function bearing(a: readonly [number, number], b: readonly [number, number]): number {
-  const rad = (deg: number) => (deg * Math.PI) / 180;
-  const dLon = rad(b[1] - a[1]);
-  const y = Math.sin(dLon) * Math.cos(rad(b[0]));
-  const x =
-    Math.cos(rad(a[0])) * Math.sin(rad(b[0])) -
-    Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(dLon);
-  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
 /**
