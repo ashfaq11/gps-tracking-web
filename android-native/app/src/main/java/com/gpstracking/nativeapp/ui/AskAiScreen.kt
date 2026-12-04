@@ -82,7 +82,10 @@ fun AskAiScreen(app: App) {
 
     fun request(question: String, history: List<AiChatMessage>, addUserMessage: Boolean) {
         if (sending || question.isBlank()) return
-        if (addUserMessage) messages.add(AiChatMessage(true, question))
+        if (addUserMessage) {
+            messages.add(AiChatMessage(true, question))
+            input = ""
+        }
         sending = true
         error = null
         scope.launch {
