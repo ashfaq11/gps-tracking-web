@@ -106,5 +106,7 @@ fun LoginScreen(app: App, onSignUp: () -> Unit) {
             }
         }
         SwitchAuthLink(tr("login.noAccount", "Don't have an account?"), tr("login.signUpLink", "Sign up"), onSignUp)
+        // As on the web sign-in page: the privacy policy and terms, before anyone signs in.
+        LegalLinks()
     }
 }
