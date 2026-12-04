@@ -264,7 +264,7 @@ object MapLayers {
         add(
             LineLayer("$ROUTE-casing", ROUTE).withProperties(
                 PropertyFactory.lineColor("#FFFFFF"),
-                PropertyFactory.lineWidth(7f),
+                PropertyFactory.lineWidth(10.5f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             ),
@@ -272,7 +272,7 @@ object MapLayers {
         add(
             LineLayer(ROUTE, ROUTE).withProperties(
                 PropertyFactory.lineColor("#0369A1"),
-                PropertyFactory.lineWidth(4f),
+                PropertyFactory.lineWidth(6f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             ),
@@ -282,7 +282,7 @@ object MapLayers {
         add(
             LineLayer(GAPS, GAPS).withProperties(
                 PropertyFactory.lineColor("#64748B"),
-                PropertyFactory.lineWidth(3f),
+                PropertyFactory.lineWidth(4.5f),
                 PropertyFactory.lineDasharray(arrayOf(2f, 2f)),
             ),
         )
