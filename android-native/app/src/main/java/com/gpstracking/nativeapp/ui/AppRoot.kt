@@ -324,7 +324,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
         val twoPane = widthDp >= 840
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         NavHost(nav, startDestination = "dashboard", modifier = if (fullWidth) Modifier.fillMaxSize() else Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-            composable("dashboard") { PullRefresh({ reload("dashboard") }) { key(reloads["dashboard"]) { DashboardScreen(app, open, onAllReports = { nav.navigate("reports") { launchSingleTop = true } }, onOrder = { nav.navigate("shop") }) } } }
+            composable("dashboard") { PullRefresh({ reload("dashboard") }) { key(reloads["dashboard"]) { DashboardScreen(app, open, onAllReports = { nav.navigate("reports") { launchSingleTop = true } }, onOrder = { nav.navigate("shop") }, onAskAi = { nav.navigate("ask-ai") { launchSingleTop = true } }) } } }
             composable("vehicles") {
                 if (twoPane) {
                     // Wide screens: the list beside the live map.
