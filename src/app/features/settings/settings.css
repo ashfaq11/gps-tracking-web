@@ -243,6 +243,14 @@
   gap: 14px;
 }
 
+/* Fields in a stacked form get even room between them, so a hint under one
+   field ("at least 8 characters") does not crowd the next field's label. */
+.form form:not(.row) {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .form hr {
   border: 0;
   border-top: 1px solid var(--border);
