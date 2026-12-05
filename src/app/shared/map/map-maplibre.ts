@@ -1289,27 +1289,6 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     return AVAILABLE_BASEMAPS;
   }
 
-  private applyProvider(): void {
-    const map = this.map;
-    if (!map) {
-      return;
-    }
-    const provider = this.engineService.vectorProvider();
-    if (provider !== this.lastProvider) {
-      this.lastProvider = provider;
-      this.userPickedBase = false;
-    }
-    const names = this.basemaps().map((b) => b.name);
-    if (names.join('|') !== this.switcherNames && this.basemapControl) {
-      map.removeControl(this.basemapControl);
-      this.basemapControl = new BasemapSwitcherControl(names, (name) => this.pickBasemap(name));
-      map.addControl(this.basemapControl, 'top-right');
-      this.basemapControl.setActive(this.currentBase);
-      this.switcherNames = names.join('|');
-    }
-    this.applyThemeBasemap();
-  }
-
   private applyThemeBasemap(): void {
     const want = this.basemapForTheme();
     const map = this.map;
