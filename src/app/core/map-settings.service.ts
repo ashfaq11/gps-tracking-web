@@ -68,7 +68,15 @@ export class MapSettingsStore {
 function readCache(): MapSettings {
   try {
     const cached = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null') as MapSettings | null;
-    return cached?.maps_enabled ? cached : DEFAULTS;
+    const enabled = cached?.maps_enabled?.filter(
+      (map) => map === 'maplibre' || map === 'leaflet' || map === 'google',
+    );
+    const value: MapSettings = enabled?.some((map) => map !== 'google')
+      ? { maps_enabled: enabled }
+      : DEFAULTS;
+    // Rewrite old cached settings so retired provider names and credentials are discarded.
+    localStorage.setItem(CACHE_KEY, JSON.stringify(value));
+    return value;
   } catch {
     return DEFAULTS;
   }
