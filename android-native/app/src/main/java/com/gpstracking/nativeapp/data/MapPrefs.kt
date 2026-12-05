@@ -9,13 +9,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * How maps are drawn: MapLibre with OpenFreeMap's vector maps (default), MapLibre with Ola Maps'
- * vector maps (the admin's key), or Leaflet-style raster tiles. `server` is the name the admin's
- * map settings use.
+ * How maps are drawn: MapLibre with OpenFreeMap's vector maps (default), Leaflet-style raster
+ * tiles, or the native Google Maps SDK. `server` is the name the admin's map settings use.
  */
 enum class MapEngine(val key: String, val fallback: String, val server: String) {
     MAPLIBRE("native.map.engine.maplibre", "MapLibre (vector)", "maplibre"),
-    OLA("native.map.engine.ola", "Ola Maps", "ola"),
     LEAFLET("native.map.engine.leaflet", "Leaflet (classic tiles)", "leaflet"),
     /** Google's native map: live map only (other maps draw its MapLibre twin). Key built into the APK. */
     GOOGLE("native.map.engine.google", "Google Maps", "google"),
@@ -33,8 +31,6 @@ enum class MapStyle(val key: String, val fallback: String, val engine: MapEngine
     STREETS("native.map.streets", "Streets", MapEngine.MAPLIBRE),
     LIGHT("native.map.light", "Light", MapEngine.MAPLIBRE),
     DARK("native.map.dark", "Dark", MapEngine.MAPLIBRE),
-    OLA_STREETS("native.map.streets", "Streets", MapEngine.OLA),
-    OLA_DARK("native.map.dark", "Dark", MapEngine.OLA),
     ESRI_LIGHT("native.map.light", "Light", MapEngine.LEAFLET),
     ESRI_DARK("native.map.dark", "Dark", MapEngine.LEAFLET),
     SATELLITE("native.map.satellite", "Satellite", MapEngine.LEAFLET),
@@ -56,7 +52,7 @@ fun MapStyle.libreTwin(): MapStyle = when (this) {
 /**
  * The basemap this phone draws, within the maps an admin has switched on
  * (Settings > Map on the website). A pick that the admin later switches off
- * moves to the first map still on: MapLibre, then Ola Maps, then Leaflet.
+ * moves to the first map still on: MapLibre, then Leaflet.
  */
 class MapPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("map", Context.MODE_PRIVATE)
@@ -91,11 +87,6 @@ class MapPrefs(context: Context) {
     }
     private val allowedState = MutableStateFlow(restoreAllowed())
 
-    /** The Ola Maps key, added to every request to Ola (see App's map HTTP client). */
-    @Volatile
-    var olaKey: String? = prefs.getString(OLA_KEY, null)
-        private set
-
     private val state = MutableStateFlow(
         // OpenFreeMap Streets by default, as on the web: free with no key and no limits, meant for
         // apps. OpenStreetMap's own raster tiles are not offered: their usage
@@ -124,11 +115,9 @@ class MapPrefs(context: Context) {
     }
 
     private fun apply(settings: MapSettings) {
-        olaKey = settings.olaMapsKey?.trim()?.ifEmpty { null }
         // Google only when this build carries its key and the phone can draw it.
         val usable = settings.usable().filter { it != "google" || googleReady }
         prefs.edit()
-            .putString(OLA_KEY, olaKey)
             .putString(ALLOWED_KEY, usable.joinToString(","))
             .apply()
         val engines = toEngines(usable)
@@ -158,7 +147,6 @@ class MapPrefs(context: Context) {
 
     private fun defaultStyle(engine: MapEngine): MapStyle = when (engine) {
         MapEngine.MAPLIBRE -> MapStyle.STREETS
-        MapEngine.OLA -> MapStyle.OLA_STREETS
         MapEngine.LEAFLET -> MapStyle.SATELLITE
         MapEngine.GOOGLE -> MapStyle.GOOGLE_ROAD
     }
@@ -166,7 +154,6 @@ class MapPrefs(context: Context) {
     private companion object {
         const val KEY = "style"
         const val ALLOWED_KEY = "allowed"
-        const val OLA_KEY = "ola_key"
         const val TRAFFIC_KEY = "google_traffic"
 
         fun playServicesOk(context: Context): Boolean = runCatching {
