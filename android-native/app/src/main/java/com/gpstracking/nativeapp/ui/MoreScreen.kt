@@ -40,7 +40,7 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Heading(tr("nav.section.monitor", "Monitor"))
         Item(tr("nav.reports", "Reports"), tr("native.nav.reportsHint", "Trips, halts, driving, engine hours, trend")) { onOpen("reports") }
-        if (askAiEnabled) Item(tr("native.ai.title", "Ask AI"), tr("native.ai.menuHint", "Ask questions about your fleet")) { onOpen("ask-ai") }
+        if (askAiEnabled) Item(tr("native.ai.title", "GPS AI"), tr("native.ai.menuHint", "Ask questions about your fleet")) { onOpen("ask-ai") }
         // Names, icons and subscriptions are edits: not for a read-only account.
         if (user?.isReadOnly != true) {
             Item(tr("native.nav.devices", "Devices"), tr("native.nav.devicesHint", "Names, icons and subscriptions of your vehicles")) { onOpen("devices") }

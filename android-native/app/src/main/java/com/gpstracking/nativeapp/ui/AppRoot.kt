@@ -101,7 +101,7 @@ private val TABS = listOf(
 /** Page titles for routes that are not tabs. */
 private val TITLES = mapOf(
     "reports" to ("nav.reports" to "Reports"),
-    "ask-ai" to ("native.ai.title" to "Ask AI"),
+    "ask-ai" to ("native.ai.title" to "GPS AI"),
     "geofences" to ("nav.geofences" to "Geofences"),
     "geofence/{id}" to ("geofence.editTitle" to "Edit geofence"),
     "alerts" to ("native.nav.notifications" to "Notifications"),
