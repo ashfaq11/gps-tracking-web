@@ -45,6 +45,10 @@ import com.gpstracking.core.todayIst
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
+import com.gpstracking.nativeapp.ui.map.GoogleLayers
+import com.gpstracking.nativeapp.ui.map.GoogleMapView
+import com.gpstracking.nativeapp.ui.map.useGoogleMap
+import com.google.android.gms.maps.GoogleMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.maplibre.android.geometry.LatLng
@@ -229,14 +233,25 @@ fun GeofenceEditScreen(app: App, fenceId: Long?, onDone: () -> Unit) {
     val ring = if (kind == "circle") center?.let { MapLayers.circleRing(it, radius) }.orEmpty() else corners.toList()
     val marks = if (kind == "circle") listOfNotNull(center) else corners.toList()
 
-    LaunchedEffect(style, ring, marks) {
-        style?.let { MapLayers.setFence(it, ring, marks) }
+    val google = useGoogleMap()
+    var gMap by remember { mutableStateOf<GoogleMap?>(null) }
+    LaunchedEffect(google) {
+        if (google) {
+            map = null
+            style = null
+        } else {
+            gMap = null
+        }
     }
-    LaunchedEffect(map, loaded) {
-        val m = map ?: return@LaunchedEffect
+    LaunchedEffect(style, gMap, ring, marks) {
+        style?.let { MapLayers.setFence(it, ring, marks) }
+        gMap?.let { GoogleLayers.setFence(it, ring, marks) }
+    }
+    LaunchedEffect(map, gMap, loaded) {
         if (!loaded) return@LaunchedEffect
         val focus = ring.ifEmpty { latest.values.map { LatLng(it.latitude, it.longitude) } }
-        MapLayers.fit(m, focus, padding)
+        map?.let { MapLayers.fit(it, focus, padding) }
+        gMap?.let { GoogleLayers.fit(it, focus, padding) }
     }
 
     val problems = listOfNotNull(
@@ -248,11 +263,20 @@ fun GeofenceEditScreen(app: App, fenceId: Long?, onDone: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().height(320.dp)) {
-            MapLibreView(Modifier.fillMaxSize()) { readyMap, readyStyle ->
+            if (google) {
+                GoogleMapView(
+                    Modifier.fillMaxSize(),
+                    onMapClick = { point -> if (kind == "circle") center = point else corners += point },
+                ) { ready -> gMap = ready }
+            } else MapLibreView(Modifier.fillMaxSize()) { readyMap, readyStyle ->
                 MapLayers.addFence(readyStyle)
-                readyMap.addOnMapClickListener { point ->
-                    if (kind == "circle") center = point else corners += point
-                    true
+                // Once per map: a basemap switch reloads the style, not the map, and a second
+                // listener would place every tap twice.
+                if (map !== readyMap) {
+                    readyMap.addOnMapClickListener { point ->
+                        if (kind == "circle") center = point else corners += point
+                        true
+                    }
                 }
                 map = readyMap
                 style = readyStyle

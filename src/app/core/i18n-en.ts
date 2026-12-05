@@ -945,6 +945,7 @@ export const EN: Record<string, string> = {
   'native.map.engine.maplibre': 'MapLibre (vector)',
   'native.map.extras': 'More maps: satellite and terrain',
   'native.map.focus': 'Focus on vehicle',
+  'native.map.traffic': 'Live traffic',
   'native.map.hint': 'Street maps are free and unlimited. Satellite and terrain come from fair-use providers, so they are off unless you switch them on.',
   'native.map.light': 'Light',
   'native.map.maximize': 'Maximize the map',

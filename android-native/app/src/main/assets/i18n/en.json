@@ -725,6 +725,7 @@
  "native.map.streets": "Streets",
  "native.map.terrain": "Terrain",
  "native.map.title": "Map",
+ "native.map.traffic": "Live traffic",
  "native.nav.accountHint": "Name, password, add a vehicle",
  "native.nav.devices": "Devices",
  "native.nav.devicesHint": "Names, icons and subscriptions of your vehicles",

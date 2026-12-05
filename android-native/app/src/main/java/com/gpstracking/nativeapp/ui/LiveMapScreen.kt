@@ -29,7 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,12 +48,15 @@ import com.gpstracking.core.statusOf
 import com.gpstracking.core.time
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.VehiclePulse
 import com.gpstracking.nativeapp.ui.map.MapLibreView
+import com.gpstracking.nativeapp.ui.map.GoogleLayers
+import com.gpstracking.nativeapp.ui.map.GoogleMapView
+import com.gpstracking.nativeapp.ui.map.useGoogleMap
+import com.google.android.gms.maps.GoogleMap
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -96,13 +98,22 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     val followedAt = remember { arrayOfNulls<LatLng>(1) }
     // The map the tap and drag listeners are on.
     var listening by remember { mutableStateOf<MapLibreMap?>(null) }
-    // Google Maps (when built in and switched on) draws this screen instead of MapLibre.
-    val mapStyle by app.map.style.collectAsStateWithLifecycle()
-    val mapAllowed by app.map.allowed.collectAsStateWithLifecycle()
-    val google = mapStyle.engine == com.gpstracking.nativeapp.data.MapEngine.GOOGLE
-    val gCamera = com.google.maps.android.compose.rememberCameraPositionState()
-    var gLoaded by remember { mutableStateOf(false) }
-    val gScope = rememberCoroutineScope()
+    // Google's own map (a Google basemap picked, the key built in, Play services on the phone) draws
+    // this screen instead of MapLibre, with the same vehicles, trails, framing, following and taps.
+    val google = useGoogleMap()
+    var gMap by remember { mutableStateOf<GoogleMap?>(null) }
+    // Moving between Google's map and MapLibre is a new map: drop the old one, frame the fleet again.
+    LaunchedEffect(google) {
+        if (google) {
+            map = null
+            style = null
+            listening = null
+        } else {
+            gMap = null
+        }
+        framed = false
+        followedAt[0] = null
+    }
 
     LaunchedEffect(Unit) { if (app.fleet.loadedAt.value == null) app.fleet.refresh() }
     // Positions come over the live socket. While it is down (a network change, a
@@ -177,6 +188,23 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             m.animateCamera(CameraUpdateFactory.newLatLng(here), 500)
         }
     }
+    // The same on Google's map: the vehicles, the fleet framed once and kept in view, the followed one centred.
+    LaunchedEffect(gMap, markers) {
+        val g = gMap ?: return@LaunchedEffect
+        GoogleLayers.setVehicles(g, markers)
+        if (!framed && markers.isNotEmpty()) {
+            GoogleLayers.fit(g, markers.map { LatLng(it.lat, it.lng) }, padding)
+            framed = true
+        } else if (following == null && !userMoved && markers.any { !GoogleLayers.inView(g, it.lat, it.lng) }) {
+            GoogleLayers.fit(g, markers.map { LatLng(it.lat, it.lng) }, padding, animate = true)
+        }
+        val f = markers.firstOrNull { it.id == following }
+        val here = f?.let { LatLng(it.lat, it.lng) }
+        if (f != null && here != followedAt[0]) {
+            followedAt[0] = here
+            GoogleLayers.goTo(g, f.lat, f.lng, minZoom = null, animate = true, durationMs = 500)
+        }
+    }
 
     // Every vehicle's positions since this screen opened, so a line follows each one that moves --
     // not only the tapped one, and from when the map was opened rather than from the tap. Kept per
@@ -190,30 +218,6 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     // Each live fix as it arrives.
     LaunchedEffect(Unit) { app.fleet.liveFixes.collect { fix -> trails = withTrail(trails, listOf(fix)) } }
     // Close in on a tapped vehicle, then keep it in view as it moves.
-    LaunchedEffect(target, focusTaps, google) {
-        if (!google || focusTaps == 0) return@LaunchedEffect
-        val f = markers.firstOrNull { it.id == target } ?: return@LaunchedEffect
-        following = f.id
-        runCatching {
-            gCamera.animate(
-                com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(
-                    com.google.android.gms.maps.model.LatLng(f.lat, f.lng), maxOf(gCamera.position.zoom, 16f),
-                ),
-                600,
-            )
-        }
-    }
-    // Google: keep the followed vehicle centred; stop following when the map is dragged.
-    LaunchedEffect(gCamera.isMoving, google) {
-        if (google && gCamera.isMoving &&
-            gCamera.cameraMoveStartedReason == com.google.maps.android.compose.CameraMoveStartedReason.GESTURE
-        ) { following = null; userMoved = true }
-    }
-    LaunchedEffect(markers, google) {
-        if (!google) return@LaunchedEffect
-        val f = markers.firstOrNull { it.id == following } ?: return@LaunchedEffect
-        runCatching { gCamera.animate(com.google.android.gms.maps.CameraUpdateFactory.newLatLng(com.google.android.gms.maps.model.LatLng(f.lat, f.lng)), 500) }
-    }
     LaunchedEffect(target, map, focusTaps) {
         if (focusTaps == 0) return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
@@ -225,8 +229,20 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         followedAt[0] = here
         m.animateCamera(CameraUpdateFactory.newLatLngZoom(here, maxOf(m.cameraPosition.zoom, 16.0)), 600)
     }
-    LaunchedEffect(style, trails, target) {
-        val s = style ?: return@LaunchedEffect
+    LaunchedEffect(target, gMap, focusTaps) {
+        if (focusTaps == 0) return@LaunchedEffect
+        val g = gMap ?: return@LaunchedEffect
+        val id = target ?: return@LaunchedEffect
+        val fix = app.fleet.latest.value[id] ?: return@LaunchedEffect
+        if (fix.latitude == 0.0 && fix.longitude == 0.0) return@LaunchedEffect
+        following = id
+        followedAt[0] = LatLng(fix.latitude, fix.longitude)
+        GoogleLayers.goTo(g, fix.latitude, fix.longitude, minZoom = 16f, animate = true)
+    }
+    LaunchedEffect(style, gMap, trails, target) {
+        val s = style
+        val g = gMap
+        if (s == null && g == null) return@LaunchedEffect
         // A burst of fixes is drawn once: a newer one restarts this wait.
         delay(250)
         val (selected, others) = withContext(Dispatchers.Default) {
@@ -245,39 +261,29 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             picked to rest
         }
         // The tapped vehicle keeps the highlighted line with direction arrows; the others a thin coloured one.
-        MapLayers.setRoute(s, selected, emptyList())
-        MapLayers.setOtherRoutes(s, others)
-    }
-
-    fun gFit(animate: Boolean) {
-        if (!gLoaded || markers.isEmpty()) return
-        val b = com.google.android.gms.maps.model.LatLngBounds.builder()
-        markers.forEach { b.include(com.google.android.gms.maps.model.LatLng(it.lat, it.lng)) }
-        val update = if (markers.size == 1) {
-            com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(com.google.android.gms.maps.model.LatLng(markers[0].lat, markers[0].lng), 15f)
-        } else {
-            com.google.android.gms.maps.CameraUpdateFactory.newLatLngBounds(b.build(), padding)
+        if (s != null) {
+            MapLayers.setRoute(s, selected, emptyList())
+            MapLayers.setOtherRoutes(s, others)
         }
-        gScope.launch { runCatching { if (animate) gCamera.animate(update, 600) else gCamera.move(update) } }
+        if (g != null) {
+            GoogleLayers.setRoute(g, selected, emptyList())
+            GoogleLayers.setOtherRoutes(g, others)
+        }
     }
 
     fun showAll() {
         following = null
         userMoved = false
-        if (google) { gFit(animate = true); return }
+        gMap?.let { GoogleLayers.fit(it, markers.map { m -> LatLng(m.lat, m.lng) }, padding, animate = true) }
         map?.let { MapLayers.fit(it, markers.map { m -> LatLng(m.lat, m.lng) }, padding, animate = true) }
     }
 
     fun focus(id: String) {
-        if (google) {
+        gMap?.let { g ->
             val f = markers.firstOrNull { it.id == id } ?: return
             following = id
-            val zoom = maxOf(gCamera.position.zoom, 16f)
-            gScope.launch {
-                runCatching {
-                    gCamera.animate(com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(com.google.android.gms.maps.model.LatLng(f.lat, f.lng), zoom), 600)
-                }
-            }
+            followedAt[0] = LatLng(f.lat, f.lng)
+            GoogleLayers.goTo(g, f.lat, f.lng, minZoom = 16f, animate = true)
             return
         }
         val m = map ?: return
@@ -291,19 +297,23 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         // Waiting for the vehicles' positions: the first load, or a refresh of an empty map.
         val waiting = markers.isEmpty() && (loadedAt == null || fleetLoading)
         if (google) {
-            val trailOf = { id: String? -> trails[id].orEmpty().map { com.google.android.gms.maps.model.LatLng(it.latitude, it.longitude) } }
-            com.gpstracking.nativeapp.ui.map.GoogleLiveMap(
-                modifier = Modifier.fillMaxSize(),
-                camera = gCamera,
-                style = mapStyle,
-                allowed = mapAllowed,
-                onPickStyle = { app.map.set(it) },
-                markers = markers,
-                selectedTrail = trailOf(target),
-                otherTrails = trails.keys.filter { it != target }.map { trailColor(it) to trailOf(it) },
-                onTapVehicle = { id -> selectedId = id; focusTaps++ },
-                onLoaded = { gLoaded = true; gFit(animate = false) },
-            )
+            GoogleMapView(
+                Modifier.fillMaxSize(),
+                loading = waiting,
+                onMarkerClick = { tag ->
+                    (tag as? GoogleLayers.VehicleTag)?.let {
+                        selectedId = it.id
+                        focusTaps++
+                    }
+                },
+                // Dragging the map ends following a vehicle, and stops re-framing the fleet.
+                onCameraMoveStarted = { byGesture ->
+                    if (byGesture) {
+                        following = null
+                        userMoved = true
+                    }
+                },
+            ) { ready -> gMap = ready }
         } else MapLibreView(Modifier.fillMaxSize(), loading = waiting) { readyMap, readyStyle ->
             // The vehicles first, and each step on its own: nothing that goes
             // wrong with the trail's layers may cost the map its vehicles.

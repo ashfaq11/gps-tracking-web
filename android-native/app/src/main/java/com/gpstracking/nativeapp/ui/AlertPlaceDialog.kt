@@ -42,6 +42,10 @@ import com.gpstracking.nativeapp.alerts.Notifier
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.VehiclePulse
 import com.gpstracking.nativeapp.ui.map.MapLibreView
+import com.gpstracking.nativeapp.ui.map.GoogleLayers
+import com.gpstracking.nativeapp.ui.map.GoogleMapView
+import com.gpstracking.nativeapp.ui.map.useGoogleMap
+import com.google.android.gms.maps.GoogleMap
 import kotlinx.coroutines.CancellationException
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -66,6 +70,16 @@ fun AlertPlaceDialog(app: App, alert: ServerAlert, onOpenVehicle: (String) -> Un
     var fence by remember { mutableStateOf<Geofence?>(null) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
+    val google = useGoogleMap()
+    var gMap by remember { mutableStateOf<GoogleMap?>(null) }
+    LaunchedEffect(google) {
+        if (google) {
+            map = null
+            style = null
+        } else {
+            gMap = null
+        }
+    }
     var bearing by remember { mutableStateOf<Double?>(null) }
     var found by remember { mutableStateOf<LatLng?>(null) }
     var looked by remember { mutableStateOf(false) }
@@ -102,8 +116,7 @@ fun AlertPlaceDialog(app: App, alert: ServerAlert, onOpenVehicle: (String) -> Un
             null // the spot still shows, without the outline
         }
     }
-    LaunchedEffect(style, fence, bearing, place) {
-        val s = style ?: return@LaunchedEffect
+    LaunchedEffect(style, gMap, fence, bearing, place) {
         val here = place ?: return@LaunchedEffect
         val ring = fence?.let { f ->
             if (f.kind == "circle") {
@@ -112,6 +125,12 @@ fun AlertPlaceDialog(app: App, alert: ServerAlert, onOpenVehicle: (String) -> Un
                 f.vertices.orEmpty().map { LatLng(it.lat, it.lng) }
             }
         }.orEmpty()
+        gMap?.let { g ->
+            GoogleLayers.setFence(g, ring, emptyList())
+            GoogleLayers.setVehicleHere(g, vehicle, app.fleet.iconFor(alert.deviceId), here.latitude, here.longitude, parked = alert.kind == "stopped", bearing = bearing)
+            if (ring.isEmpty()) GoogleLayers.goTo(g, here.latitude, here.longitude, minZoom = 16f, animate = false) else GoogleLayers.fit(g, ring + here, 60)
+        }
+        val s = style ?: return@LaunchedEffect
         MapLayers.setFence(s, ring, emptyList())
         MapLayers.setVehicleHere(s, vehicle, app.fleet.iconFor(alert.deviceId), here.latitude, here.longitude, parked = alert.kind == "stopped", bearing = bearing)
         val m = map ?: return@LaunchedEffect
@@ -135,7 +154,9 @@ fun AlertPlaceDialog(app: App, alert: ServerAlert, onOpenVehicle: (String) -> Un
                     Muted(tr("native.alert.noPlace", "No position was recorded around this time."))
                 } else {
                     Box(Modifier.fillMaxWidth().height(260.dp)) {
-                        MapLibreView(Modifier.fillMaxWidth().height(260.dp)) { readyMap, readyStyle ->
+                        if (google) {
+                            GoogleMapView(Modifier.fillMaxWidth().height(260.dp)) { ready -> gMap = ready }
+                        } else MapLibreView(Modifier.fillMaxWidth().height(260.dp)) { readyMap, readyStyle ->
                             MapLayers.addImages(context, readyStyle)
                             MapLayers.addFence(readyStyle)
                             MapLayers.addVehicles(readyStyle)
