@@ -101,12 +101,15 @@ export class Settings {
     }
   }
 
-  /** Admin: a map may be switched off only while another one stays usable. */
+  /** Admin: any provider can be switched off while at least one other remains enabled. */
   protected canSwitchOff(map: MapChoice): boolean {
-    return this.mapEngine.usable().some((other) => other !== map);
+    return this.mapSettings.enabled().some((other) => other !== map);
   }
 
   protected async toggleMap(map: MapChoice, on: boolean): Promise<void> {
+    if (!on && !this.canSwitchOff(map)) {
+      return;
+    }
     const enabled = this.mapSettings.enabled().filter((m) => m !== map);
     await this.saveMaps({ maps_enabled: on ? [...enabled, map] : enabled }, 'settings.mapEngine.saved');
   }
