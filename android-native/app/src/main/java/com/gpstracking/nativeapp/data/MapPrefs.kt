@@ -54,7 +54,10 @@ fun MapStyle.libreTwin(): MapStyle = when (this) {
  * moves to the first map still on: MapLibre, then Leaflet.
  */
 class MapPrefs(context: Context) {
-    private val prefs = context.getSharedPreferences("map", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("map", Context.MODE_PRIVATE).also {
+        // Remove the obsolete provider credential from existing installations.
+        it.edit().remove("ola_key").apply()
+    }
 
     /**
      * Google Maps can draw on this phone: the APK carries the key (CI secret GOOGLE_MAPS_API_KEY) and
