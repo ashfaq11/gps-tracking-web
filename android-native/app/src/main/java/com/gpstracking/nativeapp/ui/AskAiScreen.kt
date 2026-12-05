@@ -98,6 +98,7 @@ fun AskAiScreen(app: App) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     var promptOffset by remember { mutableStateOf(0) }
+    val failedText = tr("ai.failed", "Could not get an answer. Try again shortly.")
 
     fun request(question: String, history: List<AiChatMessage>, addUserMessage: Boolean) {
         if (sending || question.isBlank()) return
@@ -113,7 +114,7 @@ fun AskAiScreen(app: App) {
                 val answer = app.api.askAi(question, turns)
                 messages.add(AiChatMessage(false, answer.answer))
             } catch (failure: Exception) {
-                error = failure.message?.takeIf { it.isNotBlank() } ?: tr("ai.failed", "Could not get an answer. Try again shortly.")
+                error = failure.message?.takeIf { it.isNotBlank() } ?: failedText
             } finally {
                 sending = false
             }
