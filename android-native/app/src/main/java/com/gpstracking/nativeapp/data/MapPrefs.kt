@@ -17,6 +17,8 @@ enum class MapEngine(val key: String, val fallback: String, val server: String) 
     MAPLIBRE("native.map.engine.maplibre", "MapLibre (vector)", "maplibre"),
     OLA("native.map.engine.ola", "Ola Maps", "ola"),
     LEAFLET("native.map.engine.leaflet", "Leaflet (classic tiles)", "leaflet"),
+    /** Google's native map: live map only (other maps draw its MapLibre twin). Key built into the APK. */
+    GOOGLE("native.map.engine.google", "Google Maps", "google"),
 }
 
 /**
@@ -37,6 +39,18 @@ enum class MapStyle(val key: String, val fallback: String, val engine: MapEngine
     ESRI_DARK("native.map.dark", "Dark", MapEngine.LEAFLET),
     SATELLITE("native.map.satellite", "Satellite", MapEngine.LEAFLET),
     TERRAIN("native.map.terrain", "Terrain", MapEngine.LEAFLET),
+    GOOGLE_ROAD("native.map.streets", "Streets", MapEngine.GOOGLE),
+    GOOGLE_SATELLITE("native.map.satellite", "Satellite", MapEngine.GOOGLE),
+    GOOGLE_HYBRID("native.map.hybrid", "Satellite with labels", MapEngine.GOOGLE),
+    GOOGLE_TERRAIN("native.map.terrain", "Terrain", MapEngine.GOOGLE),
+}
+
+/** What a MapLibre map draws for a Google basemap (the screens other than the live map). */
+fun MapStyle.libreTwin(): MapStyle = when (this) {
+    MapStyle.GOOGLE_ROAD -> MapStyle.STREETS
+    MapStyle.GOOGLE_SATELLITE, MapStyle.GOOGLE_HYBRID -> MapStyle.SATELLITE
+    MapStyle.GOOGLE_TERRAIN -> MapStyle.TERRAIN
+    else -> this
 }
 
 /**
@@ -82,7 +96,8 @@ class MapPrefs(context: Context) {
 
     private fun apply(settings: MapSettings) {
         olaKey = settings.olaMapsKey?.trim()?.ifEmpty { null }
-        val usable = settings.usable()
+        // Google only when this build carries its key.
+        val usable = settings.usable().filter { it != "google" || com.gpstracking.nativeapp.BuildConfig.HAS_GOOGLE_MAPS }
         prefs.edit()
             .putString(OLA_KEY, olaKey)
             .putString(ALLOWED_KEY, usable.joinToString(","))
@@ -104,7 +119,8 @@ class MapPrefs(context: Context) {
     }
 
     private fun restoreAllowed(): List<MapEngine> =
-        toEngines(prefs.getString(ALLOWED_KEY, null)?.split(",") ?: MapSettings().usable())
+        toEngines((prefs.getString(ALLOWED_KEY, null)?.split(",") ?: MapSettings().usable())
+            .filter { it != "google" || com.gpstracking.nativeapp.BuildConfig.HAS_GOOGLE_MAPS })
 
     private fun toEngines(names: List<String>): List<MapEngine> =
         MapEngine.entries.filter { it.server in names }.ifEmpty { listOf(MapEngine.MAPLIBRE) }
@@ -113,6 +129,7 @@ class MapPrefs(context: Context) {
         MapEngine.MAPLIBRE -> MapStyle.STREETS
         MapEngine.OLA -> MapStyle.OLA_STREETS
         MapEngine.LEAFLET -> MapStyle.SATELLITE
+        MapEngine.GOOGLE -> MapStyle.GOOGLE_ROAD
     }
 
     private companion object {
