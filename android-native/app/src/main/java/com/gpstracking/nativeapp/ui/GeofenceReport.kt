@@ -52,6 +52,10 @@ import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.VehiclePulse
 import com.gpstracking.nativeapp.ui.map.MapLibreView
+import com.gpstracking.nativeapp.ui.map.GoogleLayers
+import com.gpstracking.nativeapp.ui.map.GoogleMapView
+import com.gpstracking.nativeapp.ui.map.useGoogleMap
+import com.google.android.gms.maps.GoogleMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -221,6 +225,16 @@ internal fun CrossingDialog(app: App, e: GeofenceEvent, onDismiss: () -> Unit) {
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     VehiclePulse(style)
+    val google = useGoogleMap()
+    var gMap by remember { mutableStateOf<GoogleMap?>(null) }
+    LaunchedEffect(google) {
+        if (google) {
+            map = null
+            style = null
+        } else {
+            gMap = null
+        }
+    }
     val vehicle = app.fleet.labelFor(e.deviceId)
     val verb = if (e.kind == "enter") tr("geo.entered", "Entered") else tr("geo.left", "Left")
 
@@ -246,8 +260,10 @@ internal fun CrossingDialog(app: App, e: GeofenceEvent, onDismiss: () -> Unit) {
             null // the crossing still shows, without the outline
         }
     }
-    LaunchedEffect(style, fence, bearing) {
-        val s = style ?: return@LaunchedEffect
+    LaunchedEffect(style, gMap, fence, bearing) {
+        val s = style
+        val g = gMap
+        if (s == null && g == null) return@LaunchedEffect
         val here = LatLng(e.latitude, e.longitude)
         val ring = fence?.let { f ->
             if (f.kind == "circle") {
@@ -256,9 +272,16 @@ internal fun CrossingDialog(app: App, e: GeofenceEvent, onDismiss: () -> Unit) {
                 f.vertices.orEmpty().map { LatLng(it.lat, it.lng) }
             }
         }.orEmpty()
-        MapLayers.setFence(s, ring, emptyList())
-        MapLayers.setVehicleHere(s, verb, app.fleet.iconFor(e.deviceId), e.latitude, e.longitude, parked = false, bearing = bearing)
-        map?.let { m -> MapLayers.fit(m, ring + here, 60) }
+        if (s != null) {
+            MapLayers.setFence(s, ring, emptyList())
+            MapLayers.setVehicleHere(s, verb, app.fleet.iconFor(e.deviceId), e.latitude, e.longitude, parked = false, bearing = bearing)
+            map?.let { m -> MapLayers.fit(m, ring + here, 60) }
+        }
+        if (g != null) {
+            GoogleLayers.setFence(g, ring, emptyList())
+            GoogleLayers.setVehicleHere(g, verb, app.fleet.iconFor(e.deviceId), e.latitude, e.longitude, parked = false, bearing = bearing)
+            GoogleLayers.fit(g, ring + here, 60)
+        }
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -266,7 +289,9 @@ internal fun CrossingDialog(app: App, e: GeofenceEvent, onDismiss: () -> Unit) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("$vehicle · $verb ${e.geofenceName}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Box(Modifier.fillMaxWidth().height(260.dp)) {
-                    MapLibreView(Modifier.fillMaxWidth().height(260.dp)) { readyMap, readyStyle ->
+                    if (google) {
+                        GoogleMapView(Modifier.fillMaxWidth().height(260.dp)) { ready -> gMap = ready }
+                    } else MapLibreView(Modifier.fillMaxWidth().height(260.dp)) { readyMap, readyStyle ->
                         MapLayers.addImages(context, readyStyle)
                         MapLayers.addFence(readyStyle)
                         MapLayers.addVehicles(readyStyle)

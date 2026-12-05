@@ -54,6 +54,9 @@ import com.gpstracking.core.time
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
+import com.gpstracking.nativeapp.ui.map.GoogleLayers
+import com.gpstracking.nativeapp.ui.map.GoogleMapView
+import com.gpstracking.nativeapp.ui.map.useGoogleMap
 import com.gpstracking.nativeapp.ui.map.VehiclePulse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -165,7 +168,12 @@ private fun HaltDialog(vehicle: String, vehicleType: String, bearing: Double?, s
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("$vehicle · $title", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Box(Modifier.fillMaxWidth().height(260.dp)) {
-                    MapLibreView(Modifier.fillMaxWidth().height(260.dp)) { readyMap, readyStyle ->
+                    if (useGoogleMap()) {
+                        GoogleMapView(Modifier.fillMaxWidth().height(260.dp)) { g ->
+                            GoogleLayers.setVehicleHere(g, formatDurationMin(stop.minutes), vehicleType, place.latitude, place.longitude, parked = true, bearing = bearing)
+                            GoogleLayers.goTo(g, place.latitude, place.longitude, minZoom = 16f, animate = false)
+                        }
+                    } else MapLibreView(Modifier.fillMaxWidth().height(260.dp)) { readyMap, readyStyle ->
                         MapLayers.addImages(context, readyStyle)
                         MapLayers.addVehicles(readyStyle)
                         MapLayers.setVehicleHere(readyStyle, formatDurationMin(stop.minutes), vehicleType, place.latitude, place.longitude, parked = true, bearing = bearing)

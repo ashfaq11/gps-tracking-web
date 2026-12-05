@@ -144,6 +144,7 @@ dependencies {
     // Free, open-source vector maps (OpenFreeMap styles) -- no API key.
     implementation("org.maplibre.gl:android-sdk:11.8.0")
     // Google Maps, offered only when the key is built in and an admin switched it on.
-    implementation("com.google.maps.android:maps-compose:6.2.1")
     implementation("com.google.android.gms:play-services-maps:19.0.0")
+    // GoogleApiAvailability: Google's map only on a phone whose Play services can draw it.
+    implementation("com.google.android.gms:play-services-base:18.5.0")
 }

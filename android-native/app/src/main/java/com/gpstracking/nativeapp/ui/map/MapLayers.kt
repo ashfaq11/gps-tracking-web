@@ -117,9 +117,9 @@ object MapLayers {
     }
 
     /** Status colours: green on the move, amber parked, grey offline -- what fleet apps use. */
-    private val MOVING_GREEN = 0xFF16A34A.toInt()
-    private val PARKED_AMBER = 0xFFF59E0B.toInt()
-    private val OFFLINE_GREY = 0xFF94A3B8.toInt()
+    internal val MOVING_GREEN = 0xFF16A34A.toInt()
+    internal val PARKED_AMBER = 0xFFF59E0B.toInt()
+    internal val OFFLINE_GREY = 0xFF94A3B8.toInt()
 
     private val VEHICLE_ART = mapOf(
         "car" to R.drawable.veh_car,
@@ -672,7 +672,7 @@ object MapLayers {
      * as line-placed symbols are drawn): route blue on a white edge, so it
      * reads on the line and off it.
      */
-    private fun arrow(density: Float): Bitmap {
+    internal fun arrow(density: Float): Bitmap {
         val size = (12 * density).toInt()
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -696,7 +696,7 @@ object MapLayers {
     }
 
     /** The long halt's capsule: the pin's blue with a white rim; its text is drawn over it by the layer. */
-    private fun parkingCapsule(density: Float): Bitmap {
+    internal fun parkingCapsule(density: Float): Bitmap {
         val w = (44 * density).toInt()
         val h = (22 * density).toInt()
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -719,7 +719,7 @@ object MapLayers {
      * below) holding a white ring and a slate disc with a bold white P, the
      * tip at the bottom on the spot.
      */
-    private fun parkingPin(density: Float): Bitmap {
+    internal fun parkingPin(density: Float): Bitmap {
         val w = (36 * density).toInt()
         val h = (46 * density).toInt()
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -757,7 +757,7 @@ object MapLayers {
     }
 
     /** A Google-style teardrop pin: coloured head, white rim and centre dot, tip at the bottom. */
-    private fun pin(density: Float, color: Int): Bitmap {
+    internal fun pin(density: Float, color: Int): Bitmap {
         val w = (24 * density).toInt()
         val h = (32 * density).toInt()
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -789,7 +789,7 @@ object MapLayers {
      * vehicle in its status colour with a white rim -- and nothing at all
      * (a transparent image) when there is no heading to show.
      */
-    private fun halo(density: Float, color: Int, pointer: Boolean): Bitmap {
+    internal fun halo(density: Float, color: Int, pointer: Boolean): Bitmap {
         val size = (44 * density).toInt()
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         if (!pointer) return bitmap
@@ -814,7 +814,7 @@ object MapLayers {
     }
 
     /** The vehicle with a thin white outline, as on the web map. */
-    private fun outlined(art: Bitmap, density: Float): Bitmap {
+    internal fun outlined(art: Bitmap, density: Float): Bitmap {
         val pad = (2 * density).toInt()
         val out = Bitmap.createBitmap(art.width + 2 * pad, art.height + 2 * pad, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)

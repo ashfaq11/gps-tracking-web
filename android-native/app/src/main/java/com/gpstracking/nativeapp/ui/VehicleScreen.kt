@@ -99,6 +99,11 @@ import com.gpstracking.core.trackDistanceKm
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
+import com.gpstracking.nativeapp.ui.map.GoogleLayers
+import com.gpstracking.nativeapp.ui.map.GoogleMapView
+import com.gpstracking.nativeapp.ui.map.useGoogleMap
+import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.model.LatLng as GLatLng
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -143,6 +148,19 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     var error by remember { mutableStateOf<String?>(null) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
+    // Google's own map, when a Google basemap is picked and can be drawn: the same route, halts,
+    // top speed, replay and taps as on MapLibre.
+    val google = useGoogleMap()
+    var gMap by remember { mutableStateOf<GoogleMap?>(null) }
+    // Moving between Google's map and MapLibre is a new map: forget the old one.
+    LaunchedEffect(google) {
+        if (google) {
+            map = null
+            style = null
+        } else {
+            gMap = null
+        }
+    }
 
     // A new day replaces the load in flight (LaunchedEffect cancels it), so
     // an earlier day's answer can never land on top of the one picked.
@@ -213,6 +231,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lng), maxOf(m.cameraPosition.zoom, 15.0)))
             }
         }
+        gMap?.let { g -> replay.point(at)?.let { p -> GoogleLayers.goTo(g, p.lat, p.lng, minZoom = 15f, animate = false) } }
         var last = withFrameNanos { it }
         while (playing) {
             val now = withFrameNanos { it }
@@ -226,33 +245,36 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     val isAdmin = app.session.user.collectAsStateWithLifecycle().value?.isAdmin == true
     var showAll by rememberSaveable { mutableStateOf(false) }
     val allShown = showAll && isAdmin
-    LaunchedEffect(style, all, route, allShown) {
-        val s = style ?: return@LaunchedEffect
-        MapLayers.setAllPoints(s, if (allShown) all else emptyList(), drawingRoute(route).mapTo(HashSet()) { it.id })
+    LaunchedEffect(style, gMap, all, route, allShown) {
+        val kept = drawingRoute(route).mapTo(HashSet()) { it.id }
+        style?.let { MapLayers.setAllPoints(it, if (allShown) all else emptyList(), kept) }
+        gMap?.let { GoogleLayers.setAllPoints(it, if (allShown) all else emptyList(), kept) }
     }
     // The halt the vehicle is standing in right now (index into `stops`, -1 for none): its map badge would sit
     // under the car and peek out from behind it, so it is left off the map while the car is there. The car's
     // own small P badge stands for it (set below, once the replay's position is known).
     var hiddenHalt by remember(route, stops) { mutableIntStateOf(-1) }
-    LaunchedEffect(style, route, stops, lowZoom, hiddenHalt) {
-        val s = style ?: return@LaunchedEffect
+    LaunchedEffect(style, gMap, route, stops, lowZoom, hiddenHalt) {
+        if (style == null && gMap == null) return@LaunchedEffect
         val shown = if (hiddenHalt in stops.indices) stops.filterIndexed { i, _ -> i != hiddenHalt } else stops
         // The line skips weak-satellite fixes, impossible jumps and the drift around a
         // halt (drawingRoute); replay, distance and stops keep the full cleaned route.
-        MapLayers.setRoute(s, drawingRoute(route), shown, haltClusterRadius(if (lowZoom) 0.0 else HALT_CLUSTER_ZOOM))
+        val radius = haltClusterRadius(if (lowZoom) 0.0 else HALT_CLUSTER_ZOOM)
+        style?.let { MapLayers.setRoute(it, drawingRoute(route), shown, radius) }
+        // Google's badges keep their indexes into the full day, so a tap opens the right halt
+        // even while the one under the car is left off.
+        gMap?.let { GoogleLayers.setRoute(it, drawingRoute(route), stops, radius, hidden = hiddenHalt) }
     }
     // Fitting the route is separate from redrawing the halts: merging or splitting the halt badges
     // as the viewer crosses a zoom level must never move the camera (it used to re-fit and zoom out).
-    LaunchedEffect(style, route, stops) {
-        if (style == null) return@LaunchedEffect
-        val m = map ?: return@LaunchedEffect
+    LaunchedEffect(style, gMap, route, stops) {
         // Opened from the Vehicles or the History tab, the camera goes to the vehicle itself at street
         // level: where it is now today, where it ended up on a past day. (The route stays drawn, and the
         // focus button / maximize give the wider view.)
-        val last = route.lastOrNull()
-        if (last != null) {
-            MapLayers.fit(m, listOf(LatLng(last.latitude, last.longitude)), padding)
-        }
+        val last = route.lastOrNull() ?: return@LaunchedEffect
+        val m = map
+        if (style != null && m != null) MapLayers.fit(m, listOf(LatLng(last.latitude, last.longitude)), padding)
+        gMap?.let { GoogleLayers.fit(it, listOf(LatLng(last.latitude, last.longitude)), padding) }
     }
 
     // The day's top speed: marked on the route, and its stat jumps the
@@ -264,9 +286,9 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     // A day spent parked has no top speed to mark.
     val topFix = topIndex?.let { route[it] }?.takeIf { (it.speedKmh ?: 0) > 0 }
     val topLabel = topFix?.let { tr("native.topSpeed.mark", "Top {speed}", "speed" to formatSpeed(it.speedKmh)) }.orEmpty()
-    LaunchedEffect(style, topFix, topLabel) {
-        val s = style ?: return@LaunchedEffect
-        MapLayers.setTopSpeed(s, topFix, topLabel)
+    LaunchedEffect(style, gMap, topFix, topLabel) {
+        style?.let { MapLayers.setTopSpeed(it, topFix, topLabel) }
+        gMap?.let { GoogleLayers.setTopSpeed(it, topFix, topLabel) }
     }
 
     fun showTopSpeed() {
@@ -277,6 +299,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
         map?.let { m ->
             m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(f.latitude, f.longitude), maxOf(m.cameraPosition.zoom, 15.0)), 600)
         }
+        gMap?.let { GoogleLayers.goTo(it, f.latitude, f.longitude, minZoom = 15f, animate = true) }
     }
 
     val vehicleType = app.fleet.devices.collectAsStateWithLifecycle().value.firstOrNull { it.deviceId == deviceId }?.icon ?: "car"
@@ -337,6 +360,25 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             // Turn towards each new segment's heading over a few frames
             // instead of snapping, so GPS wobble does not shake the vehicle.
             val target = ((point.bearing ?: facing?.toDouble() ?: 0.0) - m.cameraPosition.bearing).toFloat()
+            val f = facing
+            facing = if (f == null || !p) target else f + shortestTurn(f, target) * 0.2f
+            headTurn = facing ?: 0f
+        }
+    }
+    // The same on Google's map.
+    LaunchedEffect(gMap, replay) {
+        val g = gMap ?: return@LaunchedEffect
+        var facing: Float? = null
+        snapshotFlow { Triple(at, playing, cameraMoves) }.collect { (a, p, _) ->
+            val point = replay.point(a)
+            if (point == null) {
+                headPos = null
+                return@collect
+            }
+            if (p) GoogleLayers.goTo(g, point.lat, point.lng, minZoom = null, animate = false)
+            val xy = runCatching { g.projection.toScreenLocation(GLatLng(point.lat, point.lng)) }.getOrNull() ?: return@collect
+            headPos = Offset(xy.x.toFloat(), xy.y.toFloat())
+            val target = ((point.bearing ?: facing?.toDouble() ?: 0.0) - g.cameraPosition.bearing).toFloat()
             val f = facing
             facing = if (f == null || !p) target else f + shortestTurn(f, target) * 0.2f
             headTurn = facing ?: 0f
@@ -446,7 +488,37 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 // Not rounded: the map is a surface of its own, which a rounded clip would not follow.
                 .clipToBounds(),
         ) {
-            MapLibreView(Modifier.fillMaxSize(), loading = fixes == null && error == null) { readyMap, readyStyle ->
+            if (google) {
+                GoogleMapView(
+                    Modifier.fillMaxSize(),
+                    loading = fixes == null && error == null,
+                    // A tap on a halt badge opens its card (a merged one lists its halts); elsewhere closes it.
+                    onMarkerClick = { tag ->
+                        val halt = tag as? GoogleLayers.HaltTag
+                        if (halt != null && halt.members.size > 1) {
+                            selectedStop = null
+                            clusterStops = halt.members
+                        } else {
+                            clusterStops = emptyList()
+                            selectedStop = halt?.stop
+                        }
+                    },
+                    onMapClick = {
+                        clusterStops = emptyList()
+                        selectedStop = null
+                    },
+                    // The replay marker follows the map as it pans and zooms.
+                    // (While playing it is the replay that moves the camera.)
+                    onCameraMove = { if (!playing) cameraMoves++ },
+                    onCameraIdle = {
+                        if (!playing) cameraMoves++
+                        gMap?.let { lowZoom = it.cameraPosition.zoom < HALT_CLUSTER_ZOOM }
+                    },
+                ) { ready ->
+                    lowZoom = ready.cameraPosition.zoom < HALT_CLUSTER_ZOOM
+                    gMap = ready
+                }
+            } else MapLibreView(Modifier.fillMaxSize(), loading = fixes == null && error == null) { readyMap, readyStyle ->
                 MapLayers.addImages(context, readyStyle)
                 MapLayers.addDay(readyStyle)
                 // Tap a halt dot for its details (registered once per map).
@@ -485,6 +557,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                         onClick = {
                             val p = replay.point(at) ?: return@SmallFloatingActionButton
                             map?.let { m -> m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lng), maxOf(m.cameraPosition.zoom, 16.0)), 600) }
+                            gMap?.let { GoogleLayers.goTo(it, p.lat, p.lng, minZoom = 16f, animate = true) }
                         },
                     ) { Icon(FocusIcon, contentDescription = tr("native.map.focus", "Focus on vehicle")) }
                 }

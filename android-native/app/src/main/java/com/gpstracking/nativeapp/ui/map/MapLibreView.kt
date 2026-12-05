@@ -358,7 +358,15 @@ private fun LeafletMark(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun StylePicker(current: MapStyle, allowed: List<MapEngine>, onPick: (MapStyle) -> Unit, modifier: Modifier = Modifier) {
+internal fun StylePicker(
+    current: MapStyle,
+    allowed: List<MapEngine>,
+    onPick: (MapStyle) -> Unit,
+    modifier: Modifier = Modifier,
+    // Google's maps only: its live traffic, switched on and off here (null: not offered).
+    traffic: Boolean? = null,
+    onTraffic: (Boolean) -> Unit = {},
+) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         Surface(
@@ -387,6 +395,12 @@ internal fun StylePicker(current: MapStyle, allowed: List<MapEngine>, onPick: (M
                         onClick = { onPick(s); open = false },
                     )
                 }
+            }
+            if (traffic != null && current.engine == MapEngine.GOOGLE) {
+                DropdownMenuItem(
+                    text = { Text((if (traffic) "✓ " else "    ") + tr("native.map.traffic", "Live traffic")) },
+                    onClick = { onTraffic(!traffic); open = false },
+                )
             }
             DropdownMenuItem(
                 text = { Text(tr("native.map.freeNote", "All maps are free. Satellite and terrain use more mobile data."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },

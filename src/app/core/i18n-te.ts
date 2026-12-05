@@ -1289,6 +1289,7 @@ export const TE: Record<string, string> = {
   'native.logs.share': 'రికార్డ్‌ను షేర్ చేయండి',
   'native.map.dark': 'డార్క్',
   'native.map.focus': 'వాహనంపై దృష్టి పెట్టండి',
+  'native.map.traffic': 'లైవ్ ట్రాఫిక్',
   'native.map.restore': 'పేజీని పునరుద్ధరించండి',
   'native.map.title': 'మ్యాప్',
   'native.nav.logs': 'సర్వర్ లాగ్‌లు',

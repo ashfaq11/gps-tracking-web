@@ -42,6 +42,10 @@ import com.gpstracking.core.time
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
+import com.gpstracking.nativeapp.ui.map.GoogleLayers
+import com.gpstracking.nativeapp.ui.map.GoogleMapView
+import com.gpstracking.nativeapp.ui.map.useGoogleMap
+import com.google.android.gms.maps.GoogleMap
 import kotlinx.coroutines.CancellationException
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -96,6 +100,16 @@ fun OverspeedDialog(app: App, deviceId: String, event: DrivingEvent, limitKmh: I
     var error by remember { mutableStateOf<String?>(null) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
+    val google = useGoogleMap()
+    var gMap by remember { mutableStateOf<GoogleMap?>(null) }
+    LaunchedEffect(google) {
+        if (google) {
+            map = null
+            style = null
+        } else {
+            gMap = null
+        }
+    }
     val vehicle = app.fleet.labelFor(deviceId)
     val noPositions = tr("native.overspeed.none", "No positions for this stretch.")
 
@@ -110,9 +124,14 @@ fun OverspeedDialog(app: App, deviceId: String, event: DrivingEvent, limitKmh: I
         }
     }
     val topLabel = place?.fastest?.let { formatSpeed(it.speedKmh) }.orEmpty()
-    LaunchedEffect(style, place) {
-        val s = style ?: return@LaunchedEffect
+    LaunchedEffect(style, gMap, place) {
         val p = place ?: return@LaunchedEffect
+        gMap?.let { g ->
+            GoogleLayers.setRoute(g, p.stretch, emptyList())
+            GoogleLayers.setTopSpeed(g, p.fastest, topLabel)
+            GoogleLayers.fit(g, p.stretch.map { LatLng(it.latitude, it.longitude) }.ifEmpty { listOf(LatLng(p.fastest.latitude, p.fastest.longitude)) }, 60)
+        }
+        val s = style ?: return@LaunchedEffect
         MapLayers.setRoute(s, p.stretch, emptyList())
         MapLayers.setTopSpeed(s, p.fastest, topLabel)
         map?.let { m -> MapLayers.fit(m, p.stretch.map { LatLng(it.latitude, it.longitude) }.ifEmpty { listOf(LatLng(p.fastest.latitude, p.fastest.longitude)) }, 60) }
@@ -127,7 +146,9 @@ fun OverspeedDialog(app: App, deviceId: String, event: DrivingEvent, limitKmh: I
                     fontWeight = FontWeight.SemiBold,
                 )
                 Box(Modifier.fillMaxWidth().height(260.dp)) {
-                    MapLibreView(Modifier.fillMaxWidth().height(260.dp), loading = place == null && error == null) { readyMap, readyStyle ->
+                    if (google) {
+                        GoogleMapView(Modifier.fillMaxWidth().height(260.dp), loading = place == null && error == null) { ready -> gMap = ready }
+                    } else MapLibreView(Modifier.fillMaxWidth().height(260.dp), loading = place == null && error == null) { readyMap, readyStyle ->
                         MapLayers.addImages(context, readyStyle)
                         MapLayers.addDay(readyStyle)
                         map = readyMap

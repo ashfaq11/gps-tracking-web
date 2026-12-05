@@ -60,6 +60,35 @@ fun MapStyle.libreTwin(): MapStyle = when (this) {
  */
 class MapPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("map", Context.MODE_PRIVATE)
+
+    /**
+     * Google Maps can draw on this phone: the APK carries the key (CI secret GOOGLE_MAPS_API_KEY) and
+     * the phone has working Google Play services (the SDK's renderer lives there). Otherwise Google is
+     * never offered, whatever the admin switched on.
+     */
+    val googleReady: Boolean = com.gpstracking.nativeapp.BuildConfig.HAS_GOOGLE_MAPS && playServicesOk(context)
+
+    private val googleDownState = MutableStateFlow(false)
+
+    /**
+     * Google Maps did not load on this phone this session (a key Google refuses, no network to
+     * Google): the screens draw the matching free map instead until a Google map is picked again.
+     */
+    val googleDown: StateFlow<Boolean> = googleDownState.asStateFlow()
+
+    fun reportGoogleDown() {
+        googleDownState.value = true
+    }
+
+    private val trafficState = MutableStateFlow(prefs.getBoolean(TRAFFIC_KEY, false))
+
+    /** Google's live traffic over its maps (free with the Android SDK); off until switched on. */
+    val traffic: StateFlow<Boolean> = trafficState.asStateFlow()
+
+    fun setTraffic(on: Boolean) {
+        prefs.edit().putBoolean(TRAFFIC_KEY, on).apply()
+        trafficState.value = on
+    }
     private val allowedState = MutableStateFlow(restoreAllowed())
 
     /** The Ola Maps key, added to every request to Ola (see App's map HTTP client). */
@@ -96,8 +125,8 @@ class MapPrefs(context: Context) {
 
     private fun apply(settings: MapSettings) {
         olaKey = settings.olaMapsKey?.trim()?.ifEmpty { null }
-        // Google only when this build carries its key.
-        val usable = settings.usable().filter { it != "google" || com.gpstracking.nativeapp.BuildConfig.HAS_GOOGLE_MAPS }
+        // Google only when this build carries its key and the phone can draw it.
+        val usable = settings.usable().filter { it != "google" || googleReady }
         prefs.edit()
             .putString(OLA_KEY, olaKey)
             .putString(ALLOWED_KEY, usable.joinToString(","))
@@ -114,13 +143,15 @@ class MapPrefs(context: Context) {
 
     fun set(style: MapStyle) {
         if (style.engine !in allowedState.value) return
+        // Picking a Google map yourself tries Google again.
+        if (style.engine == MapEngine.GOOGLE) googleDownState.value = false
         prefs.edit().putString(KEY, style.name).apply()
         state.value = style
     }
 
     private fun restoreAllowed(): List<MapEngine> =
         toEngines((prefs.getString(ALLOWED_KEY, null)?.split(",") ?: MapSettings().usable())
-            .filter { it != "google" || com.gpstracking.nativeapp.BuildConfig.HAS_GOOGLE_MAPS })
+            .filter { it != "google" || googleReady })
 
     private fun toEngines(names: List<String>): List<MapEngine> =
         MapEngine.entries.filter { it.server in names }.ifEmpty { listOf(MapEngine.MAPLIBRE) }
@@ -136,5 +167,11 @@ class MapPrefs(context: Context) {
         const val KEY = "style"
         const val ALLOWED_KEY = "allowed"
         const val OLA_KEY = "ola_key"
+        const val TRAFFIC_KEY = "google_traffic"
+
+        fun playServicesOk(context: Context): Boolean = runCatching {
+            com.google.android.gms.common.GoogleApiAvailability.getInstance()
+                .isGooglePlayServicesAvailable(context) == com.google.android.gms.common.ConnectionResult.SUCCESS
+        }.getOrDefault(false)
     }
 }
