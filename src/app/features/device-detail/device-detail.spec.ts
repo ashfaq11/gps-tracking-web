@@ -26,6 +26,7 @@ class StubMap {
   readonly autoFit = input(false);
   readonly followId = input<string | null>(null);
   readonly follow = input(false);
+  readonly animateMoves = input(false);
   readonly rotateToHeading = input(false);
   readonly tripEnds = input(false);
   readonly pointClick = output<number>();

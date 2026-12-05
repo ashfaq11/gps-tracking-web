@@ -51,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +74,9 @@ import com.gpstracking.core.ApiException
 import com.gpstracking.core.DeviceDriving
 import com.gpstracking.core.DeviceReport
 import com.gpstracking.core.Fix
+import com.gpstracking.core.GLIDE_JUMP_M
+import com.gpstracking.core.GLIDE_MAX_MS
+import com.gpstracking.core.GLIDE_MIN_MS
 import com.gpstracking.core.REPLAY_SPEEDS
 import com.gpstracking.core.Replay
 import com.gpstracking.core.Stop
@@ -89,6 +93,7 @@ import com.gpstracking.core.formatDurationMin
 import com.gpstracking.core.haltClusterRadius
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.haltedMinutesAt
+import com.gpstracking.core.haversineMetres
 import com.gpstracking.core.time
 import com.gpstracking.core.todayIst
 import com.gpstracking.core.drawingRoute
@@ -113,8 +118,10 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** How far back the date picker goes, as on the web. */
@@ -217,9 +224,56 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     val all = fixes.orEmpty()
     var speed by rememberSaveable { mutableIntStateOf(60) }
     val replay = remember(route, speed) { Replay(route, speed) }
-    var at by remember(route) { mutableDoubleStateOf(replay.end) }
+    // Today, following the vehicle as it reports: the fix the marker was on (and how far past it)
+    // when the newest fixes joined the day, so it drives on from there along the road instead of
+    // jumping to the end. Null while a replay plays or the viewer has scrubbed back.
+    val liveFrom = remember(deviceId, day) { arrayOfNulls<Pair<Long, Double>>(1) }
+    var at by remember(route) {
+        val start = liveFrom[0]?.let { (id, past) ->
+            route.indexOfFirst { it.id == id }.takeIf { it in 0 until route.size - 1 }?.let { it + past }
+        }
+        mutableDoubleStateOf(start?.coerceAtMost(replay.end) ?: replay.end)
+    }
     var playing by remember(route) { mutableStateOf(false) }
     LaunchedEffect(playing) { replayPlaying = playing }
+    // The glide on to the newest fix: at an even pace over about the time the tracker took to
+    // report it (core/MarkerGlide.kt's limits), through every fix in between. Play or a drag of
+    // the slider takes over at once.
+    var gliding by remember(route) { mutableStateOf(false) }
+    LaunchedEffect(route) {
+        val start = at
+        val end = replay.end
+        if (playing || start >= end) return@LaunchedEffect
+        val from = route[floor(start).toInt()]
+        val last = route.last()
+        val here = replay.point(start)
+        if (here == null || haversineMetres(here.lat, here.lng, last.latitude, last.longitude) > GLIDE_JUMP_M) {
+            at = end
+            return@LaunchedEffect
+        }
+        val duration = Duration.between(from.time(), last.time()).toMillis().coerceIn(GLIDE_MIN_MS, GLIDE_MAX_MS)
+        gliding = true
+        try {
+            val t0 = withFrameMillis { it }
+            var set = start
+            while (true) {
+                val t = withFrameMillis { it }
+                if (playing || at != set) break
+                val f = ((t - t0).toDouble() / duration).coerceIn(0.0, 1.0)
+                set = start + (end - start) * f
+                at = set
+                if (f >= 1.0) break
+            }
+        } finally {
+            gliding = false
+        }
+    }
+    LaunchedEffect(route) {
+        snapshotFlow { Triple(at, playing, gliding) }.collect { (a, p, g) ->
+            val index = floor(a).toInt()
+            liveFrom[0] = if (!p && (g || a >= replay.end - 1e-6)) route.getOrNull(index)?.let { it.id to (a - index) } else null
+        }
+    }
 
     // Playback runs on display frames and advances by elapsed time, so the
     // marker slides along the line between fixes at any speed.
@@ -313,16 +367,17 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     var headPos by remember { mutableStateOf<Offset?>(null) }
     var headTurn by remember { mutableFloatStateOf(0f) }
     var cameraMoves by remember { mutableIntStateOf(0) }
-    val speedLabel by remember(replay) {
+    val speedLabel by remember(replay, liveNow) {
         derivedStateOf {
-            // The speed rides on the vehicle while a replay plays (or is
-            // scrubbed back from the end); at rest on the latest position it
-            // stays clean.
-            if (playing || at < replay.end - 1e-6) {
-                replay.point(at)?.let { route.getOrNull(it.fixIndex) }?.let { formatSpeed(it.speedKmh ?: 0) }.orEmpty()
+            // The speed rides on the vehicle while it moves: through a replay (or
+            // scrubbing back from the end) the fix being played, and on its latest
+            // position only while it reports now. Standing still shows nothing.
+            val fix = if (playing || at < replay.end - 1e-6) {
+                replay.point(at)?.let { route.getOrNull(it.fixIndex) }
             } else {
-                ""
+                route.lastOrNull()?.takeIf { liveNow }
             }
+            fix?.speedKmh?.takeIf { it > 0 }?.let { formatSpeed(it) }.orEmpty()
         }
     }
     // The vehicle reads 0 km/h here: it is at a halt, whose P pin lies under the car.
@@ -361,7 +416,8 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             // instead of snapping, so GPS wobble does not shake the vehicle.
             val target = ((point.bearing ?: facing?.toDouble() ?: 0.0) - m.cameraPosition.bearing).toFloat()
             val f = facing
-            facing = if (f == null || !p) target else f + shortestTurn(f, target) * 0.2f
+            // Driving on live (gliding) turns as gently as a replay does.
+            facing = if (f == null || !(p || gliding)) target else f + shortestTurn(f, target) * 0.2f
             headTurn = facing ?: 0f
         }
     }
@@ -380,7 +436,8 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             headPos = Offset(xy.x.toFloat(), xy.y.toFloat())
             val target = ((point.bearing ?: facing?.toDouble() ?: 0.0) - g.cameraPosition.bearing).toFloat()
             val f = facing
-            facing = if (f == null || !p) target else f + shortestTurn(f, target) * 0.2f
+            // Driving on live (gliding) turns as gently as a replay does.
+            facing = if (f == null || !(p || gliding)) target else f + shortestTurn(f, target) * 0.2f
             headTurn = facing ?: 0f
         }
     }

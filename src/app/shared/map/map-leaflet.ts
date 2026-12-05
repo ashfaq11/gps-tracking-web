@@ -24,6 +24,7 @@ import { cachedTileLayer } from './cached-tile-layer';
 import { COMPACT_SCALE, effectiveMarkerScale } from './marker-zoom-scale';
 import { Geofence } from '../../core/models';
 import { markerCaption } from './marker-caption';
+import { GlidePlanner, metresBetween } from './marker-glide';
 import { MapMarker, MapPin, MapPoint, MapTrack, MapTrail } from './map.types';
 import { TileEvent, TileFallback, leafletChain, rememberSource, rememberedSource } from './tile-fallback';
 import {
@@ -91,15 +92,6 @@ const SELECTED_VIOLET = '#a855f7';
  * small badge first.
  */
 const HALTED_INDIGO = '#6366f1';
-
-/**
- * Wall-clock time an `animateMoves` glide takes to cross one update -- long
- * enough to read as travel rather than a blink, short enough that it has
- * settled well before the next poll (environment.refreshMs) lands. A fix
- * arriving sooner than that (the live socket can deliver one at any moment)
- * simply replaces the glide in flight, from wherever it had got to.
- */
-const MOVE_DURATION_MS = 1000;
 
 /**
  * Trail colours per theme. A pale cyan that glows on Dark Matter is washed
@@ -682,8 +674,9 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
   readonly followId = input<string | null>(null);
   readonly follow = input(false);
   /**
-   * Glide an existing marker to its new position over `MOVE_DURATION_MS`
-   * instead of snapping there -- for a poll or a live-socket push landing
+   * Glide an existing marker to its new position (over about the time
+   * between its updates, see marker-glide.ts) instead of snapping there --
+   * for a poll or a live-socket push landing
    * every few seconds, a straight jump reads as the marker teleporting.
    * Off by default: a trip replay already drives the marker through dozens
    * of positions a second itself (device-detail.ts), and animating each of
@@ -751,6 +744,8 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
   /** In-flight `animateMoves` glide per marker id, so a second update landing
    * before the first one finishes replaces it instead of racing it. */
   private readonly moveFrames = new Map<string, number>();
+  /** How long each vehicle's next glide takes: about the time between its updates. */
+  private readonly glide = new GlidePlanner();
   private lines: Polyline[] = [];
   private endpoints: CircleMarker[] = [];
   private pointLayer?: LayerGroup;
@@ -1313,6 +1308,9 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
         if (this.animateMoves()) {
           this.animateMarkerTo(existing, marker.id, marker.lat, marker.lng);
         } else {
+          // A glide left over from before (the vehicle page going from its
+          // live position into a replay) would fight these per-frame moves.
+          this.stopAnimating(marker.id);
           existing.setLatLng([marker.lat, marker.lng]);
         }
         if (this.iconKeys.get(marker.id) !== iconKey) {
@@ -1346,6 +1344,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
         this.pins.delete(id);
         this.iconKeys.delete(id);
         this.stopAnimating(id);
+        this.glide.forget(id);
       }
     }
   }
@@ -1360,7 +1359,11 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
 
   /**
    * Glide `pin` from wherever it currently sits to `(lat, lng)` instead of
-   * jumping there -- the `animateMoves` alternative to `setLatLng`. Also
+   * jumping there -- the `animateMoves` alternative to `setLatLng` -- at an
+   * even pace over about the time between this vehicle's updates
+   * (marker-glide.ts), so it keeps travelling rather than darting and
+   * waiting. A fix that lands mid-glide starts the next glide from wherever
+   * the marker has got to. Also
    * carries the followed camera along the same path, frame for frame, which
    * is why the follow effect above reads markers() untracked in this mode:
    * left tracked it would repan straight to the un-glided endpoint and
@@ -1375,15 +1378,21 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
 
     const { lat: fromLat, lng: fromLng } = from;
     const start = performance.now();
+    const duration = this.glide.durationFor(id, metresBetween(fromLat, fromLng, lat, lng), start);
     const follow = this.follow() && (this.followId() ?? this.selectedId()) === id;
+    if (duration <= 0) {
+      pin.setLatLng([lat, lng]);
+      if (follow) {
+        this.followTo(lat, lng);
+      }
+      return;
+    }
 
     const step = (now: number) => {
-      const t = Math.min(1, (now - start) / MOVE_DURATION_MS);
-      // Ease-out: quick off the mark, settling into the new point rather
-      // than arriving at full speed and stopping dead.
-      const eased = 1 - (1 - t) ** 3;
-      const nextLat = fromLat + (lat - fromLat) * eased;
-      const nextLng = fromLng + (lng - fromLng) * eased;
+      // Even pace: a vehicle on the road does not slow into every fix.
+      const t = Math.min(1, (now - start) / duration);
+      const nextLat = fromLat + (lat - fromLat) * t;
+      const nextLng = fromLng + (lng - fromLng) * t;
       pin.setLatLng([nextLat, nextLng]);
       if (follow) {
         this.followTo(nextLat, nextLng);
@@ -1421,10 +1430,16 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     const text = caption.text;
     const tooltip = pin.getTooltip();
     if (tooltip) {
-      tooltip.setContent(text);
+      // A replay calls this every frame: rebuild the text only when it changes.
+      if (tooltip.getContent() !== text) {
+        tooltip.setContent(text);
+      }
       const el = tooltip.getElement();
       if (el) {
-        el.style.fontSize = `${haltLabelFontSize(this.map?.getZoom?.() ?? 13, text.length)}rem`;
+        const fontSize = `${haltLabelFontSize(this.map?.getZoom?.() ?? 13, text.length)}rem`;
+        if (el.style.fontSize !== fontSize) {
+          el.style.fontSize = fontSize;
+        }
         el.classList.toggle('speed-label', caption.kind === 'speed');
       }
     } else {

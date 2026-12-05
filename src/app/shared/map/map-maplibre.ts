@@ -46,6 +46,7 @@ import { Geofence } from '../../core/models';
 import { ENGINE_CHAIN, TileFallback } from './tile-fallback';
 import { geofenceFeatures } from './geofence-shapes';
 import { markerCaption } from './marker-caption';
+import { GlidePlanner, metresBetween } from './marker-glide';
 import { MapMarker, MapPin, MapPoint, MapTrack, MapTrail } from './map.types';
 import { DEFAULT_VEHICLE_ICON, vehicleSvg } from './vehicle-icons';
 import { Loading } from '../ui/loading';
@@ -94,15 +95,6 @@ const SELECTED_VIOLET = '#a855f7';
  */
 const HALTED_INDIGO = '#6366f1';
 
-/**
- * Wall-clock time an `animateMoves` glide takes to cross one update -- long
- * enough to read as travel rather than a blink, short enough that it has
- * settled well before the next poll (environment.refreshMs) lands. A fix
- * arriving sooner than that (the live socket can deliver one at any moment)
- * simply replaces the glide in flight, from wherever it had got to.
- */
-const MOVE_DURATION_MS = 1000;
-
 /** How long to wait for the style before re-requesting it, and before
  * giving up on 'load' and setting the map up anyway. */
 const STYLE_RETRY_MS = 4000;
@@ -121,10 +113,9 @@ const TRAIL = {
 /**
  * How long the camera takes to settle onto a new bearing.
  *
- * Slower than MOVE_DURATION_MS on purpose: the vehicle should arrive at its
- * new position before the world has finished turning under it, which is what
- * makes a turn read as the map swinging round a moving vehicle rather than
- * the vehicle being dragged sideways across a static one.
+ * Slow on purpose: the world should turn gradually under the gliding
+ * vehicle, so a turn reads as the map swinging round a moving vehicle rather
+ * than the vehicle being dragged sideways across a static one.
  */
 const BEARING_EASE_MS = 1400;
 
@@ -747,6 +738,8 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
   private readonly haltLabels = new Map<string, GlMarker>();
   /** In-flight glide animations, by marker id. */
   private readonly moveFrames = new Map<string, number>();
+  /** How long each vehicle's next glide takes: about the time between its updates. */
+  private readonly glide = new GlidePlanner();
   /** Everything drawn for the current trail: arrows, endpoints, halt labels. */
   /**
    * Overlay markers, kept in two sets because two independent effects own
@@ -1283,6 +1276,11 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     return environment.mapTile.url ? AVAILABLE_BASEMAPS[0].name : 'Streets';
   }
 
+  /** The basemaps on offer: the built-in styles, plus a configured one. */
+  private basemaps(): { name: string; style: string; theme?: 'dark' | 'light' }[] {
+    return AVAILABLE_BASEMAPS;
+  }
+
   private applyThemeBasemap(): void {
     const want = this.basemapForTheme();
     const map = this.map;
@@ -1350,6 +1348,9 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
           if (this.animateMoves()) {
             this.animateMarkerTo(existing, marker.id, marker.lat, marker.lng);
           } else {
+            // A glide left over from before (the vehicle page going from its
+            // live position into a replay) would fight these per-frame moves.
+            this.stopAnimating(marker.id);
             existing.setLngLat([marker.lng, marker.lat]);
           }
         }
@@ -1416,6 +1417,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
         this.haltLabels.get(id)?.remove();
         this.haltLabels.delete(id);
         this.stopAnimating(id);
+        this.glide.forget(id);
       }
     }
   }
@@ -1451,8 +1453,13 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     const zoom = map.getZoom();
     const fontSize = `${haltLabelFontSize(zoom, text.length)}rem`;
     if (existing) {
+      // Mid-glide the caption rides with the vehicle (animateMarkerTo moves
+      // both); jumping it to the newest fix would leave it out ahead.
       const position = existing.getLngLat();
-      if (position.lat !== marker.lat || position.lng !== marker.lng) {
+      if (
+        !this.moveFrames.has(marker.id) &&
+        (position.lat !== marker.lat || position.lng !== marker.lng)
+      ) {
         existing.setLngLat([marker.lng, marker.lat]);
       }
       const element = existing.getElement();
@@ -1478,7 +1485,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       // Viewport-aligned so the caption stays upright and readable while
       // rotateToHeading swings the world underneath it.
       new gl.Marker({ element, offset: [0, 22], rotationAlignment: 'viewport' })
-        .setLngLat([marker.lng, marker.lat])
+        .setLngLat(this.pins.get(marker.id)?.getLngLat() ?? [marker.lng, marker.lat])
         .addTo(map),
     );
   }
@@ -1515,9 +1522,13 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Glide `pin` to its new position instead of letting it jump, and carry a
-   * followed camera along the same path frame for frame -- which is why the
-   * follow effect reads markers() untracked in this mode.
+   * Glide `pin` to its new position instead of letting it jump, at an even
+   * pace over about the time between this vehicle's updates
+   * (marker-glide.ts), so it keeps travelling rather than darting and
+   * waiting; a fix that lands mid-glide starts the next one from wherever
+   * the marker has got to. Carries its caption and a followed camera along
+   * the same path frame for frame -- which is why the follow effect reads
+   * markers() untracked in this mode.
    */
   private animateMarkerTo(pin: GlMarker, id: string, lat: number, lng: number): void {
     const from = pin.getLngLat();
@@ -1529,21 +1540,20 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     const fromLat = from.lat;
     const fromLng = from.lng;
     const start = performance.now();
-    const follow =
-      this.follow() &&
-      !this.userMovedMap &&
-      !this.map?.isZooming() &&
-      (this.followId() ?? this.selectedId()) === id;
+    const duration = this.glide.durationFor(id, metresBetween(fromLat, fromLng, lat, lng), start);
+    const followed = this.follow() && (this.followId() ?? this.selectedId()) === id;
 
     const step = (now: number) => {
-      const t = Math.min(1, (now - start) / MOVE_DURATION_MS);
-      // Ease-out: quick off the mark, settling into the new point rather
-      // than arriving at full speed and stopping dead.
-      const eased = 1 - (1 - t) ** 3;
-      const nextLat = fromLat + (lat - fromLat) * eased;
-      const nextLng = fromLng + (lng - fromLng) * eased;
+      // Even pace: a vehicle on the road does not slow into every fix. A
+      // jump (duration 0) lands in this first frame.
+      const t = duration <= 0 ? 1 : Math.min(1, (now - start) / duration);
+      const nextLat = fromLat + (lat - fromLat) * t;
+      const nextLng = fromLng + (lng - fromLng) * t;
       pin.setLngLat([nextLng, nextLat]);
-      if (follow) {
+      this.haltLabels.get(id)?.setLngLat([nextLng, nextLat]);
+      // Checked every frame: a glide can run for seconds, and a drag or
+      // zoom by the viewer in that time is theirs to keep.
+      if (followed && !this.userMovedMap && !this.map?.isZooming()) {
         // Never an animated move: at this frame rate a fresh camera
         // animation started every 16ms cancels the one before it and the
         // map judders. The motion is already smooth because the positions
