@@ -878,7 +878,7 @@ data class MapSettings(
 ) {
     /** The maps a viewer may pick, in fallback order; never empty. */
     fun usable(): List<String> {
-        val on = MAP_ORDER.filter { it in mapsEnabled && it != "ola" }
+        val on = MAP_ORDER.filter { it in mapsEnabled }
         return on.ifEmpty { listOf("maplibre") }
     }
 
