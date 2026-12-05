@@ -1090,6 +1090,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     };
     const mapContainer = map.getContainer();
     mapContainer.addEventListener('touchstart', markManualTouchZoom, { passive: true });
+    map.on('unload', () => mapContainer.removeEventListener('touchstart', markManualTouchZoom));
 
     map.on('zoomstart dragstart', () => {
       if (!this.movingProgrammatically) {
