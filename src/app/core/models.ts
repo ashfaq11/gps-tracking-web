@@ -579,11 +579,10 @@ export interface AllowedTracker {
 /** How the gateway treats a tracker nobody approved -- GET /trackers/settings.
  * auto_approve false is "hold": refused until an admin approves it. */
 /** The three maps the app can draw. */
-export type MapChoice = 'leaflet' | 'maplibre' | 'ola';
+export type MapChoice = 'leaflet' | 'maplibre';
 
-/** GET /map-settings: which maps an admin switched on, and the Ola key (Ola needs one). */
+/** GET /map-settings: which map providers an admin switched on. */
 export interface MapSettings {
-  ola_maps_key: string | null;
   /** 'google' is the Android app's native Google Maps only; the website never draws it. */
   maps_enabled: (MapChoice | 'google')[];
   changed_at?: string | null;
