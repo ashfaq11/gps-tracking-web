@@ -77,9 +77,9 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
         app.session.user.value?.let {
             Text(tr("native.welcome", "Welcome, {name}", "name" to it.displayName), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         }
-        if (askAiEnabled) SectionCard(tr("native.ai.title", "Ask AI")) {
+        if (askAiEnabled) SectionCard(tr("native.ai.title", "GPS AI")) {
             Muted(tr("native.ai.dashboardHint", "Ask questions about your fleet and vehicle activity."))
-            TextButton(onClick = onAskAi) { Text(tr("native.ai.open", "Open Ask AI →")) }
+            TextButton(onClick = onAskAi) { Text(tr("native.ai.open", "Open GPS AI →")) }
         }
 
         if (loadedAt == null && devices.isEmpty()) {

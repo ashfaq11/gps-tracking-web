@@ -21,6 +21,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,7 +43,24 @@ import kotlinx.coroutines.launch
 
 private data class AiChatMessage(val fromUser: Boolean, val text: String)
 
-/** Native Ask AI chat. Availability and access are decided by the authenticated API. */
+/** The web panel's quick questions (same i18n keys), shown four at a time. */
+private val PROMPTS = listOf(
+    "ai.prompt.today" to "Summarize my trips today.",
+    "ai.prompt.latest" to "Show my vehicle’s latest location.",
+    "ai.prompt.weekDistance" to "How many kilometres this week?",
+    "ai.prompt.notMoved" to "Which vehicles have not moved recently?",
+    "ai.prompt.yesterday" to "Where did my vehicle go yesterday?",
+    "ai.prompt.monthDriving" to "Total driving time this month?",
+    "ai.prompt.compare" to "Compare this week with last week.",
+    "ai.prompt.mostTravelled" to "Which vehicle travelled the most?",
+    "ai.prompt.longStops" to "Find trips with long stops.",
+    "ai.prompt.longest" to "Show my longest trips.",
+    "ai.prompt.monthlyReport" to "Generate my monthly travel report.",
+    "ai.prompt.missingGps" to "Find missing GPS data.",
+)
+
+/** Native GPS AI chat. Availability and access are decided by the authenticated API. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AskAiScreen(app: App) {
     var enabled by remember { mutableStateOf<Boolean?>(null) }
@@ -62,9 +80,9 @@ fun AskAiScreen(app: App) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("Ask AI is unavailable", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(tr("native.ai.unavailable", "GPS AI is unavailable"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text(
-                "This feature is not enabled for this account right now.",
+                tr("native.ai.unavailableHint", "This feature is not enabled for this account right now."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
@@ -79,6 +97,8 @@ fun AskAiScreen(app: App) {
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    var promptOffset by remember { mutableStateOf(0) }
+    val failedText = tr("ai.failed", "Could not get an answer. Try again shortly.")
 
     fun request(question: String, history: List<AiChatMessage>, addUserMessage: Boolean) {
         if (sending || question.isBlank()) return
@@ -94,7 +114,7 @@ fun AskAiScreen(app: App) {
                 val answer = app.api.askAi(question, turns)
                 messages.add(AiChatMessage(false, answer.answer))
             } catch (failure: Exception) {
-                error = failure.message?.takeIf { it.isNotBlank() } ?: "Couldn't get an answer. Please try again."
+                error = failure.message?.takeIf { it.isNotBlank() } ?: failedText
             } finally {
                 sending = false
             }
@@ -107,9 +127,9 @@ fun AskAiScreen(app: App) {
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text("Ask about your fleet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(tr("ai.title", "GPS AI Assistant"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(
-            "Ask questions about vehicles and activity available to your account.",
+            tr("ai.hint", "Ask GPS AI about your trips, vehicles, distance and driving activity."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
@@ -123,12 +143,18 @@ fun AskAiScreen(app: App) {
         ) {
             if (messages.isEmpty()) {
                 item {
-                    Text(
-                        "For example: Which vehicles have been idle the longest?",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 12.dp),
-                    )
+                    Column(Modifier.padding(vertical = 8.dp)) {
+                        (0 until 4).map { PROMPTS[(promptOffset + it) % PROMPTS.size] }.forEach { (key, fallback) ->
+                            val prompt = tr(key, fallback)
+                            SuggestionChip(
+                                onClick = { if (!sending) request(prompt, emptyList(), addUserMessage = true) },
+                                label = { Text(prompt) },
+                            )
+                        }
+                        TextButton(onClick = { promptOffset = (promptOffset + 4) % PROMPTS.size }) {
+                            Text(tr("ai.more", "More suggestions"))
+                        }
+                    }
                 }
             }
             itemsIndexed(messages) { _, message ->
@@ -152,7 +178,7 @@ fun AskAiScreen(app: App) {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         CircularProgressIndicator(modifier = Modifier.padding(4.dp), strokeWidth = 2.dp)
-                        Text("Thinking…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("ai.thinking", "Thinking…"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -179,7 +205,7 @@ fun AskAiScreen(app: App) {
                 onValueChange = { input = it },
                 modifier = Modifier.weight(1f),
                 enabled = !sending,
-                placeholder = { Text("Ask a question…") },
+                placeholder = { Text(tr("ai.placeholder", "Ask anything about your trips…")) },
                 maxLines = 4,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = {
@@ -194,7 +220,13 @@ fun AskAiScreen(app: App) {
                 },
                 enabled = input.isNotBlank() && !sending,
                 modifier = Modifier.padding(bottom = 4.dp),
-            ) { Text("Send") }
+            ) { Text(tr("ai.send", "Send")) }
         }
+        Text(
+            tr("ai.footnote", "Answers use your recorded trip data. Check anything important."),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
