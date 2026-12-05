@@ -14,12 +14,7 @@ const STORAGE_KEY = 'gps.mapEngine.v2';
 
 export type MapEngineKind = 'leaflet' | 'maplibre';
 
-/** Whose vector maps MapLibre draws: OpenFreeMap (no key) or Ola Maps (the admin's key). */
-export type VectorProvider = 'ofm' | 'ola';
-
 export type { MapChoice } from './models';
-
-const PROVIDER_KEY = 'gps.mapProvider';
 
 /**
  * Which map renderer the app draws with, as a per-browser preference.
@@ -41,21 +36,15 @@ export class MapEngine {
   readonly current = signal<MapEngineKind>('maplibre');
 
   private readonly mapSettings = inject(MapSettingsStore);
-  private readonly provider = signal<VectorProvider>(restoreProvider());
   /** The map this person picked, whether or not the admin still has it switched on. */
-  private readonly picked = computed<MapChoice>(() =>
-    this.preferred() === 'leaflet' ? 'leaflet' : this.provider() === 'ola' ? 'ola' : 'maplibre',
-  );
-  /** The maps this person may pick from: the ones the admin switched on (Ola only with a key). */
+  private readonly picked = computed<MapChoice>(() => this.preferred());
+  /** The maps this person may pick from: the ones the admin switched on. */
   readonly usable = this.mapSettings.usable;
   /** The map drawn: their pick while it is switched on, otherwise the first one that is. */
   readonly choice = computed<MapChoice>(() => {
     const usable = this.usable();
     return usable.includes(this.picked()) ? this.picked() : (MAP_ORDER.find((m) => usable.includes(m)) ?? 'maplibre');
   });
-  /** Whose vector maps MapLibre draws. */
-  readonly vectorProvider = computed<VectorProvider>(() => (this.choice() === 'ola' ? 'ola' : 'ofm'));
-
   constructor() {
     this.current.set(this.withFallback(this.choice() === 'leaflet' ? 'leaflet' : 'maplibre'));
     // An admin switching a map off moves everyone on it to a map that is still on.
@@ -74,13 +63,6 @@ export class MapEngine {
     });
     effect(() => {
       try {
-        localStorage.setItem(PROVIDER_KEY, this.provider());
-      } catch {
-        /* private browsing; the choice lasts for this tab */
-      }
-    });
-    effect(() => {
-      try {
         localStorage.setItem(STORAGE_KEY, this.preferred());
       } catch {
         /* private browsing; the choice lasts for this tab */
@@ -90,16 +72,9 @@ export class MapEngine {
 
   /** The person's own choice (Settings, the engine switch): saved, and it ends any fallback. */
   set(engine: MapEngineKind): void {
-    this.provider.set('ofm');
     forgetSource(browserStore(), ENGINE_CHAIN[0]);
     this.preferred.set(engine);
     this.current.set(engine);
-  }
-
-  /** Ola Maps: MapLibre drawing Ola's vector maps with the admin's key. */
-  useOla(): void {
-    this.set('maplibre');
-    this.provider.set('ola');
   }
 
   /**
@@ -143,13 +118,5 @@ function restore(): MapEngineKind {
     return stored === 'leaflet' || stored === 'maplibre' ? stored : 'maplibre';
   } catch {
     return 'maplibre';
-  }
-}
-
-function restoreProvider(): VectorProvider {
-  try {
-    return localStorage.getItem(PROVIDER_KEY) === 'ola' ? 'ola' : 'ofm';
-  } catch {
-    return 'ofm';
   }
 }
