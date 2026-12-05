@@ -26,7 +26,7 @@ export class MapSettingsStore {
   private loaded?: Promise<void>;
 
   /** What the admin switched on, as saved. */
-  readonly enabled = computed(() => this.settings().maps_enabled.filter((map) => map !== ('ola' as MapChoice)));
+  readonly enabled = computed(() => this.settings().maps_enabled.filter((map) => map !== 'ola'));
   /** The maps a viewer can actually pick. Never empty. */
   readonly usable = computed<MapChoice[]>(() => {
     const on = MAP_ORDER.filter((map) => this.enabled().includes(map));
@@ -73,7 +73,14 @@ export class MapSettingsStore {
 function readCache(): MapSettings {
   try {
     const cached = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null') as MapSettings | null;
-    return cached?.maps_enabled ? cached : DEFAULTS;
+    if (!cached?.maps_enabled) return DEFAULTS;
+    const value: MapSettings = {
+      maps_enabled: cached.maps_enabled.filter((map) => map !== 'ola').length
+        ? cached.maps_enabled.filter((map) => map !== 'ola')
+        : DEFAULTS.maps_enabled,
+    };
+    localStorage.setItem(CACHE_KEY, JSON.stringify(value));
+    return value;
   } catch {
     return DEFAULTS;
   }
