@@ -584,7 +584,7 @@ export type MapChoice = 'leaflet' | 'maplibre';
 /** GET /map-settings: which map engines an admin switched on. */
 export interface MapSettings {
   /** 'google' is the Android app's native Google Maps only; the website never draws it. */
-  maps_enabled: (MapChoice | 'google')[];
+  maps_enabled: string[];
   changed_at?: string | null;
   changed_by?: string | null;
 }
