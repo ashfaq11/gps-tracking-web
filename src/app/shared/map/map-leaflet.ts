@@ -1006,6 +1006,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
 
     const map = L.map(this.canvas().nativeElement, {
       zoomControl: true,
+      touchZoom: true,
       attributionControl: true,
       preferCanvas: true,
       // Quarter steps, so fitting a route can settle as close as it fits --
@@ -1079,6 +1080,18 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
         }
       }
     };
+    // Leaflet's zoomstart can arrive while the replay's programmatic-pan
+    // guard is active. Detect a two-finger gesture at the DOM boundary so
+    // replay follow cannot keep moving the pane underneath a pinch zoom.
+    const markManualTouchZoom = (event: TouchEvent) => {
+      if (event.touches.length >= 2) {
+        this.userMovedMap = true;
+      }
+    };
+    const mapContainer = map.getContainer();
+    mapContainer.addEventListener('touchstart', markManualTouchZoom, { passive: true });
+    map.on('unload', () => mapContainer.removeEventListener('touchstart', markManualTouchZoom));
+
     map.on('zoomstart dragstart', () => {
       if (!this.movingProgrammatically) {
         this.userMovedMap = true;
@@ -1925,7 +1938,10 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
    */
   private followTo(lat: number, lng: number): void {
     const map = this.map;
-    if (!map) {
+    // Once the viewer takes the camera (including a two-finger pinch), stop
+    // replay-follow pans. Otherwise every animation frame moves the pane
+    // while Leaflet is calculating the pinch, making touch zoom feel inert.
+    if (!map || this.userMovedMap) {
       return;
     }
     const internals = map as unknown as { _rawPanBy?: (offset: unknown) => void };
