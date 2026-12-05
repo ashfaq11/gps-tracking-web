@@ -728,7 +728,7 @@
         @if (isAdmin()) {
           <div class="map-admin">
             <h3>{{ 'settings.ai.title' | translate }}</h3>
-            <form class="ola-key" (submit)="$event.preventDefault(); saveGeminiKey()">
+            <form class="admin-key" (submit)="$event.preventDefault(); saveGeminiKey()">
               <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'settings.ai.key' | translate }}</mat-label>
                 <input
