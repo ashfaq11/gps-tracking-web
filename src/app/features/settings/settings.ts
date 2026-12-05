@@ -76,29 +76,17 @@ export class Settings {
   protected readonly mapEngine = inject(MapEngine);
   protected readonly mapSettings = inject(MapSettingsStore);
   protected readonly isAdmin = inject(AuthService).isAdmin;
-  /** The rows of Settings > Map, in this order, each shown only while the admin has it on. */
+  /** The supported map engines shown in Settings > Map. */
   protected readonly mapRows: readonly { id: MapChoice; labelKey: string }[] = [
     { id: 'maplibre', labelKey: 'settings.mapEngine.maplibre' },
-    { id: 'ola', labelKey: 'settings.mapEngine.ola' },
     { id: 'leaflet', labelKey: 'settings.mapEngine.leaflet' },
   ];
-  /** What the admin is typing into the Ola key box, starting from the saved key. */
-  protected readonly olaKeyDraft = signal(this.mapSettings.olaKey() ?? '');
-  /** The saved key arrives after this page may have opened: show it when it does. */
-  private readonly syncOlaDraft = effect(() => {
-    const key = this.mapSettings.olaKey();
-    untracked(() => this.olaKeyDraft.set(key ?? ''));
-  });
   protected readonly mapSaving = signal(false);
   /** A translation key: saved, removed, or could not save. */
   protected readonly mapMessage = signal<string | null>(null);
 
   protected pickMap(map: MapChoice): void {
-    if (map === 'ola') {
-      this.mapEngine.useOla();
-    } else {
-      this.mapEngine.set(map);
-    }
+    this.mapEngine.set(map);
   }
 
   /** Admin: any provider can be switched off while at least one other remains enabled. */
@@ -112,14 +100,6 @@ export class Settings {
     }
     const enabled = this.mapSettings.enabled().filter((m) => m !== map);
     await this.saveMaps({ maps_enabled: on ? [...enabled, map] : enabled }, 'settings.mapEngine.saved');
-  }
-
-  protected async saveOlaKey(): Promise<void> {
-    const key = this.olaKeyDraft().trim();
-    await this.saveMaps(
-      { ola_maps_key: key },
-      key ? 'settings.mapEngine.olaKeySaved' : 'settings.mapEngine.olaKeyRemoved',
-    );
   }
 
   private async saveMaps(changes: Partial<MapSettings>, done: string): Promise<void> {
