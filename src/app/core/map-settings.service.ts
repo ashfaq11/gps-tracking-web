@@ -26,7 +26,7 @@ export class MapSettingsStore {
   private loaded?: Promise<void>;
 
   /** What the admin switched on, as saved. */
-  readonly enabled = computed(() => this.settings().maps_enabled);
+  readonly enabled = computed(() => this.settings().maps_enabled.filter((map) => map !== ('ola' as MapChoice)));
   /** The maps a viewer can actually pick. Never empty. */
   readonly usable = computed<MapChoice[]>(() => {
     const on = MAP_ORDER.filter((map) => this.enabled().includes(map));
@@ -57,7 +57,9 @@ export class MapSettingsStore {
 
   private remember(settings: MapSettings): void {
     const value: MapSettings = {
-      maps_enabled: settings.maps_enabled?.length ? settings.maps_enabled : DEFAULTS.maps_enabled,
+      maps_enabled: settings.maps_enabled?.filter((map) => map !== ('ola' as MapChoice)).length
+        ? settings.maps_enabled.filter((map) => map !== ('ola' as MapChoice))
+        : DEFAULTS.maps_enabled,
     };
     this.settings.set(value);
     try {
