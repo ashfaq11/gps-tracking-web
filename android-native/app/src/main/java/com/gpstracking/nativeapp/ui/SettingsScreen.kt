@@ -215,10 +215,9 @@ fun VehicleIconsCard(app: App) {
 }
 
 /**
- * Which map draws every map, and its basemap: MapLibre vector maps, Ola Maps
- * (with the admin's key) or the web dashboard's Leaflet basemaps as classic
- * tiles -- only the ones an admin switched on (website Settings > Map). The
- * corner button on each map switches the basemap within the chosen one.
+ * Which map draws every map, and its basemap: MapLibre vector maps or the web
+ * dashboard's Leaflet basemaps as classic tiles -- only the ones an admin
+ * switched on (website Settings > Map). The corner button switches basemaps.
  */
 @Composable
 fun MapSettingsCard(app: App) {

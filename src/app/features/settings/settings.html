@@ -703,15 +703,11 @@
                   [checked]="mapSettings.enabled().includes(row.id)"
                   [disabled]="
                     mapSaving() ||
-                    (row.id === 'ola' && !mapSettings.olaKey() && !mapSettings.enabled().includes(row.id)) ||
                     (mapSettings.enabled().includes(row.id) && !canSwitchOff(row.id))
                   "
                   (change)="toggleMap(row.id, $any($event.target).checked)"
                 />
                 <span>{{ row.labelKey | translate }}</span>
-                @if (row.id === 'ola' && !mapSettings.olaKey()) {
-                  <span class="faint">{{ 'settings.mapEngine.olaNeedsKey' | translate }}</span>
-                }
               </label>
             }
             <label class="map-switch">
@@ -724,25 +720,6 @@
               <span>{{ 'settings.mapEngine.google' | translate }}</span>
               <span class="faint">{{ 'settings.mapEngine.googleHint' | translate }}</span>
             </label>
-            <form class="ola-key" (submit)="$event.preventDefault(); saveOlaKey()">
-              <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
-                <mat-label>{{ 'settings.mapEngine.olaKey' | translate }}</mat-label>
-                <input
-                  matInput
-                  name="olaKey"
-                  autocomplete="off"
-                  spellcheck="false"
-                  [ngModel]="olaKeyDraft()"
-                  (ngModelChange)="olaKeyDraft.set($event)"
-                />
-              </mat-form-field>
-              <p class="row-hint">{{ 'settings.mapEngine.olaKeyHint' | translate }}</p>
-              <div class="form-actions">
-                <button type="submit" class="primary" [disabled]="mapSaving()">
-                  {{ (mapSaving() ? 'common.saving' : 'common.save') | translate }}
-                </button>
-              </div>
-            </form>
             @if (mapMessage()) {
               <p class="row-hint" role="status">{{ mapMessage()! | translate }}</p>
             }
@@ -751,7 +728,7 @@
         @if (isAdmin()) {
           <div class="map-admin">
             <h3>{{ 'settings.ai.title' | translate }}</h3>
-            <form class="ola-key" (submit)="$event.preventDefault(); saveGeminiKey()">
+            <form class="admin-key" (submit)="$event.preventDefault(); saveGeminiKey()">
               <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'settings.ai.key' | translate }}</mat-label>
                 <input

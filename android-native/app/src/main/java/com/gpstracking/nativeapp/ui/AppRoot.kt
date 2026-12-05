@@ -197,7 +197,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
         announceLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             while (true) {
                 app.announcements.refresh(app.api)
-                // The maps the admin switched on, and the Ola key.
+                // The maps the admin switched on.
                 app.map.refresh(app.api)
                 kotlinx.coroutines.delay(5 * 60_000L)
             }

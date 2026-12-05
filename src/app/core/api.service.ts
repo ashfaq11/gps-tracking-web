@@ -554,12 +554,12 @@ export class ApiService {
     return this.http.get<TrackerSettings>(`${this.base}/trackers/settings`);
   }
 
-  /** Which maps are on, and the Ola key: readable by any signed-in viewer (the browser sends the key with each tile). */
+  /** Which map providers are enabled, readable by any signed-in viewer. */
   mapSettings(): Observable<MapSettings> {
     return this.http.get<MapSettings>(`${this.base}/map-settings`);
   }
 
-  /** Admin only; only the fields sent change. An empty key hides Ola Maps from everyone. */
+  /** Admin only; only the fields sent change. */
   setMapSettings(changes: Partial<MapSettings>): Observable<MapSettings> {
     return this.http.put<MapSettings>(`${this.base}/map-settings`, changes);
   }
