@@ -110,6 +110,29 @@
       (markerClick)="select($event)"
     />
 
+    @if (isAdmin()) {
+      <div class="admin-map-menu">
+        <button type="button" class="admin-map-menu-trigger"
+          (click)="adminMapMenuOpen.update((open) => !open)"
+          [attr.aria-expanded]="adminMapMenuOpen()"
+          aria-haspopup="true" aria-label="Map options" title="Map options">
+          <span aria-hidden="true">⋮</span>
+        </button>
+        @if (adminMapMenuOpen()) {
+          <div class="admin-map-menu-panel" role="menu">
+            <button type="button" role="menuitem" class="admin-map-menu-item"
+              [class.selected]="showReceivedPoints()"
+              (click)="showReceivedPoints.update((show) => !show); adminMapMenuOpen.set(false)"
+              [attr.aria-pressed]="showReceivedPoints()">
+              <span>{{ showReceivedPoints() ? "Hide received GPS points" : "Show received GPS points" }}</span>
+              <span class="admin-map-menu-count">{{ receivedPoints().length }}</span>
+            </button>
+            <p class="admin-map-menu-hint">Points received during this map session</p>
+          </div>
+        }
+      </div>
+    }
+
     <!-- Floating controls, as in the app: show all, follow, geofences. -->
     <div class="fabs">
       <button type="button" class="fab" (click)="showAll()" [title]="'native.a11y.showAll' | translate" [attr.aria-label]="'native.a11y.showAll' | translate">
