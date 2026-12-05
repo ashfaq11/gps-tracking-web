@@ -104,21 +104,6 @@ class App : Application() {
         UiText.i18n = i18n
         network = NetworkMonitor(this)
         map = MapPrefs(this)
-        // Ola Maps needs its key on every request (style, tiles, sprites, fonts); no other host sees it.
-        org.maplibre.android.module.http.HttpRequestUtil.setOkHttpClient(
-            okhttp3.OkHttpClient.Builder()
-                .addInterceptor { chain ->
-                    val request = chain.request()
-                    val key = map.olaKey
-                    val url = request.url
-                    if (key != null && url.host == com.gpstracking.nativeapp.ui.map.OLA_HOST && url.queryParameter("api_key") == null) {
-                        chain.proceed(request.newBuilder().url(url.newBuilder().addQueryParameter("api_key", key).build()).build())
-                    } else {
-                        chain.proceed(request)
-                    }
-                }
-                .build(),
-        )
         theme = ThemePrefs(this)
         saver = BatterySaver(this)
         lock = AppLock(this)
