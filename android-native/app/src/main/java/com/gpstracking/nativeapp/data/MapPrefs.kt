@@ -55,7 +55,7 @@ class MapPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("map", Context.MODE_PRIVATE)
 
     init {
-        // Remove the credential left by older installations; Ola Maps is no longer supported.
+        // Remove the legacy map-provider credential left by older installations.
         prefs.edit().remove("ola_key").apply()
     }
 
