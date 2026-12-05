@@ -54,6 +54,11 @@ fun MapStyle.libreTwin(): MapStyle = when (this) {
 class MapPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("map", Context.MODE_PRIVATE)
 
+    init {
+        // Remove the credential left by older installations; Ola Maps is no longer supported.
+        prefs.edit().remove("ola_key").apply()
+    }
+
     /**
      * Google Maps can draw on this phone: the APK carries the key (CI secret GOOGLE_MAPS_API_KEY) and
      * the phone has working Google Play services (the SDK's renderer lives there). Otherwise Google is
