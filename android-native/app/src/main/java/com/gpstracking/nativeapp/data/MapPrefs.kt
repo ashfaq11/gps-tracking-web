@@ -21,8 +21,7 @@ enum class MapEngine(val key: String, val fallback: String, val server: String) 
 
 /**
  * The basemap. MapLibre ones are free OpenFreeMap vector styles (AUTO is
- * Liberty by day, Dark in dark mode). Ola ones are Ola Maps' vector styles,
- * offered only while an admin has saved an Ola key. Leaflet ones are the web
+ * Liberty by day, Dark in dark mode). Leaflet ones are the web
  * dashboard's Leaflet basemaps, as raster tiles: Esri light/dark and
  * satellite imagery, OpenTopoMap -- all free, no key.
  */
