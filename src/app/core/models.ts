@@ -584,7 +584,8 @@ export type MapChoice = 'leaflet' | 'maplibre' | 'ola';
 /** GET /map-settings: which maps an admin switched on, and the Ola key (Ola needs one). */
 export interface MapSettings {
   ola_maps_key: string | null;
-  maps_enabled: MapChoice[];
+  /** 'google' is the Android app's native Google Maps only; the website never draws it. */
+  maps_enabled: (MapChoice | 'google')[];
   changed_at?: string | null;
   changed_by?: string | null;
 }

@@ -102,11 +102,11 @@ export class Settings {
   }
 
   /** Admin: any provider can be switched off while at least one other remains enabled. */
-  protected canSwitchOff(map: MapChoice): boolean {
-    return this.mapSettings.enabled().some((other) => other !== map);
+  protected canSwitchOff(map: MapChoice | 'google'): boolean {
+    return map === 'google' || this.mapSettings.enabled().some((other) => other !== map && other !== 'google');
   }
 
-  protected async toggleMap(map: MapChoice, on: boolean): Promise<void> {
+  protected async toggleMap(map: MapChoice | 'google', on: boolean): Promise<void> {
     if (!on && !this.canSwitchOff(map)) {
       return;
     }

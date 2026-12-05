@@ -60,6 +60,11 @@ android {
         // Phones only: MapLibre's native library is most of the APK, and
         // x86/x86_64 copies serve emulators alone.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") + (if (e2e) listOf("x86_64") else emptyList()) }
+        // Google Maps (native SDK) reads its key only from the manifest, so it is built in: the CI
+        // secret GOOGLE_MAPS_API_KEY. Without it the app never offers Google Maps.
+        val googleMapsKey = System.getenv("GOOGLE_MAPS_API_KEY")?.trim().orEmpty()
+        manifestPlaceholders["googleMapsKey"] = googleMapsKey
+        buildConfigField("boolean", "HAS_GOOGLE_MAPS", googleMapsKey.isNotEmpty().toString())
         manifestPlaceholders["networkSecurityConfig"] =
             if (e2e) "@xml/network_security_config_e2e" else "@xml/network_security_config"
     }
@@ -138,4 +143,7 @@ dependencies {
 
     // Free, open-source vector maps (OpenFreeMap styles) -- no API key.
     implementation("org.maplibre.gl:android-sdk:11.8.0")
+    // Google Maps, offered only when the key is built in and an admin switched it on.
+    implementation("com.google.maps.android:maps-compose:6.2.1")
+    implementation("com.google.android.gms:play-services-maps:19.0.0")
 }

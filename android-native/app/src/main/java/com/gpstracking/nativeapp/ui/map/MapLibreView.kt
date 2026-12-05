@@ -47,6 +47,7 @@ import com.gpstracking.core.rememberedSource
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.data.MapEngine
 import com.gpstracking.nativeapp.data.MapStyle
+import com.gpstracking.nativeapp.data.libreTwin
 import com.gpstracking.nativeapp.ui.tr
 import kotlinx.coroutines.delay
 import org.maplibre.android.maps.MapLibreMap
@@ -95,7 +96,8 @@ private fun rasterSource(name: String, dark: Boolean): MapSource? = when (name) 
  * refusing us one day, so a vector style falls back to Esri's gray raster map, then OpenStreetMap's; a
  * raster basemap to the same ordering as the web's.
  */
-private fun sourcesFor(selected: MapStyle, dark: Boolean): List<MapSource> {
+private fun sourcesFor(picked: MapStyle, dark: Boolean): List<MapSource> {
+    val selected = picked.libreTwin()
     if (selected.engine != MapEngine.LEAFLET) {
         val label = if (selected.engine == MapEngine.OLA) "Ola Maps" else "OpenFreeMap"
         val vector = MapSource("vector:${selected.name}", label, selected.url(dark), null)
@@ -147,6 +149,8 @@ fun MapStyle.url(darkTheme: Boolean): String = when (this) {
     // MapLibre enlarges level 17 instead.
     MapStyle.SATELLITE -> rasterStyle("$ESRI/World_Imagery/MapServer/tile/{z}/{y}/{x}", 17, attribution()!!)
     MapStyle.TERRAIN -> rasterStyle("https://a.tile.opentopomap.org/{z}/{x}/{y}.png", 17, attribution()!!)
+    MapStyle.GOOGLE_ROAD, MapStyle.GOOGLE_SATELLITE, MapStyle.GOOGLE_HYBRID, MapStyle.GOOGLE_TERRAIN ->
+        libreTwin().url(darkTheme)
 }
 
 /**
@@ -354,7 +358,7 @@ private fun LeafletMark(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun StylePicker(current: MapStyle, allowed: List<MapEngine>, onPick: (MapStyle) -> Unit, modifier: Modifier = Modifier) {
+internal fun StylePicker(current: MapStyle, allowed: List<MapEngine>, onPick: (MapStyle) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         Surface(

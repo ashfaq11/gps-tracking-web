@@ -885,6 +885,6 @@ data class MapSettings(
 
     companion object {
         /** Which map takes over, in order, when the one picked is switched off. */
-        val MAP_ORDER = listOf("maplibre", "ola", "leaflet")
+        val MAP_ORDER = listOf("maplibre", "ola", "leaflet", "google")
     }
 }

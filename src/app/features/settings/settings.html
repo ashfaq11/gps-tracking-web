@@ -714,6 +714,16 @@
                 }
               </label>
             }
+            <label class="map-switch">
+              <input
+                type="checkbox"
+                [checked]="mapSettings.enabled().includes('google')"
+                [disabled]="mapSaving()"
+                (change)="toggleMap('google', $any($event.target).checked)"
+              />
+              <span>{{ 'settings.mapEngine.google' | translate }}</span>
+              <span class="faint">{{ 'settings.mapEngine.googleHint' | translate }}</span>
+            </label>
             <form class="ola-key" (submit)="$event.preventDefault(); saveOlaKey()">
               <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'settings.mapEngine.olaKey' | translate }}</mat-label>
