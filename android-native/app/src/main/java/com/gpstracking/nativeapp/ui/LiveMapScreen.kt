@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.gpstracking.core.Fix
+import com.gpstracking.core.MarkerGlide
 import com.gpstracking.core.byFixTime
 import com.gpstracking.core.cleanRoute
 import com.gpstracking.core.formatDistanceKm
@@ -163,12 +165,29 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     // The vehicle whose trail is drawn and followed: the tapped one, or the only one.
     val target = selectedId ?: markers.singleOrNull()?.id
 
+    // Vehicles glide to each new position at an even pace over about the time between their updates,
+    // instead of jumping (core/MarkerGlide.kt); a followed vehicle's camera rides along frame by frame.
+    val glide = remember { MarkerGlide() }
+    // Until then a focus tap's own zoom-in animation runs; following frame by frame would cut it short.
+    val cameraBusyUntil = remember { longArrayOf(0L) }
+    fun now() = android.os.SystemClock.uptimeMillis()
+    fun drawnAt(t: Long) = markers.map { m ->
+        glide.pose(m.id, t)?.let { p -> m.copy(lat = p.lat, lng = p.lng, bearing = p.bearing) } ?: m
+    }
+    // Both maps' effects call this; a position already targeted is left alone, so twice is harmless.
+    fun retarget() {
+        val t = now()
+        markers.forEach { glide.target(it.id, it.lat, it.lng, it.bearing, t) }
+        glide.retain(markers.mapTo(HashSet()) { it.id })
+    }
+
     LaunchedEffect(style, markers) {
         val s = style ?: return@LaunchedEffect
+        retarget()
         // A style still settling is not ready for the icons: try again shortly,
         // rather than leave the map without them until the next position.
         var tries = 0
-        while (!MapLayers.setVehicles(s, markers) && tries++ < 20) delay(250)
+        while (!MapLayers.setVehicles(s, drawnAt(now())) && tries++ < 20) delay(250)
         val m = map
         if (!framed && m != null && markers.isNotEmpty()) {
             // Every vehicle's current position in view; a tap closes in on one.
@@ -181,9 +200,27 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                 MapLayers.fit(m, markers.map { LatLng(it.lat, it.lng) }, padding, animate = true)
             }
         }
+        // The glide, about 30 frames a second while any vehicle is on its way. A new position
+        // restarts this from wherever each vehicle has got to.
+        var drawnMs = 0L
+        while (glide.moving(now())) {
+            val t = withFrameMillis { now() }
+            if (t - drawnMs < 30) continue
+            drawnMs = t
+            val drawn = drawnAt(t)
+            // A style replaced mid-glide (basemap or dark-mode switch) gets its vehicles from its own update.
+            if (!MapLayers.setVehicles(s, drawn)) break
+            val f = drawn.firstOrNull { it.id == following }
+            if (m != null && f != null && t >= cameraBusyUntil[0]) {
+                val here = LatLng(f.lat, f.lng)
+                followedAt[0] = here
+                m.moveCamera(CameraUpdateFactory.newLatLng(here))
+            }
+        }
+        MapLayers.setVehicles(s, drawnAt(now()))
         val f = markers.firstOrNull { it.id == following }
         val here = f?.let { LatLng(it.lat, it.lng) }
-        if (m != null && here != null && here != followedAt[0]) {
+        if (m != null && here != null && here != followedAt[0] && now() >= cameraBusyUntil[0]) {
             followedAt[0] = here
             m.animateCamera(CameraUpdateFactory.newLatLng(here), 500)
         }
@@ -191,16 +228,31 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     // The same on Google's map: the vehicles, the fleet framed once and kept in view, the followed one centred.
     LaunchedEffect(gMap, markers) {
         val g = gMap ?: return@LaunchedEffect
-        GoogleLayers.setVehicles(g, markers)
+        retarget()
+        GoogleLayers.setVehicles(g, drawnAt(now()))
         if (!framed && markers.isNotEmpty()) {
             GoogleLayers.fit(g, markers.map { LatLng(it.lat, it.lng) }, padding)
             framed = true
         } else if (following == null && !userMoved && markers.any { !GoogleLayers.inView(g, it.lat, it.lng) }) {
             GoogleLayers.fit(g, markers.map { LatLng(it.lat, it.lng) }, padding, animate = true)
         }
+        var drawnMs = 0L
+        while (glide.moving(now())) {
+            val t = withFrameMillis { now() }
+            if (t - drawnMs < 16) continue
+            drawnMs = t
+            val drawn = drawnAt(t)
+            GoogleLayers.setVehicles(g, drawn)
+            val f = drawn.firstOrNull { it.id == following }
+            if (f != null && t >= cameraBusyUntil[0]) {
+                followedAt[0] = LatLng(f.lat, f.lng)
+                GoogleLayers.goTo(g, f.lat, f.lng, minZoom = null, animate = false)
+            }
+        }
+        GoogleLayers.setVehicles(g, drawnAt(now()))
         val f = markers.firstOrNull { it.id == following }
         val here = f?.let { LatLng(it.lat, it.lng) }
-        if (f != null && here != followedAt[0]) {
+        if (f != null && here != followedAt[0] && now() >= cameraBusyUntil[0]) {
             followedAt[0] = here
             GoogleLayers.goTo(g, f.lat, f.lng, minZoom = null, animate = true, durationMs = 500)
         }
@@ -224,9 +276,12 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         val id = target ?: return@LaunchedEffect
         val fix = app.fleet.latest.value[id] ?: return@LaunchedEffect
         if (fix.latitude == 0.0 && fix.longitude == 0.0) return@LaunchedEffect
-        val here = LatLng(fix.latitude, fix.longitude)
+        // Where the vehicle is drawn (mid-glide), not its newest fix, so the camera lands on it.
+        val p = glide.pose(id, now())
+        val here = LatLng(p?.lat ?: fix.latitude, p?.lng ?: fix.longitude)
         following = id
         followedAt[0] = here
+        cameraBusyUntil[0] = now() + 650
         m.animateCamera(CameraUpdateFactory.newLatLngZoom(here, maxOf(m.cameraPosition.zoom, 16.0)), 600)
     }
     LaunchedEffect(target, gMap, focusTaps) {
@@ -235,9 +290,13 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         val id = target ?: return@LaunchedEffect
         val fix = app.fleet.latest.value[id] ?: return@LaunchedEffect
         if (fix.latitude == 0.0 && fix.longitude == 0.0) return@LaunchedEffect
+        val p = glide.pose(id, now())
+        val lat = p?.lat ?: fix.latitude
+        val lng = p?.lng ?: fix.longitude
         following = id
-        followedAt[0] = LatLng(fix.latitude, fix.longitude)
-        GoogleLayers.goTo(g, fix.latitude, fix.longitude, minZoom = 16f, animate = true)
+        followedAt[0] = LatLng(lat, lng)
+        cameraBusyUntil[0] = now() + 650
+        GoogleLayers.goTo(g, lat, lng, minZoom = 16f, animate = true)
     }
     LaunchedEffect(style, gMap, trails, target) {
         val s = style
@@ -280,16 +339,18 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
 
     fun focus(id: String) {
         gMap?.let { g ->
-            val f = markers.firstOrNull { it.id == id } ?: return
+            val f = drawnAt(now()).firstOrNull { it.id == id } ?: return
             following = id
             followedAt[0] = LatLng(f.lat, f.lng)
+            cameraBusyUntil[0] = now() + 650
             GoogleLayers.goTo(g, f.lat, f.lng, minZoom = 16f, animate = true)
             return
         }
         val m = map ?: return
-        val f = markers.firstOrNull { it.id == id } ?: return
+        val f = drawnAt(now()).firstOrNull { it.id == id } ?: return
         following = id
         followedAt[0] = LatLng(f.lat, f.lng)
+        cameraBusyUntil[0] = now() + 650
         m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(f.lat, f.lng), maxOf(m.cameraPosition.zoom, 16.0)), 600)
     }
 

@@ -614,6 +614,14 @@ export class DeviceDetail {
         : haltedMinutesAt(this.chronological(), replayIndex);
     const halted = haltedMinutes !== null && haltedMinutes >= HALTED_THRESHOLD_MIN;
     const status = statusOf(fix.received_at);
+    // The speed rides beside the vehicle while it moves: through a replay,
+    // the fix being played; on its current position, only a fresh one, so a
+    // tracker gone quiet mid-drive never shows a stale speed. Standing still
+    // (0 km/h, or halted) shows nothing -- markerCaption leaves a stop's
+    // own "Halted" caption as it was.
+    const speedKmh = fix.speed_kmh ?? 0;
+    const moving =
+      speedKmh > 0 && !halted && (replayIndex !== null || status === 'live' || status === 'idle');
     return [
       {
         id: fix.device_id,
@@ -628,6 +636,8 @@ export class DeviceDetail {
         courseDeg: point.course,
         halted,
         haltedMinutes,
+        moving,
+        speedKmh: moving ? speedKmh : null,
         // Current location (not mid-replay) on a fresh fix pulses like the
         // replay dot does, even when parked or reporting no course.
         livePulse: replayIndex === null && (status === 'live' || status === 'idle'),

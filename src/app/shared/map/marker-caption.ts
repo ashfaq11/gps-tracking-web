@@ -3,7 +3,7 @@ import { MapMarker } from './map.types';
 
 /**
  * The small permanent caption by a marker: how long a halted vehicle has been parked, or the speed of
- * a moving one (only where the caller set `speedKmh`: the live map). Null: no caption.
+ * a moving one (only where the caller set `speedKmh`: the live map, the vehicle page and its replay). Null: no caption.
  */
 export function markerCaption(
   marker: MapMarker,

@@ -35,7 +35,7 @@ export interface MapMarker {
    * next to the marker (see map.ts's syncMarkers) so it reads at a glance
    * rather than only inside the popup. Ignored unless `halted` is true. */
   haltedMinutes?: number | null;
-  /** Current speed, km/h. Set only where a small speed tag should show by a moving vehicle (the live map). */
+  /** Current speed, km/h. Set only where a small speed tag should show by a moving vehicle (the live map, the vehicle page and its replay). */
   speedKmh?: number | null;
   /** Reporting a speed above zero, and recently enough to believe it --
    * what a map asked to `focusMoving` frames. */

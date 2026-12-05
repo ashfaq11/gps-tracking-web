@@ -183,6 +183,7 @@
         [autoFit]="true"
         [followId]="deviceId()"
         [follow]="playing()"
+        [animateMoves]="replayIndex() === null"
         [rotateToHeading]="playing()"
         (pointClick)="selectFix($event)"
         (zoomChange)="onMapZoom($event)"
