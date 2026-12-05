@@ -557,3 +557,13 @@
   .fleet-search { min-height: 40px; }
   .fleet-summary { gap: 5px; }
 }
+
+/* Admin-only overflow menu, below the map fullscreen control. */
+.admin-map-menu { position: absolute; z-index: 1200; top: 54px; right: 10px; }
+.admin-map-menu-trigger { display: grid; place-items: center; width: 42px; height: 42px; padding: 0 0 5px; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--bg-raised); color: var(--text); box-shadow: var(--shadow); font-size: 26px; line-height: 1; cursor: pointer; }
+.admin-map-menu-trigger:hover, .admin-map-menu-trigger[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+.admin-map-menu-panel { position: absolute; top: 48px; right: 0; width: min(260px, calc(100vw - 28px)); padding: 8px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg-raised); color: var(--text); box-shadow: 0 12px 34px rgba(0,0,0,.24); }
+.admin-map-menu-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 42px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.admin-map-menu-item:hover, .admin-map-menu-item.selected { background: var(--accent-soft); color: var(--accent); }
+.admin-map-menu-count { min-width: 24px; padding: 2px 7px; border-radius: 999px; background: var(--bg-raised-2); color: var(--text-muted); text-align: center; font-size: .75rem; font-variant-numeric: tabular-nums; }
+.admin-map-menu-hint { margin: 4px 10px 2px; color: var(--text-muted); font-size: .72rem; }

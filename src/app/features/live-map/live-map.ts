@@ -14,7 +14,7 @@ import { TrackingStore } from '../../core/tracking-store';
 import { environment } from '../../../environments/environment';
 import { MapView } from '../../shared/map/map';
 import { ExtraStats, toDeviceMarkers } from '../../shared/map/device-markers';
-import { MapMarker, MapTrack, MapTrail } from '../../shared/map/map.types';
+import { MapMarker, MapPoint, MapTrack, MapTrail } from '../../shared/map/map.types';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
@@ -84,6 +84,18 @@ export class LiveMap {
     });
   });
   protected readonly follow = signal(false);
+  /** Admin-only diagnostics: individual received fixes stay hidden until requested. */
+  protected readonly adminMapMenuOpen = signal(false);
+  protected readonly showReceivedPoints = signal(false);
+  protected readonly receivedPoints = computed<MapPoint[]>(() => {
+    if (!this.isAdmin() || !this.showReceivedPoints()) return [];
+    return Object.values(this.seen()).flatMap((fixes) => fixes.map((fix) => ({
+      id: fix.id,
+      lat: fix.latitude,
+      lng: fix.longitude,
+      label: fix.device_id + ' · Received ' + new Date(fix.received_at).toLocaleString(),
+    })));
+  });
   protected readonly panelCollapsed = signal(false);
   protected readonly refreshMs = signal(environment.refreshMs);
 
