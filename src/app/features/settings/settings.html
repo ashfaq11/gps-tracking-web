@@ -703,7 +703,7 @@
                   [checked]="mapSettings.enabled().includes(row.id)"
                   [disabled]="
                     mapSaving() ||
-                    (row.id === 'ola' && !mapSettings.olaKey()) ||
+                    (row.id === 'ola' && !mapSettings.olaKey() && !mapSettings.enabled().includes(row.id)) ||
                     (mapSettings.enabled().includes(row.id) && !canSwitchOff(row.id))
                   "
                   (change)="toggleMap(row.id, $any($event.target).checked)"
