@@ -9,17 +9,13 @@ import { MapChoice, MapSettings } from './models';
 const CACHE_KEY = 'gps.mapSettings';
 
 /** Which map to fall back to, in order, when the one picked is switched off. */
-export const MAP_ORDER: readonly MapChoice[] = ['maplibre', 'ola', 'leaflet'];
+export const MAP_ORDER: readonly MapChoice[] = ['maplibre', 'leaflet'];
 
-const DEFAULTS: MapSettings = { ola_maps_key: null, maps_enabled: ['maplibre', 'leaflet'] };
+const DEFAULTS: MapSettings = { maps_enabled: ['maplibre', 'leaflet'] };
 
 /**
  * The admin's map settings, shared by every viewer: which maps are switched
- * on, and the Ola Maps API key.
- *
- * Ola Maps counts as on only while a key is saved; without one it is never
- * offered. A browser map key is not a secret -- it rides on every tile
- * request -- so it is cached here like any other setting.
+ * on. Only MapLibre and Leaflet are supported.
  */
 @Injectable({ providedIn: 'root' })
 export class MapSettingsStore {
@@ -29,15 +25,11 @@ export class MapSettingsStore {
   private readonly settings = signal<MapSettings>(readCache());
   private loaded?: Promise<void>;
 
-  /** The saved Ola key, or null. */
-  readonly olaKey = computed(() => this.settings().ola_maps_key?.trim() || null);
   /** What the admin switched on, as saved. */
   readonly enabled = computed(() => this.settings().maps_enabled);
-  /** The maps a viewer can actually pick: switched on, and Ola only with a key. Never empty. */
+  /** The maps a viewer can actually pick. Never empty. */
   readonly usable = computed<MapChoice[]>(() => {
-    const on = MAP_ORDER.filter(
-      (map) => this.enabled().includes(map) && (map !== 'ola' || this.olaKey()),
-    );
+    const on = MAP_ORDER.filter((map) => this.enabled().includes(map));
     return on.length ? on : ['maplibre'];
   });
 
@@ -65,7 +57,6 @@ export class MapSettingsStore {
 
   private remember(settings: MapSettings): void {
     const value: MapSettings = {
-      ola_maps_key: settings.ola_maps_key?.trim() || null,
       maps_enabled: settings.maps_enabled?.length ? settings.maps_enabled : DEFAULTS.maps_enabled,
     };
     this.settings.set(value);
