@@ -132,26 +132,6 @@ const QUIET_PARKED_MIN = 10;
 const GAP_STOP_MAX_M = 2000;
 const GAP_STOP_MAX_KMH = 3;
 
-/**
- * Above this, the vehicle did not drive there -- fixes are missing.
- *
- * Generous on purpose: it is a "no road vehicle did this" line, not a speed
- * limit. Anything under it is left alone, because a trail that breaks itself
- * over ordinary fast driving is worse than one that occasionally bridges a
- * short outage.
- */
-const IMPLAUSIBLE_KMH = 150;
-
-/** Silence longer than this, with real movement across it, is a gap rather
- * than a slow stretch: the device stopped reporting and resumed elsewhere. */
-const GAP_SILENCE_S = 15 * 60;
-
-/** Under this, a move is parking drift or a slow crawl, never a gap --
- * whatever the clock says. */
-const GAP_MIN_METRES = 500;
-/** Leaving a halt, a tracker's first fix on the move can come this far down the road; nearer is a departure, not a gap. */
-const GAP_PARKED_MIN_METRES = 3000;
-
 /** Trail dots are canvas-rendered, but a few hundred is still the point at
  * which panning starts to cost -- see `preferCanvas` in map.ts. A window
  * holding more fixes than this is thinned evenly across its whole span, not
