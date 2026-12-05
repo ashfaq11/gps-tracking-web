@@ -61,11 +61,6 @@ const val STYLE_DARK = "$OFM/dark"
 const val STYLE_STREETS = "$OFM/bright"
 const val STYLE_POSITRON = "$OFM/positron"
 
-/** Ola Maps' vector styles. The key is not here: App's map HTTP client adds it to every Ola request. */
-const val OLA_HOST = "api.olamaps.io"
-private const val OLA = "https://$OLA_HOST/tiles/vector/v1/styles"
-private const val OLA_CREDIT = "© Ola Maps © OpenStreetMap contributors"
-
 private const val ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services"
 private const val OSM_CREDIT = "© OpenStreetMap contributors"
 
@@ -99,7 +94,7 @@ private fun rasterSource(name: String, dark: Boolean): MapSource? = when (name) 
 private fun sourcesFor(picked: MapStyle, dark: Boolean): List<MapSource> {
     val selected = picked.libreTwin()
     if (selected.engine != MapEngine.LEAFLET) {
-        val label = if (selected.engine == MapEngine.OLA) "Ola Maps" else "OpenFreeMap"
+        val label = "OpenFreeMap"
         val vector = MapSource("vector:${selected.name}", label, selected.url(dark), null)
         return listOf(vector) + listOfNotNull(rasterSource(if (dark) "Dark" else "Light", dark), rasterSource("Streets", dark))
     }
@@ -134,8 +129,6 @@ fun MapStyle.url(darkTheme: Boolean): String = when (this) {
     MapStyle.STREETS -> STYLE_STREETS
     MapStyle.LIGHT -> STYLE_POSITRON
     MapStyle.DARK -> STYLE_DARK
-    MapStyle.OLA_STREETS -> "$OLA/default-light-standard/style.json"
-    MapStyle.OLA_DARK -> "$OLA/default-dark-standard/style.json"
     MapStyle.ESRI_LIGHT -> rasterStyle(
         "$ESRI/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", 16, attribution()!!,
         labels = "$ESRI/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
@@ -321,9 +314,6 @@ fun MapLibreView(
         }
         if (styleUrl.startsWith("{")) {
             active.credit?.let { TileCredit(it, Modifier.align(Alignment.BottomEnd)) }
-        } else if (active.label == "Ola Maps") {
-            // Ola's licence asks for its credit on the map.
-            TileCredit(OLA_CREDIT, Modifier.align(Alignment.BottomEnd).padding(bottom = 18.dp))
         }
     }
 }
