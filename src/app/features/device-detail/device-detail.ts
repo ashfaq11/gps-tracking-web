@@ -21,7 +21,6 @@ import {
   STOP_ENDS_WITHIN_M,
   byFixTime,
   cleanRoute,
-  drawingRoute,
   hasGpsLock,
   fixTime,
   formatClock,
@@ -63,7 +62,6 @@ import {
   haltClusterRadius,
 } from '../../shared/map/halt-clusters';
 import { MapMarker, MapPin, MapPoint, MapTrack } from '../../shared/map/map.types';
-import { unrecordedCorners } from '../../shared/map/unrecorded-corners';
 import { DEFAULT_VEHICLE_ICON } from '../../shared/map/vehicle-icons';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
@@ -493,49 +491,19 @@ export class DeviceDetail {
     cleanRoute(byFixTime(this.history())),
   );
 
-  /** The fixes the route *line* is drawn through: `chronological` without
-   * weak-satellite fixes, impossible jumps and the drift around a halt (see
-   * drawingRoute). Replay, stops and distance keep `chronological`. */
-  private readonly drawn = computed(() => drawingRoute(this.chronological()));
-
   /**
-   * The trail: each fix connected to the next by a straight line, nothing
-   * else. This page used to walk the result through OSRM's Route API to
-   * follow the actual road, but Route answers with the real drivable path
-   * between whatever two points it is given, however far apart or however
-   * they were reached -- for two fixes that were not actually adjacent on
-   * one continuous drive (a lane change, a service road at GPS-noise
-   * resolution, a stretch the sparser history skips over) that path is a
-   * real road, just not the one this vehicle took, and it drew on the map
-   * as a route nobody drove. A straight line between two real fixes is
-   * never wrong about anything except the curve of the road in between; an
-   * invented route can be wrong about the road itself.
+   * The history trail uses every valid, chronologically ordered GPS fix.
+   * Playback must show the complete recorded path, including stretches where
+   * the tracker reported infrequently; every consecutive fix is connected.
+   * Data cleaning still removes invalid GPS fixes in `chronological()`.
    */
   private readonly rawTrackPoints = computed(() =>
-    this.drawn().map((fix) => [fix.latitude, fix.longitude] as const),
-  );
-
-  /**
-   * Where the trail is not known to be continuous -- indices into
-   * `rawTrackPoints`, each starting a new segment. A parked tracker
-   * heartbeating every half hour is silent for ages and goes nowhere, which
-   * is not a gap; `gapIndices` only breaks the line where real movement
-   * implies missing fixes (implausible speed or long silence), so those
-   * stretches draw as a break rather than a straight line jumping between
-   * two unrelated places.
-   */
-  private readonly rawGaps = computed(() => gapIndices(this.drawn()));
-
-  /** Edges that cut straight across a turn the tracker never reported
-   * (unrecorded-corners.ts): drawn dashed like a gap, so the map says "path
-   * not recorded here" rather than claiming a road through the buildings. */
-  private readonly cornerGaps = computed(() =>
-    unrecordedCorners(this.drawn(), this.rawGaps()),
+    this.chronological().map((fix) => [fix.latitude, fix.longitude] as const),
   );
 
   protected readonly track = computed<MapTrack>(() => ({
     points: this.rawTrackPoints(),
-    gaps: [...this.rawGaps(), ...this.cornerGaps()].sort((a, b) => a - b),
+    gaps: [],
   }));
 
   /** The fix the replay head is on -- what the popup and telemetry describe. */
@@ -1539,36 +1507,6 @@ function bearing(lat1: number, lon1: number, lat2: number, lon2: number): number
     Math.cos(rad(lat1)) * Math.sin(rad(lat2)) -
     Math.sin(rad(lat1)) * Math.cos(rad(lat2)) * Math.cos(dLon);
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
-}
-
-/**
- * Indices where the trail should break: the fix at that index is not known
- * to follow on from the one before it.
- *
- * Two ways that happens, and both need the vehicle to have actually moved --
- * a parked tracker heartbeating every half hour is silent for ages and goes
- * nowhere, which is not a gap. Either it covered ground faster than any road
- * vehicle could, or it went quiet for a long time and turned up somewhere
- * else. Both mean fixes are missing, not that a journey happened.
- */
-function gapIndices(fixes: readonly Fix[]): number[] {
-  const gaps: number[] = [];
-  for (let i = 1; i < fixes.length; i++) {
-    const metres = haversineMetres(fixes[i - 1], fixes[i]);
-    if (metres < GAP_MIN_METRES) {
-      continue;
-    }
-    const before = parseTime(fixTime(fixes[i - 1]));
-    const after = parseTime(fixTime(fixes[i]));
-    const seconds = before !== null && after !== null ? (after - before) / 1000 : 0;
-    const impliedKmh = seconds > 0 ? (metres / seconds) * 3.6 : Infinity;
-    // A silence that starts parked is the halt itself, not missing fixes.
-    const parked = (fixes[i - 1].speed_kmh ?? 0) === 0 && metres < GAP_PARKED_MIN_METRES;
-    if (impliedKmh > IMPLAUSIBLE_KMH || (seconds > GAP_SILENCE_S && !parked)) {
-      gaps.push(i);
-    }
-  }
-  return gaps;
 }
 
 /** A history window longer than this is fetched in pieces. */
