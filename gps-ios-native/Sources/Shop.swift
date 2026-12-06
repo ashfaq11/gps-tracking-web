@@ -166,7 +166,7 @@ struct NativeMyOrdersView: View {
             let updated: NativeOrder = try await store.api.send("shop/orders/\(order.id)/cancel", method: "POST", token: token, body: NativeAdminEmptyBody())
             if let index = orders.firstIndex(where: { $0.id == updated.id }) { orders[index] = updated }
             cancelTarget = nil
-        } catch { error = error.localizedDescription }
+        } catch { self.error = error.localizedDescription }
     }
     private func load() async {
         guard let token = store.vault.read() else { return }
