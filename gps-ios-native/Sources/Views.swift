@@ -138,7 +138,7 @@ struct MoreView: View {
                 NavigationLink("My account") { NativeAccountView() }
                 if store.user?.isAdmin == true {
                     Section("Administration") {
-                        NavigationLink("Users") { AdminUsersView() }
+                        NavigationLink("Users") { NativeAdminUsersView() }
                         NavigationLink("Administration center") { NativeFeatureDirectory(adminOnly: true) }
                     }
                 }
