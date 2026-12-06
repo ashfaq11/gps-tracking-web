@@ -22,6 +22,31 @@
   max-width: 100%;
 }
 
+/* The complete Vehicle Detail content is a vertical page-scroll surface.
+   Apply this to the page and its normal-flow sections/rows, not just the
+   title: swipes beginning on metadata, controls, stats or history rows must
+   scroll the page too. Keep the interactive map's two-dimensional gestures. */
+.page,
+.page-head,
+.page-head > :first-child,
+.title-line,
+.title-line h1,
+.title-line h1 app-device-name,
+.controls,
+.custom-range,
+.split,
+.stats,
+.stat,
+.page > .card:not(.map-card),
+.page > section:not(.map-card),
+.table-wrap,
+.table-wrap table,
+.table-wrap tbody,
+.table-wrap tr,
+.table-wrap td {
+  touch-action: pan-y pinch-zoom;
+}
+
 .title-line h1 ::ng-deep .label {
   white-space: normal;
   overflow-wrap: anywhere;
