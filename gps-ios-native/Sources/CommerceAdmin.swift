@@ -248,7 +248,7 @@ struct NativeProductEditor: View {
                 saved = try await store.api.send("shop/products", method: "POST", token: token, body: body)
             }
             onSaved(saved); dismiss()
-        } catch { error = error.localizedDescription }
+        } catch let requestError { error = requestError.localizedDescription }
     }
 }
 
@@ -297,7 +297,7 @@ struct NativeOrderAdminDetail: View {
             )
             let saved: NativeOrder = try await store.api.send("shop/orders/\(order.id)", method: "PATCH", token: token, body: body)
             onSaved(saved)
-        } catch { error = error.localizedDescription }
+        } catch let requestError { error = requestError.localizedDescription }
     }
 }
 
@@ -340,6 +340,6 @@ struct NativeAnnouncementEditor: View {
         do {
             let created: NativeAnnouncement = try await store.api.send("announcements", method: "POST", token: token, body: body)
             onCreated(created); dismiss()
-        } catch { error = error.localizedDescription }
+        } catch let requestError { error = requestError.localizedDescription }
     }
 }
