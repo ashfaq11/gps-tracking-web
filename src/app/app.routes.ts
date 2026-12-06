@@ -64,6 +64,12 @@ export const routes: Routes = [
         title: 'Reports - GPS Tracking',
       },
       {
+        path: 'position-storage',
+        canActivate: [adminGuard],
+        title: 'Daily Position Storage - GPS Tracking',
+        loadComponent: () => import('./features/position-storage/position-storage').then((m) => m.PositionStorage),
+      },
+      {
         path: 'notifications',
         title: 'Notifications - GPS Tracking',
         loadComponent: () =>
