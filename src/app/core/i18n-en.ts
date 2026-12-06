@@ -689,6 +689,8 @@ export const EN: Record<string, string> = {
   'system.totalFixes': 'Positions stored',
   'system.dbSize': 'Database size',
   'system.backup': 'Last backup',
+  'system.backupOk': 'Backup completed',
+  'system.backupFailed': 'Backup failed',
   'system.errors': 'Errors this week',
   'system.uptime': 'API running for',
   'system.gateway': 'Tracker gateway',
