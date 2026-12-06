@@ -7,6 +7,7 @@ struct NativePreferencesView: View {
     @AppStorage("gps.ios.biometricLock") private var lockEnabled = false
     @AppStorage("gps.ios.batterySaver") private var batterySaver = false
     @AppStorage("gps.ios.notificationsEnabled") private var notificationsEnabled = false
+    @AppStorage("gps.ios.onboardingCompleted") private var onboardingCompleted = false
     @State private var status: String?
     @State private var notificationStatus = "Not requested"
 
@@ -31,6 +32,9 @@ struct NativePreferencesView: View {
                 Toggle("Battery saver", isOn: $batterySaver)
                 Text("Reduces nonessential map and interface activity. Live tracking remains available while the app is active.")
                     .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Help") {
+                Button("Replay setup tour") { onboardingCompleted = false }
             }
             Section("Notifications") {
                 Toggle("Allow GPS Tracking notifications", isOn: Binding(
