@@ -135,7 +135,7 @@ struct MoreView: View {
                 NavigationLink("History") { NativeHistoryView() }
                 NavigationLink("Services and saved places") { NativeFeatureDirectory(adminOnly: false) }
                 NavigationLink("Settings") { SettingsView() }
-                NavigationLink("My account") { PlaceholderView(title: "My account", detail: "Profile and password") }
+                NavigationLink("My account") { NativeAccountView() }
                 if store.user?.isAdmin == true {
                     Section("Administration") {
                         NavigationLink("Users") { AdminUsersView() }
