@@ -28,12 +28,18 @@ val apiBaseUrl: String = (findProperty("apiBaseUrl") as String?)
     ?: System.getenv("NATIVE_API_BASE_URL")?.takeIf { it.isNotBlank() }
     ?: if (e2e) "http://10.0.2.2:8765" else webBaseUrl
 
-/** CI's run number, so every build installs over the last one. */
-val buildNumber: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-
-/** The web dashboard's version (package.json), so the two always match; the build number tells builds apart. */
+/** The web dashboard's version (package.json), so the two always match. */
 val appVersion: String = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"")
     .find(rootDir.resolve("../package.json").readText())?.groupValues?.get(1) ?: "1.0.0"
+
+/**
+ * versionCode from versionName: major * 1,000,000 + minor * 10,000 + patch, so 1.2.179 is 1020179.
+ * It rises whenever the version does, and only then -- the same version always gives the same code
+ * (the old code was the CI run number, which rose with unrelated runs and never with a web-only bump).
+ */
+val buildNumber: Int = appVersion.split('.').map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
+    .let { (it.getOrElse(0) { 0 } * 1_000_000) + (it.getOrElse(1) { 0 } * 10_000) + it.getOrElse(2) { 0 } }
+    .also { require(it in 1..2_100_000_000) { "versionName $appVersion gives versionCode $it" } }
 
 /**
  * The release signing key, from CI secrets (ANDROID_KEYSTORE_BASE64 decoded

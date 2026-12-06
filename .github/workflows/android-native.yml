@@ -1,8 +1,14 @@
 name: Native Android app
 
-# Builds the native Kotlin app in android-native/ only when Android app files
-# change on main, or when manually dispatched. Web-only changes and workflow-only
-# changes do not consume Android build minutes. Pull requests are not built.
+# Builds the native Kotlin app in android-native/ when Android app files or the
+# version in package.json change on main, or when manually dispatched. Other
+# web-only changes do not consume Android build minutes. Pull requests are not built.
+#
+# Versions: versionName is package.json's version and versionCode is derived
+# from it (major*1000000 + minor*10000 + patch, see app/build.gradle.kts). If a
+# release run finds the version equal to the one already published in
+# latest.json, it raises the patch itself and commits package.json with the APK,
+# so every published APK carries a new, higher version.
 #
 # API address: the dashboard's HTTPS origin (its worker proxies /api), or
 # the repository variable NATIVE_API_BASE_URL -- HTTPS only, the app allows
@@ -19,6 +25,8 @@ on:
     paths:
       - 'android-native/**'
       - '!android-native/gps-tracking-native.apk'
+      - '!android-native/latest.json'
+      - 'package.json'
   workflow_dispatch:
 
 permissions:
@@ -52,6 +60,16 @@ jobs:
       - name: Checkout
         if: steps.check.outputs.ready == 'true'
         uses: actions/checkout@v5
+
+      - name: Raise the version if it is already published
+        if: steps.check.outputs.ready == 'true' && github.ref == 'refs/heads/main'
+        run: |
+          PUBLISHED=$(node -p "try { require('./android-native/latest.json').versionName } catch { '' }")
+          CURRENT=$(node -p "require('./package.json').version")
+          if [ "$CURRENT" = "$PUBLISHED" ]; then
+            npm version patch --no-git-tag-version --ignore-scripts >/dev/null
+            echo "::notice::Version $CURRENT is already published; building $(node -p "require('./package.json').version")."
+          fi
 
       - name: Set up Java
         if: steps.check.outputs.ready == 'true'
@@ -90,14 +108,22 @@ jobs:
         working-directory: android-native
         run: |
           cp app/build/outputs/apk/release/app-release.apk gps-tracking-native.apk
-          VERSION=$(node -p "require('../package.json').version")
-          printf '{"versionName":"%s","versionCode":%s}\n' "$VERSION" "$GITHUB_RUN_NUMBER" > latest.json
+          # Read the name and code from the APK's build output, not recomputed here.
+          META=app/build/outputs/apk/release/output-metadata.json
+          VERSION=$(node -p "require('./$META').elements[0].versionName")
+          CODE=$(node -p "require('./$META').elements[0].versionCode")
+          OLD_CODE=$(node -p "try { require('./latest.json').versionCode } catch { 0 }")
+          if [ "$CODE" -le "$OLD_CODE" ]; then
+            echo "::error::versionCode $CODE is not above the published $OLD_CODE; not publishing."
+            exit 1
+          fi
+          printf '{"versionName":"%s","versionCode":%s}\n' "$VERSION" "$CODE" > latest.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f gps-tracking-native.apk latest.json
+          git add -f gps-tracking-native.apk latest.json ../package.json ../package-lock.json
           git diff --cached --quiet && { echo "APK unchanged"; exit 0; }
           # GITHUB_TOKEN pushes do not trigger another workflow run.
-          git commit -m "Rebuild gps-tracking-native.apk for ${GITHUB_SHA::7}"
+          git commit -m "Release Android app $VERSION ($CODE) for ${GITHUB_SHA::7}"
           git reset --hard HEAD
           git pull --rebase origin main
           git push origin HEAD:main
