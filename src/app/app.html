@@ -76,6 +76,60 @@
         }
       </select>
       <app-alerts-bell [open]="alertsOpen()" (toggled)="alertsOpen() ? closeAlerts() : openAlerts()" />
+      <div class="profile-menu-anchor">
+        <button
+          mat-icon-button
+          type="button"
+          class="profile-trigger"
+          [class.open]="profileMenuOpen()"
+          [attr.aria-expanded]="profileMenuOpen()"
+          aria-haspopup="menu"
+          aria-controls="profile-menu"
+          aria-label="Open account menu"
+          title="Account"
+          (click)="profileMenuOpen.update(open => !open)"
+        >
+          <span class="profile-avatar" aria-hidden="true">{{ profileInitials() }}</span>
+        </button>
+        @if (profileMenuOpen()) {
+          <button
+            type="button"
+            class="profile-menu-backdrop"
+            aria-label="Close account menu"
+            (click)="profileMenuOpen.set(false)"
+          ></button>
+          <section class="profile-menu" id="profile-menu" role="menu" aria-label="Account">
+            <div class="profile-menu-identity">
+              <span class="profile-avatar profile-avatar-large" aria-hidden="true">{{ profileInitials() }}</span>
+              <span class="profile-menu-person">
+                <strong>{{ displayName() }}</strong>
+                <span>{{ username() }}</span>
+                <small>{{ role() }}</small>
+              </span>
+            </div>
+            <div class="profile-menu-divider"></div>
+            <a
+              class="profile-menu-item"
+              routerLink="/settings"
+              [queryParams]="{ section: 'account' }"
+              role="menuitem"
+              (click)="profileMenuOpen.set(false)"
+            >
+              <span aria-hidden="true">⚙</span>
+              Account settings
+            </a>
+            <button
+              type="button"
+              class="profile-menu-item profile-sign-out"
+              role="menuitem"
+              (click)="profileMenuOpen.set(false); signOut()"
+            >
+              <span aria-hidden="true">↪</span>
+              Sign out
+            </button>
+          </section>
+        }
+      </div>
     </div>
   </ng-template>
 
