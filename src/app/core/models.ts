@@ -159,6 +159,16 @@ export interface FixBucket {
   fixes: number;
 }
 
+/** Admin-only daily count of positions actually stored, grouped by IST date. */
+export interface DailyPositionReport {
+  since: string;
+  until: string;
+  total_positions: number;
+  days: { day: string; positions: number }[];
+  trackers: { device_id: string; positions: number }[];
+  rows: { day: string; device_id: string; positions: number }[];
+}
+
 export interface Health {
   status: string;
   backend: string;
