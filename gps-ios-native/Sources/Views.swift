@@ -105,7 +105,7 @@ struct LiveMapView: View {
                         : Color.primary.opacity(0.08),
                     in: Circle()
                 )
-                .foregroundStyle(selectedDeviceID == device.id ? .orange : .tint)
+                .foregroundStyle(selectedDeviceID == device.id ? Color.orange : Color.accentColor)
         }
         .buttonStyle(.plain)
     }
@@ -121,7 +121,7 @@ struct LiveMapView: View {
             }
             .navigationTitle(store.live.connected ? "Live map · Connected" : "Live map · Reconnecting")
             .safeAreaInset(edge: .bottom) {
-                if let selectedDeviceID, let device = store.devices.first(where: { $0.id == selectedDeviceID }) {
+                if let selectedID = selectedDeviceID, let device = store.devices.first(where: { $0.id == selectedID }) {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(device.label).fontWeight(.semibold)
