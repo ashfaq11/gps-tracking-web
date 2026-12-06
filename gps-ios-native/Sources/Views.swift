@@ -123,6 +123,19 @@ struct VehicleDetailView: View {
                     NavigationLink("Manage vehicle") { NativeDeviceControlView(device: device) }
                 }
             }
+            Section("Live Activity") {
+                if store.liveActivityVehicleID == device.id {
+                    Label("Tracking on Lock Screen and Dynamic Island", systemImage: "livephoto").foregroundStyle(.green)
+                    Button("Stop Live Activity", role: .destructive) { Task { await store.stopLiveActivity() } }
+                } else {
+                    Button("Show on Lock Screen and Dynamic Island") {
+                        Task {
+                            do { try await store.startLiveActivity(for: device) }
+                            catch { store.error = error.localizedDescription }
+                        }
+                    }
+                }
+            }
             Section("Recent positions") {
                 ForEach(store.selectedFixes[device.id] ?? []) { fix in
                     VStack(alignment: .leading) {
