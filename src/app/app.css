@@ -310,6 +310,10 @@ nav a:focus-visible {
 main.with-panel {
   margin-left: var(--panel-w);
   min-height: 100dvh;
+  /* Keep vertical touch panning available from every part of every screen,
+     including text-heavy page headers (vehicle names and status metadata).
+     Explicitly retaining pinch zoom avoids making the app feel locked on phones. */
+  touch-action: pan-y pinch-zoom;
 }
 
 main.with-panel.nav-collapsed {
