@@ -17,11 +17,30 @@ enum APIError: LocalizedError {
 @MainActor @Observable
 final class TokenVault {
     private let key = "com.gpstracking.ios.session"
+    private let originalKey = "com.gpstracking.ios.view-as-original"
     func read() -> String? {
         var query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: key, kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
         var result: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else { return nil }
         return String(data: data, encoding: .utf8)
+    }
+    func readOriginal() -> String? {
+        var query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: originalKey, kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+    func writeOriginal(_ token: String) {
+        let data = Data(token.utf8)
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: originalKey]
+        SecItemDelete(query as CFDictionary)
+        var item = query
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(item as CFDictionary, nil)
+    }
+    func clearOriginal() {
+        SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: originalKey] as CFDictionary)
     }
     func write(_ token: String) {
         let data = Data(token.utf8)
@@ -34,6 +53,7 @@ final class TokenVault {
     }
     func clear() {
         SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: key] as CFDictionary)
+        clearOriginal()
     }
 }
 
