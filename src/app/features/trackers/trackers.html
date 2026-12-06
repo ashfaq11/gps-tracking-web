@@ -53,7 +53,7 @@
       </div>
       @if (attempts().length) {
         <div class="table-wrap table-scroll">
-          <table mat-table [dataSource]="attempts()">
+          <table mat-table [dataSource]="attemptPageRows()">
             <ng-container matColumnDef="imei">
               <th mat-header-cell *matHeaderCellDef>{{ 'trackers.col.imei' | translate }}</th>
               <td mat-cell *matCellDef="let attempt" class="mono">{{ attempt.device_id }}</td>
@@ -99,6 +99,13 @@
             <tr mat-row *matRowDef="let row; columns: attemptColumns"></tr>
           </table>
         </div>
+        <app-pagination
+          [page]="attemptPage()"
+          [total]="attempts().length"
+          [pageSize]="attemptPageSize()"
+          (pageChange)="goToAttemptPage($event)"
+          (pageSizeChange)="setAttemptPageSize($event)"
+        />
       } @else if (loaded()) {
         <p class="empty faint">{{ 'trackers.waitingNone' | translate }}</p>
       } @else if (loading()) {
@@ -139,7 +146,7 @@
       </div>
       @if (filtered().length) {
         <div class="table-wrap table-scroll">
-          <table mat-table [dataSource]="filtered()">
+          <table mat-table [dataSource]="allowedPageRows()">
             <ng-container matColumnDef="imei">
               <th mat-header-cell *matHeaderCellDef>{{ 'trackers.col.imei' | translate }}</th>
               <td mat-cell *matCellDef="let tracker" class="mono">{{ tracker.device_id }}</td>
@@ -190,6 +197,13 @@
             <tr mat-row *matRowDef="let row; columns: trackerColumns"></tr>
           </table>
         </div>
+        <app-pagination
+          [page]="allowedPage()"
+          [total]="filtered().length"
+          [pageSize]="allowedPageSize()"
+          (pageChange)="goToAllowedPage($event)"
+          (pageSizeChange)="setAllowedPageSize($event)"
+        />
       } @else if (loaded()) {
         <p class="empty faint">{{ 'trackers.none' | translate }}</p>
       } @else if (loading()) {
