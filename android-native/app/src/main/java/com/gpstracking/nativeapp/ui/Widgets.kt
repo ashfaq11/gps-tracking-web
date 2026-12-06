@@ -149,17 +149,21 @@ fun messageFor(e: Throwable): String = when (e) {
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun PullRefresh(onRefresh: () -> Unit, content: @Composable () -> Unit) {
+fun PullRefresh(onRefresh: suspend () -> Unit, content: @Composable () -> Unit) {
     var refreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = {
-            refreshing = true
-            onRefresh()
-            scope.launch {
-                kotlinx.coroutines.delay(900)
-                refreshing = false
+            if (!refreshing) {
+                refreshing = true
+                scope.launch {
+                    try {
+                        onRefresh()
+                    } finally {
+                        refreshing = false
+                    }
+                }
             }
         },
         modifier = Modifier.fillMaxSize(),
