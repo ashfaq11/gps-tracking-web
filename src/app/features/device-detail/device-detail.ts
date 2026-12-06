@@ -283,7 +283,7 @@ export class DeviceDetail {
 
   /** The window's figures that are not one fix's: average speed while moving,
    * the first and last move, and the halts (10 minutes or more) with their total. */
-  private readonly dayFigures = computed(() => {
+  protected readonly dayFigures = computed(() => {
     const fixes = this.chronological();
     const moving = fixes.filter((fix) => (fix.speed_kmh ?? 0) > 0);
     const avg = moving.length
