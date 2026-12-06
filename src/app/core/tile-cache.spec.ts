@@ -35,7 +35,7 @@ describe('tile cache', () => {
       },
       delete: async () => cache.entries.clear() ?? true,
     });
-    fetchMock = vi.fn(async () => new Response(new Blob(['png']), { headers: { 'Content-Type': 'image/png' } }));
+    fetchMock = vi.fn(async () => new Response('png', { headers: { 'Content-Type': 'image/png' } }));
     vi.stubGlobal('fetch', fetchMock);
     vi.spyOn(URL, 'createObjectURL').mockImplementation(() => 'blob:tile');
   });
