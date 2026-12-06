@@ -1,5 +1,7 @@
 import SwiftUI
 
+struct NativeAdminEmptyBody: Encodable {}
+
 struct AdminUserWriteBody: Encodable {
     let username: String?
     let password: String?
@@ -65,7 +67,7 @@ struct NativeAdminUsersView: View {
     private func viewAs(_ target: User) async {
         guard store.user?.isAdmin == true, !store.isViewingAs, let token = store.vault.read() else { return }
         do {
-            let result: LoginResponse = try await store.api.send("users/\\(target.id)/view-as", method: "POST", token: token, body: Optional<String>.none)
+            let result: LoginResponse = try await store.api.send("users/\(target.id)/view-as", method: "POST", token: token, body: NativeAdminEmptyBody())
             store.startViewAs(result)
         } catch { self.error = error.localizedDescription }
     }
