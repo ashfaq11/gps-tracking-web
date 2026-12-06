@@ -3091,7 +3091,7 @@ main.with-panel {
 }
 
 @media (max-width: 600px) {
-  :where(.page, .page:not(.layout)) {
+  :where(.page) {
     width: 100%;
     max-width: 100%;
     min-width: 0;
