@@ -15,6 +15,18 @@ struct NativeGeofenceEvent: Decodable, Identifiable {
         case geofenceId = "geofence_id", geofenceName = "geofence_name"
         case deviceId = "device_id", occurredAt = "occurred_at"
     }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(Int.self, forKey: .id)
+        geofenceId = try values.decode(Int.self, forKey: .geofenceId)
+        geofenceName = try values.decode(String.self, forKey: .geofenceName)
+        deviceId = try values.decode(String.self, forKey: .deviceId)
+        kind = try values.decode(String.self, forKey: .kind)
+        latitude = try values.decode(Double.self, forKey: .latitude)
+        longitude = try values.decode(Double.self, forKey: .longitude)
+        occurredAt = try values.decode(String.self, forKey: .occurredAt)
+        alerted = try values.decodeIfPresent(Bool.self, forKey: .alerted) ?? false
+    }
 }
 struct NativeGeofenceReport: Decodable {
     let since: String
