@@ -249,6 +249,19 @@ export class PositionStorage {
   protected readonly trackerPage = signal(1);
   protected readonly trackerPageSize = signal(20);
 
+  protected setTrackerIdQuery(value: string): void {
+    this.query.set(value); this.page.set(1); this.trackerPage.set(1);
+  }
+  protected setTrackerNameQuery(value: string): void {
+    this.nameQuery.set(value); this.page.set(1); this.trackerPage.set(1);
+  }
+  protected setUsernameQuery(value: string): void {
+    this.usernameQuery.set(value); this.page.set(1); this.trackerPage.set(1);
+  }
+  protected setAssignedTo(value: string): void {
+    this.assignedToFilter.set(value); this.page.set(1); this.trackerPage.set(1);
+  }
+
   protected readonly filteredRows = computed(() => {
     const idQuery = this.query().trim().toLowerCase();
     const nameQuery = this.nameQuery().trim().toLowerCase();
