@@ -108,6 +108,7 @@ describe('Settings — my account', () => {
     };
     let appliedUser: unknown;
     const fakeAuth = {
+      username: () => null,
       applyUser: (u: unknown) => (appliedUser = u),
       signOut: () => of(undefined),
       current: () => null,
