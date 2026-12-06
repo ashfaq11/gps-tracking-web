@@ -144,6 +144,7 @@ struct MoreView: View {
                 }
                 NavigationLink("Support") { NativeSupportView() }
                 NavigationLink("Geofences") { NativeGeofenceManagerView() }
+                NavigationLink("Geofence activity") { NativeGeofenceActivityView() }
                 NavigationLink("History") { NativeHistoryView() }
                 NavigationLink("GPS AI") { NativeAskAIView() }
                 NavigationLink("Saved places") { NativeSavedPlacesView() }
