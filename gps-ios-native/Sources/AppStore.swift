@@ -32,7 +32,7 @@ final class AppStore {
             await refreshFleet()
         } catch { self.error = error.localizedDescription }
     }
-    func signOut() { vault.clear(); user = nil; devices = []; selectedFixes = [:]; report = nil }
+    func signOut() { live.stop(); vault.clear(); user = nil; devices = []; selectedFixes = [:]; report = nil }
     func refreshFleet() async {
         guard let token = vault.read() else { return }
         do { devices = try await api.devices(token: token); error = nil }
