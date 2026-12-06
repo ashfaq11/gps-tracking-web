@@ -112,7 +112,7 @@ struct VehicleDetailView: View {
                 LabeledContent("Signal", value: device.gsmLevel.map(String.init) ?? "—")
             }
             Section("Vehicle controls") {
-                if store.user?.isReadOnly != true {
+                if store.canMutate {
                     NavigationLink("Manage vehicle") { NativeDeviceControlView(device: device) }
                 }
             }
@@ -139,7 +139,7 @@ struct MoreView: View {
         NavigationStack {
             List {
                 NavigationLink("Notifications") { NativeAlertsView() }
-                if store.user?.isReadOnly != true {
+                if store.canMutate {
                     NavigationLink("Device management") { NativeDeviceManagementView() }
                 }
                 NavigationLink("Support") { NativeSupportView() }
@@ -150,7 +150,7 @@ struct MoreView: View {
                 NavigationLink("Services") { NativeFeatureDirectory(adminOnly: false) }
                 NavigationLink("Settings") { SettingsView() }
                 NavigationLink("My account") { NativeAccountView() }
-                if store.user?.isAdmin == true {
+                if store.user?.isAdmin == true && !store.isViewingAs {
                     Section("Administration") {
                         NavigationLink("Users") { NativeAdminUsersView() }
                         NavigationLink("Administration center") { NativeFeatureDirectory(adminOnly: true) }
