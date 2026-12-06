@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import WidgetKit
+import ActivityKit
 
 @MainActor @Observable
 final class AppStore {
@@ -14,6 +15,8 @@ final class AppStore {
     var error: String?
     var isLoading = false
     private var lastWidgetWriteAt = Date.distantPast
+    private var liveActivity: Activity<FleetLiveActivityAttributes>?
+    private(set) var liveActivityVehicleID: String?
     let vault = TokenVault()
     let live = LiveFixStore()
     let api: APIClient
@@ -25,9 +28,15 @@ final class AppStore {
             guard let self else { return }
             if self.isViewingAs { Task { await self.exitViewAs() } } else { self.signOut() }
         }
-        live.onUpdate = { [weak self] in self?.writeWidgetSnapshot() }
+        live.onUpdate = { [weak self] in
+            guard let self else { return }
+            self.writeWidgetSnapshot()
+            Task { await self.updateLiveActivity() }
+        }
     }
     func restoreSession() async {
+        liveActivity = Activity<FleetLiveActivityAttributes>.activities.first
+        liveActivityVehicleID = liveActivity?.attributes.deviceID
         originalAdminToken = vault.readOriginal()
         guard let token = vault.read() else { return }
         do {
@@ -90,7 +99,46 @@ final class AppStore {
         live.start(baseURL: api.baseURL, token: result.token)
         Task { await refreshFleet() }
     }
-    func signOut() { live.stop(); vault.clear(); originalAdminToken = nil; user = nil; devices = []; selectedFixes = [:]; report = nil }
+    func signOut() {
+        live.stop()
+        if let liveActivity { Task { await liveActivity.end(nil, dismissalPolicy: .immediate) } }
+        liveActivity = nil; liveActivityVehicleID = nil
+        vault.clear(); originalAdminToken = nil; user = nil; devices = []; selectedFixes = [:]; report = nil
+    }
+
+    func startLiveActivity(for device: Device) async throws {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            throw APIError.server("Live Activities are disabled in iOS Settings.")
+        }
+        if let liveActivity { await liveActivity.end(nil, dismissalPolicy: .immediate) }
+        let fix = live.latest[device.id] ?? selectedFixes[device.id]?.last
+        let state = FleetLiveActivityAttributes.ContentState(
+            speedKmh: fix?.speedKmh, ignition: fix?.ignition ?? device.ignition,
+            latitude: fix?.latitude, longitude: fix?.longitude, updatedAt: .now
+        )
+        let content = ActivityContent(state: state, staleDate: Date.now.addingTimeInterval(90))
+        liveActivity = try Activity.request(
+            attributes: FleetLiveActivityAttributes(deviceID: device.id, vehicleName: device.label),
+            content: content,
+            pushType: nil
+        )
+        liveActivityVehicleID = device.id
+    }
+
+    func stopLiveActivity() async {
+        if let liveActivity { await liveActivity.end(nil, dismissalPolicy: .immediate) }
+        liveActivity = nil; liveActivityVehicleID = nil
+    }
+
+    private func updateLiveActivity() async {
+        guard let liveActivity,
+              let fix = live.latest[liveActivity.attributes.deviceID] else { return }
+        let state = FleetLiveActivityAttributes.ContentState(
+            speedKmh: fix.speedKmh, ignition: fix.ignition,
+            latitude: fix.latitude, longitude: fix.longitude, updatedAt: .now
+        )
+        await liveActivity.update(ActivityContent(state: state, staleDate: Date.now.addingTimeInterval(90)))
+    }
     func refreshFleet() async {
         guard let token = vault.read() else { return }
         do {
