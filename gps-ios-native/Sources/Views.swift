@@ -134,7 +134,7 @@ struct MoreView: View {
     var body: some View {
         NavigationStack {
             List {
-                NavigationLink("Notifications") { AlertsView() }
+                NavigationLink("Notifications") { NativeAlertsView() }
                 if store.user?.isReadOnly != true {
                     NavigationLink("Device management") { NativeDeviceManagementView() }
                 }
