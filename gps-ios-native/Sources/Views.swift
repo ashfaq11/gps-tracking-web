@@ -80,7 +80,7 @@ struct LiveMapView: View {
         NavigationStack {
             Map(position: $position) {
                 ForEach(store.devices) { device in
-                    if let fix = store.selectedFixes[device.id]?.last {
+                    if let fix = store.live.latest[device.id] ?? store.selectedFixes[device.id]?.last {
                         Annotation(device.label, coordinate: CLLocationCoordinate2D(latitude: fix.latitude, longitude: fix.longitude)) {
                             Image(systemName: "car.fill").padding(8).background(.regularMaterial, in: Circle()).foregroundStyle(.tint)
                         }
