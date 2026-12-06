@@ -65,7 +65,7 @@ struct NativeAdminUsersView: View {
     }
 
     private func viewAs(_ target: User) async {
-        guard store.user?.isAdmin == true, !store.isViewingAs, let token = store.vault.read() else { return }
+        guard store.user?.isAdmin == true && !store.isViewingAs, !store.isViewingAs, let token = store.vault.read() else { return }
         do {
             let result: LoginResponse = try await store.api.send("users/\(target.id)/view-as", method: "POST", token: token, body: NativeAdminEmptyBody())
             store.startViewAs(result)
@@ -73,7 +73,7 @@ struct NativeAdminUsersView: View {
     }
 
     private func load() async {
-        guard store.user?.isAdmin == true, let token = store.vault.read() else { return }
+        guard store.user?.isAdmin == true && !store.isViewingAs, let token = store.vault.read() else { return }
         do { users = try await store.api.request("users", token: token) }
         catch { self.error = error.localizedDescription }
     }
