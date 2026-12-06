@@ -21,7 +21,7 @@ import { Loading } from '../../shared/ui/loading';
           <h1 class="tab-title">Daily Position Storage</h1>
           <p class="sub">Fleet-wide positions saved per day, with a tracker-by-tracker breakdown. Dates use India Standard Time.</p>
         </div>
-        <button type="button" (click)="load()" [disabled]="loading()">Refresh</button>
+        <button type="button" (click)="refresh()" [disabled]="loading()">Refresh</button>
       </div>
 
       <section class="filters card">
@@ -318,8 +318,13 @@ export class PositionStorage {
   }
 
   protected trackerBarWidth(value: number): number {
-    const max = Math.max(1, ...(this.report()?.trackers ?? []).map((tracker) => tracker.positions));
+    const max = Math.max(1, ...this.filteredTrackerTotals().map((tracker) => tracker.positions));
     return Math.max(1, (value / max) * 100);
+  }
+
+  protected refresh(): void {
+    this.load();
+    this.loadMetadata();
   }
 
   protected load(): void {
