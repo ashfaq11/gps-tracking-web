@@ -103,8 +103,10 @@ struct NativeDeviceControlView: View {
                 Button("Save vehicle profile") { Task { await saveProfile() } }.disabled(busy)
             }
             Section("Anti-theft") {
-                Toggle("Arm anti-theft", isOn: $antiTheft)
-                    .onChange(of: antiTheft) { _, value in Task { await setAntiTheft(value) } }
+                Toggle("Arm anti-theft", isOn: Binding(
+                    get: { antiTheft },
+                    set: { value in Task { await setAntiTheft(value) } }
+                ))
                 Text("When armed, the server raises an alert if this vehicle moves with ignition off.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
@@ -219,14 +221,18 @@ struct NativeDeviceControlView: View {
     private func saveSubscription() async {
         busy = true; defer { busy = false }
         do {
+            let wasUnmetered = subscription?.subscriptionEndDate == nil
             let updated: DeviceSubscriptionInfo = try await run(
                 "devices/\(device.id)/subscription", method: "PUT",
                 body: DeviceSubscriptionWrite(
-                    subscription_end_date: subscriptionEnd.isEmpty ? nil : subscriptionEnd,
+                    subscription_end_date: subscriptionEnd.isEmpty ? subscription?.subscriptionEndDate : subscriptionEnd,
                     installed_at: installedAt.isEmpty ? nil : installedAt,
                     sim_expiry_date: simExpiry.isEmpty ? nil : simExpiry
                 )
             )
+            if wasUnmetered {
+                let _: DeviceSubscriptionInfo = try await store.api.send("devices/\(device.id)/subscription", method: "DELETE", token: store.vault.read(), body: Optional<String>.none)
+            }
             subscription = updated; message = "Subscription dates saved."
         } catch { message = error.localizedDescription }
     }
