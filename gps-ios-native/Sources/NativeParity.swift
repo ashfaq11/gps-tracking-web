@@ -15,7 +15,7 @@ indirect enum APIValue: Decodable, Identifiable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.singleValueContainer()
-        if c.decodeNil() { self = .null }
+        if try c.decodeNil() { self = .null }
         else if let v = try? c.decode(Bool.self) { self = .bool(v) }
         else if let v = try? c.decode(Double.self) { self = .number(v) }
         else if let v = try? c.decode(String.self) { self = .string(v) }
@@ -278,8 +278,8 @@ struct APIValueRow: View {
             LabeledContent(title, value: value.display)
         } else {
             DisclosureGroup(title) {
-                ForEach(value.fields, id: \.0) { key, child in
-                    LabeledContent(key.replacingOccurrences(of: "_", with: " ").capitalized, value: child.display)
+                ForEach(Array(value.fields.enumerated()), id: \.offset) { entry in
+                    LabeledContent(entry.element.0.replacingOccurrences(of: "_", with: " ").capitalized, value: entry.element.1.display)
                 }
             }
         }
@@ -376,7 +376,7 @@ struct NativeMapSettingsView: View {
             struct Settings: Decodable { let mapsEnabled: [String]; enum CodingKeys: String, CodingKey { case mapsEnabled = "maps_enabled" } }
             let settings: Settings = try await store.api.request("map-settings", token: token)
             enabled = Set(settings.mapsEnabled)
-        } catch { error = error.localizedDescription }
+        } catch { self.error = error.localizedDescription }
     }
     private func save() async {
         guard let token = store.vault.read() else { return }
