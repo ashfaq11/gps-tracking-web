@@ -203,7 +203,6 @@ struct MoreView: View {
                     NavigationLink("Geofences") { NativeGeofenceManagerView() }
                     NavigationLink("Geofence activity") { NativeGeofenceActivityView() }
                     NavigationLink("History") { NativeHistoryView() }
-                    NavigationLink("Saved places") { NativeSavedPlacesView() }
                 }
                 Section("Insights") {
                     NavigationLink("Reports") { NativeReportsView() }
