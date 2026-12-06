@@ -270,6 +270,7 @@ struct NativeReportsView: View {
             }
         }
         .navigationTitle("Reports")
+        .onChange(of: reportKind) { _, _ in exportURL = nil; exportError = nil; result = nil }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if let exportURL {
