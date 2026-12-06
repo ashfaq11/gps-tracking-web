@@ -35,7 +35,7 @@ describe('tile cache', () => {
       },
       delete: async () => cache.entries.clear() ?? true,
     });
-    fetchMock = vi.fn(async () => new Response(new Blob(['png']), { headers: { 'Content-Type': 'image/png' } }));
+    fetchMock = vi.fn(async () => new Response(new Uint8Array([112, 110, 103]), { headers: { 'Content-Type': 'image/png' } }));
     vi.stubGlobal('fetch', fetchMock);
     vi.spyOn(URL, 'createObjectURL').mockImplementation(() => 'blob:tile');
   });
@@ -89,7 +89,7 @@ describe('tile cache', () => {
     fetchMock.mockImplementationOnce(
       () =>
         new Promise<Response>((resolve) => {
-          release = () => resolve(new Response(new Blob(['png'])));
+          release = () => resolve(new Response(new Uint8Array([112, 110, 103])));
         }),
     );
     const pending = cachedTileUrl(URL_A, NOW);
