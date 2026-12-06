@@ -90,7 +90,6 @@ final class AppStore {
             await refreshFleet()
         } catch { signOut() }
     }
-    func replaceUser(_ updated: User) { user = updated }
     func acceptSession(_ result: LoginResponse) {
         originalAdminToken = nil
         vault.clearOriginal()
