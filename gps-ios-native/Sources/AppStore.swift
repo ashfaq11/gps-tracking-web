@@ -21,10 +21,14 @@ final class AppStore {
     init() {
         let configured = Bundle.main.object(forInfoDictionaryKey: "API_BASE_URL") as? String ?? "https://gps-tracking-web.ashfaqonly1.workers.dev"
         api = APIClient(baseURL: URL(string: configured)!)
-        live.onUnauthorized = { [weak self] in self?.signOut() }
+        live.onUnauthorized = { [weak self] in
+            guard let self else { return }
+            if self.isViewingAs { Task { await self.exitViewAs() } } else { self.signOut() }
+        }
         live.onUpdate = { [weak self] in self?.writeWidgetSnapshot() }
     }
     func restoreSession() async {
+        originalAdminToken = vault.readOriginal()
         guard let token = vault.read() else { return }
         do { user = try await api.me(token: token); live.start(baseURL: api.baseURL, token: token); await refreshFleet() }
         catch { signOut() }
@@ -43,6 +47,7 @@ final class AppStore {
     func startViewAs(_ result: LoginResponse) {
         guard originalAdminToken == nil, let current = vault.read() else { return }
         originalAdminToken = current
+        vault.writeOriginal(current)
         vault.write(result.token)
         user = result.user
         live.stop()
@@ -53,6 +58,7 @@ final class AppStore {
     func exitViewAs() async {
         guard let token = originalAdminToken else { return }
         originalAdminToken = nil
+        vault.clearOriginal()
         vault.write(token)
         live.stop()
         do {
@@ -64,6 +70,7 @@ final class AppStore {
     func replaceUser(_ updated: User) { user = updated }
     func acceptSession(_ result: LoginResponse) {
         originalAdminToken = nil
+        vault.clearOriginal()
         vault.write(result.token)
         user = result.user
         live.start(baseURL: api.baseURL, token: result.token)
