@@ -71,14 +71,16 @@
         </a>
       }
     </div>
-    <app-refresh-bar
-      [lastLoadedAt]="loadedAt()"
-      [loading]="loading()"
-      [auto]="poller.enabled()"
-      [intervalMs]="refreshMs()"
-      (refresh)="poller.runNow()"
-      (toggleAuto)="poller.toggle()"
-    />
+    <div class="refresh-toolbar">
+      <app-refresh-bar
+        [lastLoadedAt]="loadedAt()"
+        [loading]="loading()"
+        [auto]="poller.enabled()"
+        [intervalMs]="refreshMs()"
+        (refresh)="poller.runNow()"
+        (toggleAuto)="poller.toggle()"
+      />
+    </div>
   </div>
 
   <app-not-reporting [device]="deviceRow()" [fix]="latest()" />

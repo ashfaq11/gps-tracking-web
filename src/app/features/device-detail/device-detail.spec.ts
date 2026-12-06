@@ -131,6 +131,16 @@ describe('DeviceDetail — custom range', () => {
     return { fixture, component: fixture.componentInstance as never, historyCalls };
   }
 
+  it('renders the refresh toolbar exactly once inside the page header', async () => {
+    const { fixture } = await setup();
+    const page = fixture.nativeElement as HTMLElement;
+    const refreshBars = page.querySelectorAll('app-refresh-bar');
+
+    expect(refreshBars).toHaveLength(1);
+    expect(refreshBars[0].parentElement?.classList.contains('refresh-toolbar')).toBe(true);
+    expect(refreshBars[0].closest('.page-head')).not.toBeNull();
+  });
+
   it('shows latitude and longitude to an admin only', async () => {
     const onePosition: Fix = {
       id: 1,
