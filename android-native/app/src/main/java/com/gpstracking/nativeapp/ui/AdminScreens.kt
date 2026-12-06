@@ -230,6 +230,7 @@ private fun UserForm(
                 Triple("history", "History and replay", "The History page and route replay."),
                 Triple("shop", "Order a tracker", "The shop page for ordering trackers."),
                 Triple("share", "Share location", "Share-location links and buttons."),
+                Triple("ai", "GPS AI assistant", "Allow this customer to ask AI questions about their fleet."),
             ).forEach { (key, title, hint) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
