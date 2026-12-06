@@ -78,4 +78,21 @@ describe('SystemHealthPage gateway rows', () => {
     expect(rows[0].text).toContain('--');
     expect(rows[0].bad).toBe(false);
   });
+
+  it('shows the recorded maintenance timestamp when the backup directory is not visible', () => {
+    const maintenanceAt = new Date(Date.now() - 4 * 60 * 60_000).toISOString();
+    const rows = rowsFor({ ...BASE, maintenance_at: maintenanceAt, maintenance_backup_ok: true });
+    const backup = rows.find((row) => row.text.includes('Last backup'));
+    expect(backup?.text).toContain('Backup completed');
+    expect(backup?.text).not.toContain('--');
+    expect(backup?.bad).toBe(false);
+  });
+
+  it('marks a failed maintenance backup as unhealthy without local backup metadata', () => {
+    const maintenanceAt = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
+    const rows = rowsFor({ ...BASE, maintenance_at: maintenanceAt, maintenance_backup_ok: false });
+    const backup = rows.find((row) => row.text.includes('Last backup'));
+    expect(backup?.text).toContain('Backup failed');
+    expect(backup?.bad).toBe(true);
+  });
 });
