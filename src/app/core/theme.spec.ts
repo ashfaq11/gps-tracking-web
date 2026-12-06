@@ -41,4 +41,28 @@ describe('Theme', () => {
     TestBed.tick();
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
   });
+
+  it('offers ten named theme presets', () => {
+    const theme = TestBed.inject(Theme);
+    expect(theme.presets.length).toBe(10);
+    expect(theme.presets.map((preset) => preset.value)).toContain('catppuccin-mocha');
+  });
+
+  it('applies and persists a selected preset and its preferred color scheme', () => {
+    const theme = TestBed.inject(Theme);
+    theme.setPreset('dracula');
+    TestBed.tick();
+
+    expect(theme.preset()).toBe('dracula');
+    expect(theme.preference()).toBe('dark');
+    expect(document.documentElement.getAttribute('data-theme-preset')).toBe('dracula');
+    expect(localStorage.getItem('gps.theme.preset')).toBe('dracula');
+  });
+
+  it('ignores unknown preset ids', () => {
+    const theme = TestBed.inject(Theme);
+    const before = theme.preset();
+    theme.setPreset('not-a-theme');
+    expect(theme.preset()).toBe(before);
+  });
 });
