@@ -1,6 +1,6 @@
 import SwiftUI
 import LocalAuthentication
-import UserNotifications
+@preconcurrency import UserNotifications
 
 struct NativePreferencesView: View {
     @AppStorage("gps.ios.appearance") private var appearance = "system"
