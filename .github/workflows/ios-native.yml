@@ -1,0 +1,43 @@
+name: iOS native
+
+on:
+  pull_request:
+    paths:
+      - "gps-ios-native/**"
+      - ".github/workflows/ios-native.yml"
+  push:
+    branches: [main]
+    paths:
+      - "gps-ios-native/**"
+      - ".github/workflows/ios-native.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: gps-ios-native
+        run: xcodegen generate
+      - name: Build iOS Simulator target
+        run: |
+          xcodebuild \
+            -project gps-ios-native/GPSTracking.xcodeproj \
+            -scheme GPSTracking \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
