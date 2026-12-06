@@ -130,6 +130,7 @@ struct MoreView: View {
         NavigationStack {
             List {
                 NavigationLink("Notifications") { AlertsView() }
+                NavigationLink("Support") { NativeSupportView() }
                 NavigationLink("Geofences") { GeofencesView() }
                 NavigationLink("History") { NativeHistoryView() }
                 NavigationLink("Services and saved places") { NativeFeatureDirectory(adminOnly: false) }
