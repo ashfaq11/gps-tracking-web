@@ -194,7 +194,7 @@ class FleetRepository(
         devicesState.value.firstOrNull { it.deviceId == deviceId }?.label ?: deviceId
 
     suspend fun refresh() {
-        if (session.token == null) return
+        if (session.token == null || loadingState.value) return
         loadingState.value = true
         try {
             val devices = api.devices()
