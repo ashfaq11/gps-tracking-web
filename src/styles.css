@@ -3026,3 +3026,94 @@ td.num, th.num { font-variant-numeric: tabular-nums; }
     --brand-glow: var(--accent);
   }
 }
+
+
+/* --------------------------------------------------------------------------
+   Cross-screen responsive guardrails
+   Applied after feature styles so every routed screen shares the same
+   narrow-viewport containment, without changing page-specific interactions.
+---------------------------------------------------------------------------- */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+main.with-panel {
+  min-width: 0;
+  max-width: 100%;
+}
+
+:where(.page, .card, .card-head, .card-body, .page-head, .split, .grid,
+  .controls, .filters, .toolbar, .form, .form-actions, .range-actions,
+  .table-wrap, .map-card) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+:where(input, select, textarea, button, .btn) {
+  max-width: 100%;
+}
+
+@media (max-width: 860px) {
+  main.with-panel {
+    width: 100%;
+    overflow-x: clip;
+  }
+
+  :where(.page, .card-body, .card-head, .page-head, .controls, .filters,
+    .toolbar, .form-actions, .range-actions) {
+    min-width: 0;
+  }
+
+  :where(.page, .card) :where(h1, h2, h3, h4, p, label, li) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  :where(.controls, .filters, .toolbar, .form-actions, .range-actions) {
+    flex-wrap: wrap;
+  }
+
+  :where(input, select, textarea) {
+    min-width: 0;
+  }
+
+  .table-wrap {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  :where(.page) {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  :where(.page, .card) :where(.row, .grid, .split, .controls, .filters,
+    .toolbar, .form-actions, .range-actions) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  :where(.form-actions, .range-actions) {
+    flex-wrap: wrap;
+  }
+
+  :where(input, select, textarea) {
+    max-width: 100%;
+  }
+
+  img,
+  video,
+  canvas {
+    max-width: 100%;
+  }
+}
