@@ -117,6 +117,7 @@ struct NativeMyOrdersView: View {
     @State private var orders: [NativeOrder] = []
     @State private var error: String?
     @State private var loading = false
+    @State private var cancelTarget: NativeOrder?
     var body: some View {
         List {
             if let error { Text(error).foregroundStyle(.red) }
@@ -128,13 +129,34 @@ struct NativeMyOrdersView: View {
                     Text("\(order.contactName) · \(order.phone)").font(.caption).foregroundStyle(.secondary)
                     if let tracking = order.tracking { Text("Tracking: \(tracking)").font(.caption).foregroundStyle(.tint) }
                     Text(order.createdAt).font(.caption2).foregroundStyle(.tertiary)
+                    if ["pending", "confirmed"].contains(order.status.lowercased()) {
+                        Button("Cancel order", role: .destructive) { cancelTarget = order }
+                            .font(.caption)
+                    }
                 }.padding(.vertical, 4)
             }
             if orders.isEmpty && !loading { ContentUnavailableView("No orders yet", systemImage: "shippingbox") }
         }
         .navigationTitle("My orders")
+        .confirmationDialog("Cancel this order?", isPresented: Binding(
+            get: { cancelTarget != nil },
+            set: { if !$0 { cancelTarget = nil } }
+        ), titleVisibility: .visible) {
+            Button("Cancel order", role: .destructive) { if let order = cancelTarget { Task { await cancel(order) } } }
+            Button("Keep order", role: .cancel) { cancelTarget = nil }
+        } message: {
+            Text("The order will be cancelled if it has not entered fulfillment.")
+        }
         .task { await load() }
         .refreshable { await load() }
+    }
+    private func cancel(_ order: NativeOrder) async {
+        guard let token = store.vault.read() else { return }
+        do {
+            let updated: NativeOrder = try await store.api.send("shop/orders/\\(order.id)/cancel", method: "POST", token: token, body: NativeAdminEmptyBody())
+            if let index = orders.firstIndex(where: { $0.id == updated.id }) { orders[index] = updated }
+            cancelTarget = nil
+        } catch { error = error.localizedDescription }
     }
     private func load() async {
         guard let token = store.vault.read() else { return }
