@@ -77,7 +77,7 @@ struct NativeTrackerAdminView: View {
     }
 
     private func load() async {
-        guard store.user?.isAdmin == true, let token = store.vault.read() else { return }
+        guard store.user?.isAdmin == true && !store.isViewingAs, let token = store.vault.read() else { return }
         do {
             async let a: [NativeAllowedTracker] = store.api.request("trackers/allowlist", token: token)
             async let b: [NativeLoginAttempt] = store.api.request("trackers/attempts", token: token)
