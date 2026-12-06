@@ -143,14 +143,14 @@ struct MoreView: View {
     var body: some View {
         NavigationStack {
             List {
-                NavigationLink("Notifications") { PlaceholderView(title: "Notifications", detail: "Alert history and unread state") }
-                NavigationLink("Geofences") { PlaceholderView(title: "Geofences", detail: "View and manage assigned zones") }
+                NavigationLink("Notifications") { AlertsView() }
+                NavigationLink("Geofences") { GeofencesView() }
                 NavigationLink("History") { PlaceholderView(title: "History", detail: "Choose a vehicle and time window") }
                 NavigationLink("Settings") { SettingsView() }
                 NavigationLink("My account") { PlaceholderView(title: "My account", detail: "Profile and password") }
                 if store.user?.isAdmin == true {
                     Section("Administration") {
-                        NavigationLink("Users") { PlaceholderView(title: "Users", detail: "Account, role, feature and vehicle access administration") }
+                        NavigationLink("Users") { AdminUsersView() }
                         NavigationLink("Trackers") { PlaceholderView(title: "Trackers", detail: "Tracker approvals and configuration") }
                         NavigationLink("Orders") { PlaceholderView(title: "Orders", detail: "Manage customer orders") }
                         NavigationLink("System health") { PlaceholderView(title: "System health", detail: "Operational diagnostics") }
