@@ -387,7 +387,7 @@ tr.pinned td:first-child {
 .halted-note {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #6366f1;
+  color: var(--idle);
 }
 
 .window-hint {
@@ -482,6 +482,6 @@ tr.pinned td:first-child {
   margin: 2px 0 0;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #d97706;
+  color: var(--idle);
 }
-.link-button { background: none; border: 0; padding: 0; color: var(--accent, #4f46e5); font: inherit; cursor: pointer; justify-self: start; }
+.link-button { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; justify-self: start; }

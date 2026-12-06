@@ -137,15 +137,15 @@ td.actions {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
-  color: #047857;
-  background: rgba(4, 120, 87, 0.12);
+  color: var(--live);
+  background: color-mix(in srgb, var(--live) 12%, transparent);
 }
 
 .attention {
   margin-top: 2px;
   font-size: 12px;
   font-weight: 600;
-  color: #dc2626;
+  color: var(--danger);
 }
 
 .show-all {
@@ -177,7 +177,7 @@ td.actions {
 }
 
 .pin.on {
-  color: #f59e0b;
+  color: var(--idle);
   opacity: 1;
 }
 
@@ -186,7 +186,7 @@ td.actions {
   margin-top: 2px;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #d97706;
+  color: var(--idle);
 }
 
 /* Status filters as Material chips. */
@@ -239,7 +239,7 @@ td.actions {
   --edge: var(--live);
 }
 .vehicle-row[data-state='halted'] {
-  --edge: var(--halted, #6366f1);
+  --edge: var(--idle);
 }
 .vehicle-row[data-state='idle'] {
   --edge: var(--idle);

@@ -21,8 +21,8 @@ import { Language } from '../../core/language.service';
       border-radius: 999px;
       font-size: 11px;
       font-weight: 600;
-      color: #b45309;
-      background: rgba(217, 119, 6, 0.14);
+      color: var(--idle);
+      background: color-mix(in srgb, var(--idle) 14%, transparent);
       cursor: help;
     }
   `,

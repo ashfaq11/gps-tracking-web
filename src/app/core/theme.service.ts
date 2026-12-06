@@ -4,14 +4,14 @@ const STORAGE_KEY = 'gps.theme';
 const ACCENT_STORAGE_KEY = 'gps.accent';
 
 export const ACCENT_OPTIONS = [
-  { value: 'forest', label: 'Forest green' },
-  { value: 'ocean', label: 'Ocean blue' },
-  { value: 'violet', label: 'Violet' },
-  { value: 'rose', label: 'Rose' },
-  { value: 'amber', label: 'Amber' },
-  { value: 'teal', label: 'Teal' },
-  { value: 'slate', label: 'Slate' },
-  { value: 'indigo', label: 'Indigo' },
+  { value: 'forest', label: 'Lagoon teal' },
+  { value: 'ocean', label: 'Cobalt blue' },
+  { value: 'violet', label: 'Amethyst' },
+  { value: 'rose', label: 'Coral' },
+  { value: 'amber', label: 'Saffron' },
+  { value: 'teal', label: 'Jade' },
+  { value: 'slate', label: 'Graphite' },
+  { value: 'indigo', label: 'Iris' },
 ] as const;
 export type AccentPreference = (typeof ACCENT_OPTIONS)[number]['value'];
 

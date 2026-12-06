@@ -223,9 +223,9 @@ mat-form-field {
   padding: clamp(28px, 5vw, 64px);
   color: #fff;
   background:
-    radial-gradient(ellipse at 16% 84%, rgba(56, 189, 248, 0.22), transparent 36%),
+    radial-gradient(ellipse at 16% 84%, color-mix(in srgb, var(--brand-glow) 22%, transparent), transparent 36%),
     radial-gradient(ellipse at 88% 12%, rgba(255, 255, 255, 0.1), transparent 28%),
-    linear-gradient(145deg, #08131f 0%, #0b2a44 55%, #075985 100%);
+    linear-gradient(145deg, #0b1d2a 0%, var(--brand-deep) 55%, #155b62 100%);
 }
 
 /* Range rings: a quiet nod to a position on a map. */
@@ -292,7 +292,7 @@ mat-form-field {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #7dd3fc;
+  color: var(--brand-glow);
   font-size: 0.7rem;
   font-weight: 750;
   text-transform: uppercase;
@@ -351,7 +351,7 @@ mat-form-field {
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.08);
-  color: #7dd3fc;
+  color: var(--brand-glow);
 }
 
 .story-foot {

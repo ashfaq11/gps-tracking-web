@@ -128,10 +128,10 @@ const ALARMING_ATTEMPTS = 5;
   styles: `
     .failed { margin-bottom: 16px; }
     .failed ul { list-style: none; margin: 0; padding: 4px 16px 12px; display: grid; gap: 6px; }
-    .failed li.bad { color: #dc2626; }
+    .failed li.bad { color: var(--danger); }
     .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
-    .chip.on { background: var(--primary, #2563eb); color: #fff; }
-    tr.bad td { color: #dc2626; }
+    .chip.on { background: var(--accent-strong); color: var(--on-accent); }
+    tr.bad td { color: var(--danger); }
     .more { text-align: center; }
   `,
 })

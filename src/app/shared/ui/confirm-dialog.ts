@@ -31,7 +31,7 @@ export interface ConfirmData {
   styles: `
     .danger {
       --mat-button-filled-container-color: var(--danger);
-      --mat-button-filled-label-text-color: #fff;
+      --mat-button-filled-label-text-color: var(--bg-raised);
     }
     p {
       margin: 0;

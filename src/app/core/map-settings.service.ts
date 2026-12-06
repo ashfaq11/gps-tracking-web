@@ -71,9 +71,9 @@ function readCache(): MapSettings {
     const enabled = cached?.maps_enabled?.filter(
       (map) => map === 'maplibre' || map === 'leaflet' || map === 'google',
     );
-    const value: MapSettings = enabled?.some((map) => map !== 'google')
-      ? { maps_enabled: enabled }
-      : DEFAULTS;
+    // Google is Android-only, but a Google-only setting is still valid server
+    // configuration. The web renderer independently falls back to MapLibre.
+    const value: MapSettings = enabled?.length ? { maps_enabled: enabled } : DEFAULTS;
     // Rewrite old cached settings so retired provider names and credentials are discarded.
     localStorage.setItem(CACHE_KEY, JSON.stringify(value));
     return value;

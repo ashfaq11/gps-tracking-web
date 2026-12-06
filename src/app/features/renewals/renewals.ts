@@ -117,8 +117,8 @@ function dayLabel(iso: string | null | undefined): string {
     .who { display: flex; flex-direction: column; min-width: 0; }
     .who strong { overflow-wrap: anywhere; }
     .dates { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 0.875rem; }
-    .late { color: #dc2626; font-weight: 600; }
-    .soon { color: #d97706; font-weight: 600; }
+    .late { color: var(--danger); font-weight: 600; }
+    .soon { color: var(--idle); font-weight: 600; }
     .ok { color: var(--text-muted); }
     .empty { padding: 24px 16px; text-align: center; color: var(--text-muted); }
   `,

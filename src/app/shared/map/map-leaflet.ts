@@ -75,23 +75,31 @@ const GEOFENCE_STYLE = {
 const PIN_RED = '#ea4335';
 
 /**
- * The selected vehicle's colour.
- *
- * Violet because the four status colours already take green, amber, orange
- * and grey, and current-location takes blue -- a selection drawn in any of
- * those would read as a status.
+ * The selected vehicle follows the user's active accent preference.
+ * Status colors remain semantic; the selected row and marker are updated
+ * together so the focused vehicle remains easy to identify.
  */
-const SELECTED_VIOLET = '#a855f7';
+const SELECTED_ACCENT_FALLBACK = '#0f766e';
+
+function selectedAccentColor(): string {
+  if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') {
+    return SELECTED_ACCENT_FALLBACK;
+  }
+  return (
+    getComputedStyle(document.documentElement).getPropertyValue('--selection').trim() ||
+    SELECTED_ACCENT_FALLBACK
+  );
+}
 
 /**
- * A halted vehicle's disc colour -- same indigo as the corner pause-badge
+ * A halted vehicle's disc colour -- same amber as the corner pause-badge
  * (see .halted-badge below), so the two read as one fact instead of two.
- * Below selection in priority (a selected device still shows violet, its
+ * Below selection in priority (a selected device still shows the accent, its
  * own more deliberate, temporary signal) but above ordinary status: the
  * whole point is that "parked" should be visible without having to spot a
  * small badge first.
  */
-const HALTED_INDIGO = '#6366f1';
+const HALTED_AMBER = '#f59e0b';
 
 /**
  * Trail colours per theme. A pale cyan that glows on Dark Matter is washed
@@ -570,7 +578,7 @@ const FOCUS_ZOOM = 16;
     }
 
     /* The halted-duration label -- just the duration text under the marker,
-       in the same indigo as the pause badge on the disc so the two read as
+       in the same amber as the pause badge on the disc so the two read as
        one fact rather than two separate indicators. Transparent and small:
        the badge on the disc already carries the "halted" signal, so this
        is a quiet caption, not a second badge competing with the map. */
@@ -578,7 +586,7 @@ const FOCUS_ZOOM = 16;
       background: transparent;
       border: 0;
       box-shadow: none;
-      color: #4338ca;
+      color: var(--idle);
       font-size: 0.6875rem;
       font-weight: 700;
       padding: 0;
@@ -596,7 +604,7 @@ const FOCUS_ZOOM = 16;
 
     /* The speed tag by a moving vehicle (live map): the same quiet caption, in the accent colour. */
     :host ::ng-deep .leaflet-tooltip.halt-label.speed-label {
-      color: #0369a1;
+      color: var(--accent);
     }
 
     :host ::ng-deep .leaflet-tooltip.halt-label::before {
@@ -821,6 +829,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       this.markers();
       this.selectedId();
       this.scale();
+      this.theme.accent();
       if (this.ready()) {
         this.syncMarkers();
       }
@@ -2025,7 +2034,8 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       : (STATUS_COLORS[marker.status] ?? STATUS_COLORS['offline']);
     // Selection and halted both recolour the disc -- selection wins when
     // both are true, since it is the more deliberate, temporary signal.
-    const pinColor = selected ? SELECTED_VIOLET : marker.halted ? HALTED_INDIGO : statusColor;
+    const selectedAccent = selectedAccentColor();
+    const pinColor = selected ? selectedAccent : marker.halted ? HALTED_AMBER : statusColor;
 
     const hasCourse = marker.courseDeg !== null && marker.courseDeg !== undefined;
     const course = hasCourse ? Math.round(marker.courseDeg!) : 0;

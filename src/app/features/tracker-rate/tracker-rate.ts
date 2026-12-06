@@ -146,8 +146,8 @@ const POLL_MS = 15_000;
     .mono { font-family: ui-monospace, monospace; font-size: 0.75rem; }
     .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 0.8125rem; }
     .chip { border-radius: 999px; padding: 2px 10px; font-size: 0.75rem; font-weight: 600; }
-    .chip.waiting { background: rgba(217, 119, 6, 0.16); color: #b45309; }
-    .chip.failed { background: rgba(220, 38, 38, 0.14); color: #dc2626; }
+    .chip.waiting { background: color-mix(in srgb, var(--idle) 16%, transparent); color: var(--idle); }
+    .chip.failed { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
     .note { margin: 8px 16px; font-size: 0.875rem; }
     .empty { padding: 24px 16px; text-align: center; color: var(--text-muted); }
   `,

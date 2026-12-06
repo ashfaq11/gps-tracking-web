@@ -168,7 +168,7 @@ const DAY_MS = 86_400_000;
     textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-input); color: var(--text); resize: vertical; }
     .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .lbl { min-width: 90px; color: var(--text-muted); font-size: 0.8125rem; }
-    .chip.on { background: var(--accent); color: #fff; }
+    .chip.on { background: var(--accent-strong); color: var(--on-accent); }
     .actions { display: flex; justify-content: flex-end; gap: 8px; }
     .picker { display: grid; gap: 6px; padding-left: 4px; }
     .picker .count, .picker .hint { margin: 0; font-size: 0.75rem; }
@@ -184,10 +184,10 @@ const DAY_MS = 86_400_000;
     .body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
     .meta { font-size: 0.75rem; }
     .badge { font-size: 0.6875rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
-    .badge.info { background: #dbeafe; color: #1e3a8a; }
-    .badge.warning { background: #fef3c7; color: #78350f; }
-    .badge.critical { background: #fee2e2; color: #7f1d1d; }
-    button.confirm { background: var(--danger); color: #fff; }
+    .badge.info { background: color-mix(in srgb, var(--accent) 13%, var(--bg-raised)); color: var(--accent-strong); }
+    .badge.warning { background: color-mix(in srgb, var(--idle) 15%, var(--bg-raised)); color: var(--idle); }
+    .badge.critical { background: color-mix(in srgb, var(--danger) 13%, var(--bg-raised)); color: var(--danger); }
+    button.confirm { background: var(--danger); color: var(--bg-raised); }
   `,
 })
 export class Announcements {

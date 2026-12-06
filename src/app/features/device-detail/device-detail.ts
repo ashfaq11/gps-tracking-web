@@ -166,10 +166,10 @@ function todayRangeIso(): { since: string; until: string } {
   return { since: midnight.toISOString(), until: now.toISOString() };
 }
 
-const GREEN = '#16a34a';
-const AMBER = '#f59e0b';
-const RED = '#dc2626';
-const DIM = 'rgba(148, 163, 184, 0.45)';
+const GREEN = 'var(--live)';
+const AMBER = 'var(--idle)';
+const RED = 'var(--danger)';
+const DIM = 'var(--text-faint)';
 
 @Component({
   selector: 'app-device-detail',

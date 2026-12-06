@@ -13,7 +13,7 @@
     "pretest": "npm run config",
     "test": "ng test",
     "seed": "node scripts/seed-demo-data.mjs",
-    "assets": "capacitor-assets generate --android --ios --iconBackgroundColor '#1f5039' --iconBackgroundColorDark '#18241c' --splashBackgroundColor '#f6f5ef' --splashBackgroundColorDark '#111a15'"
+    "assets": "capacitor-assets generate --android --ios --iconBackgroundColor '#0f766e' --iconBackgroundColorDark '#10212a' --splashBackgroundColor '#f3f6fa' --splashBackgroundColorDark '#0a111d'"
   },
   "private": true,
   "packageManager": "npm@11.9.0",

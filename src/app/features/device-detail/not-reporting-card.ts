@@ -41,7 +41,7 @@ export function notReportingReasons(device: Device, fix: Fix | null | undefined,
   imports: [TranslatePipe],
   styles: `
     .why {
-      border-left: 4px solid #d97706;
+      border-left: 4px solid var(--idle);
     }
     ul {
       margin: 6px 0 0;
