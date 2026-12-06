@@ -7,6 +7,7 @@ import { SlowReport, SystemHealth, UsageReport } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
+import { Pagination } from '../../shared/ui/pagination';
 
 /** Older than this, a figure is shown in red: something has stopped. */
 const STALE_FIX_MS = 10 * 60_000;
@@ -19,7 +20,7 @@ const STALE_BACKUP_MS = 36 * 3_600_000;
  */
 @Component({
   selector: 'app-system-health',
-  imports: [Loading, TranslatePipe],
+  imports: [Loading, Pagination, TranslatePipe],
   template: `
     <div class="page">
       <div class="page-head">
@@ -65,7 +66,7 @@ const STALE_BACKUP_MS = 36 * 3_600_000;
                   </tr>
                 </thead>
                 <tbody>
-                  @for (a of u.accounts; track a.user_id) {
+                  @for (a of usageAccounts(); track a.user_id) {
                     <tr>
                       <td>{{ a.username }}</td>
                       <td class="num">{{ a.requests }}</td>
@@ -77,6 +78,13 @@ const STALE_BACKUP_MS = 36 * 3_600_000;
                 </tbody>
               </table>
             </div>
+            <app-pagination
+              [page]="usagePage()"
+              [total]="u.accounts.length"
+              [pageSize]="usagePageSize()"
+              (pageChange)="goToUsagePage($event)"
+              (pageSizeChange)="setUsagePageSize($event)"
+            />
           }
         </section>
       }
@@ -121,6 +129,26 @@ export class SystemHealthPage {
   protected readonly error = signal<string | null>(null);
   /** Requests per account today: who uses the system, and how much. */
   protected readonly usage = signal<UsageReport | null>(null);
+  protected readonly usagePage = signal(1);
+  protected readonly usagePageSize = signal(20);
+  protected readonly usageAccounts = computed(() => {
+    const rows = this.usage()?.accounts ?? [];
+    const pages = Math.max(1, Math.ceil(rows.length / this.usagePageSize()));
+    const page = Math.min(this.usagePage(), pages);
+    const start = (page - 1) * this.usagePageSize();
+    return rows.slice(start, start + this.usagePageSize());
+  });
+
+  protected goToUsagePage(page: number): void {
+    const total = this.usage()?.accounts.length ?? 0;
+    const pages = Math.max(1, Math.ceil(total / this.usagePageSize()));
+    this.usagePage.set(Math.min(Math.max(1, page), pages));
+  }
+
+  protected setUsagePageSize(size: number): void {
+    this.usagePageSize.set(size);
+    this.usagePage.set(1);
+  }
   /** The slowest routes since the API last restarted. */
   protected readonly slow = signal<SlowReport | null>(null);
   protected readonly ago = (iso: string | null) => (iso ? relativeTime(iso) : '--');
@@ -215,6 +243,7 @@ export class SystemHealthPage {
       next: (h) => this.health.set(h),
       error: (e: unknown) => this.error.set(messageFor(e)),
     });
+    this.usagePage.set(1);
     this.api.systemUsage().subscribe({
       next: (u) => this.usage.set(u),
       error: () => this.usage.set(null),
