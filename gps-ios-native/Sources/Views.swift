@@ -121,7 +121,7 @@ struct VehicleDetailView: View {
 }
 
 struct ReportsView: View {
-    var body: some View { NativeReportsView() }
+    var body: some View { NavigationStack { NativeReportsView() } }
 }
 
 struct MoreView: View {
@@ -133,6 +133,7 @@ struct MoreView: View {
                 NavigationLink("Support") { NativeSupportView() }
                 NavigationLink("Geofences") { GeofencesView() }
                 NavigationLink("History") { NativeHistoryView() }
+                NavigationLink("GPS AI") { NativeAskAIView() }
                 NavigationLink("Services and saved places") { NativeFeatureDirectory(adminOnly: false) }
                 NavigationLink("Settings") { SettingsView() }
                 NavigationLink("My account") { NativeAccountView() }
