@@ -38,12 +38,12 @@
       [placeholder]="'users.filterPlaceholder' | translate"
       [attr.aria-label]="'users.filterAria' | translate"
       [ngModel]="query()"
-      (ngModelChange)="query.set($event)"
+      (ngModelChange)="setQuery($event)"
     />
     <app-segmented
       [options]="filterOptions()"
       [value]="filter()"
-      (picked)="filter.set($any($event))"
+      (picked)="setFilter($any($event))"
     />
   </div>
 
@@ -62,7 +62,7 @@
       </div>
     } @else {
       <div class="table-wrap table-scroll">
-        <table mat-table [dataSource]="rows()">
+        <table mat-table [dataSource]="pageRows()">
           <ng-container matColumnDef="user">
             <th mat-header-cell *matHeaderCellDef>{{ 'users.col.user' | translate }}</th>
             <td mat-cell *matCellDef="let user">
@@ -206,6 +206,13 @@
           ></tr>
         </table>
       </div>
+      <app-pagination
+        [page]="page()"
+        [total]="rows().length"
+        [pageSize]="pageSize()"
+        (pageChange)="goToPage($event)"
+        (pageSizeChange)="setPageSize($event)"
+      />
     }
   </section>
 </div>
