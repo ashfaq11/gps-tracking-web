@@ -56,8 +56,10 @@ struct NativeAlertsView: View {
                     HStack {
                         Label("\(unread.unread) unread", systemImage: "bell.badge")
                         Spacer()
-                        Button("Mark all read") { Task { await markSeen() } }
-                            .disabled(unread.unread == 0)
+                        if store.canMutate {
+                            Button("Mark all read") { Task { await markSeen() } }
+                                .disabled(unread.unread == 0)
+                        }
                     }
                 }
                 Picker("Kind", selection: $selectedKind) {
@@ -229,7 +231,7 @@ struct NativeAlertsView: View {
                 entries += result.entries.filter { !existing.contains($0.id) }
             }
             page = result.page; total = result.total; pages = max(result.pages, 1)
-            if reset, selectedKind == "all", selectedDevice == "all", let newest = entries.first {
+            if reset, store.canMutate, selectedKind == "all", selectedDevice == "all", let newest = entries.first {
                 let _: NativeAlertUnread = try await store.api.send("alerts/seen", method: "PUT", token: token, body: NativeAlertSeenBody(seen_id: newest.id))
                 await loadUnread()
             }
