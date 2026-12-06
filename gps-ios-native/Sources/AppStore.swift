@@ -42,7 +42,7 @@ final class AppStore {
     func loadHistory(for device: Device, since: Date = Calendar.current.date(byAdding: .day, value: -1, to: .now) ?? .now) async {
         guard let token = vault.read() else { return }
         do { selectedFixes[device.id] = try await api.locations(token: token, deviceID: device.id, since: since) }
-        catch { error = error.localizedDescription }
+        catch { self.error = error.localizedDescription }
     }
     func loadReport(days: Int = 1) async {
         guard let token = vault.read() else { return }
