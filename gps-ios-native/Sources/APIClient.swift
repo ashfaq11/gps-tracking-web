@@ -52,11 +52,12 @@ struct User: Decodable, Identifiable {
     let engineHoursEnabled: Bool
     let haltsEnabled: Bool
     let disabledFeatures: [String]
+    let devices: [String]
     enum CodingKeys: String, CodingKey {
         case id, username, email, mobile, role
         case fullName = "full_name", isActive = "is_active", geofenceEnabled = "geofence_enabled"
         case drivingEnabled = "driving_enabled", engineHoursEnabled = "engine_hours_enabled"
-        case haltsEnabled = "halts_enabled", disabledFeatures = "disabled_features"
+        case haltsEnabled = "halts_enabled", disabledFeatures = "disabled_features", devices
     }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -72,6 +73,7 @@ struct User: Decodable, Identifiable {
         engineHoursEnabled = try values.decodeIfPresent(Bool.self, forKey: .engineHoursEnabled) ?? false
         haltsEnabled = try values.decodeIfPresent(Bool.self, forKey: .haltsEnabled) ?? false
         disabledFeatures = try values.decodeIfPresent([String].self, forKey: .disabledFeatures) ?? []
+        devices = try values.decodeIfPresent([String].self, forKey: .devices) ?? []
     }
     var isAdmin: Bool { role == "admin" }
     var isReadOnly: Bool { role == "viewer" }
