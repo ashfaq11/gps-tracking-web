@@ -3,7 +3,13 @@ import { TestBed } from '@angular/core/testing';
 import { Theme } from './theme.service';
 
 describe('Theme', () => {
-  beforeEach(() => TestBed.resetTestingModule());
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    localStorage.clear();
+    document.documentElement.removeAttribute('data-theme');
+    document.documentElement.removeAttribute('data-theme-preset');
+    document.documentElement.removeAttribute('data-accent');
+  });
 
   it('defaults to following the system', () => {
     expect(TestBed.inject(Theme).preference()).toBe('system');
