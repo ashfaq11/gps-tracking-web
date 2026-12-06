@@ -1,6 +1,6 @@
 import UIKit
 import BackgroundTasks
-import UserNotifications
+@preconcurrency import UserNotifications
 
 @MainActor
 final class NativeAppDelegate: NSObject, UIApplicationDelegate {
