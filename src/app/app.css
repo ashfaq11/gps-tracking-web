@@ -633,3 +633,70 @@ main.with-panel.nav-collapsed {
     display: none;
   }
 }
+
+
+/* Refined navigation shell: quieter chrome, clearer active destination. */
+.panel {
+  background: color-mix(in srgb, var(--bg-raised) 96%, var(--accent));
+  border-right-color: color-mix(in srgb, var(--border) 78%, transparent);
+  box-shadow: 3px 0 24px color-mix(in srgb, var(--text) 4%, transparent);
+  padding: 18px 12px 14px;
+}
+
+.panel .brand {
+  padding: 7px 10px 18px;
+  gap: 11px;
+  font-size: 1rem;
+}
+
+.panel .brand-mark {
+  width: 11px;
+  height: 11px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--live) 13%, transparent);
+}
+
+.panel .section-title {
+  margin: 13px 0 7px 11px;
+  font-size: .65rem;
+  letter-spacing: .11em;
+}
+
+.panel nav a {
+  min-height: 43px;
+  padding: 9px 11px;
+  gap: 11px;
+  border: 1px solid transparent;
+  border-left: 2px solid transparent;
+  border-radius: 10px;
+}
+
+.panel nav a.active {
+  background: color-mix(in srgb, var(--accent) 9%, var(--bg-raised));
+  border-color: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-left-color: var(--accent);
+  color: var(--accent);
+}
+
+.panel nav a .icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.panel-foot {
+  padding: 15px 6px 2px;
+}
+
+.topbar {
+  background: var(--header-bg);
+  backdrop-filter: blur(18px) saturate(150%);
+}
+
+.top-actions-corner {
+  backdrop-filter: blur(14px);
+}
+
+@media (max-width: 860px) {
+  .panel {
+    padding: max(16px, env(safe-area-inset-top, 0px)) 12px 14px;
+  }
+}

@@ -1849,3 +1849,100 @@ nav a.active {
   padding: 3px 8px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
+
+
+/* Fresh 2026 dashboard finish — visual-only overrides. */
+:root {
+  --radius: 14px;
+  --radius-sm: 10px;
+  --surface-shadow: 0 1px 2px rgba(15, 23, 42, .035), 0 10px 28px rgba(15, 23, 42, .055);
+  --surface-shadow-hover: 0 8px 24px rgba(15, 23, 42, .075), 0 18px 42px rgba(15, 23, 42, .065);
+  --focus-ring: 0 0 0 3px var(--accent-soft);
+}
+
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse at 4% -8%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 34rem),
+    radial-gradient(ellipse at 96% 0%, color-mix(in srgb, #8b5cf6 3%, transparent), transparent 30rem);
+}
+
+.page {
+  max-width: 1680px;
+}
+
+.page-head {
+  align-items: center;
+}
+
+.page-head h1 {
+  letter-spacing: -.045em;
+}
+
+.card {
+  border-color: color-mix(in srgb, var(--border) 82%, transparent);
+  box-shadow: var(--surface-shadow);
+  border-radius: var(--radius);
+}
+
+.card:hover {
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--border));
+}
+
+.card-head {
+  background: color-mix(in srgb, var(--bg-raised) 94%, var(--accent));
+}
+
+button, .btn {
+  border-radius: 10px;
+  min-height: 38px;
+}
+
+button.primary, .btn.primary {
+  color: var(--on-accent, #fff);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+button.primary:hover:not(:disabled), .btn.primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+select, textarea {
+  border-color: var(--border-strong);
+  border-radius: 10px;
+}
+
+input:focus, select:focus, textarea:focus {
+  box-shadow: var(--focus-ring);
+}
+
+th {
+  background: color-mix(in srgb, var(--bg-raised-2) 76%, var(--bg-raised));
+}
+
+tbody tr:hover {
+  background: color-mix(in srgb, var(--accent) 5%, var(--bg-raised));
+}
+
+:where(.badge, .chip, .status-badge, [class*='status-pill']) {
+  border-radius: 999px;
+}
+
+:where(.dialog, .drawer, .popover, .menu-panel) {
+  border-radius: 16px;
+}
+
+:where(button, a, input, select, textarea) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 600px) {
+  .page-head {
+    align-items: flex-start;
+  }
+  .card {
+    border-radius: 12px;
+  }
+}
