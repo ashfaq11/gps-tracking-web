@@ -75,7 +75,7 @@ describe('NotReportingCard', () => {
     const el = render(device());
     const disclosure = el.querySelector('details');
     expect(disclosure?.open).toBe(false);
-    el.querySelector('summary')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    el.querySelector('summary')?.click();
     expect(disclosure?.open).toBe(true);
   });
 
