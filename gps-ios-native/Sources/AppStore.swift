@@ -48,6 +48,6 @@ final class AppStore {
         guard let token = vault.read() else { return }
         let end = Date(), start = Calendar.current.date(byAdding: .day, value: -days, to: end) ?? end
         do { report = try await api.tripReport(token: token, since: start, until: end) }
-        catch { error = error.localizedDescription }
+        catch { self.error = error.localizedDescription }
     }
 }
