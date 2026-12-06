@@ -22,6 +22,24 @@
   max-width: 100%;
 }
 
+/* On touch devices, a drag that starts directly on the vehicle-name text
+   must scroll the Device Detail page, not be captured as text selection.
+   Keep the pan permission on the nested text nodes as well as the heading:
+   the deepest hit-tested element participates in touch-action negotiation. */
+.title-line,
+.title-line h1,
+.title-line h1 app-device-name,
+.title-line h1 ::ng-deep .shown,
+.title-line h1 ::ng-deep .names,
+.title-line h1 ::ng-deep .label {
+  touch-action: pan-y pinch-zoom;
+}
+
+.title-line h1 ::ng-deep .label {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .title-line h1 ::ng-deep .label {
   white-space: normal;
   overflow-wrap: anywhere;
