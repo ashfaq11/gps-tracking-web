@@ -48,7 +48,7 @@ struct NativePreferencesView: View {
             if let status { Section { Text(status).foregroundStyle(.secondary) } }
         }
         .navigationTitle("Preferences")
-        .task { await refreshNotificationStatus() }
+        .task { refreshNotificationStatus() }
     }
 
     private func setLock(_ enabled: Bool) async {
@@ -76,17 +76,22 @@ struct NativePreferencesView: View {
             let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
             notificationsEnabled = granted
             status = granted ? "Notification permission granted." : "Notification permission was not granted."
-            await refreshNotificationStatus()
+            refreshNotificationStatus()
         } catch { status = error.localizedDescription }
     }
 
-    private func refreshNotificationStatus() async {
-        let settings = await UNUserNotificationCenter.current().notificationSettings()
-        switch settings.authorizationStatus {
-        case .authorized, .provisional, .ephemeral: notificationStatus = "Allowed"
-        case .denied: notificationStatus = "Denied in iOS Settings"
-        case .notDetermined: notificationStatus = "Not requested"
-        @unknown default: notificationStatus = "Unknown"
+    private func refreshNotificationStatus() {
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            let status: String
+            switch settings.authorizationStatus {
+            case .authorized, .provisional, .ephemeral: status = "Allowed"
+            case .denied: status = "Denied in iOS Settings"
+            case .notDetermined: status = "Not requested"
+            @unknown default: status = "Unknown"
+            }
+            DispatchQueue.main.async {
+                self.notificationStatus = status
+            }
         }
     }
 }
