@@ -11,6 +11,7 @@ import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
+import { Pagination } from '../../shared/ui/pagination';
 import { OrderStatusBadge, OrderTimeline } from './order-status';
 
 export const ORDER_STATUSES: OrderStatus[] = [
@@ -48,7 +49,7 @@ export function parseImeis(text: string): string[] {
  */
 @Component({
   selector: 'app-orders-admin',
-  imports: [MatFormField, MatLabel, MatInput, Segmented, FormsModule, TranslatePipe, Loading, OrderStatusBadge, OrderTimeline],
+  imports: [MatFormField, MatLabel, MatInput, Segmented, FormsModule, TranslatePipe, Loading, Pagination, OrderStatusBadge, OrderTimeline],
   templateUrl: './orders-admin.html',
   styleUrl: './orders-admin.css',
 })
@@ -64,6 +65,8 @@ export class OrdersAdmin {
 
   // --- products ---
   protected readonly products = signal<Product[]>([]);
+  protected readonly productsPage = signal(1);
+  protected readonly productsPageSize = signal(20);
   protected readonly productsLoaded = signal(false);
   protected readonly newName = signal('');
   protected readonly newPrice = signal<number | null>(null);
@@ -83,6 +86,8 @@ export class OrdersAdmin {
   protected readonly orders = signal<Order[]>([]);
   protected readonly ordersLoaded = signal(false);
   protected readonly filter = signal<OrderStatus | 'all'>('all');
+  protected readonly ordersPage = signal(1);
+  protected readonly ordersPageSize = signal(20);
   protected readonly openOrder = signal<number | null>(null);
   protected readonly draft = signal<Draft | null>(null);
   protected readonly savingOrder = signal(false);
@@ -110,6 +115,39 @@ export class OrdersAdmin {
     const filter = this.filter();
     return filter === 'all' ? this.orders() : this.orders().filter((o) => o.status === filter);
   });
+  protected readonly pageOrders = computed(() => {
+    const pages = Math.max(1, Math.ceil(this.shown().length / this.ordersPageSize()));
+    const page = Math.min(this.ordersPage(), pages);
+    const start = (page - 1) * this.ordersPageSize();
+    return this.shown().slice(start, start + this.ordersPageSize());
+  });
+  protected readonly pageProducts = computed(() => {
+    const pages = Math.max(1, Math.ceil(this.products().length / this.productsPageSize()));
+    const page = Math.min(this.productsPage(), pages);
+    const start = (page - 1) * this.productsPageSize();
+    return this.products().slice(start, start + this.productsPageSize());
+  });
+
+  protected setOrderFilter(filter: OrderStatus | 'all'): void {
+    this.filter.set(filter);
+    this.ordersPage.set(1);
+  }
+  protected goToOrdersPage(page: number): void {
+    const pages = Math.max(1, Math.ceil(this.shown().length / this.ordersPageSize()));
+    this.ordersPage.set(Math.min(Math.max(1, page), pages));
+  }
+  protected setOrdersPageSize(size: number): void {
+    this.ordersPageSize.set(size);
+    this.ordersPage.set(1);
+  }
+  protected goToProductsPage(page: number): void {
+    const pages = Math.max(1, Math.ceil(this.products().length / this.productsPageSize()));
+    this.productsPage.set(Math.min(Math.max(1, page), pages));
+  }
+  protected setProductsPageSize(size: number): void {
+    this.productsPageSize.set(size);
+    this.productsPage.set(1);
+  }
 
   protected readonly draftImeisBad = computed(() => {
     const draft = this.draft();
@@ -122,6 +160,7 @@ export class OrdersAdmin {
   }
 
   protected loadProducts(): void {
+    this.productsPage.set(1);
     this.api.products().subscribe({
       next: (products) => {
         this.products.set(products);
@@ -135,6 +174,7 @@ export class OrdersAdmin {
   }
 
   protected loadOrders(): void {
+    this.ordersPage.set(1);
     this.api.orders().subscribe({
       next: (orders) => {
         this.orders.set(orders);
