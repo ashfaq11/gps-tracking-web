@@ -89,7 +89,7 @@ describe('tile cache', () => {
     fetchMock.mockImplementationOnce(
       () =>
         new Promise<Response>((resolve) => {
-          release = () => resolve(new Response(new Blob(['png'])));
+          release = () => resolve(new Response('png'));
         }),
     );
     const pending = cachedTileUrl(URL_A, NOW);
