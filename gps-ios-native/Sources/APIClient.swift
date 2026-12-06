@@ -187,6 +187,26 @@ final class APIClient: @unchecked Sendable {
         catch { throw APIError.transport(error.localizedDescription) }
     }
 
+    func deleteNoContent<Body: Encodable>(_ path: String, token: String, body: Body) async throws {
+        guard let url = URL(string: "api/v1/\\(path)", relativeTo: baseURL)?.absoluteURL else { throw APIError.invalidURL }
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        request.setValue("Bearer \\(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(body)
+        do {
+            let (data, response) = try await session.data(for: request)
+            guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
+            if http.statusCode == 401 { throw APIError.unauthorized }
+            guard (200..<300).contains(http.statusCode) else {
+                let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
+                throw APIError.server(detail ?? "Request failed (HTTP \\(http.statusCode)).")
+            }
+        } catch let error as APIError { throw error }
+        catch { throw APIError.transport(error.localizedDescription) }
+    }
+
     func login(username: String, password: String) async throws -> LoginResponse {
         try await send("auth/login", method: "POST", body: LoginRequest(username: username, password: password))
     }
