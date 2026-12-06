@@ -35,9 +35,11 @@
   touch-action: pan-y pinch-zoom;
 }
 
-.title-line h1 ::ng-deep .label {
-  -webkit-user-select: none;
-  user-select: none;
+@media (hover: none), (pointer: coarse) {
+  .title-line h1 ::ng-deep .label {
+    -webkit-user-select: none;
+    user-select: none;
+  }
 }
 
 .title-line h1 ::ng-deep .label {
