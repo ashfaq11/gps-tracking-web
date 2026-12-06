@@ -25,13 +25,13 @@ import { TranslatePipe } from '../pipes/translate.pipe';
           </select>
         </label>
         <div class="page-controls">
-          <button type="button" [disabled]="page <= 1" (click)="pageChange.emit(page - 1)">
+          <button type="button" [disabled]="safePage <= 1" (click)="pageChange.emit(safePage - 1)">
             {{ 'pagination.previous' | translate }}
           </button>
           <span class="page-count">
             {{ 'pagination.page' | translate: { page: safePage, pages: pages } }}
           </span>
-          <button type="button" [disabled]="page >= pages" (click)="pageChange.emit(page + 1)">
+          <button type="button" [disabled]="safePage >= pages" (click)="pageChange.emit(safePage + 1)">
             {{ 'pagination.next' | translate }}
           </button>
         </div>
