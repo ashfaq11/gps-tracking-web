@@ -23,11 +23,18 @@ struct NativeShopView: View {
         List {
             if let error { Text(error).foregroundStyle(.red) }
             ForEach(products.filter(\.active)) { product in
-                Button { selected = product } label: {
+                if store.canMutate {
+                    Button { selected = product } label: {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(product.name).fontWeight(.semibold).foregroundStyle(.primary)
                         if let detail = product.description { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
                         Text(product.price, format: .currency(code: "INR")).font(.headline).foregroundStyle(.primary)
+                    }.padding(.vertical, 5)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(product.name).fontWeight(.semibold)
+                        Text(product.price, format: .currency(code: "INR")).font(.headline)
                     }.padding(.vertical, 5)
                 }
             }
@@ -86,11 +93,14 @@ struct NativeCheckoutView: View {
             if placed { Label("Order placed", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
         }
         .navigationTitle("Checkout")
+        .disabled(!store.canMutate)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Place order") { Task { await place() } }
-                    .disabled(submitting || contactName.isEmpty || phone.isEmpty || address.isEmpty || city.isEmpty || pincode.isEmpty)
+                if store.canMutate {
+                    Button("Place order") { Task { await place() } }
+                        .disabled(submitting || contactName.isEmpty || phone.isEmpty || address.isEmpty || city.isEmpty || pincode.isEmpty)
+                }
             }
         }
     }
@@ -129,7 +139,7 @@ struct NativeMyOrdersView: View {
                     Text("\(order.contactName) · \(order.phone)").font(.caption).foregroundStyle(.secondary)
                     if let tracking = order.tracking { Text("Tracking: \(tracking)").font(.caption).foregroundStyle(.tint) }
                     Text(order.createdAt).font(.caption2).foregroundStyle(.tertiary)
-                    if ["pending", "confirmed"].contains(order.status.lowercased()) {
+                    if store.canMutate && ["pending", "confirmed"].contains(order.status.lowercased()) {
                         Button("Cancel order", role: .destructive) { cancelTarget = order }
                             .font(.caption)
                     }
