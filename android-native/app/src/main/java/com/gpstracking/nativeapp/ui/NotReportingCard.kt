@@ -1,15 +1,21 @@
 package com.gpstracking.nativeapp.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gpstracking.core.batteryBars
@@ -51,14 +57,38 @@ fun NotReportingCard(app: App, device: Device) {
             add(power)
         }
     }
+    val expanded = remember(device.deviceId) { mutableStateOf(false) }
+
     Surface(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = Color(0x1AD97706),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(tr("notreporting.title", "Why isn't it reporting?"), fontWeight = FontWeight.SemiBold)
-            reasons.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+        Column {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button) { expanded.value = !expanded.value }
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("!", color = Color(0xFFB45309), fontWeight = FontWeight.Bold)
+                Text(
+                    tr("notreporting.title", "Why isn't it reporting?"),
+                    modifier = Modifier.weight(1f),
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(if (expanded.value) "⌃" else "⌄", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (expanded.value) {
+                Column(
+                    Modifier.padding(start = 42.dp, end = 12.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    reasons.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                }
+            }
         }
     }
 }
