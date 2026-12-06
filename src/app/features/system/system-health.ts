@@ -180,8 +180,16 @@ export class SystemHealthPage {
       { key: 'system.dbSize', value: bytes(h.db_bytes), bad: false },
       {
         key: 'system.backup',
-        value: h.backup_at ? `${relativeTime(h.backup_at)} · ${bytes(h.backup_bytes)} · ${h.backup_count}` : '--',
-        bad: age(h.backup_at) > STALE_BACKUP_MS,
+        value: h.backup_at
+          ? `${relativeTime(h.backup_at)} · ${bytes(h.backup_bytes)} · ${h.backup_count}`
+          : h.maintenance_at
+            ? `${h.maintenance_backup_ok === true
+                ? this.i18n.t('system.backupOk')
+                : h.maintenance_backup_ok === false
+                  ? this.i18n.t('system.backupFailed')
+                  : ''}${h.maintenance_backup_ok == null ? '' : ' · '}${relativeTime(h.maintenance_at)}`
+            : '--',
+        bad: h.maintenance_backup_ok === false || age(h.backup_at ?? h.maintenance_at ?? null) > STALE_BACKUP_MS,
       },
       {
         key: 'system.drive',
