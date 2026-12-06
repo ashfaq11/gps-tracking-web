@@ -104,6 +104,8 @@ final class AppStore {
         if let liveActivity { Task { await liveActivity.end(nil, dismissalPolicy: .immediate) } }
         liveActivity = nil; liveActivityVehicleID = nil
         vault.clear(); originalAdminToken = nil; user = nil; devices = []; selectedFixes = [:]; report = nil
+        UserDefaults(suiteName: "group.com.gpstracking.ios")?.removeObject(forKey: "fleet.snapshot")
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     func startLiveActivity(for device: Device) async throws {
