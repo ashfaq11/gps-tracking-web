@@ -30,8 +30,22 @@ final class AppStore {
     func restoreSession() async {
         originalAdminToken = vault.readOriginal()
         guard let token = vault.read() else { return }
-        do { user = try await api.me(token: token); live.start(baseURL: api.baseURL, token: token); await refreshFleet() }
-        catch { signOut() }
+        do {
+            user = try await api.me(token: token)
+            live.start(baseURL: api.baseURL, token: token)
+            await refreshFleet()
+        } catch {
+            if let original = originalAdminToken {
+                originalAdminToken = nil
+                vault.clearOriginal()
+                vault.write(original)
+                do {
+                    user = try await api.me(token: original)
+                    live.start(baseURL: api.baseURL, token: original)
+                    await refreshFleet()
+                } catch { signOut() }
+            } else { signOut() }
+        }
     }
     func signIn(username: String, password: String) async {
         isLoading = true; error = nil
