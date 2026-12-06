@@ -3,6 +3,7 @@ import LocalAuthentication
 
 @main
 struct GPSTrackingApp: App {
+    @UIApplicationDelegateAdaptor(NativeAppDelegate.self) private var appDelegate
     @State private var store = AppStore()
 
     var body: some Scene {
