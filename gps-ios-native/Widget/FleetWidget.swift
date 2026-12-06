@@ -1,5 +1,6 @@
 import SwiftUI
 import WidgetKit
+import ActivityKit
 
 struct FleetWidgetEntry: TimelineEntry {
     let date: Date
