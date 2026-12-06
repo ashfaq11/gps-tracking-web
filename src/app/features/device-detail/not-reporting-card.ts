@@ -39,27 +39,35 @@ export function notReportingReasons(device: Device, fix: Fix | null | undefined,
 @Component({
   selector: 'app-not-reporting',
   imports: [TranslatePipe],
-  styles: `
-    .why {
-      border-left: 4px solid var(--idle);
-    }
-    ul {
-      margin: 6px 0 0;
-      padding-left: 18px;
-    }
-    li {
-      margin: 4px 0;
-    }
-  `,
+  styles: [
+    '.why { border-left: 4px solid var(--idle); padding: 0; overflow: hidden; }',
+    'details { width: 100%; }',
+    'summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 14px; cursor: pointer; list-style: none; user-select: none; }',
+    'summary::-webkit-details-marker { display: none; }',
+    'summary:focus-visible { outline: 2px solid var(--accent, #0f766e); outline-offset: -3px; border-radius: 8px; }',
+    '.warning-icon { display: grid; place-items: center; flex: 0 0 24px; width: 24px; height: 24px; border-radius: 50%; color: #92400e; background: #fef3c7; font-size: 14px; font-weight: 800; }',
+    '.title { flex: 1; min-width: 0; font-weight: 650; }',
+    '.chevron { color: var(--muted, #64748b); font-size: 18px; transition: transform 160ms ease; }',
+    'details[open] .chevron { transform: rotate(180deg); }',
+    'ul { margin: 0; padding: 0 16px 12px 48px; }',
+    'li { margin: 5px 0; line-height: 1.45; }',
+    '@media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }'
+  ],
   template: `
     @if (reasons().length > 0) {
       <section class="card why" data-testid="not-reporting">
-        <h2>{{ 'notreporting.title' | translate }}</h2>
-        <ul>
-          @for (key of reasons(); track key) {
-            <li>{{ key | translate }}</li>
-          }
-        </ul>
+        <details>
+          <summary>
+            <span class="warning-icon" aria-hidden="true">!</span>
+            <span class="title">{{ 'notreporting.title' | translate }}</span>
+            <span class="chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <ul>
+            @for (key of reasons(); track key) {
+              <li>{{ key | translate }}</li>
+            }
+          </ul>
+        </details>
       </section>
     }
   `,

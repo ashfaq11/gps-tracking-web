@@ -150,6 +150,16 @@ struct LiveMapView: View {
 struct VehicleDetailView: View {
     @Environment(AppStore.self) private var store
     let device: Device
+
+    private var shouldShowReportingHelp: Bool {
+        guard let lastSeen = device.lastSeen else { return true }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let date = formatter.date(from: lastSeen) ?? ISO8601DateFormatter().date(from: lastSeen)
+        guard let date else { return false }
+        return Date().timeIntervalSince(date) > 60 * 60
+    }
+
     var body: some View {
         List {
             Section("Vehicle") {
@@ -158,6 +168,24 @@ struct VehicleDetailView: View {
                 LabeledContent("Ignition", value: device.ignition == true ? "On" : "Off / unknown")
                 LabeledContent("Battery level", value: device.batteryLevel.map(String.init) ?? "—")
                 LabeledContent("Signal", value: device.gsmLevel.map(String.init) ?? "—")
+            }
+            if shouldShowReportingHelp {
+                Section("Reporting") {
+                    DisclosureGroup {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label("A parked tracker may report only every few minutes. Wait for its configured parked interval.", systemImage: "clock")
+                            Label("Check the tracker’s vehicle power connection and confirm the SIM has active mobile data.", systemImage: "antenna.radiowaves.left.and.right")
+                            Text("Reporting frequency depends on tracker settings and network availability.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .font(.footnote)
+                        .padding(.vertical, 6)
+                    } label: {
+                        Label("Why isn’t it reporting?", systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    }
+                }
             }
             Section("Vehicle controls") {
                 if store.canMutate {

@@ -71,6 +71,14 @@ describe('NotReportingCard', () => {
     expect(el.querySelectorAll('li').length).toBe(1);
   });
 
+  it('is collapsed by default and expands when its summary is activated', () => {
+    const el = render(device());
+    const disclosure = el.querySelector('details');
+    expect(disclosure?.open).toBe(false);
+    el.querySelector('summary')?.click();
+    expect(disclosure?.open).toBe(true);
+  });
+
   it('shows nothing for a vehicle that is reporting', () => {
     expect(render(device({ last_seen: new Date().toISOString() })).querySelector('[data-testid="not-reporting"]')).toBeNull();
   });
