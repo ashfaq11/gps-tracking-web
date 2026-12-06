@@ -5,6 +5,9 @@ import Observation
 final class AppStore {
     private(set) var user: User?
     private(set) var devices: [Device] = []
+    private(set) var originalAdminToken: String?
+    var isViewingAs: Bool { originalAdminToken != nil }
+    var canMutate: Bool { !isViewingAs && user?.isReadOnly != true }
     private(set) var selectedFixes: [String: [Fix]] = [:]
     private(set) var report: TripReport?
     var error: String?
@@ -34,13 +37,36 @@ final class AppStore {
         } catch { self.error = error.localizedDescription }
     }
     func replaceUser(_ updated: User) { user = updated }
+    func startViewAs(_ result: LoginResponse) {
+        guard originalAdminToken == nil, let current = vault.read() else { return }
+        originalAdminToken = current
+        vault.write(result.token)
+        user = result.user
+        live.stop()
+        live.start(baseURL: api.baseURL, token: result.token)
+        devices = []
+        Task { await refreshFleet() }
+    }
+    func exitViewAs() async {
+        guard let token = originalAdminToken else { return }
+        originalAdminToken = nil
+        vault.write(token)
+        live.stop()
+        do {
+            user = try await api.me(token: token)
+            live.start(baseURL: api.baseURL, token: token)
+            await refreshFleet()
+        } catch { signOut() }
+    }
+    func replaceUser(_ updated: User) { user = updated }
     func acceptSession(_ result: LoginResponse) {
+        originalAdminToken = nil
         vault.write(result.token)
         user = result.user
         live.start(baseURL: api.baseURL, token: result.token)
         Task { await refreshFleet() }
     }
-    func signOut() { live.stop(); vault.clear(); user = nil; devices = []; selectedFixes = [:]; report = nil }
+    func signOut() { live.stop(); vault.clear(); originalAdminToken = nil; user = nil; devices = []; selectedFixes = [:]; report = nil }
     func refreshFleet() async {
         guard let token = vault.read() else { return }
         do {
