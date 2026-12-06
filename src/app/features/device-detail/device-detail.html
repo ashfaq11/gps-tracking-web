@@ -161,6 +161,49 @@
             <button type="button" class="ghost" (click)="exitReplay()">{{ 'detail.live' | translate }}</button>
           }
         </div>
+        <div class="replay-workspace">
+          <nav class="replay-tabs" aria-label="Trip replay views" role="tablist">
+            <button type="button" role="tab" [attr.aria-selected]="replayTab() === 'timeline'" [class.active]="replayTab() === 'timeline'" (click)="replayTab.set('timeline')">Timeline</button>
+            <button type="button" role="tab" [attr.aria-selected]="replayTab() === 'halts'" [class.active]="replayTab() === 'halts'" (click)="replayTab.set('halts')">Halts <span>{{ replayHalts().length }}</span></button>
+            <button type="button" role="tab" [attr.aria-selected]="replayTab() === 'summary'" [class.active]="replayTab() === 'summary'" (click)="replayTab.set('summary')">Summary</button>
+            <button type="button" role="tab" [attr.aria-selected]="replayTab() === 'route'" [class.active]="replayTab() === 'route'" (click)="replayTab.set('route')">Route info</button>
+          </nav>
+          <div class="replay-tab-content">
+            @if (replayTab() === 'timeline') {
+              <div class="replay-timeline">
+                @for (fix of chronological().slice(-12); track fix.id) {
+                  <button type="button" class="replay-point" [class.selected]="shownFix()?.id === fix.id" (click)="seekReplayFix(fix.id)">
+                    <strong>{{ formatTimestamp(fixTime(fix)) }}</strong><span>{{ formatSpeed(fix.speed_kmh) }}</span>
+                  </button>
+                }
+              </div>
+            } @else if (replayTab() === 'halts') {
+              <div class="replay-timeline">
+                @for (stop of replayHalts(); track stop.fixes[0].id) {
+                  <button type="button" class="replay-point" (click)="seekReplayFix(stop.midpoint.id)">
+                    <strong>{{ formatTimestamp(fixTime(stop.fixes[0])) }}</strong><span>{{ formatDurationMin(stop.minutes) }}</span>
+                  </button>
+                } @empty {
+                  <span class="replay-empty">No halts recorded for this day</span>
+                }
+              </div>
+            } @else if (replayTab() === 'summary') {
+              <div class="replay-metrics">
+                <div><strong>{{ distance() }}</strong><span>Distance</span></div>
+                <div><strong>{{ dayFigures().moving }}</strong><span>Moving</span></div>
+                <div><strong>{{ replayHalts().length }}</strong><span>Halts</span></div>
+                <div><strong>{{ topSpeed() }}</strong><span>Top speed</span></div>
+              </div>
+            } @else {
+              <div class="replay-metrics">
+                <div><strong>{{ chronological().length }}</strong><span>GPS points</span></div>
+                <div><strong>{{ chronological()[0] ? formatTimestamp(fixTime(chronological()[0])) : '--' }}</strong><span>Start</span></div>
+                <div><strong>{{ chronological().at(-1) ? formatTimestamp(fixTime(chronological().at(-1)!)) : '--' }}</strong><span>End</span></div>
+                <div><strong>{{ replayDuration() }}</strong><span>Replay time</span></div>
+              </div>
+            }
+          </div>
+        </div>
       }
 
       <app-map
