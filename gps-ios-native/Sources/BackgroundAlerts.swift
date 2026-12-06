@@ -41,6 +41,9 @@ enum NativeBackgroundAlerts {
 
     @MainActor static func refresh() async -> Bool {
         guard !Task.isCancelled else { return false }
+        let defaults = UserDefaults.standard
+        guard defaults.object(forKey: "gps.ios.notificationsEnabled") as? Bool == true,
+              defaults.object(forKey: "gps.ios.alertsEnabled") as? Bool != false else { return true }
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return true }
         let vault = TokenVault()
@@ -48,7 +51,6 @@ enum NativeBackgroundAlerts {
         let base = Bundle.main.object(forInfoDictionaryKey: "API_BASE_URL") as? String ?? "https://gps-tracking-web.ashfaqonly1.workers.dev"
         guard let url = URL(string: base) else { return false }
         let api = APIClient(baseURL: url)
-        let defaults = UserDefaults.standard
         let lastID = defaults.integer(forKey: lastAlertKey)
         do {
             let page: NativeAlertPage = try await api.request(
@@ -65,7 +67,22 @@ enum NativeBackgroundAlerts {
                 return true
             }
             let fresh = page.entries.filter { $0.id > lastID }.sorted { $0.id < $1.id }
-            for alert in fresh.suffix(8) {
+            let enabledKinds: Set<String> = [
+                "moving", "stopped", "ignition_on", "ignition_off", "idle",
+                "overspeed", "harsh_braking", "harsh_acceleration",
+                "geofence_enter", "geofence_exit", "power_cut", "sos", "tamper", "low_battery", "anti_theft"
+            ]
+            let allowed = fresh.filter { alert in
+                switch alert.kind {
+                case "moving", "stopped": return defaults.object(forKey: "gps.ios.alert.motion") as? Bool != false
+                case "ignition_on", "ignition_off", "idle": return defaults.object(forKey: "gps.ios.alert.ignition") as? Bool != false
+                case "overspeed": return defaults.object(forKey: "gps.ios.alert.overspeed") as? Bool != false
+                case "harsh_braking", "harsh_acceleration": return defaults.object(forKey: "gps.ios.alert.harsh") as? Bool != false
+                case "geofence_enter", "geofence_exit": return defaults.object(forKey: "gps.ios.alert.geofence") as? Bool != false
+                default: return defaults.object(forKey: "gps.ios.alert.power") as? Bool != false
+                }
+            }
+            for alert in allowed.suffix(8) {
                 let content = UNMutableNotificationContent()
                 content.title = title(alert.kind)
                 content.body = "\(alert.deviceId) · \(alert.occurredAt)"
