@@ -11,14 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -43,9 +41,6 @@ fun TopPlacesSection(app: App, deviceId: String) {
     var days by remember(deviceId) { mutableStateOf(14) }
     var places by remember(deviceId) { mutableStateOf<List<TopPlace>?>(null) }
     var available by remember(deviceId) { mutableStateOf(true) }
-    // The row whose "Name this place" dialog is open.
-    var naming by remember(deviceId) { mutableStateOf<TopPlace?>(null) }
-    val user by app.session.user.collectAsStateWithLifecycle()
     LaunchedEffect(deviceId, days) {
         places = null
         try {
@@ -102,12 +97,8 @@ fun TopPlacesSection(app: App, deviceId: String) {
                             "last" to last,
                         ),
                     )
-                    if (user?.isReadOnly != true) {
-                        TextButton(onClick = { naming = place }) { Text(tr("saved.nameThis", "Name this place")) }
-                    }
                 }
             }
         }
     }
-    naming?.let { p -> NamePlaceDialog(app, p.latitude, p.longitude) { naming = null } }
 }
