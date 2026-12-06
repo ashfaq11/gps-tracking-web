@@ -8,6 +8,7 @@ import { Announcement, AnnouncementLevel, User } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
+import { Pagination } from '../../shared/ui/pagination';
 
 const LEVELS: AnnouncementLevel[] = ['info', 'warning', 'critical'];
 /** "Show for" choices, in days. The server allows up to 60. */
@@ -22,7 +23,7 @@ const DAY_MS = 86_400_000;
  */
 @Component({
   selector: 'app-announcements',
-  imports: [FormsModule, Loading, TranslatePipe],
+  imports: [FormsModule, Loading, Pagination, TranslatePipe],
   template: `
     <div class="page">
       <div class="page-head">
@@ -127,7 +128,7 @@ const DAY_MS = 86_400_000;
       } @else {
         <section class="card">
           <ul class="list">
-            @for (a of items(); track a.id) {
+            @for (a of pageItems(); track a.id) {
               <li [class.ended]="!isLive(a)">
                 <div class="head">
                   <span class="badge" [class]="a.level">{{ 'announce.level.' + a.level | translate }}</span>
@@ -156,6 +157,13 @@ const DAY_MS = 86_400_000;
               </li>
             }
           </ul>
+          <app-pagination
+            [page]="page()"
+            [total]="items().length"
+            [pageSize]="pageSize()"
+            (pageChange)="goToPage($event)"
+            (pageSizeChange)="setPageSize($event)"
+          />
         </section>
       }
     </div>
@@ -213,6 +221,12 @@ export class Announcements {
   });
 
   protected readonly items = signal<Announcement[]>([]);
+  protected readonly page = signal(1);
+  protected readonly pageSize = signal(10);
+  protected readonly pageItems = computed(() => {
+    const start = (this.page() - 1) * this.pageSize();
+    return this.items().slice(start, start + this.pageSize());
+  });
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly formError = signal<string | null>(null);
@@ -259,7 +273,18 @@ export class Announcements {
     return this.lang.t('announce.to.names', { names: shown || String(a.user_ids.length), more: more > 0 ? ` +${more}` : '' });
   }
 
+  protected goToPage(page: number): void {
+    const pages = Math.max(1, Math.ceil(this.items().length / this.pageSize()));
+    this.page.set(Math.min(Math.max(1, page), pages));
+  }
+
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(1);
+  }
+
   protected load(): void {
+    this.page.set(1);
     this.loading.set(true);
     this.error.set(null);
     this.api.allAnnouncements().subscribe({
