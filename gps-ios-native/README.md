@@ -31,7 +31,8 @@ Set `API_BASE_URL` to the deployed dashboard/Cloudflare Worker origin in the Xco
 - Saved-place create/edit/share/delete
 - Vehicle profile/icon, subscription dates, anti-theft, share code, relay, tracker interval, packet capture and archive controls
 - Admin user create/edit, roles, active state, vehicle assignment and feature permissions
-- Tracker allowlist approval/removal, attempt dismissal, auto-approve policy and bulk report-rate changes
+- Tracker allowlist approval/removal, attempt dismissal, auto-approve policy, bulk report-rate changes and renewals view
+- Tracker SMS-center commands, top-place and ignition diagnostics
 - Admin data views for system health/usage/latency, audit, engine audit, crashes, logs, products, orders and announcements
 - Web map-provider availability controls; iOS maps use Apple MapKit
 
@@ -39,7 +40,6 @@ Set `API_BASE_URL` to the deployed dashboard/Cloudflare Worker origin in the Xco
 This port is **not yet complete Android parity**. The Android reference still has working flows without complete native iOS equivalents:
 - Map-drawn geofence editor and geofence event/report drill-down
 - Full alert kind/date/vehicle filters, paging, mark-seen synchronization, alert preferences and reliable background notification delivery
-- Tracker SMS-center command, top places and ignition diagnostics; dedicated subscription renewals screen
 - Full shop product CRUD, checkout, order status/shipping/tracker assignment, announcement authoring/targeting/expiry
 - Server-log and audit filtering/paging/drill-down; PDF and remaining CSV exports
 - Signup, claim-device, view-as support, account deletion, first-run tour, biometric app lock, localization/RTL, theme/battery preferences and app-update flow
