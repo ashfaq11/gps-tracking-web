@@ -261,7 +261,7 @@ struct NativeDeviceControlView: View {
         } catch { message = error.localizedDescription }
     }
 
-    private func run<T: Decodable, Body: Encodable>(_ path: String, method: String, body: Body) async throws -> T {
+    private func run<T: Decodable & Sendable, Body: Encodable & Sendable>(_ path: String, method: String, body: Body) async throws -> T {
         guard let token = store.vault.read() else { throw APIError.unauthorized }
         return try await store.api.send(path, method: method, token: token, body: body)
     }
