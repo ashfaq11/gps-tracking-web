@@ -21,9 +21,14 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+      - path: Shared
+    dependencies:
+      - target: GPSTrackingWidget
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gpstracking.ios
+        CODE_SIGN_ENTITLEMENTS: GPSTracking.entitlements
         INFOPLIST_KEY_CFBundleDisplayName: GPS Tracking
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Automatic
@@ -37,3 +42,22 @@ targets:
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
           - com.gpstracking.ios.alert-refresh
+
+  GPSTrackingWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widget
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gpstracking.ios.widget
+        CODE_SIGN_ENTITLEMENTS: Widget/GPSTrackingWidget.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: YES
+    info:
+      path: Widget/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
