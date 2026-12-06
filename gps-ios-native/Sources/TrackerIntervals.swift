@@ -17,13 +17,14 @@ struct NativeTrackerIntervalRow: Decodable, Identifiable {
     var id: String { deviceId }
     enum CodingKeys: String, CodingKey { case deviceId = "device_id", name, lastSeen = "last_seen", current, pending, lastError = "last_error" }
 }
-struct NativeTrackerIntervalsBody: Encodable { let device_ids: [String]; let moving_s: Int }
+struct NativeTrackerIntervalsBody: Encodable { let device_ids: [String]; let moving_s: Int; let parked_s: Int? }
 
 struct NativeTrackerIntervalsView: View {
     @Environment(AppStore.self) private var store
     @State private var rows: [NativeTrackerIntervalRow] = []
     @State private var selected = Set<String>()
     @State private var movingSeconds = "30"
+    @State private var parkedSeconds = ""
     @State private var error: String?
     @State private var busy = false
 
@@ -31,7 +32,8 @@ struct NativeTrackerIntervalsView: View {
         Form {
             Section("Bulk reporting interval") {
                 TextField("Moving interval (seconds)", text: $movingSeconds).keyboardType(.numberPad)
-                Text("The server queues a tracker command for every selected device.")
+                TextField("Parked interval (optional seconds)", text: $parkedSeconds).keyboardType(.numberPad)
+                Text("Leave parked interval blank to preserve each tracker’s current parked interval. The server queues commands for selected devices.")
                     .font(.footnote).foregroundStyle(.secondary)
                 Button("Queue interval for selected") { Task { await update() } }
                     .disabled(busy || selected.isEmpty || Int(movingSeconds) == nil)
@@ -74,12 +76,13 @@ struct NativeTrackerIntervalsView: View {
         catch { self.error = error.localizedDescription }
     }
     private func update() async {
-        guard let token = store.vault.read(), let seconds = Int(movingSeconds), seconds >= 5 else { error = "Enter a valid interval of at least 5 seconds."; return }
+        guard let token = store.vault.read(), let seconds = Int(movingSeconds), seconds >= 5 else { error = "Enter a valid moving interval of at least 5 seconds."; return }
+        if !parkedSeconds.isEmpty, (Int(parkedSeconds) ?? 0) < 5 { error = "Parked interval must be at least 5 seconds."; return }
         busy = true; defer { busy = false }
         do {
             let _: APIValue = try await store.api.send(
                 "tracker-intervals", method: "POST", token: token,
-                body: NativeTrackerIntervalsBody(device_ids: Array(selected), moving_s: seconds)
+                body: NativeTrackerIntervalsBody(device_ids: Array(selected), moving_s: seconds, parked_s: parkedSeconds.isEmpty ? nil : Int(parkedSeconds))
             )
             selected.removeAll(); error = nil; await load()
         } catch { self.error = error.localizedDescription }
