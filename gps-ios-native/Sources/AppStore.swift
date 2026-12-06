@@ -32,6 +32,7 @@ final class AppStore {
             await refreshFleet()
         } catch { self.error = error.localizedDescription }
     }
+    func replaceUser(_ updated: User) { user = updated }
     func signOut() { live.stop(); vault.clear(); user = nil; devices = []; selectedFixes = [:]; report = nil }
     func refreshFleet() async {
         guard let token = vault.read() else { return }
