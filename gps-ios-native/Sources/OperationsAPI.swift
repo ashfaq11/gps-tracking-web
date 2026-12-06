@@ -9,6 +9,7 @@ struct AlertItem: Decodable, Identifiable {
     let longitude: Double?
     let speedKmh: Int?
     let geofenceName: String?
+    let message: String?
     enum CodingKeys: String, CodingKey {
         case id, kind, latitude, longitude, message
         case deviceId = "device_id", occurredAt = "occurred_at", speedKmh = "speed_kmh", geofenceName = "geofence_name"
