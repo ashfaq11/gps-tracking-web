@@ -238,6 +238,9 @@ struct NativeReportsView: View {
     @State private var result: APIValue?
     @State private var error: String?
     @State private var loading = false
+    @State private var exporting = false
+    @State private var exportURL: URL?
+    @State private var exportError: String?
     private let kinds = ["trip", "driving", "engine-hours", "trend", "geofence"]
 
     var body: some View {
@@ -256,6 +259,7 @@ struct NativeReportsView: View {
                     .disabled(loading)
             }
             if let error { Section { Text(error).foregroundStyle(.red) } }
+            if let exportError { Section { Text(exportError).foregroundStyle(.red) } }
             if let result {
                 Section("Results") {
                     ForEach(result.rows.indices, id: \.self) { index in
@@ -266,6 +270,42 @@ struct NativeReportsView: View {
             }
         }
         .navigationTitle("Reports")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if let exportURL {
+                    ShareLink(item: exportURL) { Image(systemName: "square.and.arrow.up") }
+                } else {
+                    Button { Task { await exportCSV() } } label: {
+                        if exporting { ProgressView() } else { Image(systemName: "square.and.arrow.up") }
+                    }
+                    .disabled(exporting || reportKind == "trend" || reportKind == "geofence")
+                }
+            }
+        }
+    }
+
+    private func exportCSV() async {
+        guard let token = store.vault.read() else { return }
+        let path: String
+        switch reportKind {
+        case "trip": path = "stats/report.csv"
+        case "driving": path = "stats/driving.csv"
+        case "engine-hours": path = "stats/engine-hours.csv"
+        default: return
+        }
+        exporting = true; exportError = nil; defer { exporting = false }
+        do {
+            let iso = ISO8601DateFormatter()
+            let query = [
+                URLQueryItem(name: "since", value: iso.string(from: since)),
+                URLQueryItem(name: "until", value: iso.string(from: until))
+            ]
+            let data = try await store.api.downloadCSV(path, token: token, query: query)
+            let fileName = "gps-\(reportKind)-\(Int(Date.now.timeIntervalSince1970)).csv"
+            let url = FileManager.default.temporaryDirectory.appending(path: fileName)
+            try data.write(to: url, options: .atomic)
+            exportURL = url
+        } catch { exportError = error.localizedDescription }
     }
 
     private func load() async {
