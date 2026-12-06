@@ -47,8 +47,8 @@ struct DashboardView: View {
         NavigationStack {
             List {
                 Section("Fleet overview") {
-                    LabeledContent("Vehicles", value: "\\(store.devices.count)")
-                    LabeledContent("Online / recently seen", value: "\\(store.devices.filter { $0.lastSeen != nil }.count)")
+                    LabeledContent("Vehicles", value: "\(store.devices.count)")
+                    LabeledContent("Online / recently seen", value: "\(store.devices.filter { $0.lastSeen != nil }.count)")
                 }
                 Section("Vehicles") {
                     ForEach(store.devices.prefix(5)) { device in NavigationLink(device.label) { VehicleDetailView(device: device) } }
@@ -126,7 +126,7 @@ struct LiveMapView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(device.label).fontWeight(.semibold)
                             if let fix = store.live.latest[device.id] {
-                                Text("\\(fix.speedKmh ?? 0) km/h · \\(fix.fixedAt ?? fix.receivedAt)")
+                                Text("\(fix.speedKmh ?? 0) km/h · \(fix.fixedAt ?? fix.receivedAt)")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -182,7 +182,7 @@ struct VehicleDetailView: View {
                     VStack(alignment: .leading) {
                         Text(fix.fixedAt ?? fix.receivedAt).font(.caption).foregroundStyle(.secondary)
                         Text(String(format: "%.5f, %.5f", fix.latitude, fix.longitude)).font(.system(.body, design: .monospaced))
-                        Text("Speed: \\(fix.speedKmh ?? 0) km/h")
+                        Text("Speed: \(fix.speedKmh ?? 0) km/h")
                     }
                 }
             }
