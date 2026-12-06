@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { Pagination } from './pagination';
@@ -47,7 +47,7 @@ describe('Pagination', () => {
 
   it('clamps stale page values when the filtered result count shrinks', () => {
     const fixture = TestBed.createComponent(Host);
-    fixture.componentInstance.page = 9;
+    fixture.componentInstance.page.set(9);
     fixture.componentInstance.total = 12;
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Showing 1–12 of 12');
