@@ -64,7 +64,7 @@ import { Loading } from '../../shared/ui/loading';
           </article>
           <article class="metric card">
             <span class="metric-label">Daily average</span>
-            <strong>{{ number(data.days.length ? Math.round(data.total_positions / daySpan()) : 0) }}</strong>
+            <strong>{{ number(average(data.total_positions, daySpan())) }}</strong>
             <span class="metric-foot">Positions per selected calendar day</span>
           </article>
         </section>
@@ -191,7 +191,6 @@ import { Loading } from '../../shared/ui/loading';
 })
 export class PositionStorage {
   private readonly api = inject(ApiService);
-  protected readonly Math = Math;
   protected readonly since = signal(daysAgoInIst(29));
   protected readonly until = signal(todayInIst());
   protected readonly query = signal('');
@@ -209,6 +208,12 @@ export class PositionStorage {
     const q = this.query().trim().toLowerCase();
     return (this.report()?.rows ?? []).filter((row) => !q || row.device_id.toLowerCase().includes(q));
   });
+
+  constructor() { this.load(); }
+
+  protected average(total: number, days: number): number {
+    return days > 0 ? Math.round(total / days) : 0;
+  }
 
   protected number(value: number): string {
     return value.toLocaleString('en-IN');
@@ -269,12 +274,19 @@ export class PositionStorage {
 }
 
 function todayInIst(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date());
+  const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${value['year']}-${value['month']}-${value['day']}`;
 }
 
 function daysAgoInIst(days: number): string {
-  const today = todayInIst();
-  const date = new Date(today + 'T12:00:00+05:30');
-  date.setDate(date.getDate() - days);
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(date);
+  const [year, month, day] = todayInIst().split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day - days));
+  return [
+    date.getUTCFullYear(),
+    String(date.getUTCMonth() + 1).padStart(2, '0'),
+    String(date.getUTCDate()).padStart(2, '0'),
+  ].join('-');
 }
