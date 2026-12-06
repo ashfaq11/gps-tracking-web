@@ -221,41 +221,6 @@ struct NativeHistoryView: View {
         .onAppear { if selectedID.isEmpty { selectedID = store.devices.first?.id ?? "" } }
     }
 
-    private func exportPDF() async {
-        guard let result else { return }
-        exporting = true; exportError = nil; defer { exporting = false }
-        do {
-            let title = "GPS Tracking — " + reportKind.replacingOccurrences(of: "-", with: " ").capitalized
-            let formatter = DateFormatter()
-            formatter.dateStyle = .medium; formatter.timeStyle = .short
-            let lines = [
-                title,
-                "Period: \\(formatter.string(from: since)) – \\(formatter.string(from: until))",
-                "Generated: \\(formatter.string(from: .now))",
-                "",
-                result.display
-            ].flatMap { $0.components(separatedBy: .newlines) }
-            let bounds = CGRect(x: 0, y: 0, width: 612, height: 792)
-            let renderer = UIGraphicsPDFRenderer(bounds: bounds)
-            let data = renderer.pdfData { context in
-                let pageSize = 48
-                for offset in stride(from: 0, to: max(lines.count, 1), by: pageSize) {
-                    context.beginPage()
-                    let pageLines = lines.dropFirst(offset).prefix(pageSize)
-                    let text = pageLines.joined(separator: "\\n")
-                    let attributes: [NSAttributedString.Key: Any] = [
-                        .font: UIFont.systemFont(ofSize: 10),
-                        .foregroundColor: UIColor.label
-                    ]
-                    (text as NSString).draw(in: CGRect(x: 42, y: 42, width: 528, height: 708), withAttributes: attributes)
-                }
-            }
-            let url = FileManager.default.temporaryDirectory.appending(path: "gps-\\(reportKind)-\\(Int(Date.now.timeIntervalSince1970)).pdf")
-            try data.write(to: url, options: .atomic)
-            pdfURL = url
-        } catch { exportError = error.localizedDescription }
-    }
-
     private func load() async {
         guard let token = store.vault.read() else { return }
         loading = true; error = nil
@@ -345,6 +310,41 @@ struct NativeReportsView: View {
             let url = FileManager.default.temporaryDirectory.appending(path: fileName)
             try data.write(to: url, options: .atomic)
             exportURL = url
+        } catch { exportError = error.localizedDescription }
+    }
+
+    private func exportPDF() async {
+        guard let result else { return }
+        exporting = true; exportError = nil; defer { exporting = false }
+        do {
+            let title = "GPS Tracking — " + reportKind.replacingOccurrences(of: "-", with: " ").capitalized
+            let formatter = DateFormatter()
+            formatter.dateStyle = .medium; formatter.timeStyle = .short
+            let lines = [
+                title,
+                "Period: \(formatter.string(from: since)) – \(formatter.string(from: until))",
+                "Generated: \(formatter.string(from: .now))",
+                "",
+                result.display
+            ].flatMap { $0.components(separatedBy: .newlines) }
+            let bounds = CGRect(x: 0, y: 0, width: 612, height: 792)
+            let renderer = UIGraphicsPDFRenderer(bounds: bounds)
+            let data = renderer.pdfData { context in
+                let pageSize = 48
+                for offset in stride(from: 0, to: max(lines.count, 1), by: pageSize) {
+                    context.beginPage()
+                    let pageLines = lines.dropFirst(offset).prefix(pageSize)
+                    let text = pageLines.joined(separator: "\n")
+                    let attributes: [NSAttributedString.Key: Any] = [
+                        .font: UIFont.systemFont(ofSize: 10),
+                        .foregroundColor: UIColor.label
+                    ]
+                    (text as NSString).draw(in: CGRect(x: 42, y: 42, width: 528, height: 708), withAttributes: attributes)
+                }
+            }
+            let url = FileManager.default.temporaryDirectory.appending(path: "gps-\(reportKind)-\(Int(Date.now.timeIntervalSince1970)).pdf")
+            try data.write(to: url, options: .atomic)
+            pdfURL = url
         } catch { exportError = error.localizedDescription }
     }
 
