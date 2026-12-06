@@ -177,9 +177,9 @@ tr.pinned td:first-child {
 }
 
 .badge.pinned {
-  color: #f4a09a;
-  background: rgba(234, 67, 53, 0.14);
-  border-color: rgba(234, 67, 53, 0.4);
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
 }
 
 .pin-swatch {
