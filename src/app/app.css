@@ -972,3 +972,126 @@ main.with-panel.nav-collapsed {
 @media (prefers-reduced-motion: reduce) {
   .panel, .panel nav a, .top-actions .shell-icon { transition: none; }
 }
+
+
+/* Account switcher — familiar, compact identity menu in the shared header. */
+.top-actions { position: relative; }
+.profile-menu-anchor { position: relative; display: flex; align-items: center; }
+.profile-trigger {
+  width: 40px;
+  height: 40px;
+  padding: 2px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-raised-2);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.profile-trigger:hover,
+.profile-trigger.open {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.profile-avatar {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: linear-gradient(145deg, var(--accent-strong), var(--accent));
+  color: var(--on-accent);
+  font-size: .78rem;
+  font-weight: 750;
+  letter-spacing: .02em;
+}
+.profile-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1390;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: default;
+}
+.profile-menu {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 1401;
+  width: min(320px, calc(100vw - 28px));
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--bg-raised);
+  color: var(--text);
+  box-shadow: 0 16px 44px color-mix(in srgb, var(--text) 18%, transparent);
+  animation: profile-menu-in .14s ease-out;
+}
+.profile-menu-identity {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  padding: 12px 10px 14px;
+}
+.profile-avatar-large { width: 48px; height: 48px; flex: 0 0 48px; font-size: .95rem; }
+.profile-menu-person {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3px;
+}
+.profile-menu-person strong,
+.profile-menu-person span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-menu-person strong { font-size: .9rem; font-weight: 700; }
+.profile-menu-person span { color: var(--text-muted); font-size: .78rem; }
+.profile-menu-person small {
+  width: fit-content;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: .65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.profile-menu-divider { height: 1px; margin: 2px 4px 8px; background: var(--border); }
+.profile-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: .84rem;
+  font-weight: 550;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.profile-menu-item > span { width: 20px; color: var(--text-muted); text-align: center; font-size: 1rem; }
+.profile-menu-item:hover,
+.profile-menu-item:focus-visible { background: var(--bg-raised-2); text-decoration: none; }
+.profile-sign-out { color: var(--danger); }
+.profile-sign-out > span { color: var(--danger); }
+@keyframes profile-menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 600px) {
+  .profile-trigger { width: 36px; height: 36px; }
+  .profile-menu { top: calc(100% + 9px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-menu { animation: none; }
+}
