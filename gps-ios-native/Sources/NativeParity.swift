@@ -496,6 +496,20 @@ struct NativeResourceView: View {
         .refreshable { await load() }
     }
 
+    private func backupSummary(_ value: APIValue) -> String {
+        if let backup = value["backup_at"], backup.display != "—" {
+            return backup.display
+        }
+        guard let maintenance = value["maintenance_at"], maintenance.display != "—" else { return "—" }
+        let status: String
+        switch value["maintenance_backup_ok"] {
+        case .bool(true): status = "Backup completed"
+        case .bool(false): status = "Backup failed"
+        default: status = "Backup run"
+        }
+        return "\(status) · \(maintenance.display)"
+    }
+
     private func load() async {
         guard !resource.adminOnly || store.user?.isAdmin == true, let token = store.vault.read() else { return }
         loading = true; error = nil
