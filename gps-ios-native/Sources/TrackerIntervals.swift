@@ -69,7 +69,7 @@ struct NativeTrackerIntervalsView: View {
     }
 
     private func load() async {
-        guard store.user?.isAdmin == true, let token = store.vault.read() else { return }
+        guard store.user?.isAdmin == true && !store.isViewingAs, let token = store.vault.read() else { return }
         do { rows = try await store.api.request("tracker-intervals", token: token) }
         catch { self.error = error.localizedDescription }
     }
