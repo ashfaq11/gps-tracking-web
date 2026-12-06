@@ -284,7 +284,7 @@ export class App {
   protected readonly profileMenuOpen = signal(false);
   protected readonly profileInitials = computed(() => {
     const name = (this.displayName() || this.username() || 'U').trim();
-    const parts = name.split(/[\\s._-]+/).filter(Boolean);
+    const parts = name.split(/[\s._-]+/).filter(Boolean);
     return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : name.slice(0, 2))
       .toUpperCase();
   });
