@@ -223,6 +223,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
 
     val all = fixes.orEmpty()
     var speed by rememberSaveable { mutableIntStateOf(60) }
+    var replayTab by rememberSaveable { mutableStateOf("timeline") }
     val replay = remember(route, speed) { Replay(route, speed) }
     // Today, following the vehicle as it reports: the fix the marker was on (and how far past it)
     // when the newest fixes joined the day, so it drives on from there along the road instead of
@@ -709,10 +710,93 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                                 )
                             }
                         }
+                        // Native replay workspace: keep the map visible while switching views.
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            listOf("timeline" to "Timeline", "halts" to "Halts (${haltCount})", "summary" to "Summary", "route" to "Route info").forEach { (key, label) ->
+                                TextButton(
+                                    onClick = { replayTab = key },
+                                    contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp),
+                                ) {
+                                    Text(
+                                        label,
+                                        color = if (replayTab == key) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = if (replayTab == key) FontWeight.Bold else FontWeight.Normal,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                        when (replayTab) {
+                            "timeline" -> {
+                                LazyRow(
+                                    Modifier.fillMaxWidth().height(54.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    items(route.takeLast(12)) { fix ->
+                                        val index = route.indexOf(fix)
+                                        Surface(
+                                            onClick = { at = index.toDouble(); playing = false },
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (shownFix?.id == fix.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                        ) {
+                                            Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                                Text(formatClock(fix.time()), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                                Text(formatSpeed(fix.speedKmh), style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            "halts" -> {
+                                LazyRow(
+                                    Modifier.fillMaxWidth().height(54.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    items(stops.filter { it.isHalt }) { stop ->
+                                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                            Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                                Text(formatClock(stop.from), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                                Text(formatDurationMin(stop.minutes), style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+                                    if (stops.none { it.isHalt }) item { Text("No halts recorded", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                }
+                            }
+                            "summary" -> {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                    ReplayMetric("Distance", formatDistanceKm(distanceKm))
+                                    ReplayMetric("Moving", formatDurationMin(tripFigures?.runningMinutes ?: 0))
+                                    ReplayMetric("Halts", haltCount.toString())
+                                    ReplayMetric("Top speed", formatSpeed(topFix?.speedKmh))
+                                }
+                            }
+                            else -> {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                    ReplayMetric("Points", route.size.toString())
+                                    ReplayMetric("Start", route.firstOrNull()?.let { formatClock(it.time()) } ?: "--")
+                                    ReplayMetric("End", route.lastOrNull()?.let { formatClock(it.time()) } ?: "--")
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/** Compact metric used by the native replay tabs. */
+@Composable
+private fun ReplayMetric(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 5.dp)) {
+        Text(value, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
