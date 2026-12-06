@@ -140,7 +140,7 @@ describe('App', () => {
     const menu = root.querySelector('.topbar button[aria-controls="side-panel"]');
     expect(menu?.classList.contains('mat-mdc-icon-button')).toBe(true);
     expect(menu?.getAttribute('aria-label')).toBeTruthy();
-    const theme = root.querySelector('.account button.shell-icon');
+    const theme = root.querySelector('.top-actions button.shell-icon');
     expect(theme?.classList.contains('mat-mdc-icon-button')).toBe(true);
     expect(theme?.getAttribute('aria-label')).toContain('click to change');
     const signOut = root.querySelector('button.sign-out');
