@@ -263,6 +263,6 @@ struct NativeAlertsView: View {
         guard let token = store.vault.read(), let newest = entries.first else { return }
         do {
             unread = try await store.api.send("alerts/seen", method: "PUT", token: token, body: NativeAlertSeenBody(seen_id: newest.id))
-        } catch { error = error.localizedDescription }
+        } catch let requestError { error = requestError.localizedDescription }
     }
 }
