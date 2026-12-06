@@ -384,6 +384,6 @@ struct NativeMapSettingsView: View {
         do {
             struct Body: Encodable { let maps_enabled: [String] }
             let _: APIValue = try await store.api.send("map-settings", method: "PUT", token: token, body: Body(maps_enabled: ["leaflet", "maplibre"].filter { enabled.contains($0) }))
-        } catch { error = error.localizedDescription }
+        } catch { self.error = error.localizedDescription }
     }
 }
