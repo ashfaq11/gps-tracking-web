@@ -6,6 +6,15 @@ struct NativeProduct: Decodable, Identifiable {
     let description: String?
     let price: Double
     let active: Bool
+    enum CodingKeys: String, CodingKey { case id, name, description, price, active }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(Int.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        description = try values.decodeIfPresent(String.self, forKey: .description)
+        price = try values.decode(Double.self, forKey: .price)
+        active = try values.decodeIfPresent(Bool.self, forKey: .active) ?? true
+    }
 }
 struct NativeProductWrite: Encodable {
     let name: String
@@ -58,6 +67,18 @@ struct NativeAnnouncement: Decodable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case id, title, body, level, author, audience
         case createdAt = "created_at", startsAt = "starts_at", endsAt = "ends_at"
+    }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(Int.self, forKey: .id)
+        title = try values.decode(String.self, forKey: .title)
+        body = try values.decodeIfPresent(String.self, forKey: .body) ?? ""
+        level = try values.decodeIfPresent(String.self, forKey: .level) ?? "info"
+        author = try values.decodeIfPresent(String.self, forKey: .author) ?? ""
+        createdAt = try values.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
+        startsAt = try values.decodeIfPresent(String.self, forKey: .startsAt) ?? ""
+        endsAt = try values.decodeIfPresent(String.self, forKey: .endsAt) ?? ""
+        audience = try values.decodeIfPresent([String].self, forKey: .audience)
     }
 }
 struct NativeAnnouncementWrite: Encodable {
