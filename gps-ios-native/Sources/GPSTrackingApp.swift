@@ -20,25 +20,30 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("gps.ios.biometricLock") private var lockEnabled = false
     @AppStorage("gps.ios.appearance") private var appearance = "system"
+    @AppStorage("gps.ios.onboardingCompleted") private var onboardingCompleted = false
     @State private var locked = false
     @State private var backgroundedAt: Date?
 
     var body: some View {
         Group {
             if store.isAuthenticated {
-                VStack(spacing: 0) {
-                    if store.isViewingAs {
-                        HStack {
-                            Text("Viewing as \(store.user?.displayName ?? "account") · Read only")
-                                .font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Button("Exit") { Task { await store.exitViewAs() } }
-                                .font(.subheadline.weight(.bold))
+                if onboardingCompleted {
+                    VStack(spacing: 0) {
+                        if store.isViewingAs {
+                            HStack {
+                                Text("Viewing as \(store.user?.displayName ?? "account") · Read only")
+                                    .font(.subheadline.weight(.semibold))
+                                Spacer()
+                                Button("Exit") { Task { await store.exitViewAs() } }
+                                    .font(.subheadline.weight(.bold))
+                            }
+                            .padding(.horizontal, 16).padding(.vertical, 9)
+                            .background(Color.orange.opacity(0.18))
                         }
-                        .padding(.horizontal, 16).padding(.vertical, 9)
-                        .background(Color.orange.opacity(0.18))
+                        MainTabView()
                     }
-                    MainTabView()
+                } else {
+                    NativeOnboardingView()
                 }
             } else {
                 LoginView()
