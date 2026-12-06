@@ -35,6 +35,17 @@ struct NativeSupportTicket: Decodable, Identifiable {
         case deviceId = "device_id", userName = "user_name"
         case lastMessage = "last_message", lastMessageAt = "last_message_at"
     }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decodeIfPresent(Int.self, forKey: .id) ?? 0
+        subject = try values.decodeIfPresent(String.self, forKey: .subject) ?? ""
+        status = try values.decodeIfPresent(String.self, forKey: .status) ?? "open"
+        deviceId = try values.decodeIfPresent(String.self, forKey: .deviceId)
+        userName = try values.decodeIfPresent(String.self, forKey: .userName) ?? ""
+        lastMessage = try values.decodeIfPresent(String.self, forKey: .lastMessage) ?? ""
+        lastMessageAt = try values.decodeIfPresent(String.self, forKey: .lastMessageAt)
+        unread = try values.decodeIfPresent(Bool.self, forKey: .unread) ?? false
+    }
 }
 
 struct NativeSupportMessage: Decodable, Identifiable {
@@ -47,6 +58,14 @@ struct NativeSupportMessage: Decodable, Identifiable {
         case id, body
         case authorRole = "author_role", authorName = "author_name", createdAt = "created_at"
     }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decodeIfPresent(Int.self, forKey: .id) ?? 0
+        authorRole = try values.decodeIfPresent(String.self, forKey: .authorRole) ?? "customer"
+        authorName = try values.decodeIfPresent(String.self, forKey: .authorName) ?? ""
+        body = try values.decodeIfPresent(String.self, forKey: .body) ?? ""
+        createdAt = try values.decodeIfPresent(String.self, forKey: .createdAt)
+    }
 }
 
 struct NativeSupportDetail: Decodable {
@@ -58,6 +77,14 @@ struct NativeSupportDetail: Decodable {
     enum CodingKeys: String, CodingKey {
         case id, subject, status, messages
         case appVersion = "app_version"
+    }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decodeIfPresent(Int.self, forKey: .id) ?? 0
+        subject = try values.decodeIfPresent(String.self, forKey: .subject) ?? ""
+        status = try values.decodeIfPresent(String.self, forKey: .status) ?? "open"
+        appVersion = try values.decodeIfPresent(String.self, forKey: .appVersion)
+        messages = try values.decodeIfPresent([NativeSupportMessage].self, forKey: .messages) ?? []
     }
 }
 
