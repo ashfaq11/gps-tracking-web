@@ -2457,3 +2457,10 @@ td.num, th.num { font-variant-numeric: tabular-nums; }
     max-width: 100%;
   }
 }
+
+
+/* Headings inside feature cards follow the same wrap rules as page titles. */
+:where(.page, .card) :where(h1, h2, h3, h4) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
