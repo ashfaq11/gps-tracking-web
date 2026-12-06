@@ -71,6 +71,16 @@ struct DevicePacketEntry: Decodable, Identifiable {
     let hex: String
     let crcOK: Bool
     enum CodingKeys: String, CodingKey { case id, direction, at, name, summary, hex; case crcOK = "crc_ok" }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(Int.self, forKey: .id)
+        direction = try values.decode(String.self, forKey: .direction)
+        at = try values.decode(String.self, forKey: .at)
+        name = try values.decode(String.self, forKey: .name)
+        summary = try values.decodeIfPresent(String.self, forKey: .summary) ?? ""
+        hex = try values.decodeIfPresent(String.self, forKey: .hex) ?? ""
+        crcOK = try values.decodeIfPresent(Bool.self, forKey: .crcOK) ?? true
+    }
 }
 struct DevicePacketLog: Decodable {
     let capturing: Bool
