@@ -501,6 +501,8 @@ export const TE: Record<string, string> = {
   'nav.system.hint': 'ట్రాకర్లు, డేటాబేస్, బ్యాకప్‌లు మరియు లోపాలు ఒక్క చూపులో',
   'system.lastFix': 'కొత్త స్థానం',
   'system.backup': 'చివరి బ్యాకప్',
+  'system.backupOk': 'బ్యాకప్ పూర్తయింది',
+  'system.backupFailed': 'బ్యాకప్ విఫలమైంది',
   'system.driveOk': 'కాపీ అయింది',
   'system.usage.none': 'ఈరోజు ఇంకా ఎవరూ API ని ఉపయోగించలేదు.',
   'system.usage.lastSeen': 'చివరిగా కనిపించింది',
