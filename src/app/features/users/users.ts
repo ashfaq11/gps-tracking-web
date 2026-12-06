@@ -18,6 +18,7 @@ import { MatInput } from '@angular/material/input';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Skeleton } from '../../shared/ui/skeleton';
+import { Pagination } from '../../shared/ui/pagination';
 
 type Filter = 'all' | 'active' | 'inactive';
 
@@ -69,7 +70,7 @@ const APP_NAMES: Record<string, string> = { android: 'Android', ios: 'iOS', web:
 
 @Component({
   selector: 'app-users',
-  imports: [...MAT_TABLE, MatDialogTitle, MatDialogContent, MatDialogActions, MatFormField, MatLabel, MatHint, MatInput, MatSlideToggle, Skeleton, Segmented, FormsModule, RelativeTimePipe, TranslatePipe],
+  imports: [...MAT_TABLE, MatDialogTitle, MatDialogContent, MatDialogActions, MatFormField, MatLabel, MatHint, MatInput, MatSlideToggle, Skeleton, Segmented, FormsModule, Pagination, RelativeTimePipe, TranslatePipe],
   templateUrl: './users.html',
   styleUrl: './users.css',
 })
@@ -88,6 +89,8 @@ export class Users {
   protected readonly notice = signal<string | null>(null);
   protected readonly query = signal('');
   protected readonly filter = signal<Filter>('all');
+  protected readonly page = signal(1);
+  protected readonly pageSize = signal(20);
   protected readonly filters: readonly Filter[] = ['all', 'active', 'inactive'];
   protected readonly columns = ['user', 'role', 'status', 'devices', 'lastSignIn', 'lastActive', 'app', 'actions'];
   /** "Android 1.2.150 · Web 1.2.149": the app versions an account last reported. */
@@ -137,6 +140,30 @@ export class Users {
       return matchesFilter && matchesQuery;
     });
   });
+  protected readonly pageRows = computed(() => {
+    const start = (this.page() - 1) * this.pageSize();
+    return this.rows().slice(start, start + this.pageSize());
+  });
+
+  protected setQuery(value: string): void {
+    this.query.set(value);
+    this.page.set(1);
+  }
+
+  protected setFilter(value: Filter): void {
+    this.filter.set(value);
+    this.page.set(1);
+  }
+
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(1);
+  }
+
+  protected goToPage(page: number): void {
+    const pages = Math.max(1, Math.ceil(this.rows().length / this.pageSize()));
+    this.page.set(Math.min(Math.max(1, page), pages));
+  }
 
   /** Every device the admin could assign, newest activity first. */
   protected readonly assignable = computed(() => this.store.devices());
@@ -190,6 +217,7 @@ export class Users {
   }
 
   protected load(): void {
+    this.page.set(1);
     this.loading.set(true);
     this.api.users().subscribe({
       next: (users) => {
