@@ -485,6 +485,9 @@ struct NativeResourceView: View {
                     APIValueRow(value: value.rows[index], title: resource.title + " \(index + 1)")
                 }
                 if value.rows.isEmpty { ContentUnavailableView("No records", systemImage: "tray") }
+                if resource.id == "system-health" {
+                    LabeledContent("Last backup", value: backupSummary(value))
+                }
             }
         }
         .navigationTitle(resource.title)
