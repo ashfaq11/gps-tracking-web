@@ -187,7 +187,7 @@ const APP_VERSION = 'web';
     .main strong, .preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .preview, .when, .meta { color: var(--text-muted); font-size: 0.85rem; }
     .side { display: grid; gap: 4px; justify-items: end; flex: none; }
-    .chip { font-size: 0.75rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgba(22, 163, 74, 0.15); color: #15803d; }
+    .chip { font-size: 0.75rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--live) 14%, transparent); color: var(--live); }
     .chip.closed { background: rgba(127, 127, 127, 0.18); color: var(--text-muted); }
     .empty { padding: 24px 16px; text-align: center; color: var(--text-muted); }
     .thread-head { display: grid; gap: 4px; padding: 10px 16px; border-bottom: 1px solid var(--border); justify-items: start; }
@@ -195,8 +195,8 @@ const APP_VERSION = 'web';
     .link { background: none; border: 0; color: var(--accent, #0369a1); cursor: pointer; padding: 0; }
     .bubbles { list-style: none; margin: 0; padding: 12px 16px; display: grid; gap: 10px; }
     .bubble { display: grid; gap: 2px; max-width: min(560px, 90%); padding: 8px 12px; border-radius: 12px; background: var(--surface-2, rgba(127, 127, 127, 0.12)); justify-self: start; }
-    .bubble.mine { justify-self: end; background: rgba(3, 105, 161, 0.14); }
-    .bubble.staff .who { color: #b45309; }
+    .bubble.mine { justify-self: end; background: var(--accent-soft); }
+    .bubble.staff .who { color: var(--idle); }
     .who { font-size: 0.75rem; font-weight: 700; }
     .body { white-space: pre-wrap; overflow-wrap: anywhere; }
     .reply { display: grid; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--border); }
