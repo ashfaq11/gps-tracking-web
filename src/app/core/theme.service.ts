@@ -1,6 +1,19 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 
 const STORAGE_KEY = 'gps.theme';
+const ACCENT_STORAGE_KEY = 'gps.accent';
+
+export const ACCENT_OPTIONS = [
+  { value: 'forest', label: 'Forest green' },
+  { value: 'ocean', label: 'Ocean blue' },
+  { value: 'violet', label: 'Violet' },
+  { value: 'rose', label: 'Rose' },
+  { value: 'amber', label: 'Amber' },
+  { value: 'teal', label: 'Teal' },
+  { value: 'slate', label: 'Slate' },
+  { value: 'indigo', label: 'Indigo' },
+] as const;
+export type AccentPreference = (typeof ACCENT_OPTIONS)[number]['value'];
 
 /** 'system' follows the OS setting and keeps following it as that changes. */
 export type ThemePreference = 'light' | 'dark' | 'system';
@@ -28,6 +41,8 @@ export class Theme {
   private readonly systemDark = signal(this.media?.matches ?? false);
 
   readonly preference = signal<ThemePreference>(restore());
+  readonly accentOptions = ACCENT_OPTIONS;
+  readonly accent = signal<AccentPreference>(restoreAccent());
 
   /** What is actually on screen, once 'system' is resolved. */
   readonly resolved = computed<'light' | 'dark'>(() => {
@@ -47,6 +62,16 @@ export class Theme {
     }
 
     effect(() => {
+      const accent = this.accent();
+      document.documentElement.setAttribute('data-accent', accent);
+      try {
+        localStorage.setItem(ACCENT_STORAGE_KEY, accent);
+      } catch {
+        /* private browsing; the choice lasts for this tab */
+      }
+    });
+
+    effect(() => {
       const preference = this.preference();
       const root = document.documentElement;
       // 'system' removes the attribute rather than writing a resolved value,
@@ -64,6 +89,12 @@ export class Theme {
     });
   }
 
+  setAccent(value: string): void {
+    if (ACCENT_OPTIONS.some((option) => option.value === value)) {
+      this.accent.set(value as AccentPreference);
+    }
+  }
+
   /** Cycles light → dark → system, which is the order the button shows. */
   next(): void {
     this.preference.update((current) =>
@@ -78,5 +109,16 @@ function restore(): ThemePreference {
     return stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system';
   } catch {
     return 'system';
+  }
+}
+
+function restoreAccent(): AccentPreference {
+  try {
+    const stored = localStorage.getItem(ACCENT_STORAGE_KEY);
+    return ACCENT_OPTIONS.some((option) => option.value === stored)
+      ? (stored as AccentPreference)
+      : 'forest';
+  } catch {
+    return 'forest';
   }
 }

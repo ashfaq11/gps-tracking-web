@@ -62,6 +62,19 @@
       >
         {{ themeButton().icon }}
       </button>
+      <label class="visually-hidden" for="accent-picker">Accent color</label>
+      <select
+        id="accent-picker"
+        class="accent-picker"
+        [value]="theme.accent()"
+        (change)="theme.setAccent($any($event.target).value)"
+        aria-label="Choose accent color"
+        title="Choose accent color"
+      >
+        @for (option of theme.accentOptions; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
       <app-alerts-bell [open]="alertsOpen()" (toggled)="alertsOpen() ? closeAlerts() : openAlerts()" />
     </div>
   </ng-template>

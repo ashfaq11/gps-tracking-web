@@ -806,3 +806,35 @@ main.with-panel.nav-collapsed {
   .panel.collapsed > nav { overflow: auto; }
   .panel.collapsed .panel-foot { display: flex; }
 }
+
+
+/* Compact, persistent accent selector in the shared top actions. */
+.accent-picker {
+  width: auto;
+  max-width: 132px;
+  min-height: 34px;
+  padding: 5px 26px 5px 9px;
+  border-radius: 9px;
+  border-color: var(--border);
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.accent-picker:hover { border-color: var(--accent); color: var(--text); }
+.accent-picker:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+@media (max-width: 420px) {
+  .accent-picker { max-width: 104px; font-size: 0.7rem; }
+}
