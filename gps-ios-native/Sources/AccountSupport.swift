@@ -127,6 +127,7 @@ struct NativeAccountView: View {
             Text("This cannot be undone. Your account and associated records will be removed according to the service's retention rules.")
         }
         .navigationTitle("My account")
+        .disabled(!store.canMutate)
         .onAppear {
             name = store.user?.fullName ?? ""
             email = store.user?.email ?? ""
@@ -209,7 +210,7 @@ struct NativeSupportView: View {
         .navigationTitle("Support")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showComposer = true } label: { Image(systemName: "plus") }
+                if store.canMutate { Button { showComposer = true } label: { Image(systemName: "plus") } }
             }
         }
         .task { await load() }
@@ -278,8 +279,10 @@ struct NativeSupportThreadView: View {
                 }
                 Section("Reply") {
                     TextEditor(text: $reply).frame(minHeight: 100)
-                    Button("Send reply") { Task { await sendReply() } }.disabled(reply.trimmingCharacters(in: .whitespaces).isEmpty || sending || detail.status == "closed")
-                    Button(detail.status == "open" ? "Close ticket" : "Reopen ticket") { Task { await toggleStatus() } }
+                    if store.canMutate {
+                        Button("Send reply") { Task { await sendReply() } }.disabled(reply.trimmingCharacters(in: .whitespaces).isEmpty || sending || detail.status == "closed")
+                        Button(detail.status == "open" ? "Close ticket" : "Reopen ticket") { Task { await toggleStatus() } }
+                    }
                 }
             } else { ProgressView("Loading conversation…") }
         }
