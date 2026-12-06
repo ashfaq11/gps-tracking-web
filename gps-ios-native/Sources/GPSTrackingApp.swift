@@ -19,7 +19,20 @@ struct RootView: View {
     var body: some View {
         Group {
             if store.isAuthenticated {
-                MainTabView()
+                VStack(spacing: 0) {
+                    if store.isViewingAs {
+                        HStack {
+                            Text("Viewing as \\(store.user?.displayName ?? "account") · Read only")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Button("Exit") { Task { await store.exitViewAs() } }
+                                .font(.subheadline.weight(.bold))
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 9)
+                        .background(Color.orange.opacity(0.18))
+                    }
+                    MainTabView()
+                }
             } else {
                 LoginView()
             }
