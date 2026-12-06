@@ -67,11 +67,6 @@ enum NativeBackgroundAlerts {
                 return true
             }
             let fresh = page.entries.filter { $0.id > lastID }.sorted { $0.id < $1.id }
-            let enabledKinds: Set<String> = [
-                "moving", "stopped", "ignition_on", "ignition_off", "idle",
-                "overspeed", "harsh_braking", "harsh_acceleration",
-                "geofence_enter", "geofence_exit", "power_cut", "sos", "tamper", "low_battery", "anti_theft"
-            ]
             let allowed = fresh.filter { alert in
                 switch alert.kind {
                 case "moving", "stopped": return defaults.object(forKey: "gps.ios.alert.motion") as? Bool != false
