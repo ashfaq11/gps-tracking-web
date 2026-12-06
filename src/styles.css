@@ -29,7 +29,6 @@
      near-black surface fails contrast on white. */
   --accent: #0369a1;
   --accent-strong: #0284c7;
-  --on-accent: #04121c;
   --accent-soft: rgba(3, 105, 161, 0.1);
 
   --live: #047857;
@@ -84,7 +83,6 @@
 
   --accent: #38bdf8;
   --accent-strong: #0ea5e9;
-  --on-accent: #04121c;
   --accent-soft: rgba(56, 189, 248, 0.14);
 
   --live: #34d399;
