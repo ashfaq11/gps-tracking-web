@@ -14,6 +14,7 @@ import type { Circle, LayerGroup, Map as LeafletMap, Marker, Polygon } from 'lea
 
 import { environment } from '../../../environments/environment';
 import { GeoPoint, Geofence, GeofenceKind } from '../../core/models';
+import { Theme } from '../../core/theme.service';
 import { cachedTileLayer } from './cached-tile-layer';
 import { DEFAULT_VEHICLE_ICON, VehicleIcon, vehicleSvg } from './vehicle-icons';
 
