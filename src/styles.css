@@ -1946,3 +1946,58 @@ tbody tr:hover {
     border-radius: 12px;
   }
 }
+
+
+/* StudioDesk visual identity: forest green, warm ivory and clean white. */
+:root {
+  --bg: #f6f5ef;
+  --bg-raised: #ffffff;
+  --bg-raised-2: #eeefe7;
+  --bg-input: #ffffff;
+  --border: #e1e4da;
+  --border-strong: #c8d0c2;
+  --text: #1d2b23;
+  --text-muted: #59695e;
+  --text-faint: #7c897f;
+  --accent: #286348;
+  --accent-strong: #1f5039;
+  --accent-soft: rgba(40, 99, 72, 0.11);
+  --header-bg: rgba(255, 255, 255, 0.92);
+  --map-surface: #ecefe8;
+}
+
+:root[data-theme='dark'] {
+  --bg: #111a15;
+  --bg-raised: #18241c;
+  --bg-raised-2: #202e24;
+  --bg-input: #141f18;
+  --border: #2d4033;
+  --border-strong: #405847;
+  --text: #edf3ed;
+  --text-muted: #b0c0b3;
+  --text-faint: #829588;
+  --accent: #83bd98;
+  --accent-strong: #a1d2af;
+  --accent-soft: rgba(131, 189, 152, 0.15);
+  --header-bg: rgba(24, 36, 28, 0.94);
+  --map-surface: #17221a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #111a15;
+    --bg-raised: #18241c;
+    --bg-raised-2: #202e24;
+    --bg-input: #141f18;
+    --border: #2d4033;
+    --border-strong: #405847;
+    --text: #edf3ed;
+    --text-muted: #b0c0b3;
+    --text-faint: #829588;
+    --accent: #83bd98;
+    --accent-strong: #a1d2af;
+    --accent-soft: rgba(131, 189, 152, 0.15);
+    --header-bg: rgba(24, 36, 28, 0.94);
+    --map-surface: #17221a;
+  }
+}
