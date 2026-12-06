@@ -170,10 +170,10 @@ final class APIClient: @unchecked Sendable {
         catch { throw APIError.transport(error.localizedDescription) }
     }
     func deleteNoContent(_ path: String, token: String) async throws {
-        guard let url = URL(string: "api/v1/\\(path)", relativeTo: baseURL)?.absoluteURL else { throw APIError.invalidURL }
+        guard let url = URL(string: "api/v1/\(path)", relativeTo: baseURL)?.absoluteURL else { throw APIError.invalidURL }
         var request = URLRequest(url: url)
         request.httpMethod = "DELETE"
-        request.setValue("Bearer \\(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         do {
             let (data, response) = try await session.data(for: request)
@@ -181,7 +181,7 @@ final class APIClient: @unchecked Sendable {
             if http.statusCode == 401 { throw APIError.unauthorized }
             guard (200..<300).contains(http.statusCode) else {
                 let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
-                throw APIError.server(detail ?? "Request failed (HTTP \\(http.statusCode)).")
+                throw APIError.server(detail ?? "Request failed (HTTP \(http.statusCode)).")
             }
         } catch let error as APIError { throw error }
         catch { throw APIError.transport(error.localizedDescription) }
@@ -194,12 +194,12 @@ final class APIClient: @unchecked Sendable {
     func devices(token: String) async throws -> [Device] { try await request("devices", token: token) }
     func latestAll(token: String) async throws -> [String: Fix] { try await request("devices/latest", token: token) }
     func downloadCSV(_ path: String, token: String, query: [URLQueryItem]) async throws -> Data {
-        var components = URLComponents(url: baseURL.appending(path: "api/v1/\\(path)"), resolvingAgainstBaseURL: false)
+        var components = URLComponents(url: baseURL.appending(path: "api/v1/\(path)"), resolvingAgainstBaseURL: false)
         components?.queryItems = query
         guard let url = components?.url else { throw APIError.invalidURL }
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
-        request.setValue("Bearer \\(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("text/csv", forHTTPHeaderField: "Accept")
         do {
             let (data, response) = try await session.data(for: request)
@@ -207,7 +207,7 @@ final class APIClient: @unchecked Sendable {
             if http.statusCode == 401 { throw APIError.unauthorized }
             guard (200..<300).contains(http.statusCode) else {
                 let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
-                throw APIError.server(detail ?? "CSV export failed (HTTP \\(http.statusCode)).")
+                throw APIError.server(detail ?? "CSV export failed (HTTP \(http.statusCode)).")
             }
             return data
         } catch let error as APIError { throw error }
