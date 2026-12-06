@@ -174,12 +174,28 @@ final class APIClient: @unchecked Sendable {
     }
     func me(token: String) async throws -> User { try await request("auth/me", token: token) }
     func devices(token: String) async throws -> [Device] { try await request("devices", token: token) }
+    func latestAll(token: String) async throws -> [String: Fix] { try await request("devices/latest", token: token) }
+
     func locations(token: String, deviceID: String, since: Date? = nil, until: Date? = nil) async throws -> [Fix] {
-        var query: [URLQueryItem] = []
         let iso = ISO8601DateFormatter()
-        if let since { query.append(.init(name: "since", value: iso.string(from: since))) }
-        if let until { query.append(.init(name: "until", value: iso.string(from: until))) }
-        return try await request("devices/\(deviceID)/locations", token: token, query: query)
+        let pageSize = 1_000
+        var upper = until
+        var all: [Fix] = []
+        for _ in 0..<50 {
+            var query: [URLQueryItem] = [.init(name: "limit", value: String(pageSize))]
+            if let since { query.append(.init(name: "since", value: iso.string(from: since))) }
+            if let upper { query.append(.init(name: "until", value: iso.string(from: upper))) }
+            if since != nil { query.append(.init(name: "by", value: "fix")) }
+            let page: [Fix] = try await request("devices/\(deviceID)/locations", token: token, query: query)
+            all.append(contentsOf: page)
+            if page.count < pageSize { break }
+            guard let oldest = page.last else { break }
+            let nextTime = since == nil ? oldest.receivedAt : (oldest.fixedAt ?? oldest.receivedAt)
+            guard let next = iso.date(from: nextTime), next != upper else { break }
+            upper = next
+        }
+        return Dictionary(grouping: all, by: \.id).compactMap { $0.value.first }
+            .sorted { ($0.fixedAt ?? $0.receivedAt) < ($1.fixedAt ?? $1.receivedAt) }
     }
     func tripReport(token: String, since: Date, until: Date) async throws -> TripReport {
         let iso = ISO8601DateFormatter()
