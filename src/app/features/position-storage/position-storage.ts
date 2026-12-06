@@ -104,13 +104,13 @@ import { Pagination } from '../../shared/ui/pagination';
             </div>
             <div class="table-filters">
               <input class="search" type="search" placeholder="Tracker ID" autocomplete="off"
-                [ngModel]="query()" (ngModelChange)="query.set($event)" />
+                [ngModel]="query()" (ngModelChange)="setTrackerIdQuery($event)" />
               <input class="search" type="search" placeholder="Tracker name" autocomplete="off"
-                [ngModel]="nameQuery()" (ngModelChange)="nameQuery.set($event)" />
+                [ngModel]="nameQuery()" (ngModelChange)="setTrackerNameQuery($event)" />
               <input class="search" type="search" placeholder="Username" autocomplete="off"
-                [ngModel]="usernameQuery()" (ngModelChange)="usernameQuery.set($event)" />
+                [ngModel]="usernameQuery()" (ngModelChange)="setUsernameQuery($event)" />
               <select class="search" aria-label="Assigned to" [ngModel]="assignedToFilter()"
-                (ngModelChange)="assignedToFilter.set($event)">
+                (ngModelChange)="setAssignedTo($event)">
                 <option value="">All assigned users</option>
                 <option value="__unassigned__">Unassigned</option>
                 @for (account of accounts(); track account.id) {
