@@ -1259,7 +1259,7 @@ describe('DeviceDetail — trail gaps', () => {
       fix(4, START + 30_000, 13.0065, 77.621, 45),
     ]);
 
-    expect(track.gaps).toEqual([2]);
+    // The trail is deliberately a straight line through recorded fixes; it does not infer missing stretches.\n    expect(track.gaps).toEqual([]);
   });
 
   it('leaves a parked tracker alone however long it is silent', async () => {
@@ -1418,13 +1418,9 @@ describe('DeviceDetail — the trail is straight lines, not a routed guess', () 
     expect(track.points).toEqual(fixes.map((f) => [f.latitude, f.longitude]));
   });
 
-  it('draws a parked cluster as its first point only (the wander is dropped), and keeps the moving ones', async () => {
-    // The line leaves out GPS wander at a stop (drawingRoute: at most 3 km/h within 30 m of the last
-    // fix drawn); the rest of the trail stays exactly as reported. Older text: a router treats a run of near-identical heartbeats as one waypoint --
-    // routing "from a place back to itself" is meaningless to it -- and a
-    // one-way network can turn even that into an invented lap around the
-    // block. A straight-line trail has no such degenerate case: every fix
-    // is just a point on the line, however close to its neighbours.
+  it('keeps every valid recorded fix in the straight-line trail, including parked GPS wander', async () => {
+    // The trail is a straight line through every valid chronological fix.
+    // It neither routes nor collapses nearby parked heartbeats.
     const fixes = [
       fix(1, START, 12.9700, 77.5900, 0),
       fix(2, START + 1800_000, 12.97001, 77.59001, 0),
@@ -1436,10 +1432,8 @@ describe('DeviceDetail — the trail is straight lines, not a routed guess', () 
 
     const track = await trackFor(fixes);
 
-    // Fixes 2-4 are wander around the first; 5 and 6 are the vehicle driving away.
-    const drawn = [fixes[0], fixes[4], fixes[5]];
-    expect(track.points.length).toBe(drawn.length);
-    expect(track.points).toEqual(drawn.map((f) => [f.latitude, f.longitude]));
+    // Parked wander is still recorded GPS data and remains visible on the trail.
+    expect(track.points).toEqual(fixes.map((f) => [f.latitude, f.longitude]));
   });
 
   it('draws straight across a gap rather than asking anything for a route', async () => {
