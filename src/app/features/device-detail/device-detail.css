@@ -477,11 +477,22 @@ tr.pinned td:first-child {
   text-overflow: ellipsis;
 }
 
-/* A position with no GPS lock: an old one the tracker kept. */
+/* A position with no GPS lock: keep the warning compact instead of
+   letting the sentence occupy a full-width line on narrow vehicle screens. */
 .nolock {
-  margin: 2px 0 0;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin: 4px 0 0;
+  padding: 4px 9px;
+  border: 1px solid color-mix(in srgb, var(--idle) 38%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--idle) 10%, transparent);
+  color: var(--idle);
   font-size: 0.75rem;
   font-weight: 600;
-  color: var(--idle);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 .link-button { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; justify-self: start; }
