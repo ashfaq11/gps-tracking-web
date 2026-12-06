@@ -187,8 +187,8 @@ export interface IngestAccepted {
 export type Role = 'admin' | 'user' | 'viewer';
 
 /** Everyday features an admin can switch off for one account (all on by default). */
-export type Feature = 'trend' | 'reports' | 'history' | 'shop' | 'share';
-export const FEATURES: readonly Feature[] = ['trend', 'reports', 'history', 'shop', 'share'];
+export type Feature = 'trend' | 'reports' | 'history' | 'shop' | 'share' | 'ai';
+export const FEATURES: readonly Feature[] = ['trend', 'reports', 'history', 'shop', 'share', 'ai'];
 
 /** An account as GET /users returns it. A password hash never leaves the API. */
 export interface User {
