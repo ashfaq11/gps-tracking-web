@@ -42,6 +42,13 @@ struct NativeAlertsView: View {
     @State private var loadingMore = false
     @State private var error: String?
     @State private var selectedAlert: NativeAlert?
+    @AppStorage("gps.ios.alertsEnabled") private var alertsEnabled = true
+    @AppStorage("gps.ios.alert.motion") private var motionEnabled = true
+    @AppStorage("gps.ios.alert.ignition") private var ignitionEnabled = true
+    @AppStorage("gps.ios.alert.overspeed") private var overspeedEnabled = true
+    @AppStorage("gps.ios.alert.harsh") private var harshEnabled = true
+    @AppStorage("gps.ios.alert.geofence") private var geofenceEnabled = true
+    @AppStorage("gps.ios.alert.power") private var powerEnabled = true
     private let pageSize = 50
 
     private let kindOptions: [(String, String)] = [
@@ -51,6 +58,15 @@ struct NativeAlertsView: View {
 
     var body: some View {
         List {
+            Section("Alert preferences") {
+                Toggle("Vehicle alerts", isOn: $alertsEnabled)
+                Toggle("Start / stop", isOn: $motionEnabled).disabled(!alertsEnabled)
+                Toggle("Ignition and idling", isOn: $ignitionEnabled).disabled(!alertsEnabled)
+                Toggle("Overspeed", isOn: $overspeedEnabled).disabled(!alertsEnabled || store.user?.canUseDriving != true)
+                Toggle("Harsh driving", isOn: $harshEnabled).disabled(!alertsEnabled || store.user?.canUseDriving != true)
+                Toggle("Geofence crossings", isOn: $geofenceEnabled).disabled(!alertsEnabled || store.user?.canUseGeofences != true)
+                Toggle("Tracker alarms", isOn: $powerEnabled).disabled(!alertsEnabled)
+            }
             Section {
                 if let unread {
                     HStack {
