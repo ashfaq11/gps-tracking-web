@@ -1176,6 +1176,13 @@ textarea {
   align-items: center;
 }
 
+/* Keep vertical page scrolling available when a touch gesture starts on a
+   page title or vehicle-name header. Embedded controls can still receive
+   their own taps; this only declares the header a vertical pan surface. */
+.page-head {
+  touch-action: pan-y pinch-zoom;
+}
+
 .page-head > :first-child {
   min-width: 0;
 }
