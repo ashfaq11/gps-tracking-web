@@ -57,7 +57,7 @@ struct DeviceTrackerState: Decodable {
         centerNumber = try values.decodeIfPresent(String.self, forKey: .centerNumber)
     }
 }
-struct DeviceTrackerIntervalWrite: Encodable { let moving_s: Int; let parked_s: Int }
+struct DeviceTrackerIntervalWrite: Encodable { let moving_s: Int; let parked_s: Int? }
 struct DeviceTrackerCenterWrite: Encodable { let number: String? }
 struct DeviceArchiveWrite: Encodable { let archived: Bool }
 struct DeviceArchiveResult: Decodable { let archived: Bool }
@@ -178,6 +178,8 @@ struct NativeDeviceControlView: View {
                     LabeledContent("SMS center", value: tracker?.centerNumber ?? "Not configured")
                     TextField("New authorized SMS number", text: $centerPhone).keyboardType(.phonePad)
                     Button("Set tracker SMS center") { Task { await setTrackerCenter() } }.disabled(busy || centerPhone.isEmpty)
+                    Button("Remove SMS center", role: .destructive) { Task { await setTrackerCenter(remove: true) } }.disabled(busy || tracker?.centerKnown != true)
+                    Button("Read tracker parameters") { Task { await readTrackerParams() } }.disabled(busy)
                     ForEach(tracker?.commands ?? []) { command in commandRow(command) }
                 }
                 Section("Vehicle diagnostics") {
@@ -316,16 +318,25 @@ struct NativeDeviceControlView: View {
         guard let moving = Int(movingSeconds), let parked = Int(parkedSeconds) else { message = "Enter valid intervals in seconds."; return }
         busy = true; defer { busy = false }
         do {
+            let parked = Int(parkedSeconds)
+            if let parked, parked < 5 { message = "Parked interval must be at least 5 seconds."; return }
             let _: DeviceCommandInfo = try await run("devices/\(device.id)/tracker/interval", method: "POST", body: DeviceTrackerIntervalWrite(moving_s: moving, parked_s: parked))
             message = "Tracker interval command queued."
             await load()
         } catch { message = error.localizedDescription }
     }
-    private func setTrackerCenter() async {
+    private func setTrackerCenter(remove: Bool = false) async {
         busy = true; defer { busy = false }
         do {
-            let _: DeviceCommandInfo = try await run("devices/\(device.id)/tracker/center", method: "POST", body: DeviceTrackerCenterWrite(number: centerPhone))
-            centerPhone = ""; message = "Tracker SMS center command queued."; await load()
+            let _: DeviceCommandInfo = try await run("devices/\(device.id)/tracker/center", method: "POST", body: DeviceTrackerCenterWrite(number: remove ? nil : centerPhone))
+            centerPhone = ""; message = remove ? "Tracker SMS center removal queued." : "Tracker SMS center command queued."; await load()
+        } catch { message = error.localizedDescription }
+    }
+    private func readTrackerParams() async {
+        busy = true; defer { busy = false }
+        do {
+            let _: DeviceCommandInfo = try await run("devices/\(device.id)/tracker/params", method: "POST", body: DeviceTrackerCenterWrite(number: nil))
+            message = "Tracker parameter-read command queued."; await load()
         } catch { message = error.localizedDescription }
     }
     private func capture(_ start: Bool) async {
