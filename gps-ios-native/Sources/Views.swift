@@ -81,13 +81,23 @@ struct LiveMapView: View {
     @Environment(AppStore.self) private var store
     @AppStorage("gps.ios.batterySaver") private var batterySaver = false
     @State private var position: MapCameraPosition = .automatic
+    @State private var selectedDeviceID: String?
     var body: some View {
         NavigationStack {
             Map(position: $position) {
                 ForEach(store.devices) { device in
                     if let fix = store.live.latest[device.id] ?? store.selectedFixes[device.id]?.last {
                         Annotation(device.label, coordinate: CLLocationCoordinate2D(latitude: fix.latitude, longitude: fix.longitude)) {
-                            Image(systemName: "car.fill").padding(8).background(.regularMaterial, in: Circle()).foregroundStyle(.tint)
+                            Button {
+                                selectedDeviceID = device.id
+                                Task { await store.live.setFocus(device.id) }
+                            } label: {
+                                Image(systemName: "car.fill")
+                                    .padding(9)
+                                    .background(selectedDeviceID == device.id ? Color.orange.opacity(0.25) : Color.primary.opacity(0.08), in: Circle())
+                                    .foregroundStyle(selectedDeviceID == device.id ? .orange : .tint)
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -97,6 +107,24 @@ struct LiveMapView: View {
                 if !batterySaver { MapScaleView(); MapUserLocationButton() }
             }
             .navigationTitle(store.live.connected ? "Live map · Connected" : "Live map · Reconnecting")
+            .safeAreaInset(edge: .bottom) {
+                if let selectedDeviceID, let device = store.devices.first(where: { $0.id == selectedDeviceID }) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(device.label).fontWeight(.semibold)
+                            if let fix = store.live.latest[device.id] {
+                                Text("\(fix.speedKmh ?? 0) km/h · \(fix.fixedAt ?? fix.receivedAt)")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        NavigationLink("Details") { VehicleDetailView(device: device) }.buttonStyle(.bordered)
+                        Button { selectedDeviceID = nil; Task { await store.live.setFocus(nil) } } label: { Image(systemName: "xmark.circle.fill") }
+                            .buttonStyle(.plain)
+                    }
+                    .padding().background(.regularMaterial)
+                }
+            }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { Task {
                 await store.refreshFleet()
                 if !batterySaver { for d in store.devices { await store.loadHistory(for: d) } }
