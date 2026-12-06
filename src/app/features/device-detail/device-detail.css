@@ -169,11 +169,11 @@ tr.clickable:focus-visible {
 /* The pinned row is tinted the same red as the pin dropped on the map, so
    the two are obviously the same thing. */
 tr.pinned td {
-  background: rgba(234, 67, 53, 0.14);
+  background: var(--danger-soft);
 }
 
 tr.pinned td:first-child {
-  box-shadow: inset 3px 0 0 #ea4335;
+  box-shadow: inset 3px 0 0 var(--danger);
 }
 
 .badge.pinned {
@@ -187,7 +187,7 @@ tr.pinned td:first-child {
   height: 8px;
   border-radius: 50% 50% 50% 0;
   rotate: -45deg;
-  background: #ea4335;
+  background: var(--danger);
   flex: none;
 }
 
