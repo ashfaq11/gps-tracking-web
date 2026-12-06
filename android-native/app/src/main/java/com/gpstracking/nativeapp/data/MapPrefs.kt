@@ -76,6 +76,20 @@ class MapPrefs(context: Context) {
 
     fun reportGoogleDown() {
         googleDownState.value = true
+        // Prefer another provider explicitly enabled by the admin. If Google is the
+        // only enabled provider, retain the free MapLibre twin for non-live map screens.
+        val selected = state.value
+        val fallback = allowedState.value.firstOrNull { it != MapEngine.GOOGLE }
+        state.value = when (fallback) {
+            MapEngine.MAPLIBRE -> selected.libreTwin()
+            MapEngine.LEAFLET -> when (selected) {
+                MapStyle.GOOGLE_ROAD -> MapStyle.ESRI_LIGHT
+                MapStyle.GOOGLE_SATELLITE, MapStyle.GOOGLE_HYBRID -> MapStyle.SATELLITE
+                MapStyle.GOOGLE_TERRAIN -> MapStyle.TERRAIN
+                else -> defaultStyle(MapEngine.LEAFLET)
+            }
+            else -> selected.libreTwin()
+        }
     }
 
     private val trafficState = MutableStateFlow(prefs.getBoolean(TRAFFIC_KEY, false))
@@ -124,6 +138,7 @@ class MapPrefs(context: Context) {
             .apply()
         val engines = toEngines(usable)
         allowedState.value = engines
+        if (MapEngine.GOOGLE in engines) googleDownState.value = false
         if (state.value.engine !in engines) set(defaultStyle(engines.first()))
     }
 
