@@ -72,7 +72,7 @@ function dayLabel(iso: string | null | undefined): string {
     .row:hover { background: var(--surface-2, rgba(127, 127, 127, 0.08)); }
     .row strong { overflow-wrap: anywhere; }
     .issues { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 0.875rem; }
-    .issue { color: #b45309; font-weight: 600; text-align: right; }
+    .issue { color: var(--warning, var(--idle)); font-weight: 600; text-align: right; }
     .empty { padding: 24px 16px; text-align: center; color: var(--text-muted); }
   `,
 })

@@ -261,7 +261,7 @@ button.primary,
 .btn.primary {
   background: var(--accent-strong);
   border-color: var(--accent-strong);
-  color: #04121c;
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -2411,4 +2411,56 @@ td.num, th.num { font-variant-numeric: tabular-nums; }
   --success: var(--live);
   --warning: var(--idle);
   --halted: var(--idle);
+}
+
+
+/* Final responsive guard for every routed page. Long headings and descriptive
+   copy wrap instead of being clipped; shrinkable layout regions can actually
+   shrink below their intrinsic text width. */
+:where(.page, .page-head, .card, .card-head, .card-body, .row, .grid, .split,
+  .form, .controls, .filters, .tools, .range-actions, .form-actions) {
+  min-width: 0;
+}
+
+.page-head > :first-child,
+.card-head > :first-child {
+  min-width: 0;
+}
+
+.page-head h1,
+.card-head h2,
+.card-head h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:where(.page p, .page li, .page label, .card p, .card li, .card label,
+  .page .hint, .page .sub, .card .hint, .card .sub) {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .page-head,
+  .card-head {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .page-head h1,
+  .card-head h2,
+  .card-head h3 {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  :where(.range-actions, .form-actions, .controls, .filters, .tools) {
+    max-width: 100%;
+  }
+}
+
+
+/* Headings inside feature cards follow the same wrap rules as page titles. */
+:where(.page, .card) :where(h1, h2, h3, h4) {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

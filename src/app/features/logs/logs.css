@@ -82,16 +82,21 @@
   text-transform: uppercase;
   padding: 2px 6px;
   border-radius: 4px;
-  color: #fff;
-  background: var(--text-faint);
+  color: var(--text-muted);
+  background: var(--bg-raised-2);
+  border: 1px solid var(--border);
 }
 
 .error .badge {
-  background: var(--danger);
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 28%, var(--border));
 }
 
 .warning .badge {
-  background: #d97706;
+  color: var(--warning, var(--idle));
+  background: color-mix(in srgb, var(--warning, var(--idle)) 14%, transparent);
+  border-color: color-mix(in srgb, var(--warning, var(--idle)) 28%, var(--border));
 }
 
 .when {

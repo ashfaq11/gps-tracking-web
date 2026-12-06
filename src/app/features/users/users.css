@@ -218,5 +218,5 @@ button.danger:not(:disabled):hover {
 
 .switches { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .chip { font-size: 11px; padding: 1px 6px; border-radius: 999px; white-space: nowrap; }
-.chip.on { background: rgba(22, 163, 74, 0.12); color: #15803d; }
-.chip.off { background: rgba(220, 38, 38, 0.1); color: #b91c1c; }
+.chip.on { background: color-mix(in srgb, var(--live) 14%, transparent); color: var(--live); }
+.chip.off { background: var(--danger-soft); color: var(--danger); }

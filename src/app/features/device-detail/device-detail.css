@@ -169,17 +169,17 @@ tr.clickable:focus-visible {
 /* The pinned row is tinted the same red as the pin dropped on the map, so
    the two are obviously the same thing. */
 tr.pinned td {
-  background: rgba(234, 67, 53, 0.14);
+  background: var(--danger-soft);
 }
 
 tr.pinned td:first-child {
-  box-shadow: inset 3px 0 0 #ea4335;
+  box-shadow: inset 3px 0 0 var(--danger);
 }
 
 .badge.pinned {
-  color: #f4a09a;
-  background: rgba(234, 67, 53, 0.14);
-  border-color: rgba(234, 67, 53, 0.4);
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
 }
 
 .pin-swatch {
@@ -187,7 +187,7 @@ tr.pinned td:first-child {
   height: 8px;
   border-radius: 50% 50% 50% 0;
   rotate: -45deg;
-  background: #ea4335;
+  background: var(--danger);
   flex: none;
 }
 
@@ -477,11 +477,22 @@ tr.pinned td:first-child {
   text-overflow: ellipsis;
 }
 
-/* A position with no GPS lock: an old one the tracker kept. */
+/* A position with no GPS lock: keep the warning compact instead of
+   letting the sentence occupy a full-width line on narrow vehicle screens. */
 .nolock {
-  margin: 2px 0 0;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin: 4px 0 0;
+  padding: 4px 9px;
+  border: 1px solid color-mix(in srgb, var(--idle) 38%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--idle) 10%, transparent);
+  color: var(--idle);
   font-size: 0.75rem;
   font-weight: 600;
-  color: var(--idle);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 .link-button { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; justify-self: start; }

@@ -1,10 +1,25 @@
+/* History filters: a predictable two-column toolbar on wide screens and a
+   clean vertical stack on phones. Both controls stay inside the card. */
 .days {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  padding: 12px 16px;
+  gap: 10px 16px;
+  padding: 14px 16px;
   border-bottom: 1px solid var(--border);
+}
+
+.days app-segmented {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.days app-day-picker {
+  display: block;
+  width: 11.5rem;
+  max-width: 100%;
+  min-width: 0;
+  justify-self: end;
 }
 
 .days input[type='date'] {
@@ -12,6 +27,9 @@
   padding: 5px 8px;
 }
 
+/* Vehicle rows use fixed icon/action tracks and a shrinkable name track.
+   This prevents long device names and translated action labels from widening
+   the page on narrow screens. */
 .vehicles {
   list-style: none;
   margin: 0;
@@ -22,66 +40,142 @@
   border-top: 1px solid var(--border);
 }
 
-/* The whole row is the button: on a phone a small "Replay" link at the far
-   edge of a row is a target people miss. */
 .vehicles a {
-  display: flex;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) minmax(72px, auto);
   align-items: center;
   gap: 10px;
-  padding: 12px 16px;
+  min-height: 76px;
+  padding: 14px 16px;
   color: inherit;
   text-decoration: none;
+  border-radius: 10px;
+  transition: background-color 140ms ease;
 }
 
 .vehicles a:hover {
   background: var(--accent-soft);
 }
 
-.who {
-  flex: 1;
+.vehicles a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+  background: var(--accent-soft);
+}
+
+.vehicles app-marker-preview {
   min-width: 0;
+}
+
+.who {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 3px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.who app-device-name {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.who app-device-name ::ng-deep .shown,
+.who app-device-name ::ng-deep .names {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.who app-device-name ::ng-deep .label {
+  max-width: 100%;
 }
 
 .seen {
   font-size: 0.75rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .play {
-  flex: none;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  justify-self: end;
   gap: 5px;
-  padding: 5px 10px;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 6px 11px;
   border: 1px solid var(--border-strong);
   border-radius: 999px;
   color: var(--accent);
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .play svg {
   width: 13px;
   height: 13px;
+  flex: none;
   fill: currentColor;
 }
 
+.vehicles a:hover .play {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .empty {
-  padding: 18px 16px;
+  padding: 22px 16px;
 }
 
+@media (max-width: 560px) {
+  .days {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
 
-/* Playback list: stronger scan hierarchy and keyboard affordance. */
-.vehicles a { min-height: 68px; border-radius: 10px; transition: background-color 140ms ease, transform 140ms ease; }
-.vehicles a:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; background: var(--accent-soft); }
-.vehicles a:hover .play { border-color: var(--accent); background: var(--accent-soft); }
-.vehicles a:active { transform: scale(.997); }
-.play { min-height: 34px; }
-@media (max-width: 480px) {
-  .days { gap: 8px; padding: 10px 12px; }
-  .vehicles a { padding: 12px; gap: 8px; }
-  .play { padding-inline: 8px; font-size: .75rem; }
+  .days app-day-picker {
+    justify-self: start;
+  }
+
+  .vehicles a {
+    grid-template-columns: 34px minmax(0, 1fr) minmax(68px, auto);
+    gap: 8px;
+    min-height: 72px;
+    padding: 12px;
+  }
+
+  .play {
+    padding-inline: 9px;
+    font-size: 0.75rem;
+  }
 }
-@media (prefers-reduced-motion: reduce) { .vehicles a { transition: none; } }
+
+@media (max-width: 360px) {
+  .vehicles a {
+    grid-template-columns: 30px minmax(0, 1fr) minmax(62px, auto);
+    gap: 7px;
+    padding-inline: 10px;
+  }
+
+  .play {
+    gap: 3px;
+    padding-inline: 7px;
+    font-size: 0.7rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vehicles a {
+    transition: none;
+  }
+}
