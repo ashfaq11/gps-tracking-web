@@ -1,4 +1,5 @@
 import Foundation
+import ActivityKit
 
 struct WidgetVehicleSnapshot: Codable, Identifiable {
     let deviceID: String
@@ -17,4 +18,16 @@ struct WidgetVehicleSnapshot: Codable, Identifiable {
 struct WidgetFleetSnapshot: Codable {
     let generatedAt: Date
     let vehicles: [WidgetVehicleSnapshot]
+}
+
+struct FleetLiveActivityAttributes: ActivityAttributes {
+    public struct ContentState: Codable, Hashable {
+        let speedKmh: Int?
+        let ignition: Bool?
+        let latitude: Double?
+        let longitude: Double?
+        let updatedAt: Date
+    }
+    let deviceID: String
+    let vehicleName: String
 }
