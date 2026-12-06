@@ -18,6 +18,21 @@ export type AccentPreference = (typeof ACCENT_OPTIONS)[number]['value'];
 /** 'system' follows the OS setting and keeps following it as that changes. */
 export type ThemePreference = 'light' | 'dark' | 'system';
 
+export const THEME_PRESETS = [
+  { value: 'gps-default', label: 'GPS Default · Adaptive', mode: 'system' },
+  { value: 'ocean-blue', label: 'Ocean Blue', mode: 'light' },
+  { value: 'nord', label: 'Nord', mode: 'light' },
+  { value: 'dracula', label: 'Dracula', mode: 'dark' },
+  { value: 'tokyo-night', label: 'Tokyo Night', mode: 'dark' },
+  { value: 'one-dark', label: 'One Dark', mode: 'dark' },
+  { value: 'solarized-light', label: 'Solarized Light', mode: 'light' },
+  { value: 'solarized-dark', label: 'Solarized Dark', mode: 'dark' },
+  { value: 'github-light', label: 'GitHub Light', mode: 'light' },
+  { value: 'catppuccin-mocha', label: 'Catppuccin Mocha', mode: 'dark' },
+] as const;
+export type ThemePresetId = (typeof THEME_PRESETS)[number]['value'];
+const PRESET_STORAGE_KEY = 'gps.theme.preset';
+
 /**
  * Light and dark, with 'system' as the default.
  *
@@ -40,6 +55,8 @@ export class Theme {
 
   private readonly systemDark = signal(this.media?.matches ?? false);
 
+  readonly presets = THEME_PRESETS;
+  readonly preset = signal<ThemePresetId>(restorePreset());
   readonly preference = signal<ThemePreference>(restore());
   readonly accentOptions = ACCENT_OPTIONS;
   readonly accent = signal<AccentPreference>(restoreAccent());
@@ -60,6 +77,16 @@ export class Theme {
       media.addEventListener('change', onChange);
       inject(DestroyRef).onDestroy(() => media.removeEventListener('change', onChange));
     }
+
+    effect(() => {
+      const preset = this.preset();
+      document.documentElement.setAttribute('data-theme-preset', preset);
+      try {
+        localStorage.setItem(PRESET_STORAGE_KEY, preset);
+      } catch {
+        /* private browsing; the choice lasts for this tab */
+      }
+    });
 
     effect(() => {
       const accent = this.accent();
@@ -87,6 +114,13 @@ export class Theme {
         /* private browsing; the choice lasts for this tab */
       }
     });
+  }
+
+  setPreset(value: string): void {
+    const selected = THEME_PRESETS.find((option) => option.value === value);
+    if (!selected) return;
+    this.preset.set(selected.value);
+    this.preference.set(selected.mode);
   }
 
   setAccent(value: string): void {
@@ -120,5 +154,16 @@ function restoreAccent(): AccentPreference {
       : 'forest';
   } catch {
     return 'forest';
+  }
+}
+
+function restorePreset(): ThemePresetId {
+  try {
+    const stored = localStorage.getItem(PRESET_STORAGE_KEY);
+    return THEME_PRESETS.some((option) => option.value === stored)
+      ? (stored as ThemePresetId)
+      : 'gps-default';
+  } catch {
+    return 'gps-default';
   }
 }
