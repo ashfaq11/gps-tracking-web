@@ -1,0 +1,29 @@
+name: GPSTracking
+options:
+  bundleIdPrefix: com.gpstracking
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    INFOPLIST_KEY_API_BASE_URL: "https://gps-tracking-web.ashfaqonly1.workers.dev"
+    INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Location access helps center the live fleet map."
+targets:
+  GPSTracking:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gpstracking.ios
+        INFOPLIST_KEY_CFBundleDisplayName: GPS Tracking
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: Info.plist
+      properties:
+        API_BASE_URL: https://gps-tracking-web.ashfaqonly1.workers.dev
+        NSLocationWhenInUseUsageDescription: Location access helps center the live fleet map.
