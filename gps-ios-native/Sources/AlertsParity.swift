@@ -137,10 +137,7 @@ struct NativeAlertsView: View {
                     if let fence = alert.geofenceName { LabeledContent("Geofence", value: fence) }
                     if let lat = alert.latitude, let lng = alert.longitude {
                         LabeledContent("Coordinates", value: String(format: "%.5f, %.5f", lat, lng))
-                        Button("Open in Maps") {
-                            let url = URL(string: "http://maps.apple.com/?ll=\(lat),\(lng)")!
-                            UIApplication.shared.open(url)
-                        }
+                        Link("Open in Maps", destination: URL(string: "http://maps.apple.com/?ll=\(lat),\(lng)")!)
                     }
                 }
                 .navigationTitle("Alert details")
