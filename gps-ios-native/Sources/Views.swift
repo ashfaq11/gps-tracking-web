@@ -79,6 +79,7 @@ struct FleetView: View {
 
 struct LiveMapView: View {
     @Environment(AppStore.self) private var store
+    @AppStorage("gps.ios.batterySaver") private var batterySaver = false
     @State private var position: MapCameraPosition = .automatic
     var body: some View {
         NavigationStack {
@@ -91,10 +92,16 @@ struct LiveMapView: View {
                     }
                 }
             }
-            .mapControls { MapCompass(); MapScaleView(); MapUserLocationButton() }
+            .mapControls {
+                MapCompass()
+                if !batterySaver { MapScaleView(); MapUserLocationButton() }
+            }
             .navigationTitle(store.live.connected ? "Live map · Connected" : "Live map · Reconnecting")
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { Task { await store.refreshFleet(); for d in store.devices { await store.loadHistory(for: d) } } } label: { Image(systemName: "arrow.clockwise") } } }
-            .task { for device in store.devices { await store.loadHistory(for: device) } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { Task {
+                await store.refreshFleet()
+                if !batterySaver { for d in store.devices { await store.loadHistory(for: d) } }
+            } } label: { Image(systemName: "arrow.clockwise") } } }
+            .task { if !batterySaver { for device in store.devices { await store.loadHistory(for: device) } } }
         }
     }
 }
@@ -176,6 +183,9 @@ struct SettingsView: View {
             Section("Account") {
                 LabeledContent("Signed in as", value: store.user?.displayName ?? "")
                 LabeledContent("Role", value: store.user?.role.capitalized ?? "")
+            }
+            Section("App") {
+                NavigationLink("Preferences") { NativePreferencesView() }
             }
             Section("Map") { NavigationLink("Map provider settings") { NativeMapSettingsView() } }
         }.navigationTitle("Settings")
