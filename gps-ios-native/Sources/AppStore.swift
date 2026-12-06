@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import WidgetKit
 
 @MainActor @Observable
 final class AppStore {
@@ -75,8 +76,28 @@ final class AppStore {
             let (freshDevices, latest) = try await (deviceRequest, latestRequest)
             devices = freshDevices.sorted { ($0.lastSeen ?? "") > ($1.lastSeen ?? "") }
             live.mergeSnapshot(latest)
+            writeWidgetSnapshot()
             error = nil
         } catch { self.error = error.localizedDescription }
+    }
+    private func writeWidgetSnapshot() {
+        let vehicles = devices.map { device -> WidgetVehicleSnapshot in
+            let fix = live.latest[device.id]
+            return WidgetVehicleSnapshot(
+                deviceID: device.id,
+                label: device.label,
+                lastSeen: device.lastSeen,
+                ignition: fix?.ignition ?? device.ignition,
+                speedKmh: fix?.speedKmh,
+                latitude: fix?.latitude,
+                longitude: fix?.longitude
+            )
+        }
+        let snapshot = WidgetFleetSnapshot(generatedAt: .now, vehicles: vehicles)
+        if let data = try? JSONEncoder().encode(snapshot) {
+            UserDefaults(suiteName: "group.com.gpstracking.ios")?.set(data, forKey: "fleet.snapshot")
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
     func loadHistory(for device: Device, since: Date = Calendar.current.date(byAdding: .day, value: -1, to: .now) ?? .now) async {
         guard let token = vault.read() else { return }
