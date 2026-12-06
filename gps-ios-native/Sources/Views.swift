@@ -47,8 +47,8 @@ struct DashboardView: View {
         NavigationStack {
             List {
                 Section("Fleet overview") {
-                    LabeledContent("Vehicles", value: "\(store.devices.count)")
-                    LabeledContent("Online / recently seen", value: "\(store.devices.filter { $0.lastSeen != nil }.count)")
+                    LabeledContent("Vehicles", value: "\\(store.devices.count)")
+                    LabeledContent("Online / recently seen", value: "\\(store.devices.filter { $0.lastSeen != nil }.count)")
                 }
                 Section("Vehicles") {
                     ForEach(store.devices.prefix(5)) { device in NavigationLink(device.label) { VehicleDetailView(device: device) } }
@@ -126,7 +126,7 @@ struct LiveMapView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(device.label).fontWeight(.semibold)
                             if let fix = store.live.latest[device.id] {
-                                Text("\(fix.speedKmh ?? 0) km/h · \(fix.fixedAt ?? fix.receivedAt)")
+                                Text("\\(fix.speedKmh ?? 0) km/h · \\(fix.fixedAt ?? fix.receivedAt)")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -182,7 +182,7 @@ struct VehicleDetailView: View {
                     VStack(alignment: .leading) {
                         Text(fix.fixedAt ?? fix.receivedAt).font(.caption).foregroundStyle(.secondary)
                         Text(String(format: "%.5f, %.5f", fix.latitude, fix.longitude)).font(.system(.body, design: .monospaced))
-                        Text("Speed: \(fix.speedKmh ?? 0) km/h")
+                        Text("Speed: \\(fix.speedKmh ?? 0) km/h")
                     }
                 }
             }
@@ -199,28 +199,43 @@ struct MoreView: View {
     var body: some View {
         NavigationStack {
             List {
-                NavigationLink("Notifications") { NativeAlertsView() }
-                if store.canMutate {
-                    NavigationLink("Device management") { NativeDeviceManagementView() }
+                Section("Monitor") {
+                    NavigationLink("Geofences") { NativeGeofenceManagerView() }
+                    NavigationLink("Geofence activity") { NativeGeofenceActivityView() }
+                    NavigationLink("History") { NativeHistoryView() }
+                    NavigationLink("Saved places") { NativeSavedPlacesView() }
                 }
-                NavigationLink("Support") { NativeSupportView() }
-                NavigationLink("Geofences") { NativeGeofenceManagerView() }
-                NavigationLink("Geofence activity") { NativeGeofenceActivityView() }
-                NavigationLink("History") { NativeHistoryView() }
-                NavigationLink("GPS AI") { NativeAskAIView() }
-                NavigationLink("Saved places") { NativeSavedPlacesView() }
-                NavigationLink("Tracker shop") { NativeShopView() }
-                NavigationLink("My orders") { NativeMyOrdersView() }
-                NavigationLink("Services") { NativeFeatureDirectory(adminOnly: false) }
-                NavigationLink("Settings") { SettingsView() }
-                NavigationLink("My account") { NativeAccountView() }
+                Section("Insights") {
+                    NavigationLink("Reports") { NativeReportsView() }
+                    NavigationLink("Notifications") { NativeAlertsView() }
+                    NavigationLink("GPS AI") { NativeAskAIView() }
+                }
                 if store.user?.isAdmin == true && !store.isViewingAs {
-                    Section("Administration") {
+                    Section("People & Sales") {
                         NavigationLink("Users") { NativeAdminUsersView() }
-                        NavigationLink("Commerce and announcements") { NativeCommerceAdminView() }
-                        NavigationLink("Audit and server logs") { NativeAdminDiagnosticsView() }
-                        NavigationLink("Administration center") { NativeFeatureDirectory(adminOnly: true) }
+                        NavigationLink("Orders and commerce") { NativeCommerceAdminView() }
                     }
+                    Section("Operations") {
+                        NavigationLink("Trackers and renewals") { NativeFeatureDirectory(adminOnly: true) }
+                        NavigationLink("Announcements") { NativeCommerceAdminView() }
+                    }
+                    Section("Diagnostics") {
+                        NavigationLink("Audit log and server logs") { NativeAdminDiagnosticsView() }
+                        NavigationLink("System health and app crashes") { NativeFeatureDirectory(adminOnly: true) }
+                    }
+                }
+                Section("Help & Updates") {
+                    NavigationLink("Tracker shop") { NativeShopView() }
+                    NavigationLink("My orders") { NativeMyOrdersView() }
+                    NavigationLink("Support") { NativeSupportView() }
+                }
+                Section("Preferences") {
+                    if store.canMutate {
+                        NavigationLink("Device management") { NativeDeviceManagementView() }
+                    }
+                    NavigationLink("Settings") { SettingsView() }
+                    NavigationLink("My account") { NativeAccountView() }
+                    NavigationLink("Services") { NativeFeatureDirectory(adminOnly: false) }
                 }
                 Section {
                     Button("Sign out", role: .destructive) { store.signOut() }
