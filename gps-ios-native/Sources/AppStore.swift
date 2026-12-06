@@ -16,6 +16,7 @@ final class AppStore {
     init() {
         let configured = Bundle.main.object(forInfoDictionaryKey: "API_BASE_URL") as? String ?? "https://gps-tracking-web.ashfaqonly1.workers.dev"
         api = APIClient(baseURL: URL(string: configured)!)
+        live.onUnauthorized = { [weak self] in self?.signOut() }
     }
     func restoreSession() async {
         guard let token = vault.read() else { return }
@@ -36,8 +37,14 @@ final class AppStore {
     func signOut() { live.stop(); vault.clear(); user = nil; devices = []; selectedFixes = [:]; report = nil }
     func refreshFleet() async {
         guard let token = vault.read() else { return }
-        do { devices = try await api.devices(token: token); error = nil }
-        catch { self.error = error.localizedDescription }
+        do {
+            async let deviceRequest = api.devices(token: token)
+            async let latestRequest = api.latestAll(token: token)
+            let (freshDevices, latest) = try await (deviceRequest, latestRequest)
+            devices = freshDevices.sorted { ($0.lastSeen ?? "") > ($1.lastSeen ?? "") }
+            live.mergeSnapshot(latest)
+            error = nil
+        } catch { self.error = error.localizedDescription }
     }
     func loadHistory(for device: Device, since: Date = Calendar.current.date(byAdding: .day, value: -1, to: .now) ?? .now) async {
         guard let token = vault.read() else { return }
