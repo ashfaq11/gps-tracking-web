@@ -139,7 +139,7 @@ struct MoreView: View {
                     NavigationLink("Device management") { NativeDeviceManagementView() }
                 }
                 NavigationLink("Support") { NativeSupportView() }
-                NavigationLink("Geofences") { GeofencesView() }
+                NavigationLink("Geofences") { NativeGeofenceManagerView() }
                 NavigationLink("History") { NativeHistoryView() }
                 NavigationLink("GPS AI") { NativeAskAIView() }
                 NavigationLink("Services and saved places") { NativeFeatureDirectory(adminOnly: false) }
