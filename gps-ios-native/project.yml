@@ -1,0 +1,60 @@
+name: GPSTracking
+options:
+  bundleIdPrefix: com.gpstracking
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    INFOPLIST_KEY_API_BASE_URL: "https://gps-tracking-web.ashfaqonly1.workers.dev"
+    INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Location access helps center the live fleet map."
+    INFOPLIST_KEY_NSFaceIDUsageDescription: "Face ID protects access to your GPS Tracking account."
+targets:
+  GPSTracking:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Shared
+    dependencies:
+      - target: GPSTrackingWidget
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gpstracking.ios
+        CODE_SIGN_ENTITLEMENTS: GPSTracking.entitlements
+        INFOPLIST_KEY_CFBundleDisplayName: GPS Tracking
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: Info.plist
+      properties:
+        API_BASE_URL: https://gps-tracking-web.ashfaqonly1.workers.dev
+        NSLocationWhenInUseUsageDescription: Location access helps center the live fleet map.
+        NSFaceIDUsageDescription: Face ID protects access to your GPS Tracking account.
+        NSSupportsLiveActivities: true
+        UIBackgroundModes:
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.gpstracking.ios.alert-refresh
+
+  GPSTrackingWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widget
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gpstracking.ios.widget
+        CODE_SIGN_ENTITLEMENTS: Widget/GPSTrackingWidget.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: YES
+    info:
+      path: Widget/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
