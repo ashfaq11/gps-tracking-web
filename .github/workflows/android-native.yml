@@ -91,7 +91,7 @@ jobs:
         run: |
           cp app/build/outputs/apk/release/app-release.apk gps-tracking-native.apk
           VERSION=$(node -p "require('../package.json').version")
-          printf '{"versionName":"%s","versionCode":%s}\\n' "$VERSION" "$GITHUB_RUN_NUMBER" > latest.json
+          printf '{"versionName":"%s","versionCode":%s}\n' "$VERSION" "$GITHUB_RUN_NUMBER" > latest.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f gps-tracking-native.apk latest.json
