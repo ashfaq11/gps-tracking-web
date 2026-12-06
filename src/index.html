@@ -16,9 +16,8 @@
       var t = localStorage.getItem('gps.theme');
       if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
       var a = localStorage.getItem('gps.accent');
-      if (['forest', 'ocean', 'violet', 'rose', 'amber', 'teal', 'slate', 'indigo'].indexOf(a) !== -1) {
-        document.documentElement.setAttribute('data-accent', a);
-      }
+      document.documentElement.setAttribute('data-accent',
+        ['forest', 'ocean', 'violet', 'rose', 'amber', 'teal', 'slate', 'indigo'].indexOf(a) !== -1 ? a : 'forest');
     } catch (e) {}
   </script>
   <app-root></app-root>
