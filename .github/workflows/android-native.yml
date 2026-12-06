@@ -1,10 +1,8 @@
 name: Native Android app
 
-# Builds the native Kotlin app in android-native/ (separate from the
-# Capacitor app in android/, installable alongside it). Runs only on a push to
-# main that touches android-native/ (or by hand), to save Actions minutes: it
-# builds the APK and commits it back as android-native/gps-tracking-native.apk,
-# so the repo's APK matches the code. Pull requests are not built.
+# Builds the native Kotlin app in android-native/ only when Android app files
+# change on main, or when manually dispatched. Web-only changes and workflow-only
+# changes do not consume Android build minutes. Pull requests are not built.
 #
 # API address: the dashboard's HTTPS origin (its worker proxies /api), or
 # the repository variable NATIVE_API_BASE_URL -- HTTPS only, the app allows
@@ -13,7 +11,7 @@ name: Native Android app
 # Signing: secrets ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD (and
 # optionally ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD). With them every
 # build is signed with the same key, so updates install over the previous
-# version; without them it falls back to the runner's throwaway debug key.
+# version; without them the workflow exits successfully after a notice.
 
 on:
   push:
@@ -21,7 +19,6 @@ on:
     paths:
       - 'android-native/**'
       - '!android-native/gps-tracking-native.apk'
-      - '.github/workflows/android-native.yml'
   workflow_dispatch:
 
 permissions:
@@ -32,16 +29,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The APK is built only once the release signing key is in the repository
-  # secrets (android-native/SIGNING.md). Until then this check says so and the
-  # build is skipped -- not failed; the last APK in the repo stays. Adding the
-  # secrets turns the build back on by itself.
-  signing-key:
+  build:
     runs-on: ubuntu-latest
-    outputs:
-      ready: ${{ steps.check.outputs.ready }}
+    env:
+      NATIVE_API_BASE_URL: ${{ vars.NATIVE_API_BASE_URL }}
     steps:
+      # Check signing before checkout or tool setup so an unconfigured build
+      # consumes only this lightweight step and does not download dependencies.
       - id: check
+        name: Check release signing key
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -50,87 +46,57 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Android build paused: add ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD to the repository secrets to start it again (android-native/SIGNING.md)."
+            echo "::notice::Android build paused: add ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD to repository secrets (android-native/SIGNING.md)."
           fi
 
-  build:
-    needs: signing-key
-    if: needs.signing-key.outputs.ready == 'true'
-    runs-on: ubuntu-latest
-    env:
-      NATIVE_API_BASE_URL: ${{ vars.NATIVE_API_BASE_URL }}
-    defaults:
-      run:
-        working-directory: android-native
-    steps:
-      - uses: actions/checkout@v5
+      - name: Checkout
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v5
+      - name: Set up Java
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
-      # The ubuntu runner already has the Android SDK ($ANDROID_HOME) with
-      # licences accepted; Gradle fetches any missing platform itself.
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Set up Gradle
+        if: steps.check.outputs.ready == 'true'
+        uses: gradle/actions/setup-gradle@v4
 
-      # Release: R8-shrunk, phone ABIs only, signed with the debug key so
-      # it installs by sideloading.
-      - name: Release signing key
+      - name: Configure release signing key
+        if: steps.check.outputs.ready == 'true'
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-            echo "Signing with the release key"
-          else
-            # Every build must carry the same key, or phones refuse the update.
-            # The key that used to live in the repo is gone (anyone could sign
-            # with it), so without the secret there is no build: the last APK
-            # stays. See android-native/SIGNING.md.
-            echo "::error::Set the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD repository secrets (android-native/SIGNING.md)."
-            exit 1
-          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
       - name: Build release APK
+        if: steps.check.outputs.ready == 'true'
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          # Optional: with it the app can offer Google Maps (an admin still switches it on).
           GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+        working-directory: android-native
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
           ls -l app/build/outputs/apk/release/
 
-      # The APK is committed to the repo below, so a full artifact quota must not
-      # stop that: this upload is a convenience copy, allowed to fail.
-      - name: Upload APK
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: gps-tracking-native-${{ github.sha }}
-          path: android-native/app/build/outputs/apk/release/app-release.apk
-          # The APK is also committed to the repo; the artifact is only a convenience copy.
-          # A short life keeps it from filling the account's artifact storage.
-          retention-days: 3
-
       - name: Commit APK back to the repo
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: steps.check.outputs.ready == 'true' && github.ref == 'refs/heads/main'
+        working-directory: android-native
         run: |
           cp app/build/outputs/apk/release/app-release.apk gps-tracking-native.apk
-          # What the app reads to offer "New version available": the version of this build and its
-          # build number (the app's versionCode). The site build copies both into public/app/.
           VERSION=$(node -p "require('../package.json').version")
           printf '{"versionName":"%s","versionCode":%s}\n' "$VERSION" "$GITHUB_RUN_NUMBER" > latest.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f gps-tracking-native.apk latest.json
           git diff --cached --quiet && { echo "APK unchanged"; exit 0; }
-          # No [skip ci]: a push made with GITHUB_TOKEN never starts this workflow again, and the
-          # Cloudflare site build must run on this commit to publish the new APK.
+          # GITHUB_TOKEN pushes do not trigger another workflow run.
           git commit -m "Rebuild gps-tracking-native.apk for ${GITHUB_SHA::7}"
           git reset --hard HEAD
           git pull --rebase origin main
