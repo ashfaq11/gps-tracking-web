@@ -5,7 +5,7 @@ struct NativeSavedPlace: Decodable, Identifiable {
     let name: String
     let latitude: Double
     let longitude: Double
-    let radiusM: Double
+    let radiusM: Int
     let shared: Bool
     let ownerId: Int
     enum CodingKeys: String, CodingKey {
@@ -17,7 +17,7 @@ struct NativeSavedPlaceWrite: Encodable {
     let name: String
     let latitude: Double
     let longitude: Double
-    let radius_m: Double
+    let radius_m: Int
     let shared: Bool
 }
 
@@ -111,7 +111,7 @@ struct NativeSavedPlaceEditor: View {
         guard let token = store.vault.read() else { return }
         guard let lat = Double(latitude), (-90...90).contains(lat),
               let lng = Double(longitude), (-180...180).contains(lng),
-              let radiusValue = Double(radius), radiusValue > 0 else {
+              let radiusValue = Int(radius), radiusValue > 0 else {
             error = "Enter valid coordinates and a positive radius."; return
         }
         busy = true; error = nil; defer { busy = false }
