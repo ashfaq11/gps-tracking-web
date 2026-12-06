@@ -58,6 +58,7 @@ struct DeviceTrackerState: Decodable {
     }
 }
 struct DeviceTrackerIntervalWrite: Encodable { let moving_s: Int; let parked_s: Int }
+struct DeviceTrackerCenterWrite: Encodable { let number: String? }
 struct DeviceArchiveWrite: Encodable { let archived: Bool }
 struct DeviceArchiveResult: Decodable { let archived: Bool }
 struct DevicePacketEntry: Decodable, Identifiable {
@@ -115,6 +116,9 @@ struct NativeDeviceControlView: View {
     @State private var password = ""
     @State private var movingSeconds = "30"
     @State private var parkedSeconds = "300"
+    @State private var centerPhone = ""
+    @State private var ignitionHealth: String?
+    @State private var topPlaces: APIValue?
     @State private var subscriptionEnd = ""
     @State private var installedAt = ""
     @State private var simExpiry = ""
@@ -172,7 +176,17 @@ struct NativeDeviceControlView: View {
                     TextField("Parked interval (seconds)", text: $parkedSeconds).keyboardType(.numberPad)
                     Button("Queue tracker interval") { Task { await setTrackerInterval() } }.disabled(busy)
                     LabeledContent("SMS center", value: tracker?.centerNumber ?? "Not configured")
+                    TextField("New authorized SMS number", text: $centerPhone).keyboardType(.phonePad)
+                    Button("Set tracker SMS center") { Task { await setTrackerCenter() } }.disabled(busy || centerPhone.isEmpty)
                     ForEach(tracker?.commands ?? []) { command in commandRow(command) }
+                }
+                Section("Vehicle diagnostics") {
+                    LabeledContent("Ignition wiring", value: ignitionHealth ?? "Unknown")
+                    if let topPlaces {
+                        APIValueRow(value: topPlaces, title: "Top places · last 7 days")
+                    } else {
+                        Text("Top-place data unavailable").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 Section("Packet diagnostics") {
                     LabeledContent("Capture", value: packets?.capturing == true ? "Running" : "Stopped")
@@ -219,10 +233,14 @@ struct NativeDeviceControlView: View {
                 async let rel: DeviceRelayState = store.api.request("devices/\(device.id)/relay", token: token)
                 async let trk: DeviceTrackerState = store.api.request("devices/\(device.id)/tracker", token: token)
                 async let pkt: DevicePacketLog = store.api.request("devices/\(device.id)/packets", token: token)
+                async let ignition: APIValue? = try? await store.api.request("devices/\(device.id)/ignition-health", token: token)
+                async let places: APIValue? = try? await store.api.request("devices/\(device.id)/top-places", token: token, query: [.init(name: "days", value: "7")])
                 subscription = try await sub
                 relay = try await rel
                 tracker = try await trk
                 packets = try await pkt
+                ignitionHealth = (try? await ignition)?["status"]?.display
+                topPlaces = try? await places
                 subscriptionEnd = subscription?.subscriptionEndDate ?? ""
                 installedAt = subscription?.installedAt ?? ""
                 simExpiry = subscription?.simExpiryDate ?? ""
@@ -303,6 +321,13 @@ struct NativeDeviceControlView: View {
             await load()
         } catch { message = error.localizedDescription }
     }
+    private func setTrackerCenter() async {
+        busy = true; defer { busy = false }
+        do {
+            let _: DeviceCommandInfo = try await run("devices/\(device.id)/tracker/center", method: "POST", body: DeviceTrackerCenterWrite(number: centerPhone))
+            centerPhone = ""; message = "Tracker SMS center command queued."; await load()
+        } catch { message = error.localizedDescription }
+    }
     private func capture(_ start: Bool) async {
         busy = true; defer { busy = false }
         do {
@@ -324,3 +349,53 @@ struct NativeDeviceControlView: View {
     }
 }
 struct CaptureBody: Encodable { let minutes: Int }
+
+struct NativeRenewalsView: View {
+    @Environment(AppStore.self) private var store
+    @State private var subscriptions: [String: DeviceSubscriptionInfo] = [:]
+    @State private var error: String?
+    @State private var loading = false
+
+    var body: some View {
+        List {
+            if let error { Text(error).foregroundStyle(.red) }
+            ForEach(store.devices) { device in
+                if let item = subscriptions[device.id] {
+                    NavigationLink {
+                        NativeDeviceControlView(device: device)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(device.label).fontWeight(.semibold)
+                            Text("Subscription ends: \(item.subscriptionEndDate ?? "Unmetered")")
+                                .font(.caption).foregroundStyle(.secondary)
+                            Text("SIM expires: \(item.simExpiryDate ?? "Not recorded") · Installed: \(item.installedAt ?? "Not recorded")")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            if subscriptions.isEmpty && !loading { ContentUnavailableView("No subscription records", systemImage: "calendar") }
+        }
+        .navigationTitle("Renewals")
+        .task { await load() }
+        .refreshable { await load() }
+    }
+
+    private func load() async {
+        guard store.user?.isAdmin == true, let token = store.vault.read() else { return }
+        loading = true; defer { loading = false }
+        var results: [String: DeviceSubscriptionInfo] = [:]
+        await withTaskGroup(of: (String, DeviceSubscriptionInfo?).self) { group in
+            for device in store.devices {
+                group.addTask {
+                    let value: DeviceSubscriptionInfo? = try? await store.api.request("devices/\(device.id)/subscription", token: token)
+                    return (device.id, value)
+                }
+            }
+            for await (id, value) in group { if let value { results[id] = value } }
+        }
+        subscriptions = results
+        if results.isEmpty { error = "No subscription data could be loaded." } else { error = nil }
+    }
+}
+
