@@ -42,10 +42,10 @@ enum NativeBackgroundAlerts {
     @MainActor static func refresh() async -> Bool {
         guard !Task.isCancelled else { return false }
         let defaults = UserDefaults.standard
-        guard defaults.object(forKey: "gps.ios.notificationsEnabled") as? Bool == true,
-              defaults.object(forKey: "gps.ios.alertsEnabled") as? Bool != false else { return true }
+        let preferencesEnabled = defaults.object(forKey: "gps.ios.notificationsEnabled") as? Bool == true
+            && defaults.object(forKey: "gps.ios.alertsEnabled") as? Bool != false
         let settings = await UNUserNotificationCenter.current().notificationSettings()
-        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return true }
+        let permissionGranted = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
         let vault = TokenVault()
         guard let token = vault.read() else { return true }
         let base = Bundle.main.object(forInfoDictionaryKey: "API_BASE_URL") as? String ?? "https://gps-tracking-web.ashfaqonly1.workers.dev"
@@ -77,7 +77,8 @@ enum NativeBackgroundAlerts {
                 default: return defaults.object(forKey: "gps.ios.alert.power") as? Bool != false
                 }
             }
-            for alert in allowed.suffix(8) {
+            if preferencesEnabled && permissionGranted {
+                for alert in allowed.suffix(8) {
                 let content = UNMutableNotificationContent()
                 content.title = title(alert.kind)
                 content.body = "\(alert.deviceId) · \(alert.occurredAt)"
@@ -87,7 +88,8 @@ enum NativeBackgroundAlerts {
                     content: content,
                     trigger: nil
                 )
-                try await UNUserNotificationCenter.current().add(request)
+                    try await UNUserNotificationCenter.current().add(request)
+                }
             }
             defaults.set(newest, forKey: lastAlertKey)
             return true
