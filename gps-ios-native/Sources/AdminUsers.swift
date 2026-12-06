@@ -40,6 +40,11 @@ struct NativeAdminUsersView: View {
                         if !user.isActive { Text("Disabled").font(.caption).foregroundStyle(.red) }
                     }
                 }
+                .swipeActions(edge: .trailing) {
+                    if !user.isAdmin && user.isActive {
+                        Button("View as") { Task { await viewAs(user) } }.tint(.orange)
+                    }
+                }
             }
         }
         .navigationTitle("Users")
@@ -55,6 +60,14 @@ struct NativeAdminUsersView: View {
                 NativeAdminUserEditor(user: nil) { created in users.insert(created, at: 0) }
             }
         }
+    }
+
+    private func viewAs(_ target: User) async {
+        guard store.user?.isAdmin == true, !store.isViewingAs, let token = store.vault.read() else { return }
+        do {
+            let result: LoginResponse = try await store.api.send("users/\\(target.id)/view-as", method: "POST", token: token, body: Optional<String>.none)
+            store.startViewAs(result)
+        } catch { self.error = error.localizedDescription }
     }
 
     private func load() async {
