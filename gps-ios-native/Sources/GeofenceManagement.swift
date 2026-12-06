@@ -88,6 +88,8 @@ struct NativeGeofenceEditor: View {
     @State private var longitude = ""
     @State private var radius = "250"
     @State private var polygonText = ""
+    @State private var drawnPoints: [GeoPoint] = []
+    @State private var mapPosition: MapCameraPosition = .automatic
     @State private var selectedDevices = Set<String>()
     @State private var alertEnter = true
     @State private var alertExit = true
@@ -101,6 +103,42 @@ struct NativeGeofenceEditor: View {
                 Picker("Shape", selection: $kind) {
                     Text("Circle").tag("circle")
                     Text("Polygon").tag("polygon")
+                }
+            }
+            Section("Draw on map") {
+                MapReader { proxy in
+                    Map(position: $mapPosition) {
+                        if kind == "circle", let lat = Double(latitude), let lng = Double(longitude) {
+                            Annotation("Center", coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lng)) {
+                                Image(systemName: "scope").font(.title).foregroundStyle(.red)
+                            }
+                        }
+                        ForEach(Array(drawnPoints.enumerated()), id: \.offset) { index, point in
+                            Annotation("\(index + 1)", coordinate: CLLocationCoordinate2D(latitude: point.lat, longitude: point.lng)) {
+                                Text("\(index + 1)").font(.caption.bold()).padding(7).background(.blue, in: Circle()).foregroundStyle(.white)
+                            }
+                        }
+                    }
+                    .frame(height: 260)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .onTapGesture { point in
+                        guard let coordinate = proxy.convert(point, from: .local) else { return }
+                        let geo = GeoPoint(lat: coordinate.latitude, lng: coordinate.longitude)
+                        if kind == "circle" {
+                            latitude = String(geo.lat); longitude = String(geo.lng)
+                        } else {
+                            drawnPoints.append(geo)
+                            polygonText = drawnPoints.map { "\($0.lat),\($0.lng)" }.joined(separator: "\n")
+                        }
+                    }
+                }
+                Text(kind == "circle" ? "Tap the map to place the circle center." : "Tap the map to add polygon vertices. Add at least three points.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                if kind == "polygon" && !drawnPoints.isEmpty {
+                    Button("Undo last vertex") {
+                        drawnPoints.removeLast()
+                        polygonText = drawnPoints.map { "\($0.lat),\($0.lng)" }.joined(separator: "\n")
+                    }
                 }
             }
             if kind == "circle" {
@@ -151,6 +189,14 @@ struct NativeGeofenceEditor: View {
         if let center = fence.center { latitude = String(center.lat); longitude = String(center.lng) }
         if let radiusM = fence.radiusM { radius = String(Int(radiusM)) }
         polygonText = (fence.vertices ?? []).map { "\($0.lat),\($0.lng)" }.joined(separator: "\n")
+        drawnPoints = fence.vertices ?? []
+        if let center = fence.center {
+            mapPosition = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: center.lat, longitude: center.lng), span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)))
+        } else if let first = fence.vertices?.first {
+            mapPosition = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: first.lat, longitude: first.lng), span: MKCoordinateSpan(latitudeDelta: 0.03, longitudeDelta: 0.03)))
+        } else if let fix = store.devices.first.flatMap({ store.live.latest[$0.id] }) {
+            mapPosition = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: fix.latitude, longitude: fix.longitude), span: MKCoordinateSpan(latitudeDelta: 0.03, longitudeDelta: 0.03)))
+        }
         selectedDevices = Set(fence.deviceIds)
         alertEnter = fence.alertOnEnter; alertExit = fence.alertOnExit
     }
@@ -171,8 +217,9 @@ struct NativeGeofenceEditor: View {
                 guard parts.count == 2, let lat = Double(parts[0].trimmingCharacters(in: .whitespaces)), let lng = Double(parts[1].trimmingCharacters(in: .whitespaces)), (-90...90).contains(lat), (-180...180).contains(lng) else { return nil }
                 return GeoPoint(lat: lat, lng: lng)
             }
-            guard points.count >= 3 else { error = "A polygon needs at least three valid latitude,longitude points."; return }
-            center = nil; vertices = points; radiusValue = nil
+            let finalPoints = drawnPoints.count >= 3 ? drawnPoints : points
+            guard finalPoints.count >= 3 else { error = "A polygon needs at least three valid latitude,longitude points."; return }
+            center = nil; vertices = finalPoints; radiusValue = nil
         }
         let body = NativeGeofenceWrite(
             name: name.trimmingCharacters(in: .whitespacesAndNewlines), kind: kind,
