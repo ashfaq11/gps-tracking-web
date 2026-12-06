@@ -239,8 +239,8 @@ struct NativeDeviceControlView: View {
                 relay = try await rel
                 tracker = try await trk
                 packets = try await pkt
-                ignitionHealth = (try? await ignition)?["status"]?.display
-                topPlaces = try? await places
+                ignitionHealth = (await ignition)?["status"]?.display
+                topPlaces = await places
                 subscriptionEnd = subscription?.subscriptionEndDate ?? ""
                 installedAt = subscription?.installedAt ?? ""
                 simExpiry = subscription?.simExpiryDate ?? ""
@@ -385,14 +385,9 @@ struct NativeRenewalsView: View {
         guard store.user?.isAdmin == true, let token = store.vault.read() else { return }
         loading = true; defer { loading = false }
         var results: [String: DeviceSubscriptionInfo] = [:]
-        await withTaskGroup(of: (String, DeviceSubscriptionInfo?).self) { group in
-            for device in store.devices {
-                group.addTask {
-                    let value: DeviceSubscriptionInfo? = try? await store.api.request("devices/\(device.id)/subscription", token: token)
-                    return (device.id, value)
-                }
-            }
-            for await (id, value) in group { if let value { results[id] = value } }
+        for device in store.devices {
+            let value: DeviceSubscriptionInfo? = try? await store.api.request("devices/\(device.id)/subscription", token: token)
+            if let value { results[device.id] = value }
         }
         subscriptions = results
         if results.isEmpty { error = "No subscription data could be loaded." } else { error = nil }
