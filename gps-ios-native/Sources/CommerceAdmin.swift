@@ -203,7 +203,7 @@ struct NativeCommerceAdminView: View {
         do {
             let _: NativeAnnouncement = try await store.api.send("announcements/\(notice.id)", method: "DELETE", token: token, body: Optional<String>.none)
             announcements.removeAll { $0.id == notice.id }
-        } catch { error = error.localizedDescription }
+        } catch let requestError { error = requestError.localizedDescription }
     }
 }
 
