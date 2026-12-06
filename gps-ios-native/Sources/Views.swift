@@ -88,7 +88,7 @@ struct LiveMapView: View {
                 }
             }
             .mapControls { MapCompass(); MapScaleView(); MapUserLocationButton() }
-            .navigationTitle("Live map")
+            .navigationTitle(store.live.connected ? "Live map · Connected" : "Live map · Reconnecting")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { Task { await store.refreshFleet(); for d in store.devices { await store.loadHistory(for: d) } } } label: { Image(systemName: "arrow.clockwise") } } }
             .task { for device in store.devices { await store.loadHistory(for: device) } }
         }
@@ -121,21 +121,7 @@ struct VehicleDetailView: View {
 }
 
 struct ReportsView: View {
-    @Environment(AppStore.self) private var store
-    var body: some View {
-        NavigationStack {
-            List {
-                Button("Load last 24 hours") { Task { await store.loadReport() } }
-                if let report = store.report {
-                    Section("Trip summary") {
-                        LabeledContent("Distance", value: report.totals.distanceKm.formatted(.number.precision(.fractionLength(1))) + " km")
-                        LabeledContent("Halts", value: "\(report.totals.haltCount)")
-                        LabeledContent("Vehicles", value: "\(report.totals.devices)")
-                    }
-                }
-            }.navigationTitle("Reports")
-        }
-    }
+    var body: some View { NativeReportsView() }
 }
 
 struct MoreView: View {
@@ -145,15 +131,14 @@ struct MoreView: View {
             List {
                 NavigationLink("Notifications") { AlertsView() }
                 NavigationLink("Geofences") { GeofencesView() }
-                NavigationLink("History") { PlaceholderView(title: "History", detail: "Choose a vehicle and time window") }
+                NavigationLink("History") { NativeHistoryView() }
+                NavigationLink("Services and saved places") { NativeFeatureDirectory(adminOnly: false) }
                 NavigationLink("Settings") { SettingsView() }
                 NavigationLink("My account") { PlaceholderView(title: "My account", detail: "Profile and password") }
                 if store.user?.isAdmin == true {
                     Section("Administration") {
                         NavigationLink("Users") { AdminUsersView() }
-                        NavigationLink("Trackers") { PlaceholderView(title: "Trackers", detail: "Tracker approvals and configuration") }
-                        NavigationLink("Orders") { PlaceholderView(title: "Orders", detail: "Manage customer orders") }
-                        NavigationLink("System health") { PlaceholderView(title: "System health", detail: "Operational diagnostics") }
+                        NavigationLink("Administration center") { NativeFeatureDirectory(adminOnly: true) }
                     }
                 }
                 Section {
@@ -172,7 +157,7 @@ struct SettingsView: View {
                 LabeledContent("Signed in as", value: store.user?.displayName ?? "")
                 LabeledContent("Role", value: store.user?.role.capitalized ?? "")
             }
-            Section("Map") { Text("Apple MapKit is the native iOS map provider. Map controls can be extended with server-managed provider availability.") }
+            Section("Map") { NavigationLink("Map provider settings") { NativeMapSettingsView() } }
         }.navigationTitle("Settings")
     }
 }
