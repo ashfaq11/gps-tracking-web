@@ -117,8 +117,8 @@ struct NativeAdminUserEditor: View {
                 Toggle("Halts report", isOn: $halts)
             }
             Section("Everyday features") {
-                ForEach(featureNames, id: \.0) { item in
-                    Toggle(item.1, isOn: featureBinding(item.0))
+                ForEach(Array(featureNames.enumerated()), id: \.offset) { entry in
+                    Toggle(entry.element.1, isOn: featureBinding(entry.element.0))
                 }
             }
             if let error { Section { Text(error).foregroundStyle(.red) } }
