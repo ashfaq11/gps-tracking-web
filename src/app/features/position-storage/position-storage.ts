@@ -102,21 +102,36 @@ import { Pagination } from '../../shared/ui/pagination';
               <h2>Daily positions by tracker</h2>
               <p class="sub">Non-zero tracker/day records; archived and expired trackers are included</p>
             </div>
-            <div class="table-filters">
-              <input class="search" type="search" placeholder="Tracker ID" autocomplete="off"
-                [ngModel]="query()" (ngModelChange)="setTrackerIdQuery($event)" />
-              <input class="search" type="search" placeholder="Tracker name" autocomplete="off"
-                [ngModel]="nameQuery()" (ngModelChange)="setTrackerNameQuery($event)" />
-              <input class="search" type="search" placeholder="Username" autocomplete="off"
-                [ngModel]="usernameQuery()" (ngModelChange)="setUsernameQuery($event)" />
-              <select class="search" aria-label="Assigned to" [ngModel]="assignedToFilter()"
-                (ngModelChange)="setAssignedTo($event)">
-                <option value="">All assigned users</option>
-                <option value="__unassigned__">Unassigned</option>
-                @for (account of accounts(); track account.id) {
-                  <option [value]="account.username">{{ account.full_name || account.username }} ({{ account.username }})</option>
-                }
-              </select>
+            <div class="table-filters" role="search" aria-label="Filter daily positions by tracker">
+              <label class="filter-control search-control">
+                <span class="sr-only">Search trackers</span>
+                <input class="search" type="search" placeholder="Search tracker, name or username" autocomplete="off"
+                  [ngModel]="query()" (ngModelChange)="setTrackerSearch($event)" />
+              </label>
+              <label class="filter-control">
+                <span class="sr-only">Filter by tracker</span>
+                <select class="search" aria-label="Tracker" [ngModel]="trackerFilter()"
+                  (ngModelChange)="setTrackerFilter($event)">
+                  <option value="">All trackers</option>
+                  @for (tracker of trackerOptions(); track tracker.device_id) {
+                    <option [value]="tracker.device_id">{{ tracker.name }} · {{ tracker.device_id }}</option>
+                  }
+                </select>
+              </label>
+              <label class="filter-control">
+                <span class="sr-only">Filter by assigned user</span>
+                <select class="search" aria-label="Assigned to" [ngModel]="assignedToFilter()"
+                  (ngModelChange)="setAssignedTo($event)">
+                  <option value="">All assigned users</option>
+                  <option value="__unassigned__">Unassigned</option>
+                  @for (account of accounts(); track account.id) {
+                    <option [value]="account.username">{{ account.full_name || account.username }} ({{ account.username }})</option>
+                  }
+                </select>
+              </label>
+              @if (hasActiveTrackerFilters()) {
+                <button type="button" class="clear-filters" (click)="clearTrackerFilters()">Clear filters</button>
+              }
             </div>
           </div>
           <div class="table-wrap">
@@ -203,8 +218,12 @@ import { Pagination } from '../../shared/ui/pagination';
     .bar-track { display: flex; align-items: end; width: 100%; height: 112px; background: var(--surface-muted, var(--border)); border-radius: 6px 6px 2px 2px; overflow: hidden; }
     .bar { width: 100%; min-height: 2px; background: var(--primary); border-radius: 6px 6px 2px 2px; }
     .bar-date { color: var(--text-muted); font-size: .68rem; white-space: nowrap; }
-    .table-filters { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; flex: 1 1 100%; }
-    .search { max-width: 220px; min-width: 150px; width: 100%; }
+    .table-filters { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+    .filter-control { display: block; min-width: 170px; }
+    .search-control { flex: 1 1 250px; max-width: 320px; }
+    .search { width: 100%; min-width: 0; }
+    .clear-filters { white-space: nowrap; color: var(--text-muted); }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
     .tracker-total small { display: block; margin-top: 3px; color: var(--text-muted); font-size: .74rem; }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; min-width: 440px; }
@@ -229,8 +248,7 @@ export class PositionStorage {
   protected readonly since = signal(daysAgoInIst(29));
   protected readonly until = signal(todayInIst());
   protected readonly query = signal('');
-  protected readonly nameQuery = signal('');
-  protected readonly usernameQuery = signal('');
+  protected readonly trackerFilter = signal('');
   protected readonly assignedToFilter = signal('');
   protected readonly devices = signal<Device[]>([]);
   protected readonly accounts = signal<User[]>([]);
@@ -249,31 +267,47 @@ export class PositionStorage {
   protected readonly trackerPage = signal(1);
   protected readonly trackerPageSize = signal(20);
 
-  protected setTrackerIdQuery(value: string): void {
-    this.query.set(value); this.page.set(1); this.trackerPage.set(1);
+  protected readonly trackerOptions = computed(() => {
+    const ids = [...new Set((this.report()?.rows ?? []).map((row) => row.device_id))];
+    return ids.map((device_id) => ({ device_id, name: this.deviceFor(device_id)?.name?.trim() || device_id }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.device_id.localeCompare(b.device_id));
+  });
+
+  protected readonly hasActiveTrackerFilters = computed(() =>
+    !!this.query().trim() || !!this.trackerFilter() || !!this.assignedToFilter());
+
+  protected setTrackerSearch(value: string): void {
+    this.query.set(value); this.resetTrackerPages();
   }
-  protected setTrackerNameQuery(value: string): void {
-    this.nameQuery.set(value); this.page.set(1); this.trackerPage.set(1);
-  }
-  protected setUsernameQuery(value: string): void {
-    this.usernameQuery.set(value); this.page.set(1); this.trackerPage.set(1);
+  protected setTrackerFilter(value: string): void {
+    this.trackerFilter.set(value); this.resetTrackerPages();
   }
   protected setAssignedTo(value: string): void {
-    this.assignedToFilter.set(value); this.page.set(1); this.trackerPage.set(1);
+    this.assignedToFilter.set(value); this.resetTrackerPages();
+  }
+  protected clearTrackerFilters(): void {
+    this.query.set('');
+    this.trackerFilter.set('');
+    this.assignedToFilter.set('');
+    this.resetTrackerPages();
+  }
+  private resetTrackerPages(): void {
+    this.page.set(1);
+    this.trackerPage.set(1);
   }
 
   protected readonly filteredRows = computed(() => {
-    const idQuery = this.query().trim().toLowerCase();
-    const nameQuery = this.nameQuery().trim().toLowerCase();
-    const usernameQuery = this.usernameQuery().trim().toLowerCase();
+    const search = this.query().trim().toLowerCase();
+    const tracker = this.trackerFilter();
     const assigned = this.assignedToFilter();
     return (this.report()?.rows ?? []).filter((row) => {
       const device = this.deviceFor(row.device_id);
       const username = device?.owner_username ?? '';
       const name = device?.name ?? '';
-      return (!idQuery || row.device_id.toLowerCase().includes(idQuery))
-        && (!nameQuery || name.toLowerCase().includes(nameQuery))
-        && (!usernameQuery || username.toLowerCase().includes(usernameQuery))
+      const matchesSearch = !search || [row.device_id, name, username]
+        .some((value) => value.toLowerCase().includes(search));
+      return matchesSearch
+        && (!tracker || row.device_id === tracker)
         && (!assigned || (assigned === '__unassigned__' ? !username : username === assigned));
     });
   });
