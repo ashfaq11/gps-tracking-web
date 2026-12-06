@@ -22,24 +22,29 @@
   max-width: 100%;
 }
 
-/* On touch devices, a drag that starts directly on the vehicle-name text
-   must scroll the Device Detail page, not be captured as text selection.
-   Keep the pan permission on the nested text nodes as well as the heading:
-   the deepest hit-tested element participates in touch-action negotiation. */
+/* The complete Vehicle Detail content is a vertical page-scroll surface.
+   Apply this to the page and its normal-flow sections/rows, not just the
+   title: swipes beginning on metadata, controls, stats or history rows must
+   scroll the page too. Keep the interactive map's two-dimensional gestures. */
+.page,
+.page-head,
+.page-head > :first-child,
 .title-line,
 .title-line h1,
 .title-line h1 app-device-name,
-.title-line h1 ::ng-deep .shown,
-.title-line h1 ::ng-deep .names,
-.title-line h1 ::ng-deep .label {
+.controls,
+.custom-range,
+.split,
+.stats,
+.stat,
+.page > .card:not(.map-card),
+.page > section:not(.map-card),
+.table-wrap,
+.table-wrap table,
+.table-wrap tbody,
+.table-wrap tr,
+.table-wrap td {
   touch-action: pan-y pinch-zoom;
-}
-
-@media (hover: none), (pointer: coarse) {
-  .title-line h1 ::ng-deep .label {
-    -webkit-user-select: none;
-    user-select: none;
-  }
 }
 
 .title-line h1 ::ng-deep .label {
