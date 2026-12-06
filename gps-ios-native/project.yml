@@ -34,6 +34,7 @@ targets:
         API_BASE_URL: https://gps-tracking-web.ashfaqonly1.workers.dev
         NSLocationWhenInUseUsageDescription: Location access helps center the live fleet map.
         NSFaceIDUsageDescription: Face ID protects access to your GPS Tracking account.
+        NSSupportsLiveActivities: true
         UIBackgroundModes:
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
