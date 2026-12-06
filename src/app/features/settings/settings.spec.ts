@@ -49,7 +49,7 @@ function setup(devices: ReturnType<typeof signal<Device[]>>) {
       }),
   };
   // AlertCenter (built by the page) reads the signed-in user's id to restore its saved alerts.
-  const fakeAuth = { applyUser: () => {}, signOut: () => of(undefined), current: () => null, isReadOnly: () => false };
+  const fakeAuth = { username: () => null, applyUser: () => {}, signOut: () => of(undefined), current: () => null, isReadOnly: () => false };
   const fakeNotifications = {
     supported: false,
     busy: () => false,
