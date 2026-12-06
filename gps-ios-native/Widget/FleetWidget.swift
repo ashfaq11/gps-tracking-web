@@ -78,12 +78,12 @@ struct FleetLiveActivityWidget: Widget {
                 Image(systemName: "car.fill").font(.title2).foregroundStyle(context.state.ignition == true ? .green : .secondary)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(context.attributes.vehicleName).font(.headline)
-                    Text(context.state.speedKmh.map { "\\($0) km/h" } ?? "Speed unavailable").font(.caption)
+                    Text(context.state.speedKmh.map { "\($0) km/h" } ?? "Speed unavailable").font(.caption)
                     Text(context.state.updatedAt, style: .relative).font(.caption2).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if let lat = context.state.latitude, let lng = context.state.longitude {
-                    Link(destination: URL(string: "http://maps.apple.com/?ll=\\(lat),\\(lng)")!) {
+                    Link(destination: URL(string: "http://maps.apple.com/?ll=\(lat),\(lng)")!) {
                         Image(systemName: "map.fill")
                     }
                 }
@@ -92,7 +92,7 @@ struct FleetLiveActivityWidget: Widget {
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) { Image(systemName: "car.fill") }
                 DynamicIslandExpandedRegion(.center) { Text(context.attributes.vehicleName).font(.headline) }
-                DynamicIslandExpandedRegion(.trailing) { Text(context.state.speedKmh.map { "\\($0)" } ?? "—").font(.caption) }
+                DynamicIslandExpandedRegion(.trailing) { Text(context.state.speedKmh.map { "\($0)" } ?? "—").font(.caption) }
                 DynamicIslandExpandedRegion(.bottom) {
                     Text(context.state.ignition == true ? "Ignition on" : "Ignition off / unknown")
                         .font(.caption)
@@ -100,7 +100,7 @@ struct FleetLiveActivityWidget: Widget {
             } compactLeading: {
                 Image(systemName: "car.fill")
             } compactTrailing: {
-                Text(context.state.speedKmh.map { "\\($0)" } ?? "—").font(.caption2)
+                Text(context.state.speedKmh.map { "\($0)" } ?? "—").font(.caption2)
             } minimal: {
                 Image(systemName: "car.fill")
             }
