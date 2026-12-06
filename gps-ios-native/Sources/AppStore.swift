@@ -10,6 +10,7 @@ final class AppStore {
     var error: String?
     var isLoading = false
     let vault = TokenVault()
+    let live = LiveFixStore()
     let api: APIClient
     var isAuthenticated: Bool { user != nil && vault.read() != nil }
     init() {
