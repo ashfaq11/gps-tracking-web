@@ -29,7 +29,7 @@ struct RootView: View {
                 VStack(spacing: 0) {
                     if store.isViewingAs {
                         HStack {
-                            Text("Viewing as \\(store.user?.displayName ?? "account") · Read only")
+                            Text("Viewing as \(store.user?.displayName ?? "account") · Read only")
                                 .font(.subheadline.weight(.semibold))
                             Spacer()
                             Button("Exit") { Task { await store.exitViewAs() } }
