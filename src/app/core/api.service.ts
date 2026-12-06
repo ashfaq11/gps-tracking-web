@@ -22,6 +22,7 @@ import {
   Announcement,
   AnnouncementCreate,
   Device,
+  DailyPositionReport,
   DeviceClaimRequest,
   DeviceCommand,
   DeviceProfile,
@@ -235,6 +236,12 @@ export class ApiService {
       .set('hours', hours)
       .set('bucket_minutes', bucketMinutes);
     return this.http.get<FixBucket[]>(`${this.base}/stats/fixes`, { params });
+  }
+
+  /** Admin: daily stored position counts by tracker, using the IST date received by the database. */
+  dailyPositions(since: string, until: string): Observable<DailyPositionReport> {
+    const params = new HttpParams().set('since', since).set('until', until);
+    return this.http.get<DailyPositionReport>(`${this.base}/stats/positions/daily`, { params });
   }
 
   /** The vehicles this account can see; with `archived`, only the ones an admin has hidden. */

@@ -301,6 +301,8 @@ export const EN: Record<string, string> = {
   'nav.reports.hint': 'Trips, halts and geofence crossings',
   'nav.notifications': 'Notifications',
   'nav.notifications.hint': 'Every alert, kept for 3 months',
+  'nav.positionStorage': 'Daily position storage',
+  'nav.positionStorage.hint': 'Daily stored positions for every tracker',
   'nav.geofences': 'Geofences',
   'nav.geofences.hint': 'Draw zones, see who came and went',
   'nav.users': 'Users',

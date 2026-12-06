@@ -118,6 +118,8 @@ interface NavItem {
   geofences?: boolean;
   /** Hidden when an admin switched this everyday feature off for the account. */
   feature?: Feature;
+  /** Visible only to administrators, even inside a shared navigation section. */
+  adminOnly?: boolean;
   /** A count shown beside the label (support: tickets with something unread). */
   badge?: 'support';
 }
@@ -159,6 +161,7 @@ const NAV: NavSection[] = [
     items: [
       { path: '/reports', labelKey: 'nav.reports', icon: 'report', hintKey: 'nav.reports.hint' },
       { path: '/notifications', labelKey: 'nav.notifications', icon: 'bell', hintKey: 'nav.notifications.hint' },
+      { path: '/position-storage', labelKey: 'nav.positionStorage', icon: 'report', hintKey: 'nav.positionStorage.hint', adminOnly: true },
     ],
   },
   {
@@ -293,7 +296,7 @@ export class App {
     return NAV.filter((section) => !section.adminOnly || this.isAdmin()).map((section) => ({
       ...section,
       items: section.items
-        .filter((item) => (!item.geofences || geofences) && (!item.feature || this.auth.hasFeature(item.feature)))
+        .filter((item) => (!item.adminOnly || this.isAdmin()) && (!item.geofences || geofences) && (!item.feature || this.auth.hasFeature(item.feature)))
         // An older server without the support route: no dead link.
         .filter((item) => item.badge !== 'support' || this.support.available())
         .map((item) =>
