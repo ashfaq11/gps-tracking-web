@@ -3072,7 +3072,8 @@ main.with-panel {
     min-width: 0;
   }
 
-  :where(.page, .card) :where(h1, h2, h3, h4, p, label, a, span) {
+  :where(.page, .card) :where(h1, h2, h3, h4, p, label, li) {
+    min-width: 0;
     overflow-wrap: anywhere;
   }
 
