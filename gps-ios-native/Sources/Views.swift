@@ -107,6 +107,11 @@ struct VehicleDetailView: View {
                 LabeledContent("Battery level", value: device.batteryLevel.map(String.init) ?? "—")
                 LabeledContent("Signal", value: device.gsmLevel.map(String.init) ?? "—")
             }
+            Section("Vehicle controls") {
+                if store.user?.isReadOnly != true {
+                    NavigationLink("Manage vehicle") { NativeDeviceControlView(device: device) }
+                }
+            }
             Section("Recent positions") {
                 ForEach(store.selectedFixes[device.id] ?? []) { fix in
                     VStack(alignment: .leading) {
@@ -130,6 +135,9 @@ struct MoreView: View {
         NavigationStack {
             List {
                 NavigationLink("Notifications") { AlertsView() }
+                if store.user?.isReadOnly != true {
+                    NavigationLink("Device management") { NativeDeviceManagementView() }
+                }
                 NavigationLink("Support") { NativeSupportView() }
                 NavigationLink("Geofences") { GeofencesView() }
                 NavigationLink("History") { NativeHistoryView() }
