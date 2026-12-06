@@ -12,6 +12,16 @@ struct NativeSavedPlace: Decodable, Identifiable {
         case id, name, latitude, longitude, shared
         case radiusM = "radius_m", ownerId = "owner_id"
     }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(Int.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        latitude = try values.decode(Double.self, forKey: .latitude)
+        longitude = try values.decode(Double.self, forKey: .longitude)
+        radiusM = try values.decodeIfPresent(Int.self, forKey: .radiusM) ?? 150
+        shared = try values.decodeIfPresent(Bool.self, forKey: .shared) ?? false
+        ownerId = try values.decodeIfPresent(Int.self, forKey: .ownerId) ?? 0
+    }
 }
 struct NativeSavedPlaceWrite: Encodable {
     let name: String
