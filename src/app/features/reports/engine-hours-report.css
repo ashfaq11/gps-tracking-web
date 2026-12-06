@@ -106,7 +106,7 @@
 
 .warn,
 .check-note {
-  color: #b45309;
+  color: var(--warning, var(--idle));
 }
 
 .check-note {
