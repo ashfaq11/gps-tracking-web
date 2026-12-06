@@ -19,7 +19,7 @@ final class AppStore {
     }
     func restoreSession() async {
         guard let token = vault.read() else { return }
-        do { user = try await api.me(token: token); await refreshFleet() }
+        do { user = try await api.me(token: token); live.start(baseURL: api.baseURL, token: token); await refreshFleet() }
         catch { signOut() }
     }
     func signIn(username: String, password: String) async {
