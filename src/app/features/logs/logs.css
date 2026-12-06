@@ -53,11 +53,11 @@
 }
 
 .entry.error {
-  border-left-color: #dc2626;
+  border-left-color: var(--danger);
 }
 
 .entry.warning {
-  border-left-color: #d97706;
+  border-left-color: var(--idle);
 }
 
 .entry-head {
@@ -87,7 +87,7 @@
 }
 
 .error .badge {
-  background: #dc2626;
+  background: var(--danger);
 }
 
 .warning .badge {

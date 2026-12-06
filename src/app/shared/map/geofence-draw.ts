@@ -4,6 +4,7 @@ import {
   ElementRef,
   OnDestroy,
   effect,
+  inject,
   input,
   model,
   untracked,
@@ -75,13 +76,13 @@ const STREETS = {
       height: 14px;
       border-radius: 50%;
       background: #fff;
-      border: 3px solid var(--danger);
+      border: 3px solid var(--accent);
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
       cursor: grab;
     }
 
     :host ::ng-deep .gf-corner.first {
-      background: var(--danger);
+      background: var(--accent);
     }
 
     /* The vehicle as the dashboard map draws it -- its own glyph, centred
@@ -107,7 +108,7 @@ const STREETS = {
       padding: 1px 6px;
       border-radius: 999px;
       background: var(--accent);
-      color: #fff;
+      color: var(--on-accent);
       font-size: 11px;
       font-weight: 600;
       white-space: nowrap;
@@ -116,6 +117,8 @@ const STREETS = {
   `,
 })
 export class GeofenceDraw implements AfterViewInit, OnDestroy {
+  private readonly theme = inject(Theme);
+
   readonly kind = input<GeofenceKind>('polygon');
   readonly vertices = model<GeoPoint[]>([]);
   readonly center = model<GeoPoint | null>(null);
@@ -141,6 +144,8 @@ export class GeofenceDraw implements AfterViewInit, OnDestroy {
 
   constructor() {
     effect(() => {
+      this.theme.accent();
+      this.theme.resolved();
       this.kind();
       this.vertices();
       this.center();
@@ -239,7 +244,8 @@ export class GeofenceDraw implements AfterViewInit, OnDestroy {
     this.corners = [];
     this.centerMarker = undefined;
 
-    const style = { color: '#dc2626', weight: 3, fillColor: '#dc2626', fillOpacity: 0.12 };
+    const fenceColor = getComputedStyle(document.documentElement).getPropertyValue('--accent-strong').trim() || '#0b5f59';
+    const style = { color: fenceColor, weight: 3, fillColor: fenceColor, fillOpacity: 0.12 };
 
     if (this.kind() === 'circle') {
       const c = this.center();

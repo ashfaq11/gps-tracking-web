@@ -33,7 +33,7 @@ h3 {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--danger, #dc2626);
+  background: var(--danger);
   animation: pulse 1.4s ease-in-out infinite;
 }
 

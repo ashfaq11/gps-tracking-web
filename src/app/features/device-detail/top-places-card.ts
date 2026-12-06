@@ -126,7 +126,7 @@ const PAGE_SIZE = 5;
     .chip.active {
       background: var(--accent, #4f46e5);
       border-color: var(--accent, #4f46e5);
-      color: #fff;
+      color: var(--on-accent);
     }
     .places a {
       color: inherit;
@@ -159,7 +159,7 @@ const PAGE_SIZE = 5;
     .page-btn.active {
       background: var(--accent);
       border-color: var(--accent);
-      color: #fff;
+      color: var(--on-accent);
     }
     .page-btn:disabled {
       opacity: 0.4;

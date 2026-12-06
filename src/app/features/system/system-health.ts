@@ -103,13 +103,13 @@ const STALE_BACKUP_MS = 36 * 3_600_000;
     .slow { list-style: none; margin: 0; padding: 0; }
     .slow li { display: grid; gap: 2px; padding: 10px 16px; border-top: 1px solid var(--border, rgba(0,0,0,.08)); }
     .slow code { overflow-wrap: anywhere; font-weight: 600; }
-    .slow .bad code { color: #dc2626; }
+    .slow .bad code { color: var(--danger); }
     .health { display: grid; gap: 0; margin: 0; }
     .health div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--border, rgba(0,0,0,.08)); }
     .health div:last-child { border-bottom: 0; }
-    .health dt { color: var(--muted, #64748b); }
+    .health dt { color: var(--text-muted); }
     .health dd { margin: 0; font-weight: 600; text-align: right; }
-    .health .bad dd { color: #dc2626; }
+    .health .bad dd { color: var(--danger); }
     .usage { margin-top: 16px; }
     .usage .pad { padding: 12px 16px; }
   `,

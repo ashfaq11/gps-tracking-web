@@ -117,11 +117,11 @@
 /* The same violet the selected marker takes on the map, so the row and the
    pin are obviously the same vehicle. */
 .device.selected {
-  background: color-mix(in srgb, #a855f7 14%, transparent);
+  background: var(--accent-soft);
 }
 
 .device.selected .id {
-  color: #c084fc;
+  color: var(--accent);
 }
 
 .id {
@@ -339,8 +339,8 @@
 }
 
 .device.selected {
-  border-color: color-mix(in srgb, #a855f7 65%, var(--border));
-  box-shadow: inset 3px 0 0 #a855f7;
+  border-color: color-mix(in srgb, var(--accent) 65%, var(--border));
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .id {

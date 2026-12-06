@@ -83,17 +83,9 @@ function saveDismissed(ids: number[]): void {
     .item { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-radius: var(--radius-sm);
       border: 1px solid; font-size: 0.875rem; }
     .text { flex: 1; display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
-    .info { background: #dbeafe; border-color: #93c5fd; color: #1e3a8a; }
-    .warning { background: #fef3c7; border-color: #fcd34d; color: #78350f; }
-    .critical { background: #fee2e2; border-color: #fca5a5; color: #7f1d1d; }
-    :host-context(:root[data-theme='dark']) .info { background: #1e3a5f; border-color: #2563eb; color: #dbeafe; }
-    :host-context(:root[data-theme='dark']) .warning { background: #4a3a10; border-color: #b45309; color: #fef3c7; }
-    :host-context(:root[data-theme='dark']) .critical { background: #4c1d1d; border-color: #b91c1c; color: #fee2e2; }
-    @media (prefers-color-scheme: dark) {
-      :host-context(:root:not([data-theme='light'])) .info { background: #1e3a5f; border-color: #2563eb; color: #dbeafe; }
-      :host-context(:root:not([data-theme='light'])) .warning { background: #4a3a10; border-color: #b45309; color: #fef3c7; }
-      :host-context(:root:not([data-theme='light'])) .critical { background: #4c1d1d; border-color: #b91c1c; color: #fee2e2; }
-    }
+    .info { background: color-mix(in srgb, var(--accent) 12%, var(--bg-raised)); border-color: color-mix(in srgb, var(--accent) 36%, var(--border)); color: var(--accent-strong); }
+    .warning { background: color-mix(in srgb, var(--idle) 14%, var(--bg-raised)); border-color: color-mix(in srgb, var(--idle) 38%, var(--border)); color: var(--idle); }
+    .critical { background: color-mix(in srgb, var(--danger) 13%, var(--bg-raised)); border-color: color-mix(in srgb, var(--danger) 38%, var(--border)); color: var(--danger); }
     .x { border: 0; background: transparent; color: inherit; font-size: 1.25rem; line-height: 1; min-width: 32px; min-height: 32px;
       margin: -6px -6px -6px 0; border-radius: 999px; cursor: pointer; }
     .x:hover { background: rgba(127, 127, 127, 0.18); }

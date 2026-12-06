@@ -76,7 +76,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
       padding: 0 4px;
       border-radius: 999px;
       background: var(--accent);
-      color: #fff;
+      color: var(--on-accent);
       font-size: 0.625rem;
       font-weight: 600;
       line-height: 16px;
@@ -85,6 +85,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
 
     .mark.warn {
       background: var(--danger);
+      color: var(--bg-raised);
     }
   `,
 })
