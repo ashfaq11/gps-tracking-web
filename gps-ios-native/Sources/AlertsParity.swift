@@ -161,11 +161,17 @@ struct NativeAlertsView: View {
         case "stopped": return "Vehicle stopped"
         case "ignition_on": return "Ignition turned on"
         case "ignition_off": return "Ignition turned off"
+        case "idle": return "Engine idling"
         case "geofence_enter": return "Entered geofence"
         case "geofence_exit": return "Exited geofence"
         case "overspeed": return "Overspeed detected"
         case "harsh_braking": return "Harsh braking"
         case "harsh_acceleration": return "Harsh acceleration"
+        case "power_cut": return "Tracker power disconnected"
+        case "sos": return "SOS alarm"
+        case "tamper": return "Tracker tamper alarm"
+        case "low_battery": return "Tracker battery low"
+        case "anti_theft": return "Anti-theft alert"
         default: return alert.kind.replacingOccurrences(of: "_", with: " ").capitalized
         }
     }
@@ -198,10 +204,10 @@ struct NativeAlertsView: View {
         let kinds: [String]
         switch selectedKind {
         case "motion": kinds = ["moving", "stopped"]
-        case "ignition": kinds = ["ignition_on", "ignition_off"]
+        case "ignition": kinds = ["ignition_on", "ignition_off", "idle"]
         case "geofence": kinds = ["geofence_enter", "geofence_exit"]
         case "harsh": kinds = ["harsh_braking", "harsh_acceleration"]
-        case "power": kinds = ["power"]
+        case "power": kinds = ["power_cut", "sos", "tamper", "low_battery", "anti_theft"]
         case "overspeed": kinds = ["overspeed"]
         default: kinds = []
         }
