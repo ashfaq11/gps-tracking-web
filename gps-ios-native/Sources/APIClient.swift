@@ -58,6 +58,21 @@ struct User: Decodable, Identifiable {
         case drivingEnabled = "driving_enabled", engineHoursEnabled = "engine_hours_enabled"
         case haltsEnabled = "halts_enabled", disabledFeatures = "disabled_features"
     }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(Int.self, forKey: .id)
+        username = try values.decode(String.self, forKey: .username)
+        fullName = try values.decodeIfPresent(String.self, forKey: .fullName)
+        email = try values.decodeIfPresent(String.self, forKey: .email)
+        mobile = try values.decodeIfPresent(String.self, forKey: .mobile)
+        role = try values.decode(String.self, forKey: .role)
+        isActive = try values.decodeIfPresent(Bool.self, forKey: .isActive) ?? true
+        geofenceEnabled = try values.decodeIfPresent(Bool.self, forKey: .geofenceEnabled) ?? false
+        drivingEnabled = try values.decodeIfPresent(Bool.self, forKey: .drivingEnabled) ?? false
+        engineHoursEnabled = try values.decodeIfPresent(Bool.self, forKey: .engineHoursEnabled) ?? false
+        haltsEnabled = try values.decodeIfPresent(Bool.self, forKey: .haltsEnabled) ?? false
+        disabledFeatures = try values.decodeIfPresent([String].self, forKey: .disabledFeatures) ?? []
+    }
     var isAdmin: Bool { role == "admin" }
     var isReadOnly: Bool { role == "viewer" }
     var displayName: String { fullName?.isEmpty == false ? fullName! : username }
