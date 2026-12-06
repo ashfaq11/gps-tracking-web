@@ -1556,4 +1556,6 @@ export const TE: Record<string, string> = {
   'tracker.security.setBtn': 'నంబర్ సెట్ చేయి',
   'tracker.security.removeBtn': 'నంబర్ తీసివేయి',
   'tracker.action.center': 'అధీకృత నంబర్ సెట్ చేయి',
+  'nav.security': 'Security overview',
+  'nav.security.hint': 'Authentication and tracker security events',
 };

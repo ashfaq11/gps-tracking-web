@@ -1668,4 +1668,6 @@ export const EN: Record<string, string> = {
   'settings.ai.saveFailed': 'Could not save the key.',
   'settings.ai.remove': 'Remove key',
   'settings.ai.isSet': 'A key is saved. Type a new one to replace it.',
+  'nav.security': 'Security overview',
+  'nav.security.hint': 'Authentication and tracker security events',
 };

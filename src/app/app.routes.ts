@@ -107,6 +107,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/system/system-health').then((m) => m.SystemHealthPage),
       },
       {
+        path: 'security',
+        canActivate: [adminGuard],
+        title: 'Security overview - GPS Tracking',
+        loadComponent: () => import('./features/security/security-dashboard').then((m) => m.SecurityDashboard),
+      },
+      {
         path: 'audit',
         canActivate: [adminGuard],
         title: 'Audit log - GPS Tracking',
