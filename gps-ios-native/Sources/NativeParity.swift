@@ -58,7 +58,6 @@ struct NativeResource: Identifiable {
 enum NativeResources {
     static let customer: [NativeResource] = [
         .init(id: "announcements", title: "Announcements", endpoint: "announcements", adminOnly: false, subtitle: "Service notices and fleet updates"),
-        .init(id: "saved-places", title: "Saved places", endpoint: "saved-places", adminOnly: false, subtitle: "Named locations and shared places"),
         .init(id: "support", title: "Support tickets", endpoint: "support/tickets", adminOnly: false, subtitle: "Support conversations"),
         .init(id: "shop-products", title: "Tracker shop", endpoint: "shop/products", adminOnly: false, subtitle: "Available tracker products"),
         .init(id: "shop-orders", title: "My orders", endpoint: "shop/orders", adminOnly: false, subtitle: "Order status and delivery tracking"),
