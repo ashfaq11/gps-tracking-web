@@ -1,0 +1,389 @@
+import Foundation
+import SwiftUI
+import MapKit
+import Observation
+
+// MARK: - Flexible API payloads
+
+indirect enum APIValue: Decodable, Identifiable {
+    case object([String: APIValue])
+    case array([APIValue])
+    case string(String)
+    case number(Double)
+    case bool(Bool)
+    case null
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { self = .null }
+        else if let v = try? c.decode(Bool.self) { self = .bool(v) }
+        else if let v = try? c.decode(Double.self) { self = .number(v) }
+        else if let v = try? c.decode(String.self) { self = .string(v) }
+        else if let v = try? c.decode([String: APIValue].self) { self = .object(v) }
+        else if let v = try? c.decode([APIValue].self) { self = .array(v) }
+        else { self = .null }
+    }
+
+    var id: String { String(describing: self) }
+    var rows: [APIValue] { if case .array(let values) = self { values } else { [self] } }
+    var fields: [(String, APIValue)] {
+        guard case .object(let value) = self else { return [] }
+        return value.sorted { $0.key < $1.key }
+    }
+    var display: String {
+        switch self {
+        case .object(let values): return values.map { "\($0.key): \($0.value.display)" }.joined(separator: " · ")
+        case .array(let values): return values.map(\.display).joined(separator: ", ")
+        case .string(let value): return value
+        case .number(let value): return value.formatted()
+        case .bool(let value): return value ? "Yes" : "No"
+        case .null: return "—"
+        }
+    }
+    subscript(_ key: String) -> APIValue? {
+        guard case .object(let values) = self else { return nil }
+        return values[key]
+    }
+}
+
+struct NativeResource: Identifiable {
+    let id: String
+    let title: String
+    let endpoint: String
+    let adminOnly: Bool
+    var subtitle: String
+}
+
+enum NativeResources {
+    static let customer: [NativeResource] = [
+        .init(id: "announcements", title: "Announcements", endpoint: "announcements", adminOnly: false, subtitle: "Service notices and fleet updates"),
+        .init(id: "saved-places", title: "Saved places", endpoint: "saved-places", adminOnly: false, subtitle: "Named locations and shared places"),
+        .init(id: "support", title: "Support tickets", endpoint: "support/tickets", adminOnly: false, subtitle: "Support conversations"),
+        .init(id: "shop-products", title: "Tracker shop", endpoint: "shop/products", adminOnly: false, subtitle: "Available tracker products"),
+        .init(id: "shop-orders", title: "My orders", endpoint: "shop/orders", adminOnly: false, subtitle: "Order status and delivery tracking"),
+        .init(id: "anti-theft", title: "Anti-theft", endpoint: "anti-theft", adminOnly: false, subtitle: "Vehicles protected by anti-theft mode"),
+        .init(id: "speed-limits", title: "Speed limits", endpoint: "alerts/speed-limits", adminOnly: false, subtitle: "Configured overspeed thresholds")
+    ]
+    static let admin: [NativeResource] = [
+        .init(id: "tracker-allowlist", title: "Tracker allowlist", endpoint: "trackers/allowlist", adminOnly: true, subtitle: "Approved tracker IMEIs"),
+        .init(id: "tracker-attempts", title: "Tracker attempts", endpoint: "trackers/attempts", adminOnly: true, subtitle: "Unknown tracker login attempts"),
+        .init(id: "tracker-attention", title: "Tracker attention", endpoint: "trackers/attention", adminOnly: true, subtitle: "Battery, SIM and ignition issues"),
+        .init(id: "tracker-intervals", title: "Tracker intervals", endpoint: "tracker-intervals", adminOnly: true, subtitle: "Reported and pending tracker intervals"),
+        .init(id: "system-health", title: "System health", endpoint: "system/health", adminOnly: true, subtitle: "API, database, gateway and backup health"),
+        .init(id: "system-usage", title: "Account usage", endpoint: "system/usage", adminOnly: true, subtitle: "Daily API requests by account"),
+        .init(id: "system-slow", title: "Slow API routes", endpoint: "system/slow", adminOnly: true, subtitle: "Latency and error diagnostics"),
+        .init(id: "audit", title: "Audit log", endpoint: "audit/events", adminOnly: true, subtitle: "Sign-ins and administrative changes"),
+        .init(id: "engine-audit", title: "Engine command audit", endpoint: "audit/engine", adminOnly: true, subtitle: "Engine cut-off command history"),
+        .init(id: "crashes", title: "App crashes", endpoint: "crashes", adminOnly: true, subtitle: "Crash fingerprints and device details"),
+        .init(id: "logs", title: "Server logs", endpoint: "logs", adminOnly: true, subtitle: "Weekly API and gateway log files"),
+        .init(id: "orders-admin", title: "All orders", endpoint: "shop/orders", adminOnly: true, subtitle: "Customer tracker orders"),
+        .init(id: "products-admin", title: "Manage products", endpoint: "shop/products", adminOnly: true, subtitle: "Product catalog"),
+        .init(id: "announcements-admin", title: "Manage announcements", endpoint: "announcements/all", adminOnly: true, subtitle: "Create and review notices")
+    ]
+}
+
+// MARK: - Live WebSocket
+
+@MainActor @Observable
+final class LiveFixStore {
+    private(set) var latest: [String: Fix] = [:]
+    private(set) var connected = false
+    private(set) var lastMessageAt: Date?
+    private var task: URLSessionWebSocketTask?
+    private var reconnectTask: Task<Void, Never>?
+    private var receiveTask: Task<Void, Never>?
+    private var backoff: UInt64 = 1_000_000_000
+    private var token: String?
+    private let session: URLSession
+
+    init(session: URLSession = .shared) { self.session = session }
+
+    func start(baseURL: URL, token: String) {
+        guard self.token != token || task == nil else { return }
+        stop()
+        self.token = token
+        connect(baseURL: baseURL, token: token)
+    }
+
+    func stop() {
+        reconnectTask?.cancel(); reconnectTask = nil
+        receiveTask?.cancel(); receiveTask = nil
+        task?.cancel(with: .goingAway, reason: nil); task = nil
+        connected = false
+        token = nil
+    }
+
+    private func connect(baseURL: URL, token: String) {
+        guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else { schedule(baseURL, token); return }
+        components.scheme = components.scheme == "https" ? "wss" : "ws"
+        components.path = "/api/v1/ws/live"
+        components.queryItems = [URLQueryItem(name: "token", value: token)]
+        guard let url = components.url else { schedule(baseURL, token); return }
+        let socket = session.webSocketTask(with: url)
+        task = socket
+        socket.resume()
+        connected = true
+        backoff = 1_000_000_000
+        receiveTask = Task { [weak self] in await self?.receiveLoop(socket, baseURL: baseURL, token: token) }
+    }
+
+    private func receiveLoop(_ socket: URLSessionWebSocketTask, baseURL: URL, token: String) async {
+        do {
+            while !Task.isCancelled {
+                let message = try await socket.receive()
+                let data: Data
+                switch message {
+                case .data(let value): data = value
+                case .string(let value): data = Data(value.utf8)
+                @unknown default: continue
+                }
+                if let fix = try? JSONDecoder().decode(Fix.self, from: data) {
+                    latest[fix.deviceId] = fix
+                    lastMessageAt = .now
+                }
+            }
+        } catch {
+            connected = false
+            if self.token == token { schedule(baseURL, token) }
+        }
+    }
+
+    private func schedule(_ baseURL: URL, _ token: String) {
+        guard reconnectTask == nil, self.token == token else { return }
+        let delay = backoff
+        backoff = min(backoff * 2, 30_000_000_000)
+        reconnectTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: delay)
+            guard !Task.isCancelled, let self, self.token == token else { return }
+            self.reconnectTask = nil
+            self.connect(baseURL: baseURL, token: token)
+        }
+    }
+}
+
+// MARK: - Native history and report suite
+
+struct NativeHistoryView: View {
+    @Environment(AppStore.self) private var store
+    @State private var selectedID = ""
+    @State private var since = Calendar.current.date(byAdding: .day, value: -1, to: .now) ?? .now
+    @State private var until = Date.now
+    @State private var fixes: [Fix] = []
+    @State private var error: String?
+    @State private var loading = false
+
+    var body: some View {
+        Form {
+            Section("Vehicle and period") {
+                Picker("Vehicle", selection: $selectedID) {
+                    ForEach(store.devices) { device in Text(device.label).tag(device.id) }
+                }
+                DatePicker("From", selection: $since, displayedComponents: [.date, .hourAndMinute])
+                DatePicker("To", selection: $until, in: since..., displayedComponents: [.date, .hourAndMinute])
+                Button { Task { await load() } } label: { if loading { ProgressView() } else { Text("Load history") } }
+                    .disabled(selectedID.isEmpty || loading)
+            }
+            if let error { Section { Text(error).foregroundStyle(.red) } }
+            Section("Positions · \(fixes.count)") {
+                ForEach(fixes) { fix in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(fix.fixedAt ?? fix.receivedAt).font(.caption).foregroundStyle(.secondary)
+                        Text(String(format: "%.5f, %.5f", fix.latitude, fix.longitude)).font(.system(.body, design: .monospaced))
+                        LabeledContent("Speed", value: "\(fix.speedKmh ?? 0) km/h")
+                    }
+                }
+            }
+        }
+        .navigationTitle("History")
+        .onAppear { if selectedID.isEmpty { selectedID = store.devices.first?.id ?? "" } }
+    }
+
+    private func load() async {
+        guard let token = store.vault.read() else { return }
+        loading = true; error = nil
+        defer { loading = false }
+        do {
+            fixes = try await store.api.locations(token: token, deviceID: selectedID, since: since, until: until)
+        } catch { self.error = error.localizedDescription }
+    }
+}
+
+struct NativeReportsView: View {
+    @Environment(AppStore.self) private var store
+    @State private var reportKind = "trip"
+    @State private var since = Calendar.current.date(byAdding: .day, value: -1, to: .now) ?? .now
+    @State private var until = Date.now
+    @State private var result: APIValue?
+    @State private var error: String?
+    @State private var loading = false
+    private let kinds = ["trip", "driving", "engine-hours", "trend", "geofence"]
+
+    var body: some View {
+        Form {
+            Section("Report") {
+                Picker("Type", selection: $reportKind) {
+                    Text("Trips and halts").tag("trip")
+                    Text("Driving score").tag("driving")
+                    Text("Engine hours").tag("engine-hours")
+                    Text("Weekly trends").tag("trend")
+                    Text("Geofence activity").tag("geofence")
+                }
+                DatePicker("From", selection: $since, displayedComponents: [.date, .hourAndMinute])
+                DatePicker("To", selection: $until, in: since..., displayedComponents: [.date, .hourAndMinute])
+                Button { Task { await load() } } label: { if loading { ProgressView() } else { Text("Run report") } }
+                    .disabled(loading)
+            }
+            if let error { Section { Text(error).foregroundStyle(.red) } }
+            if let result {
+                Section("Results") {
+                    ForEach(result.rows.indices, id: \.self) { index in
+                        APIValueRow(value: result.rows[index], title: "Record \(index + 1)")
+                    }
+                    if result.rows.isEmpty { Text(result.display) }
+                }
+            }
+        }
+        .navigationTitle("Reports")
+    }
+
+    private func load() async {
+        guard let token = store.vault.read() else { return }
+        loading = true; error = nil; result = nil
+        defer { loading = false }
+        let iso = ISO8601DateFormatter()
+        let from = iso.string(from: since), to = iso.string(from: until)
+        do {
+            let path: String
+            var query: [URLQueryItem] = []
+            switch reportKind {
+            case "trip": path = "stats/report"
+            case "driving": path = "stats/driving"; query.append(.init(name: "speed_limit_kmh", value: "80"))
+            case "engine-hours": path = "stats/engine-hours"
+            case "trend": path = "stats/trend"; query.append(.init(name: "weeks", value: "8"))
+            default: path = "geofences/report"
+            }
+            if reportKind != "trend" {
+                query += [.init(name: "since", value: from), .init(name: "until", value: to)]
+            }
+            result = try await store.api.request(path, token: token, query: query)
+        } catch { self.error = error.localizedDescription }
+    }
+}
+
+struct APIValueRow: View {
+    let value: APIValue
+    var title: String
+    var body: some View {
+        if value.fields.isEmpty {
+            LabeledContent(title, value: value.display)
+        } else {
+            DisclosureGroup(title) {
+                ForEach(value.fields, id: \.0) { key, child in
+                    LabeledContent(key.replacingOccurrences(of: "_", with: " ").capitalized, value: child.display)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Feature directory
+
+struct NativeFeatureDirectory: View {
+    @Environment(AppStore.self) private var store
+    let adminOnly: Bool
+    var body: some View {
+        List {
+            ForEach(adminOnly ? NativeResources.admin : NativeResources.customer) { resource in
+                NavigationLink {
+                    NativeResourceView(resource: resource)
+                } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(resource.title).fontWeight(.medium)
+                        Text(resource.subtitle).font(.caption).foregroundStyle(.secondary)
+                    }.padding(.vertical, 3)
+                }
+            }
+        }
+        .navigationTitle(adminOnly ? "Administration" : "Services")
+    }
+}
+
+struct NativeResourceView: View {
+    @Environment(AppStore.self) private var store
+    let resource: NativeResource
+    @State private var value: APIValue?
+    @State private var error: String?
+    @State private var loading = false
+
+    var body: some View {
+        List {
+            if loading { ProgressView("Loading…") }
+            if let error { Text(error).foregroundStyle(.red) }
+            if let value {
+                ForEach(value.rows.indices, id: \.self) { index in
+                    APIValueRow(value: value.rows[index], title: resource.title + " \(index + 1)")
+                }
+                if value.rows.isEmpty { ContentUnavailableView("No records", systemImage: "tray") }
+            }
+        }
+        .navigationTitle(resource.title)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { Task { await load() } } label: { Image(systemName: "arrow.clockwise") } } }
+        .task { await load() }
+        .refreshable { await load() }
+    }
+
+    private func load() async {
+        guard !resource.adminOnly || store.user?.isAdmin == true, let token = store.vault.read() else { return }
+        loading = true; error = nil
+        defer { loading = false }
+        do { value = try await store.api.request(resource.endpoint, token: token) }
+        catch { self.error = error.localizedDescription }
+    }
+}
+
+// MARK: - Native map provider settings
+
+struct NativeMapSettingsView: View {
+    @Environment(AppStore.self) private var store
+    @State private var enabled: Set<String> = ["apple"]
+    @State private var error: String?
+    @State private var saving = false
+    var body: some View {
+        Form {
+            Section("Native iOS map") {
+                Label("Apple MapKit", systemImage: "map.fill")
+                Text("iOS uses native Apple MapKit. Android-only Google Maps settings are not applied to this app.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Server map availability") {
+                Toggle("MapLibre enabled on web", isOn: binding("maplibre"))
+                Toggle("Leaflet enabled on web", isOn: binding("leaflet"))
+                Text("These controls change shared web map availability only; they do not change the native iOS map.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if let error { Text(error).foregroundStyle(.red) }
+            Button { Task { await save() } } label: { if saving { ProgressView() } else { Text("Save map settings") } }
+        }
+        .navigationTitle("Map settings")
+        .task { await load() }
+    }
+    private func binding(_ key: String) -> Binding<Bool> {
+        Binding(get: { enabled.contains(key) }, set: { if $0 { enabled.insert(key) } else { enabled.remove(key) } })
+    }
+    private func load() async {
+        guard let token = store.vault.read() else { return }
+        do {
+            struct Settings: Decodable { let mapsEnabled: [String]; enum CodingKeys: String, CodingKey { case mapsEnabled = "maps_enabled" } }
+            let settings: Settings = try await store.api.request("map-settings", token: token)
+            enabled = Set(settings.mapsEnabled)
+        } catch { error = error.localizedDescription }
+    }
+    private func save() async {
+        guard let token = store.vault.read() else { return }
+        saving = true; defer { saving = false }
+        do {
+            struct Body: Encodable { let maps_enabled: [String] }
+            let _: APIValue = try await store.api.send("map-settings", method: "PUT", token: token, body: Body(maps_enabled: ["leaflet", "maplibre"].filter { enabled.contains($0) }))
+        } catch { error = error.localizedDescription }
+    }
+}
