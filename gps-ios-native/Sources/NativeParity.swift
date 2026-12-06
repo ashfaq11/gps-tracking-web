@@ -97,6 +97,7 @@ final class LiveFixStore {
     private var token: String?
     private let session: URLSession
     var onUnauthorized: (() -> Void)?
+    var onUpdate: (() -> Void)?
 
     init(session: URLSession = .shared) { self.session = session }
 
@@ -111,7 +112,7 @@ final class LiveFixStore {
         for (deviceID, fix) in fixes {
             if latest[deviceID].map({ $0.id <= fix.id }) ?? true { latest[deviceID] = fix }
         }
-        if !fixes.isEmpty { lastMessageAt = .now }
+        if !fixes.isEmpty { lastMessageAt = .now; onUpdate?() }
     }
 
     func setFocus(_ deviceID: String?) async {
@@ -158,6 +159,7 @@ final class LiveFixStore {
                     latest[fix.deviceId] = fix
                     lastMessageAt = .now
                     connected = true
+                    onUpdate?()
                 }
             }
         } catch {
