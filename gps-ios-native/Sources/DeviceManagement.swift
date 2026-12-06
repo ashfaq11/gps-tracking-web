@@ -126,7 +126,7 @@ struct NativeDeviceControlView: View {
     @State private var busy = false
     @State private var secretCode: String?
 
-    private var isAdmin: Bool { store.user?.isAdmin == true }
+    private var isAdmin: Bool { store.user?.isAdmin == true && !store.isViewingAs }
 
     var body: some View {
         Form {
@@ -382,7 +382,7 @@ struct NativeRenewalsView: View {
     }
 
     private func load() async {
-        guard store.user?.isAdmin == true, let token = store.vault.read() else { return }
+        guard store.user?.isAdmin == true && !store.isViewingAs, let token = store.vault.read() else { return }
         loading = true; defer { loading = false }
         var results: [String: DeviceSubscriptionInfo] = [:]
         for device in store.devices {
