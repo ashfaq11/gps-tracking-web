@@ -6,6 +6,7 @@ struct LoginView: View {
     @Environment(AppStore.self) private var store
     @State private var username = ""
     @State private var password = ""
+    @State private var showSignup = false
     var body: some View {
         ZStack {
             LinearGradient(colors: [Color(uiColor: .systemBackground), Color.accentColor.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
@@ -20,8 +21,11 @@ struct LoginView: View {
                     HStack { Spacer(); if store.isLoading { ProgressView().tint(.white) }; Text("Sign in").fontWeight(.semibold); Spacer() }
                         .padding().foregroundStyle(.white).background(Color.accentColor, in: RoundedRectangle(cornerRadius: 14))
                 }.disabled(username.isEmpty || password.isEmpty || store.isLoading)
+                Button("Create an account") { showSignup = true }
+                    .frame(maxWidth: .infinity)
             }.padding(28)
         }
+        .sheet(isPresented: $showSignup) { NativeSignupView() }
     }
 }
 
