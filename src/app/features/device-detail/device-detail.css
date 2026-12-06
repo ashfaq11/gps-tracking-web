@@ -567,3 +567,81 @@ tr.pinned td:first-child {
     max-width: 100%;
   }
 }
+
+
+/* Trip replay workspace: compact, touch-friendly tabs and horizontally
+   scrollable event chips, matching the native replay sheet. */
+.replay-workspace {
+  flex: none;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-raised);
+}
+.replay-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.replay-tabs button {
+  min-width: 0;
+  padding: 8px 5px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.replay-tabs button.active,
+.replay-tabs button[aria-selected="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 11%, var(--bg-raised));
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.replay-tabs button span { font-variant-numeric: tabular-nums; }
+.replay-tab-content { min-height: 48px; }
+.replay-timeline {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 1px 5px;
+  scrollbar-width: thin;
+}
+.replay-point {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 88px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--bg-raised-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.replay-point strong { font-size: 0.72rem; font-weight: 650; }
+.replay-point span { color: var(--text-muted); font-size: 0.7rem; }
+.replay-point.selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-raised));
+}
+.replay-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+.replay-metrics > div { display: flex; min-width: 0; flex-direction: column; gap: 2px; text-align: center; }
+.replay-metrics strong { overflow: hidden; font-size: 0.82rem; text-overflow: ellipsis; white-space: nowrap; }
+.replay-metrics span,.replay-empty { color: var(--text-muted); font-size: 0.68rem; }
+@media (max-width: 520px) {
+  .replay-tabs button { padding: 7px 2px; font-size: 0.68rem; }
+  .replay-metrics { gap: 4px; }
+  .replay-metrics strong { font-size: 0.72rem; }
+}

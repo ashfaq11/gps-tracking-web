@@ -283,7 +283,7 @@ export class DeviceDetail {
 
   /** The window's figures that are not one fix's: average speed while moving,
    * the first and last move, and the halts (10 minutes or more) with their total. */
-  private readonly dayFigures = computed(() => {
+  protected readonly dayFigures = computed(() => {
     const fixes = this.chronological();
     const moving = fixes.filter((fix) => (fix.speed_kmh ?? 0) > 0);
     const avg = moving.length
@@ -422,6 +422,17 @@ export class DeviceDetail {
   });
 
   protected readonly playing = signal(false);
+  protected readonly replayTab = signal<'timeline' | 'halts' | 'summary' | 'route'>('timeline');
+  protected readonly replayHalts = computed(() =>
+    this.stops().filter((stop) => stop.minutes >= HISTORY_HALT_MIN),
+  );
+  protected seekReplayFix(id: number): void {
+    const index = this.chronological().findIndex((fix) => fix.id === id);
+    if (index >= 0) {
+      this.scrub(index);
+      this.replayTab.set('timeline');
+    }
+  }
   /**
    * Playback speed as a multiple of real time. Real time itself is useless
    * here -- two hours of history would take two hours -- so the range starts
