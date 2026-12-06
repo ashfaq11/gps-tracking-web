@@ -356,3 +356,91 @@ td.actions {
   .vehicle-row td:first-child { padding-top: 12px; padding-bottom: 12px; }
   .controls { border-bottom: 1px solid var(--border); }
 }
+
+
+/* Compact GPS freshness messaging on phones. The old-position warning is
+   important, but should read as secondary metadata rather than a full-width
+   paragraph that dominates the vehicle card. */
+@media (max-width: 600px) {
+  .vehicle-row td:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .vehicle-row td:first-child > a {
+    display: inline-flex;
+    max-width: 100%;
+    min-width: 0;
+    vertical-align: middle;
+  }
+
+  .vehicle-row .nolock {
+    display: inline-flex;
+    align-items: flex-start;
+    width: fit-content;
+    max-width: 100%;
+    margin: 6px 0 0;
+    padding: 4px 8px;
+    border: 1px solid color-mix(in srgb, var(--warning, var(--idle)) 24%, var(--border));
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--warning, var(--idle)) 10%, transparent);
+    color: var(--warning, var(--idle));
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .vehicle-row .addr.lead {
+    display: block;
+    max-width: 100%;
+    margin-top: 5px;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .vehicle-row .attention,
+  .vehicle-row .armed-chip,
+  .vehicle-row app-ignition-chip,
+  .vehicle-row app-tracker-signal {
+    max-width: 100%;
+  }
+
+  .vehicle-row td.actions {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+
+  .vehicle-row td.actions .btn,
+  .vehicle-row td.actions button {
+    min-height: 36px;
+  }
+}
+
+@media (max-width: 380px) {
+  .vehicle-row td:first-child {
+    padding-left: 44px;
+  }
+
+  .vehicle-row .vehicle-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .vehicle-row td.actions {
+    gap: 5px;
+  }
+
+  .vehicle-row td.actions .btn,
+  .vehicle-row td.actions button {
+    padding: 6px 8px;
+    font-size: 0.7rem;
+  }
+}
