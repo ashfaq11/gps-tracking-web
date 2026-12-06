@@ -1,6 +1,6 @@
 import SwiftUI
 import LocalAuthentication
-import UserNotifications
+@preconcurrency import UserNotifications
 
 struct NativePreferencesView: View {
     @AppStorage("gps.ios.appearance") private var appearance = "system"
@@ -48,7 +48,7 @@ struct NativePreferencesView: View {
             if let status { Section { Text(status).foregroundStyle(.secondary) } }
         }
         .navigationTitle("Preferences")
-        .task { await refreshNotificationStatus() }
+        .task { refreshNotificationStatus() }
     }
 
     private func setLock(_ enabled: Bool) async {
@@ -76,21 +76,21 @@ struct NativePreferencesView: View {
             let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
             notificationsEnabled = granted
             status = granted ? "Notification permission granted." : "Notification permission was not granted."
-            await refreshNotificationStatus()
+            refreshNotificationStatus()
         } catch { status = error.localizedDescription }
     }
 
-    private func refreshNotificationStatus() async {
-        notificationStatus = await withCheckedContinuation { continuation in
-            UNUserNotificationCenter.current().getNotificationSettings { settings in
-                let value: String
-                switch settings.authorizationStatus {
-                case .authorized, .provisional, .ephemeral: value = "Allowed"
-                case .denied: value = "Denied in iOS Settings"
-                case .notDetermined: value = "Not requested"
-                @unknown default: value = "Unknown"
-                }
-                continuation.resume(returning: value)
+    private func refreshNotificationStatus() {
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            let status: String
+            switch settings.authorizationStatus {
+            case .authorized, .provisional, .ephemeral: status = "Allowed"
+            case .denied: status = "Denied in iOS Settings"
+            case .notDetermined: status = "Not requested"
+            @unknown default: status = "Unknown"
+            }
+            DispatchQueue.main.async {
+                self.notificationStatus = status
             }
         }
     }

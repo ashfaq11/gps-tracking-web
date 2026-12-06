@@ -125,12 +125,12 @@ struct NativeCheckoutView: View {
 struct NativeMyOrdersView: View {
     @Environment(AppStore.self) private var store
     @State private var orders: [NativeOrder] = []
-    @State private var error: String?
+    @State private var errorMessage: String?
     @State private var loading = false
     @State private var cancelTarget: NativeOrder?
     var body: some View {
         List {
-            if let error { Text(error).foregroundStyle(.red) }
+            if let errorMessage { Text(errorMessage).foregroundStyle(.red) }
             ForEach(orders) { order in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack { Text("#\(order.id) · \(order.productName)").fontWeight(.semibold); Spacer(); Text(order.status.capitalized).font(.caption).foregroundStyle(.secondary) }
@@ -166,12 +166,12 @@ struct NativeMyOrdersView: View {
             let updated: NativeOrder = try await store.api.send("shop/orders/\(order.id)/cancel", method: "POST", token: token, body: NativeAdminEmptyBody())
             if let index = orders.firstIndex(where: { $0.id == updated.id }) { orders[index] = updated }
             cancelTarget = nil
-        } catch { self.error = error.localizedDescription }
+        } catch { self.errorMessage = error.localizedDescription }
     }
     private func load() async {
         guard let token = store.vault.read() else { return }
         loading = true; defer { loading = false }
         do { orders = try await store.api.request("shop/orders", token: token) }
-        catch { self.error = error.localizedDescription }
+        catch { self.errorMessage = error.localizedDescription }
     }
 }
