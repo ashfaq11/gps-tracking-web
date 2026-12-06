@@ -28,7 +28,7 @@ struct NativeSupportTicket: Decodable, Identifiable {
     let deviceId: String?
     let userName: String
     let lastMessage: String
-    let lastMessageAt: String
+    let lastMessageAt: String?
     let unread: Bool
     enum CodingKeys: String, CodingKey {
         case id, subject, status, unread
@@ -42,7 +42,7 @@ struct NativeSupportMessage: Decodable, Identifiable {
     let authorRole: String
     let authorName: String
     let body: String
-    let createdAt: String
+    let createdAt: String?
     enum CodingKeys: String, CodingKey {
         case id, body
         case authorRole = "author_role", authorName = "author_name", createdAt = "created_at"
@@ -166,9 +166,13 @@ struct NativeAccountView: View {
                 password: newPassword.isEmpty ? nil : newPassword
             )
             let user: User = try await store.api.send("auth/me", method: "PATCH", token: token, body: body)
-            store.replaceUser(user)
+            if !newPassword.isEmpty {
+                store.signOut()
+            } else {
+                store.replaceUser(user)
+                message = "Profile updated."
+            }
             currentPassword = ""; newPassword = ""
-            message = "Profile updated."
         } catch { message = error.localizedDescription }
     }
 }
