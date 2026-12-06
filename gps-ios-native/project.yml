@@ -10,6 +10,11 @@ settings:
     TARGETED_DEVICE_FAMILY: "1"
     INFOPLIST_KEY_API_BASE_URL: "https://gps-tracking-web.ashfaqonly1.workers.dev"
     INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Location access helps center the live fleet map."
+    INFOPLIST_KEY_NSFaceIDUsageDescription: "Face ID protects access to your GPS Tracking account."
+    INFOPLIST_KEY_UIBackgroundModes:
+      - fetch
+    INFOPLIST_KEY_BGTaskSchedulerPermittedIdentifiers:
+      - com.gpstracking.ios.alert-refresh
 targets:
   GPSTracking:
     type: application
@@ -27,3 +32,8 @@ targets:
       properties:
         API_BASE_URL: https://gps-tracking-web.ashfaqonly1.workers.dev
         NSLocationWhenInUseUsageDescription: Location access helps center the live fleet map.
+        NSFaceIDUsageDescription: Face ID protects access to your GPS Tracking account.
+        UIBackgroundModes:
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.gpstracking.ios.alert-refresh
