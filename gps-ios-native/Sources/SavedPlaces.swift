@@ -87,7 +87,7 @@ struct NativeSavedPlaceEditor: View {
                 TextField("Latitude", text: $latitude).keyboardType(.decimalPad)
                 TextField("Longitude", text: $longitude).keyboardType(.decimalPad)
                 TextField("Radius in meters", text: $radius).keyboardType(.numberPad)
-                if store.user?.isAdmin == true { Toggle("Share with all accounts", isOn: $shared) }
+                if store.user?.isAdmin == true && !store.isViewingAs { Toggle("Share with all accounts", isOn: $shared) }
             }
             if let error { Text(error).foregroundStyle(.red) }
             if place != nil {
@@ -115,7 +115,7 @@ struct NativeSavedPlaceEditor: View {
         }
         busy = true; error = nil; defer { busy = false }
         do {
-            let body = NativeSavedPlaceWrite(name: name.trimmingCharacters(in: .whitespacesAndNewlines), latitude: lat, longitude: lng, radius_m: radiusValue, shared: store.user?.isAdmin == true && shared)
+            let body = NativeSavedPlaceWrite(name: name.trimmingCharacters(in: .whitespacesAndNewlines), latitude: lat, longitude: lng, radius_m: radiusValue, shared: store.user?.isAdmin == true && !store.isViewingAs && shared)
             let saved: NativeSavedPlace
             if let place {
                 saved = try await store.api.send("saved-places/\(place.id)", method: "PUT", token: token, body: body)
