@@ -82,7 +82,10 @@ struct NativeTrackerAdminView: View {
             async let a: [NativeAllowedTracker] = store.api.request("trackers/allowlist", token: token)
             async let b: [NativeLoginAttempt] = store.api.request("trackers/attempts", token: token)
             async let c: NativeTrackerSettings = store.api.request("trackers/settings", token: token)
-            allowed = try await a; attempts = try await b; autoApprove = try await c.autoApprove
+            allowed = try await a
+            attempts = try await b
+            let settings = try await c
+            autoApprove = settings.autoApprove
         } catch { self.error = error.localizedDescription }
     }
 
