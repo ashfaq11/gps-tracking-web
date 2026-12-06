@@ -59,7 +59,7 @@ import { Loading } from '../../shared/ui/loading';
           </article>
           <article class="metric card">
             <span class="metric-label">Days with data</span>
-            <strong>{{ number(data.days.length) }}</strong>
+            <strong>{{ number(daysWithData(data.days)) }}</strong>
             <span class="metric-foot">Of {{ daySpan() }} selected days</span>
           </article>
           <article class="metric card">
@@ -77,7 +77,7 @@ import { Loading } from '../../shared/ui/loading';
             </div>
             <strong>{{ number(data.total_positions) }} total</strong>
           </div>
-          @if (!data.days.length) {
+          @if (!data.total_positions) {
             <p class="empty">No stored positions in this date range.</p>
           } @else {
             <div class="chart" role="img" aria-label="Daily positions stored chart">
@@ -98,7 +98,7 @@ import { Loading } from '../../shared/ui/loading';
           <div class="section-head">
             <div>
               <h2>Daily positions by tracker</h2>
-              <p class="sub">One row per tracker per day, including archived and expired trackers</p>
+              <p class="sub">Non-zero tracker/day records; archived and expired trackers are included</p>
             </div>
             <input class="search" type="search" placeholder="Search tracker ID" autocomplete="off"
               [ngModel]="query()" (ngModelChange)="query.set($event)" />
@@ -210,6 +210,10 @@ export class PositionStorage {
   });
 
   constructor() { this.load(); }
+
+  protected daysWithData(days: DailyPositionReport['days']): number {
+    return days.filter((day) => day.positions > 0).length;
+  }
 
   protected average(total: number, days: number): number {
     return days > 0 ? Math.round(total / days) : 0;
