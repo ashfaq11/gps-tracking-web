@@ -13,6 +13,7 @@ import { SupportUnread } from '../../core/support-unread.service';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
+import { Pagination } from '../../shared/ui/pagination';
 
 /** The version a ticket is stamped with, so the operator knows what the customer runs. */
 const APP_VERSION = 'web';
@@ -24,7 +25,7 @@ const APP_VERSION = 'web';
  */
 @Component({
   selector: 'app-support-page',
-  imports: [FormsModule, TranslatePipe, RelativeTimePipe, MatFabButton],
+  imports: [FormsModule, TranslatePipe, RelativeTimePipe, MatFabButton, Pagination],
   template: `
     <div class="page">
       <div class="page-head">
@@ -138,7 +139,7 @@ const APP_VERSION = 'web';
             <p class="empty">{{ 'support.empty' | translate }}</p>
           } @else {
             <ul class="rows">
-              @for (t of tickets(); track t.id) {
+              @for (t of pageTickets(); track t.id) {
                 <li>
                   <button type="button" class="row" (click)="open(t.id)">
                     <span class="dot" [class.on]="t.unread" [attr.aria-label]="t.unread ? ('support.unread' | translate) : null"></span>
@@ -154,6 +155,13 @@ const APP_VERSION = 'web';
                 </li>
               }
             </ul>
+            <app-pagination
+              [page]="page()"
+              [total]="tickets()!.length"
+              [pageSize]="pageSize()"
+              (pageChange)="goToPage($event)"
+              (pageSizeChange)="setPageSize($event)"
+            />
           }
         </section>
       }
@@ -215,6 +223,15 @@ export class SupportPage {
 
   protected readonly isAdmin = this.auth.isAdmin;
   protected readonly tickets = signal<SupportTicket[] | null>(null);
+  protected readonly page = signal(1);
+  protected readonly pageSize = signal(20);
+  protected readonly pageTickets = computed(() => {
+    const rows = this.tickets() ?? [];
+    const pages = Math.max(1, Math.ceil(rows.length / this.pageSize()));
+    const page = Math.min(this.page(), pages);
+    const start = (page - 1) * this.pageSize();
+    return rows.slice(start, start + this.pageSize());
+  });
   protected readonly available = signal(true);
   protected readonly filter = signal<SupportStatus | null>(null);
   protected readonly creating = signal(false);
@@ -240,6 +257,7 @@ export class SupportPage {
   }
 
   protected load(): void {
+    this.page.set(1);
     this.error.set(null);
     this.api.supportTickets(this.filter() ?? undefined).subscribe({
       next: (rows) => this.tickets.set(rows),
@@ -256,7 +274,19 @@ export class SupportPage {
 
   protected setFilter(status: SupportStatus | null): void {
     this.filter.set(status);
+    this.page.set(1);
     this.load();
+  }
+
+  protected goToPage(page: number): void {
+    const rows = this.tickets() ?? [];
+    const pages = Math.max(1, Math.ceil(rows.length / this.pageSize()));
+    this.page.set(Math.min(Math.max(1, page), pages));
+  }
+
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(1);
   }
 
   protected stamp(iso: string): string {

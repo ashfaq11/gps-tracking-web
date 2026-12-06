@@ -33,6 +33,7 @@ import { MarkerPreview } from '../../shared/ui/marker-preview';
 import { DEFAULT_VEHICLE_ICON, VehicleIcon } from '../../shared/map/vehicle-icons';
 import { CardState, cardState } from './card-state';
 import { Skeleton } from '../../shared/ui/skeleton';
+import { Pagination } from '../../shared/ui/pagination';
 
 const ROW_LIMIT = 100;
 
@@ -42,6 +43,7 @@ type SortKey = 'device' | 'lastSeen' | 'fixes' | 'speed';
   selector: 'app-devices',
   imports: [
     Skeleton,
+    Pagination,
     RouterLink,
     FormsModule,
     StatusBadge,
@@ -309,10 +311,36 @@ export class Devices {
     'offline',
   ];
 
-  /** The table draws this many rows until "Show all": a 500-vehicle fleet drew
-   * (and kept re-checking) every one of them. Search and filters still cover all. */
-  protected readonly rowLimit = signal(ROW_LIMIT);
-  protected readonly shownRows = computed(() => this.rows().slice(0, this.rowLimit()));
+  /** The fleet is filtered and sorted in full, but only one slice is rendered. */
+  protected readonly page = signal(1);
+  protected readonly pageSize = signal(ROW_LIMIT);
+  protected readonly pageSizeOptions = [20, 50, 100];
+  protected readonly shownRows = computed(() => {
+    const pages = Math.max(1, Math.ceil(this.rows().length / this.pageSize()));
+    const page = Math.min(this.page(), pages);
+    const start = (page - 1) * this.pageSize();
+    return this.rows().slice(start, start + this.pageSize());
+  });
+
+  protected setQuery(value: string): void {
+    this.query.set(value);
+    this.page.set(1);
+  }
+
+  protected setStatusFilter(value: DeviceStatus | 'all' | 'attention'): void {
+    this.statusFilter.set(value);
+    this.page.set(1);
+  }
+
+  protected goToPage(page: number): void {
+    const pages = Math.max(1, Math.ceil(this.rows().length / this.pageSize()));
+    this.page.set(Math.min(Math.max(1, page), pages));
+  }
+
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(1);
+  }
 
   protected readonly rows = computed(() => {
     const needle = this.query().trim().toLowerCase();

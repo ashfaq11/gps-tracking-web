@@ -8,6 +8,7 @@ import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { DeviceSubscriptionPanel } from '../device-detail/device-subscription';
+import { Pagination } from '../../shared/ui/pagination';
 import { Language } from '../../core/language.service';
 
 const DAY_MS = 86_400_000;
@@ -41,7 +42,7 @@ function dayLabel(iso: string | null | undefined): string {
  */
 @Component({
   selector: 'app-renewals',
-  imports: [Segmented, Skeleton, TranslatePipe, DeviceSubscriptionPanel],
+  imports: [Segmented, Skeleton, Pagination, TranslatePipe, DeviceSubscriptionPanel],
   template: `
     <div class="page">
       <div class="page-head">
@@ -53,7 +54,7 @@ function dayLabel(iso: string | null | undefined): string {
       </div>
 
       <div class="controls">
-        <app-segmented [options]="windowOptions()" [value]="'' + window()" (picked)="window.set(+$event)" />
+        <app-segmented [options]="windowOptions()" [value]="'' + window()" (picked)="setWindow(+$event)" />
       </div>
 
       @if (error(); as message) {
@@ -69,7 +70,7 @@ function dayLabel(iso: string | null | undefined): string {
             <p class="empty">{{ 'renew.empty' | translate: { days: window() } }}</p>
           } @else {
             <ul class="rows">
-              @for (r of rows(); track r.device.device_id) {
+              @for (r of pageRows(); track r.device.device_id) {
                 <li>
                   <button type="button" class="row" (click)="target.set(r.device.device_id)">
                     <span class="who">
@@ -90,6 +91,13 @@ function dayLabel(iso: string | null | undefined): string {
                 </li>
               }
             </ul>
+            <app-pagination
+              [page]="page()"
+              [total]="rows().length"
+              [pageSize]="pageSize()"
+              (pageChange)="goToPage($event)"
+              (pageSizeChange)="setPageSize($event)"
+            />
           }
         }
       </section>
@@ -137,6 +145,9 @@ export class Renewals {
   /** The vehicle whose subscription editor is open. */
   protected readonly target = signal<string | null>(null);
 
+  protected readonly page = signal(1);
+  protected readonly pageSize = signal(20);
+
   protected readonly rows = computed<Renewal[]>(() => {
     const window = this.window();
     return (this.devices() ?? [])
@@ -151,12 +162,32 @@ export class Renewals {
   });
 
   protected readonly expired = computed(() => this.rows().filter((r) => r.soonest < 0).length);
+  protected readonly pageRows = computed(() => {
+    const pages = Math.max(1, Math.ceil(this.rows().length / this.pageSize()));
+    const page = Math.min(this.page(), pages);
+    const start = (page - 1) * this.pageSize();
+    return this.rows().slice(start, start + this.pageSize());
+  });
+
+  protected setWindow(days: number): void {
+    this.window.set(days);
+    this.page.set(1);
+  }
+  protected goToPage(page: number): void {
+    const pages = Math.max(1, Math.ceil(this.rows().length / this.pageSize()));
+    this.page.set(Math.min(Math.max(1, page), pages));
+  }
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(1);
+  }
 
   constructor() {
     this.load();
   }
 
   protected load(): void {
+    this.page.set(1);
     this.error.set(null);
     this.api.devices().subscribe({
       next: (rows) => this.devices.set(rows),

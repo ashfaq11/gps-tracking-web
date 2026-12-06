@@ -36,7 +36,7 @@
       [placeholder]="'devices.filterPlaceholder' | translate"
       [attr.aria-label]="'devices.filterAria' | translate"
       [ngModel]="query()"
-      (ngModelChange)="query.set($event)"
+      (ngModelChange)="setQuery($event)"
     />
     @if (isAdmin() || attentionCount() > 0 || statusFilter() === 'attention') {
       <!-- Status filters as Material filter chips; picking the chosen one again goes back to All. -->
@@ -44,7 +44,7 @@
         class="filter-chips"
         [value]="statusFilter()"
         [attr.aria-label]="'devices.col.status' | translate"
-        (change)="statusFilter.set($event.value ?? 'all')"
+        (change)="setStatusFilter($event.value ?? 'all')"
       >
         @if (attentionCount() > 0 || statusFilter() === 'attention') {
           <mat-chip-option value="attention">
@@ -278,13 +278,14 @@
           </tbody>
         </table>
       </div>
-      @if (rows().length > shownRows().length) {
-        <p class="show-all">
-          <button type="button" (click)="rowLimit.set(rows().length)">
-            {{ 'devices.showAll' | translate: { count: rows().length } }}
-          </button>
-        </p>
-      }
+      <app-pagination
+        [page]="page()"
+        [total]="rows().length"
+        [pageSize]="pageSize()"
+        [pageSizeOptions]="pageSizeOptions"
+        (pageChange)="goToPage($event)"
+        (pageSizeChange)="setPageSize($event)"
+      />
     }
   </section>
 </div>

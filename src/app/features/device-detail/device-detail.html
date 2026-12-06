@@ -27,18 +27,6 @@
         } @else if (addresses.addressFor(fix.latitude, fix.longitude, fix.gps_fixed); as place) {
           <p class="faint place-line" [title]="place">{{ place }}</p>
         }
-        @if (hasGpsLock(fix) && !auth.isReadOnly()) {
-          @if (namingLive()) {
-            <app-save-place-form
-              [latitude]="fix.latitude"
-              [longitude]="fix.longitude"
-              (saved)="namingLive.set(false)"
-              (cancelled)="namingLive.set(false)"
-            />
-          } @else {
-            <button type="button" class="link-button" (click)="namingLive.set(true)">{{ 'saved.nameThis' | translate }}</button>
-          }
-        }
       }
       @if (signalInfo(); as info) {
         <div class="signal-chips" [attr.title]="'signal.title' | translate">

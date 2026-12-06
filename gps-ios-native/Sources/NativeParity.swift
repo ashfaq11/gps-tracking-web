@@ -58,7 +58,6 @@ struct NativeResource: Identifiable {
 enum NativeResources {
     static let customer: [NativeResource] = [
         .init(id: "announcements", title: "Announcements", endpoint: "announcements", adminOnly: false, subtitle: "Service notices and fleet updates"),
-        .init(id: "saved-places", title: "Saved places", endpoint: "saved-places", adminOnly: false, subtitle: "Named locations and shared places"),
         .init(id: "support", title: "Support tickets", endpoint: "support/tickets", adminOnly: false, subtitle: "Support conversations"),
         .init(id: "shop-products", title: "Tracker shop", endpoint: "shop/products", adminOnly: false, subtitle: "Available tracker products"),
         .init(id: "shop-orders", title: "My orders", endpoint: "shop/orders", adminOnly: false, subtitle: "Order status and delivery tracking"),
@@ -486,12 +485,29 @@ struct NativeResourceView: View {
                     APIValueRow(value: value.rows[index], title: resource.title + " \(index + 1)")
                 }
                 if value.rows.isEmpty { ContentUnavailableView("No records", systemImage: "tray") }
+                if resource.id == "system-health" {
+                    LabeledContent("Last backup", value: backupSummary(value))
+                }
             }
         }
         .navigationTitle(resource.title)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { Task { await load() } } label: { Image(systemName: "arrow.clockwise") } } }
         .task { await load() }
         .refreshable { await load() }
+    }
+
+    private func backupSummary(_ value: APIValue) -> String {
+        if let backup = value["backup_at"], backup.display != "—" {
+            return backup.display
+        }
+        guard let maintenance = value["maintenance_at"], maintenance.display != "—" else { return "—" }
+        let status: String
+        switch value["maintenance_backup_ok"] {
+        case .bool(true): status = "Backup completed"
+        case .bool(false): status = "Backup failed"
+        default: status = "Backup run"
+        }
+        return "\(status) · \(maintenance.display)"
     }
 
     private func load() async {

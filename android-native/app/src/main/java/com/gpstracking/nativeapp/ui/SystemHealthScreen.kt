@@ -94,8 +94,16 @@ fun SystemHealthScreen(app: App) {
                 Triple(tr("system.dbSize", "Database size"), bytes(h.dbBytes), false),
                 Triple(
                     tr("system.backup", "Last backup"),
-                    h.backupAt?.let { "${agoText(parseTime(it))} · ${bytes(h.backupBytes)} · ${h.backupCount}" } ?: "--",
-                    old(h.backupAt, STALE_BACKUP),
+                    h.backupAt?.let { "${agoText(parseTime(it))} · ${bytes(h.backupBytes)} · ${h.backupCount}" }
+                        ?: h.maintenanceAt?.let {
+                            val status = when (h.maintenanceBackupOk) {
+                                true -> tr("system.backupOk", "Backup completed")
+                                false -> tr("system.backupFailed", "Backup failed")
+                                null -> null
+                            }
+                            listOfNotNull(status, agoText(parseTime(it))).joinToString(" · ")
+                        } ?: "--",
+                    h.maintenanceBackupOk == false || old(h.backupAt ?: h.maintenanceAt, STALE_BACKUP),
                 ),
                 Triple(
                     tr("system.drive", "Google Drive copy"),

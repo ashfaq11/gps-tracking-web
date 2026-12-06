@@ -121,7 +121,6 @@ private val TITLES = mapOf(
     "attention" to ("nav.attention" to "Trackers needing attention"),
     "system" to ("nav.system" to "System health"),
     "account" to ("settings.account.title" to "My account"),
-    "savedplaces" to ("nav.savedPlaces" to "Saved places"),
     "settings" to ("nav.settings" to "Settings"),
     "updates" to ("nav.updates" to "Check for updates"),
     "support" to ("nav.support" to "Support"),
@@ -378,7 +377,6 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             composable("trackers") { TrackersScreen(app) }
             composable("orders") { OrdersAdminScreen(app) }
             composable("account") { AccountScreen(app) }
-            composable("savedplaces") { SavedPlacesScreen(app) }
             composable("settings") { SettingsScreen(app) }
             composable("updates") { UpdatesScreen(app) }
             composable("support") { SupportScreen(app) { id -> nav.navigate("support/$id") } }

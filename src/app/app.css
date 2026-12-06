@@ -808,7 +808,7 @@ main.with-panel.nav-collapsed {
 }
 
 
-/* Compact, persistent accent selector in the shared top actions. */
+/* Compact, persistent theme preset selector in the shared top actions. */
 .accent-picker {
   width: auto;
   max-width: 132px;
@@ -836,7 +836,7 @@ main.with-panel.nav-collapsed {
   border: 0;
 }
 @media (max-width: 420px) {
-  .accent-picker { max-width: 104px; font-size: 0.7rem; }
+  .accent-picker { max-width: 138px; font-size: 0.7rem; }
 }
 
 
@@ -967,7 +967,7 @@ main.with-panel.nav-collapsed {
 @media (max-width: 600px) {
   .panel { width: min(292px, calc(100vw - 48px)); }
   .panel nav a { min-height: 46px; }
-  .accent-picker { max-width: 118px; }
+  .accent-picker { max-width: 148px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .panel, .panel nav a, .top-actions .shell-icon { transition: none; }

@@ -90,8 +90,6 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
     var icon by remember(device?.icon) { mutableStateOf(device?.icon ?: "car") }
     var subscription by remember { mutableStateOf<DeviceSubscription?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
-    // "Name this place" for the vehicle's live position.
-    var namingLive by remember { mutableStateOf(false) }
 
     LaunchedEffect(deviceId) { app.ignitionHealth.load() }
     LaunchedEffect(deviceId) {
@@ -127,12 +125,7 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                     )
                 } else {
                     placeName(app, spot?.latitude, spot?.longitude, spot?.gpsFixed)?.let { Muted(it) }
-                    if (spot != null && user?.isReadOnly != true) {
-                        TextButton(onClick = { namingLive = true }) { Text(tr("saved.nameThis", "Name this place")) }
-                    }
                 }
-                val live = app.fleet.latest.value[deviceId]
-                if (namingLive && live != null) NamePlaceDialog(app, live.latitude, live.longitude) { namingLive = false }
                 message?.let { Muted(it) }
 
                 device?.let { NotReportingCard(app, it) }

@@ -3,12 +3,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { AddressService } from '../../core/address.service';
 import { ApiService } from '../../core/api.service';
-import { AuthService } from '../../core/auth.service';
 import { formatCoords, formatDurationMin, formatShortTimestamp } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { TopPlace } from '../../core/models';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
-import { SavePlaceForm } from '../../shared/ui/save-place-form';
 
 const PERIODS = [7, 14, 30] as const;
 /** Places shown at a time; the pager below the list moves through the rest. */
@@ -20,7 +18,7 @@ const PAGE_SIZE = 5;
  */
 @Component({
   selector: 'app-top-places',
-  imports: [TranslatePipe, SavePlaceForm],
+  imports: [TranslatePipe],
   template: `
     @if (available()) {
       <section class="card">
@@ -54,20 +52,6 @@ const PAGE_SIZE = 5;
                 <span class="faint">
                   {{ summary(place) }}
                 </span>
-                @if (!auth.isReadOnly()) {
-                  @if (naming() === first() + i) {
-                    <app-save-place-form
-                      [latitude]="place.latitude"
-                      [longitude]="place.longitude"
-                      (saved)="naming.set(null)"
-                      (cancelled)="naming.set(null)"
-                    />
-                  } @else {
-                    <button type="button" class="link" (click)="naming.set(first() + i)">
-                      {{ 'saved.nameThis' | translate }}
-                    </button>
-                  }
-                }
               </li>
             }
           </ol>
@@ -165,22 +149,12 @@ const PAGE_SIZE = 5;
       opacity: 0.4;
       cursor: default;
     }
-    .link {
-      justify-self: start;
-      background: none;
-      border: 0;
-      padding: 0;
-      color: var(--accent, #4f46e5);
-      font: inherit;
-      cursor: pointer;
-    }
   `,
 })
 export class TopPlaces {
   private readonly api = inject(ApiService);
   private readonly addresses = inject(AddressService);
   private readonly language = inject(Language);
-  protected readonly auth = inject(AuthService);
 
   readonly deviceId = input.required<string>();
   protected readonly periods = PERIODS;
@@ -199,11 +173,7 @@ export class TopPlaces {
 
   protected goTo(n: number): void {
     this.page.set(Math.min(Math.max(n, 0), Math.max(this.pages().length - 1, 0)));
-    this.naming.set(null);
   }
-
-  /** The row whose "Name this place" form is open. */
-  protected readonly naming = signal<number | null>(null);
 
   constructor() {
     effect(() => {

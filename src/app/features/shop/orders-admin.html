@@ -22,13 +22,13 @@
         class="filters"
         [options]="filterOptions()"
         [value]="filter()"
-        (picked)="filter.set($any($event))"
+        (picked)="setOrderFilter($any($event))"
       />
     </div>
 
     @if (shown().length) {
       <ul class="orders">
-        @for (order of shown(); track order.id) {
+        @for (order of pageOrders(); track order.id) {
           <li class="order" [class.open]="openOrder() === order.id">
             <button type="button" class="order-row" (click)="toggleOrder(order)">
               <span class="order-title">
@@ -161,6 +161,13 @@
           </li>
         }
       </ul>
+      <app-pagination
+        [page]="ordersPage()"
+        [total]="shown().length"
+        [pageSize]="ordersPageSize()"
+        (pageChange)="goToOrdersPage($event)"
+        (pageSizeChange)="setOrdersPageSize($event)"
+      />
     } @else if (ordersLoaded()) {
       <p class="empty faint">{{ 'shop.admin.noOrders' | translate }}</p>
     } @else {
@@ -219,7 +226,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (product of products(); track product.id) {
+            @for (product of pageProducts(); track product.id) {
               @if (editingProduct() === product.id) {
                 <tr>
                   <td>
@@ -294,6 +301,13 @@
           </tbody>
         </table>
       </div>
+      <app-pagination
+        [page]="productsPage()"
+        [total]="products().length"
+        [pageSize]="productsPageSize()"
+        (pageChange)="goToProductsPage($event)"
+        (pageSizeChange)="setProductsPageSize($event)"
+      />
     } @else if (productsLoaded()) {
       <p class="empty faint">{{ 'shop.admin.noProducts' | translate }}</p>
     } @else {

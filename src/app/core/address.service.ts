@@ -1,7 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 
 import { ApiService } from './api.service';
-import { SavedPlacesService } from './saved-places.service';
 
 const STORAGE_KEY = 'gps.addresses';
 const MAX_SAVED = 500;
@@ -27,7 +26,6 @@ export function addressKey(latitude: number, longitude: number): string {
 @Injectable({ providedIn: 'root' })
 export class AddressService {
   private readonly api = inject(ApiService);
-  private readonly saved = inject(SavedPlacesService);
 
   /** Bumped when an address arrives, so a template reading `addressFor` redraws. */
   private readonly version = signal(0);
@@ -37,13 +35,11 @@ export class AddressService {
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   /**
-   * What to show for a position: the name of a saved place it is at ("Home"), else its street address, or
-   * null (unknown, none, or not worth asking: 0,0 and no GPS lock).
+   * What to show for a position: its cached or asynchronously resolved street address,
+   * or null (unknown, none, or not worth asking: 0,0 and no GPS lock).
    */
   addressFor(latitude: number | null | undefined, longitude: number | null | undefined, gpsFixed?: boolean | null): string | null {
-    if (!this.usable(latitude, longitude, gpsFixed)) return null;
-    this.saved.ensureLoaded();
-    return this.saved.nameFor(latitude as number, longitude as number) ?? this.streetAddressFor(latitude, longitude, gpsFixed);
+    return this.streetAddressFor(latitude, longitude, gpsFixed);
   }
 
   private usable(latitude: number | null | undefined, longitude: number | null | undefined, gpsFixed?: boolean | null): boolean {
@@ -51,7 +47,7 @@ export class AddressService {
     return Number.isFinite(latitude) && Number.isFinite(longitude) && !(latitude === 0 && longitude === 0);
   }
 
-  /** The street address alone, ignoring saved places (the Saved places page shows both). */
+  /** Street address for a position, independent of user-managed place labels. */
   streetAddressFor(latitude: number | null | undefined, longitude: number | null | undefined, gpsFixed?: boolean | null): string | null {
     this.version(); // read, so the caller is told when an address arrives
     if (!this.usable(latitude, longitude, gpsFixed)) return null;

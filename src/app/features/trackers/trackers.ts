@@ -14,6 +14,7 @@ import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { MAT_TABLE } from '../../shared/ui/mat-table';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
+import { Pagination } from '../../shared/ui/pagination';
 
 const IMEI = /^\d{8,20}$/;
 
@@ -32,7 +33,7 @@ const IMEI = /^\d{8,20}$/;
  */
 @Component({
   selector: 'app-trackers',
-  imports: [...MAT_TABLE, Loading, Segmented, FormsModule, RelativeTimePipe, TranslatePipe],
+  imports: [...MAT_TABLE, Loading, Pagination, Segmented, FormsModule, RelativeTimePipe, TranslatePipe],
   templateUrl: './trackers.html',
   styleUrl: './trackers.css',
 })
@@ -48,6 +49,10 @@ export class Trackers {
 
   protected readonly allowed = signal<AllowedTracker[]>([]);
   protected readonly attempts = signal<LoginAttempt[]>([]);
+  protected readonly attemptPage = signal(1);
+  protected readonly attemptPageSize = signal(10);
+  protected readonly allowedPage = signal(1);
+  protected readonly allowedPageSize = signal(20);
   protected readonly attemptColumns = ['imei', 'attempts', 'lastTry', 'from', 'actions'];
   protected readonly trackerColumns = ['imei', 'vehicle', 'how', 'added', 'actions'];
   /** Null until loaded, or on an API from before the setting existed. */
@@ -68,6 +73,11 @@ export class Trackers {
 
   protected readonly newImeiValid = computed(() => IMEI.test(this.newImei().trim()));
 
+  protected setQuery(value: string): void {
+    this.query.set(value);
+    this.allowedPage.set(1);
+  }
+
   protected readonly filtered = computed(() => {
     const needle = this.query().trim().toLowerCase();
     return needle
@@ -76,12 +86,41 @@ export class Trackers {
         )
       : this.allowed();
   });
+  protected readonly attemptPageRows = computed(() => {
+    const start = (this.attemptPage() - 1) * this.attemptPageSize();
+    return this.attempts().slice(start, start + this.attemptPageSize());
+  });
+  protected readonly allowedPageRows = computed(() => {
+    const pages = Math.max(1, Math.ceil(this.filtered().length / this.allowedPageSize()));
+    const page = Math.min(this.allowedPage(), pages);
+    const start = (page - 1) * this.allowedPageSize();
+    return this.filtered().slice(start, start + this.allowedPageSize());
+  });
+
+  protected goToAttemptPage(page: number): void {
+    const pages = Math.max(1, Math.ceil(this.attempts().length / this.attemptPageSize()));
+    this.attemptPage.set(Math.min(Math.max(1, page), pages));
+  }
+  protected setAttemptPageSize(size: number): void {
+    this.attemptPageSize.set(size);
+    this.attemptPage.set(1);
+  }
+  protected goToAllowedPage(page: number): void {
+    const pages = Math.max(1, Math.ceil(this.filtered().length / this.allowedPageSize()));
+    this.allowedPage.set(Math.min(Math.max(1, page), pages));
+  }
+  protected setAllowedPageSize(size: number): void {
+    this.allowedPageSize.set(size);
+    this.allowedPage.set(1);
+  }
 
   constructor() {
     this.load();
   }
 
   protected load(): void {
+    this.attemptPage.set(1);
+    this.allowedPage.set(1);
     this.loading.set(true);
     forkJoin({
       allowed: this.api.allowedTrackers(),

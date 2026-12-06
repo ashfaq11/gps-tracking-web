@@ -62,16 +62,16 @@
       >
         {{ themeButton().icon }}
       </button>
-      <label class="visually-hidden" for="accent-picker">Accent color</label>
+      <label class="visually-hidden" for="theme-picker">Color theme</label>
       <select
-        id="accent-picker"
-        class="accent-picker"
-        [value]="theme.accent()"
-        (change)="theme.setAccent($any($event.target).value)"
-        aria-label="Choose accent color"
-        title="Choose accent color"
+        id="theme-picker"
+        class="accent-picker theme-picker"
+        [value]="theme.preset()"
+        (change)="theme.setPreset($any($event.target).value)"
+        aria-label="Choose color theme"
+        title="Choose color theme"
       >
-        @for (option of theme.accentOptions; track option.value) {
+        @for (option of theme.presets; track option.value) {
           <option [value]="option.value">{{ option.label }}</option>
         }
       </select>

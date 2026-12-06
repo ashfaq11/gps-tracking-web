@@ -1,10 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { forkJoin } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
-import { DailyPositionReport } from '../../core/models';
+import { DailyPositionReport, Device, User } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { Loading } from '../../shared/ui/loading';
+import { Pagination } from '../../shared/ui/pagination';
 
 /**
  * Admin storage audit: positions actually inserted into device_locations,
@@ -12,7 +14,7 @@ import { Loading } from '../../shared/ui/loading';
  */
 @Component({
   selector: 'app-position-storage',
-  imports: [FormsModule, Loading],
+  imports: [FormsModule, Loading, Pagination],
   template: `
     <div class="page">
       <div class="page-head">
@@ -20,7 +22,7 @@ import { Loading } from '../../shared/ui/loading';
           <h1 class="tab-title">Daily Position Storage</h1>
           <p class="sub">Fleet-wide positions saved per day, with a tracker-by-tracker breakdown. Dates use India Standard Time.</p>
         </div>
-        <button type="button" (click)="load()" [disabled]="loading()">Refresh</button>
+        <button type="button" (click)="refresh()" [disabled]="loading()">Refresh</button>
       </div>
 
       <section class="filters card">
@@ -100,8 +102,22 @@ import { Loading } from '../../shared/ui/loading';
               <h2>Daily positions by tracker</h2>
               <p class="sub">Non-zero tracker/day records; archived and expired trackers are included</p>
             </div>
-            <input class="search" type="search" placeholder="Search tracker ID" autocomplete="off"
-              [ngModel]="query()" (ngModelChange)="query.set($event)" />
+            <div class="table-filters">
+              <input class="search" type="search" placeholder="Tracker ID" autocomplete="off"
+                [ngModel]="query()" (ngModelChange)="setTrackerIdQuery($event)" />
+              <input class="search" type="search" placeholder="Tracker name" autocomplete="off"
+                [ngModel]="nameQuery()" (ngModelChange)="setTrackerNameQuery($event)" />
+              <input class="search" type="search" placeholder="Username" autocomplete="off"
+                [ngModel]="usernameQuery()" (ngModelChange)="setUsernameQuery($event)" />
+              <select class="search" aria-label="Assigned to" [ngModel]="assignedToFilter()"
+                (ngModelChange)="setAssignedTo($event)">
+                <option value="">All assigned users</option>
+                <option value="__unassigned__">Unassigned</option>
+                @for (account of accounts(); track account.id) {
+                  <option [value]="account.username">{{ account.full_name || account.username }} ({{ account.username }})</option>
+                }
+              </select>
+            </div>
           </div>
           <div class="table-wrap">
             @if (!filteredRows().length) {
@@ -109,13 +125,16 @@ import { Loading } from '../../shared/ui/loading';
             } @else {
               <table>
                 <thead>
-                  <tr><th>Storage date (IST)</th><th>Tracker</th><th class="num">Positions stored</th></tr>
+                  <tr><th>Storage date (IST)</th><th>Tracker name</th><th>Tracker ID</th><th>Username</th><th>Assigned to</th><th class="num">Positions stored</th></tr>
                 </thead>
                 <tbody>
-                  @for (row of filteredRows(); track row.day + '-' + row.device_id) {
+                  @for (row of pageRows(); track row.day + '-' + row.device_id) {
                     <tr>
                       <td>{{ row.day }}</td>
+                      <td>{{ trackerName(row.device_id) }}</td>
                       <td class="mono">{{ row.device_id }}</td>
+                      <td>{{ usernameFor(row.device_id) }}</td>
+                      <td>{{ assignedToName(row.device_id) }}</td>
                       <td class="num count">{{ number(row.positions) }}</td>
                     </tr>
                   }
@@ -123,6 +142,13 @@ import { Loading } from '../../shared/ui/loading';
               </table>
             }
           </div>
+          <app-pagination
+            [page]="page()"
+            [total]="filteredRows().length"
+            [pageSize]="pageSize()"
+            (pageChange)="goToPage($event)"
+            (pageSizeChange)="setPageSize($event)"
+          />
           <p class="table-foot">Showing {{ number(filteredRows().length) }} of {{ number(data.rows.length) }} tracker-day records.</p>
         </section>
 
@@ -134,14 +160,21 @@ import { Loading } from '../../shared/ui/loading';
             </div>
           </div>
           <div class="tracker-totals">
-            @for (tracker of data.trackers; track tracker.device_id) {
+            @for (tracker of pageTrackerTotals(); track tracker.device_id) {
               <div class="tracker-total">
-                <span class="mono">{{ tracker.device_id }}</span>
+                <span><strong>{{ trackerName(tracker.device_id) }}</strong><br /><span class="mono">{{ tracker.device_id }}</span><small>{{ usernameFor(tracker.device_id) }} · {{ assignedToName(tracker.device_id) }}</small></span>
                 <strong>{{ number(tracker.positions) }}</strong>
                 <div class="total-track"><span [style.width.%]="trackerBarWidth(tracker.positions)"></span></div>
               </div>
             }
           </div>
+          <app-pagination
+            [page]="trackerPage()"
+            [total]="filteredTrackerTotals().length"
+            [pageSize]="trackerPageSize()"
+            (pageChange)="goToTrackerPage($event)"
+            (pageSizeChange)="setTrackerPageSize($event)"
+          />
         </section>
       } @else if (!loading() && !error()) {
         <p class="empty card">Choose a date range and apply it to load position storage data.</p>
@@ -170,7 +203,9 @@ import { Loading } from '../../shared/ui/loading';
     .bar-track { display: flex; align-items: end; width: 100%; height: 112px; background: var(--surface-muted, var(--border)); border-radius: 6px 6px 2px 2px; overflow: hidden; }
     .bar { width: 100%; min-height: 2px; background: var(--primary); border-radius: 6px 6px 2px 2px; }
     .bar-date { color: var(--text-muted); font-size: .68rem; white-space: nowrap; }
-    .search { max-width: 260px; width: 100%; }
+    .table-filters { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; flex: 1 1 100%; }
+    .search { max-width: 220px; min-width: 150px; width: 100%; }
+    .tracker-total small { display: block; margin-top: 3px; color: var(--text-muted); font-size: .74rem; }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; min-width: 440px; }
     th, td { padding: 11px 16px; border-bottom: 1px solid var(--border); text-align: left; font-size: .84rem; }
@@ -194,6 +229,11 @@ export class PositionStorage {
   protected readonly since = signal(daysAgoInIst(29));
   protected readonly until = signal(todayInIst());
   protected readonly query = signal('');
+  protected readonly nameQuery = signal('');
+  protected readonly usernameQuery = signal('');
+  protected readonly assignedToFilter = signal('');
+  protected readonly devices = signal<Device[]>([]);
+  protected readonly accounts = signal<User[]>([]);
   protected readonly report = signal<DailyPositionReport | null>(null);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -204,12 +244,106 @@ export class PositionStorage {
     return Number.isFinite(start) && Number.isFinite(end) && start <= end && (end - start) / 86_400_000 < 92;
   });
 
+  protected readonly page = signal(1);
+  protected readonly pageSize = signal(20);
+  protected readonly trackerPage = signal(1);
+  protected readonly trackerPageSize = signal(20);
+
+  protected setTrackerIdQuery(value: string): void {
+    this.query.set(value); this.page.set(1); this.trackerPage.set(1);
+  }
+  protected setTrackerNameQuery(value: string): void {
+    this.nameQuery.set(value); this.page.set(1); this.trackerPage.set(1);
+  }
+  protected setUsernameQuery(value: string): void {
+    this.usernameQuery.set(value); this.page.set(1); this.trackerPage.set(1);
+  }
+  protected setAssignedTo(value: string): void {
+    this.assignedToFilter.set(value); this.page.set(1); this.trackerPage.set(1);
+  }
+
   protected readonly filteredRows = computed(() => {
-    const q = this.query().trim().toLowerCase();
-    return (this.report()?.rows ?? []).filter((row) => !q || row.device_id.toLowerCase().includes(q));
+    const idQuery = this.query().trim().toLowerCase();
+    const nameQuery = this.nameQuery().trim().toLowerCase();
+    const usernameQuery = this.usernameQuery().trim().toLowerCase();
+    const assigned = this.assignedToFilter();
+    return (this.report()?.rows ?? []).filter((row) => {
+      const device = this.deviceFor(row.device_id);
+      const username = device?.owner_username ?? '';
+      const name = device?.name ?? '';
+      return (!idQuery || row.device_id.toLowerCase().includes(idQuery))
+        && (!nameQuery || name.toLowerCase().includes(nameQuery))
+        && (!usernameQuery || username.toLowerCase().includes(usernameQuery))
+        && (!assigned || (assigned === '__unassigned__' ? !username : username === assigned));
+    });
   });
 
-  constructor() { this.load(); }
+  protected readonly filteredTrackerTotals = computed(() => {
+    const totals = new Map<string, number>();
+    for (const row of this.filteredRows()) totals.set(row.device_id, (totals.get(row.device_id) ?? 0) + row.positions);
+    return [...totals.entries()].map(([device_id, positions]) => ({ device_id, positions }))
+      .sort((a, b) => b.positions - a.positions || a.device_id.localeCompare(b.device_id));
+  });
+  protected readonly pageRows = computed(() => {
+    const pages = Math.max(1, Math.ceil(this.filteredRows().length / this.pageSize()));
+    const page = Math.min(this.page(), pages);
+    const start = (page - 1) * this.pageSize();
+    return this.filteredRows().slice(start, start + this.pageSize());
+  });
+  protected readonly pageTrackerTotals = computed(() => {
+    const pages = Math.max(1, Math.ceil(this.filteredTrackerTotals().length / this.trackerPageSize()));
+    const page = Math.min(this.trackerPage(), pages);
+    const start = (page - 1) * this.trackerPageSize();
+    return this.filteredTrackerTotals().slice(start, start + this.trackerPageSize());
+  });
+
+  protected goToPage(page: number): void {
+    const pages = Math.max(1, Math.ceil(this.filteredRows().length / this.pageSize()));
+    this.page.set(Math.min(Math.max(1, page), pages));
+  }
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(1);
+  }
+  protected goToTrackerPage(page: number): void {
+    const pages = Math.max(1, Math.ceil(this.filteredTrackerTotals().length / this.trackerPageSize()));
+    this.trackerPage.set(Math.min(Math.max(1, page), pages));
+  }
+  protected setTrackerPageSize(size: number): void {
+    this.trackerPageSize.set(size);
+    this.trackerPage.set(1);
+  }
+
+  constructor() { this.load(); this.loadMetadata(); }
+
+  private deviceFor(deviceId: string): Device | undefined {
+    return this.devices().find((device) => device.device_id === deviceId);
+  }
+
+  protected trackerName(deviceId: string): string {
+    return this.deviceFor(deviceId)?.name?.trim() || '—';
+  }
+
+  protected usernameFor(deviceId: string): string {
+    return this.deviceFor(deviceId)?.owner_username || 'Unassigned';
+  }
+
+  protected assignedToName(deviceId: string): string {
+    const username = this.deviceFor(deviceId)?.owner_username;
+    if (!username) return 'Unassigned';
+    const account = this.accounts().find((item) => item.username === username);
+    return account?.full_name || username;
+  }
+
+  private loadMetadata(): void {
+    forkJoin({ active: this.api.devices(), archived: this.api.devices(true), accounts: this.api.users() }).subscribe({
+      next: ({ active, archived, accounts }) => {
+        this.devices.set([...active, ...archived]);
+        this.accounts.set(accounts);
+      },
+      error: () => { this.devices.set([]); this.accounts.set([]); },
+    });
+  }
 
   protected daysWithData(days: DailyPositionReport['days']): number {
     return days.filter((day) => day.positions > 0).length;
@@ -246,11 +380,18 @@ export class PositionStorage {
   }
 
   protected trackerBarWidth(value: number): number {
-    const max = Math.max(1, ...(this.report()?.trackers ?? []).map((tracker) => tracker.positions));
+    const max = Math.max(1, ...this.filteredTrackerTotals().map((tracker) => tracker.positions));
     return Math.max(1, (value / max) * 100);
   }
 
+  protected refresh(): void {
+    this.load();
+    this.loadMetadata();
+  }
+
   protected load(): void {
+    this.page.set(1);
+    this.trackerPage.set(1);
     if (!this.validRange()) return;
     this.loading.set(true);
     this.error.set(null);
@@ -265,8 +406,8 @@ export class PositionStorage {
     if (!rows.length) return;
     const quote = (value: string | number) => '"' + String(value).replaceAll('"', '""') + '"';
     const csv = [
-      ['Storage date (IST)', 'Tracker ID', 'Positions stored'].map(quote).join(','),
-      ...rows.map((row) => [row.day, row.device_id, row.positions].map(quote).join(',')),
+      ['Storage date (IST)', 'Tracker name', 'Tracker ID', 'Username', 'Assigned to', 'Positions stored'].map(quote).join(','),
+      ...rows.map((row) => [row.day, this.trackerName(row.device_id), row.device_id, this.usernameFor(row.device_id), this.assignedToName(row.device_id), row.positions].map(quote).join(',')),
     ].join('\r\n');
     const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');

@@ -152,7 +152,6 @@ const NAV: NavSection[] = [
       { path: '/devices', labelKey: 'nav.devices', icon: 'list', hintKey: 'nav.devices.hint' },
       { path: '/history', labelKey: 'nav.history', icon: 'history', hintKey: 'nav.history.hint', feature: 'history' },
       { path: '/geofences', labelKey: 'nav.geofences', icon: 'fence', hintKey: 'nav.geofences.hint', geofences: true },
-      { path: '/saved-places', labelKey: 'nav.savedPlaces', icon: 'pin', hintKey: 'nav.savedPlaces.hint' },
     ],
   },
   {
