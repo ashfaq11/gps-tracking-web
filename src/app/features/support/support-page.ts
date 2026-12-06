@@ -196,7 +196,7 @@ const APP_VERSION = 'web';
     .bubbles { list-style: none; margin: 0; padding: 12px 16px; display: grid; gap: 10px; }
     .bubble { display: grid; gap: 2px; max-width: min(560px, 90%); padding: 8px 12px; border-radius: 12px; background: var(--surface-2, rgba(127, 127, 127, 0.12)); justify-self: start; }
     .bubble.mine { justify-self: end; background: var(--accent-soft); }
-    .bubble.staff .who { color: var(--idle); }
+    .bubble.staff .who { color: var(--accent); }
     .who { font-size: 0.75rem; font-weight: 700; }
     .body { white-space: pre-wrap; overflow-wrap: anywhere; }
     .reply { display: grid; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--border); }
