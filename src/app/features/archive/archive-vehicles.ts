@@ -10,6 +10,7 @@ import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Skeleton } from '../../shared/ui/skeleton';
+import { Pagination } from '../../shared/ui/pagination';
 
 type Tab = 'active' | 'archived';
 
@@ -20,7 +21,7 @@ type Tab = 'active' | 'archived';
  */
 @Component({
   selector: 'app-archive-vehicles',
-  imports: [Segmented, FormsModule, Skeleton, TranslatePipe],
+  imports: [Segmented, FormsModule, Pagination, Skeleton, TranslatePipe],
   template: `
     <div class="page">
       <div class="page-head">
@@ -38,7 +39,7 @@ type Tab = 'active' | 'archived';
           autocomplete="off"
           [placeholder]="'archivemgr.search' | translate"
           [ngModel]="query()"
-          (ngModelChange)="query.set($event)"
+          (ngModelChange)="setQuery($event)"
         />
       </div>
 
@@ -76,7 +77,7 @@ type Tab = 'active' | 'archived';
             </p>
           }
           <ul class="rows">
-            @for (d of shown(); track d.device_id) {
+            @for (d of pageRows(); track d.device_id) {
               <li>
                 <label class="check">
                   <input type="checkbox" [checked]="selected().has(d.device_id)" [disabled]="working()" (change)="toggle(d.device_id, $any($event.target).checked)" />
@@ -94,6 +95,13 @@ type Tab = 'active' | 'archived';
               </li>
             }
           </ul>
+          <app-pagination
+            [page]="page()"
+            [total]="shown().length"
+            [pageSize]="pageSize()"
+            (pageChange)="goToPage($event)"
+            (pageSizeChange)="setPageSize($event)"
+          />
         }
       </section>
     </div>
@@ -144,6 +152,27 @@ export class ArchiveVehicles {
       .filter((d) => !q || d.device_id.toLowerCase().includes(q) || (d.name ?? '').toLowerCase().includes(q))
       .sort((a, b) => (a.name || a.device_id).localeCompare(b.name || b.device_id));
   });
+  protected readonly page = signal(1);
+  protected readonly pageSize = signal(20);
+  protected readonly pageRows = computed(() => {
+    const pages = Math.max(1, Math.ceil(this.shown().length / this.pageSize()));
+    const page = Math.min(this.page(), pages);
+    const start = (page - 1) * this.pageSize();
+    return this.shown().slice(start, start + this.pageSize());
+  });
+
+  protected setQuery(value: string): void {
+    this.query.set(value);
+    this.page.set(1);
+  }
+  protected goToPage(page: number): void {
+    const pages = Math.max(1, Math.ceil(this.shown().length / this.pageSize()));
+    this.page.set(Math.min(Math.max(1, page), pages));
+  }
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(1);
+  }
 
   protected readonly allShownSelected = computed(
     () => this.shown().length > 0 && this.shown().every((d) => this.selected().has(d.device_id)),
@@ -156,6 +185,7 @@ export class ArchiveVehicles {
   }
 
   protected load(): void {
+    this.page.set(1);
     this.error.set(null);
     this.api.devices(false).subscribe({
       next: (rows) => this.active.set(rows),
@@ -170,6 +200,7 @@ export class ArchiveVehicles {
   protected setTab(tab: Tab): void {
     if (this.working()) return;
     this.tab.set(tab);
+    this.page.set(1);
     this.selected.set(new Set());
     this.result.set(null);
   }
