@@ -196,6 +196,10 @@ struct NativeHistoryView: View {
     @State private var fixes: [Fix] = []
     @State private var error: String?
     @State private var loading = false
+    @State private var selectedIndex = 0
+    @State private var isPlaying = false
+    @State private var playbackTask: Task<Void, Never>?
+    @State private var mapPosition: MapCameraPosition = .automatic
 
     var body: some View {
         Form {
@@ -209,18 +213,67 @@ struct NativeHistoryView: View {
                     .disabled(selectedID.isEmpty || loading)
             }
             if let error { Section { Text(error).foregroundStyle(.red) } }
-            Section("Positions · \(fixes.count)") {
-                ForEach(fixes) { fix in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(fix.fixedAt ?? fix.receivedAt).font(.caption).foregroundStyle(.secondary)
-                        Text(String(format: "%.5f, %.5f", fix.latitude, fix.longitude)).font(.system(.body, design: .monospaced))
+            if !fixes.isEmpty {
+                Section("Route playback · \(fixes.count) positions") {
+                    Map(position: $mapPosition) {
+                        if fixes.count > 1 {
+                            MapPolyline(coordinates: fixes.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) })
+                                .stroke(.blue, lineWidth: 4)
+                        }
+                        if let first = fixes.first {
+                            Marker("Start", coordinate: CLLocationCoordinate2D(latitude: first.latitude, longitude: first.longitude))
+                        }
+                        if let last = fixes.last {
+                            Marker("End", coordinate: CLLocationCoordinate2D(latitude: last.latitude, longitude: last.longitude))
+                        }
+                        if fixes.indices.contains(selectedIndex) {
+                            let current = fixes[selectedIndex]
+                            Annotation("Playback", coordinate: CLLocationCoordinate2D(latitude: current.latitude, longitude: current.longitude)) {
+                                Image(systemName: "location.fill").font(.title2).foregroundStyle(.orange)
+                            }
+                        }
+                    }
+                    .frame(height: 280)
+                    Slider(value: Binding(
+                        get: { Double(selectedIndex) },
+                        set: { selectedIndex = Int($0) }
+                    ), in: 0...Double(max(fixes.count - 1, 0)), step: 1)
+                    HStack {
+                        Button(isPlaying ? "Pause" : "Play") { togglePlayback() }
+                        Spacer()
+                        Text(fixes.indices.contains(selectedIndex) ? (fixes[selectedIndex].fixedAt ?? fixes[selectedIndex].receivedAt) : "")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if fixes.indices.contains(selectedIndex) {
+                        let fix = fixes[selectedIndex]
                         LabeledContent("Speed", value: "\(fix.speedKmh ?? 0) km/h")
+                        LabeledContent("Coordinates", value: String(format: "%.5f, %.5f", fix.latitude, fix.longitude))
+                        LabeledContent("Ignition", value: fix.ignition == true ? "On" : "Off / unknown")
                     }
                 }
             }
         }
         .navigationTitle("History")
         .onAppear { if selectedID.isEmpty { selectedID = store.devices.first?.id ?? "" } }
+        .onDisappear { playbackTask?.cancel(); playbackTask = nil; isPlaying = false }
+    }
+
+    private func togglePlayback() {
+        if isPlaying {
+            playbackTask?.cancel(); playbackTask = nil; isPlaying = false
+            return
+        }
+        guard fixes.count > 1 else { return }
+        if selectedIndex >= fixes.count - 1 { selectedIndex = 0 }
+        isPlaying = true
+        playbackTask = Task {
+            while !Task.isCancelled && isPlaying && selectedIndex < fixes.count - 1 {
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { break }
+                selectedIndex = min(selectedIndex + 1, fixes.count - 1)
+            }
+            isPlaying = false
+        }
     }
 
     private func load() async {
@@ -229,6 +282,11 @@ struct NativeHistoryView: View {
         defer { loading = false }
         do {
             fixes = try await store.api.locations(token: token, deviceID: selectedID, since: since, until: until)
+            selectedIndex = 0
+            isPlaying = false
+            if let first = fixes.first {
+                mapPosition = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: first.latitude, longitude: first.longitude), span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)))
+            }
         } catch { self.error = error.localizedDescription }
     }
 }
