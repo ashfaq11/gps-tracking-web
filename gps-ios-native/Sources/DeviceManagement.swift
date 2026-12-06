@@ -59,6 +59,7 @@ struct DeviceTrackerState: Decodable {
 }
 struct DeviceTrackerIntervalWrite: Encodable { let moving_s: Int; let parked_s: Int? }
 struct DeviceTrackerCenterWrite: Encodable { let number: String? }
+struct DeviceEmptyBody: Encodable {}
 struct DeviceArchiveWrite: Encodable { let archived: Bool }
 struct DeviceArchiveResult: Decodable { let archived: Bool }
 struct DevicePacketEntry: Decodable, Identifiable {
@@ -335,7 +336,7 @@ struct NativeDeviceControlView: View {
     private func readTrackerParams() async {
         busy = true; defer { busy = false }
         do {
-            let _: DeviceCommandInfo = try await run("devices/\(device.id)/tracker/params", method: "POST", body: DeviceTrackerCenterWrite(number: nil))
+            let _: DeviceCommandInfo = try await run("devices/\(device.id)/tracker/params", method: "POST", body: DeviceEmptyBody())
             message = "Tracker parameter-read command queued."; await load()
         } catch { message = error.localizedDescription }
     }
