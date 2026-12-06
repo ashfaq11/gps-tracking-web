@@ -1,0 +1,50 @@
+import Foundation
+import Observation
+
+@MainActor @Observable
+final class AppStore {
+    private(set) var user: User?
+    private(set) var devices: [Device] = []
+    private(set) var selectedFixes: [String: [Fix]] = [:]
+    private(set) var report: TripReport?
+    var error: String?
+    var isLoading = false
+    let vault = TokenVault()
+    let api: APIClient
+    var isAuthenticated: Bool { user != nil && vault.read() != nil }
+    init() {
+        let configured = Bundle.main.object(forInfoDictionaryKey: "API_BASE_URL") as? String ?? "https://gps-tracking-web.ashfaqonly1.workers.dev"
+        api = APIClient(baseURL: URL(string: configured)!)
+    }
+    func restoreSession() async {
+        guard let token = vault.read() else { return }
+        do { user = try await api.me(token: token); await refreshFleet() }
+        catch { signOut() }
+    }
+    func signIn(username: String, password: String) async {
+        isLoading = true; error = nil
+        defer { isLoading = false }
+        do {
+            let result = try await api.login(username: username, password: password)
+            vault.write(result.token); user = result.user
+            await refreshFleet()
+        } catch { self.error = error.localizedDescription }
+    }
+    func signOut() { vault.clear(); user = nil; devices = []; selectedFixes = [:]; report = nil }
+    func refreshFleet() async {
+        guard let token = vault.read() else { return }
+        do { devices = try await api.devices(token: token); error = nil }
+        catch { self.error = error.localizedDescription }
+    }
+    func loadHistory(for device: Device, since: Date = Calendar.current.date(byAdding: .day, value: -1, to: .now) ?? .now) async {
+        guard let token = vault.read() else { return }
+        do { selectedFixes[device.id] = try await api.locations(token: token, deviceID: device.id, since: since) }
+        catch { error = error.localizedDescription }
+    }
+    func loadReport(days: Int = 1) async {
+        guard let token = vault.read() else { return }
+        let end = Date(), start = Calendar.current.date(byAdding: .day, value: -days, to: end) ?? end
+        do { report = try await api.tripReport(token: token, since: start, until: end) }
+        catch { error = error.localizedDescription }
+    }
+}
