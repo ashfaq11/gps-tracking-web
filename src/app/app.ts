@@ -145,74 +145,71 @@ const NAV: NavSection[] = [
     titleKey: 'nav.section.monitor',
     adminOnly: false,
     items: [
-      {
-        path: '/dashboard',
-        labelKey: 'nav.dashboard',
-        icon: 'grid',
-        hintKey: 'nav.dashboard.hint',
-      },
+      { path: '/dashboard', labelKey: 'nav.dashboard', icon: 'grid', hintKey: 'nav.dashboard.hint' },
       { path: '/map', labelKey: 'nav.liveMap', icon: 'pin', hintKey: 'nav.liveMap.hint' },
       { path: '/devices', labelKey: 'nav.devices', icon: 'list', hintKey: 'nav.devices.hint' },
-      {
-        path: '/history',
-        labelKey: 'nav.history',
-        icon: 'history',
-        hintKey: 'nav.history.hint',
-        feature: 'history',
-      },
-      { path: '/reports', labelKey: 'nav.reports', icon: 'report', hintKey: 'nav.reports.hint' },
-      {
-        path: '/notifications',
-        labelKey: 'nav.notifications',
-        icon: 'bell',
-        hintKey: 'nav.notifications.hint',
-      },
-      {
-        path: '/geofences',
-        labelKey: 'nav.geofences',
-        icon: 'fence',
-        hintKey: 'nav.geofences.hint',
-        geofences: true,
-      },
+      { path: '/history', labelKey: 'nav.history', icon: 'history', hintKey: 'nav.history.hint', feature: 'history' },
+      { path: '/geofences', labelKey: 'nav.geofences', icon: 'fence', hintKey: 'nav.geofences.hint', geofences: true },
+      { path: '/saved-places', labelKey: 'nav.savedPlaces', icon: 'pin', hintKey: 'nav.savedPlaces.hint' },
     ],
   },
   {
-    titleKey: 'nav.section.administration',
+    titleKey: 'nav.section.insights',
+    adminOnly: false,
+    items: [
+      { path: '/reports', labelKey: 'nav.reports', icon: 'report', hintKey: 'nav.reports.hint' },
+      { path: '/notifications', labelKey: 'nav.notifications', icon: 'bell', hintKey: 'nav.notifications.hint' },
+    ],
+  },
+  {
+    titleKey: 'nav.group.people',
     adminOnly: true,
     items: [
       { path: '/users', labelKey: 'nav.users', icon: 'users', hintKey: 'nav.users.hint' },
-      { path: '/trackers', labelKey: 'nav.trackers', icon: 'shield', hintKey: 'nav.trackers.hint' },
       { path: '/orders', labelKey: 'nav.orders', icon: 'box', hintKey: 'nav.orders.hint' },
-      { path: '/system', labelKey: 'nav.system', icon: 'grid', hintKey: 'nav.system.hint' },
-      { path: '/audit', labelKey: 'nav.audit', icon: 'shield', hintKey: 'nav.audit.hint' },
-      { path: '/crashes', labelKey: 'nav.crashes', icon: 'shield', hintKey: 'nav.crashes.hint' },
       { path: '/renewals', labelKey: 'nav.renewals', icon: 'report', hintKey: 'nav.renewals.hint' },
-      { path: '/attention', labelKey: 'nav.attention', icon: 'shield', hintKey: 'nav.attention.hint' },
-      { path: '/archive-vehicles', labelKey: 'nav.archive', icon: 'box', hintKey: 'nav.archive.hint' },
       { path: '/tracker-rate', labelKey: 'nav.trackerRate', icon: 'list', hintKey: 'nav.trackerRate.hint' },
-      { path: '/announcements', labelKey: 'nav.announcements', icon: 'bell', hintKey: 'nav.announcements.hint' },
-      { path: '/engine-log', labelKey: 'nav.engineLog', icon: 'shield', hintKey: 'nav.engineLog.hint' },
-      { path: '/logs', labelKey: 'nav.logs', icon: 'list', hintKey: 'nav.logs.hint' },
     ],
   },
   {
-    titleKey: '',
+    titleKey: 'nav.group.operations',
+    adminOnly: true,
+    items: [
+      { path: '/trackers', labelKey: 'nav.trackers', icon: 'shield', hintKey: 'nav.trackers.hint' },
+      { path: '/attention', labelKey: 'nav.attention', icon: 'shield', hintKey: 'nav.attention.hint' },
+      { path: '/archive-vehicles', labelKey: 'nav.archive', icon: 'box', hintKey: 'nav.archive.hint' },
+      { path: '/engine-log', labelKey: 'nav.engineLog', icon: 'shield', hintKey: 'nav.engineLog.hint' },
+      { path: '/announcements', labelKey: 'nav.announcements', icon: 'bell', hintKey: 'nav.announcements.hint' },
+    ],
+  },
+  {
+    titleKey: 'nav.group.diagnostics',
+    adminOnly: true,
+    items: [
+      { path: '/system', labelKey: 'nav.system', icon: 'grid', hintKey: 'nav.system.hint' },
+      { path: '/audit', labelKey: 'nav.audit', icon: 'shield', hintKey: 'nav.audit.hint' },
+      { path: '/logs', labelKey: 'nav.logs', icon: 'list', hintKey: 'nav.logs.hint' },
+      { path: '/crashes', labelKey: 'nav.crashes', icon: 'shield', hintKey: 'nav.crashes.hint' },
+    ],
+  },
+  {
+    titleKey: 'nav.section.help',
     adminOnly: false,
     items: [
       { path: '/order', labelKey: 'nav.order', icon: 'cart', hintKey: 'nav.order.hint', feature: 'shop' },
-      { path: '/saved-places', labelKey: 'nav.savedPlaces', icon: 'pin', hintKey: 'nav.savedPlaces.hint' },
       { path: '/support', labelKey: 'nav.support', icon: 'list', hintKey: 'nav.support.hint', badge: 'support' },
+    ],
+  },
+  {
+    titleKey: 'nav.section.preferences',
+    adminOnly: false,
+    items: [
       {
         path: '/settings',
         labelKey: 'nav.settings',
         icon: 'gear',
         hintKey: 'nav.settings.hint',
-        // Labels reuse each section's own title key, so a sub-item never
-        // needs a translation of its own (same trick the page's headings
-        // already use).
         children: [
-          // Same order as the Settings page's own list. Geofences are
-          // drawn on the Geofences page, not here.
           { section: 'account', labelKey: 'settings.account.title' },
           { section: 'addDevice', labelKey: 'settings.addDevice.title' },
           { section: 'deviceNames', labelKey: 'settings.deviceNames.title' },
@@ -224,7 +221,7 @@ const NAV: NavSection[] = [
       },
     ],
   },
-];
+];;
 
 @Component({
   selector: 'app-root',
@@ -280,6 +277,14 @@ export class App {
   protected readonly displayName = this.auth.displayName;
   protected readonly role = this.auth.role;
   protected readonly isAdmin = this.auth.isAdmin;
+  /** Google-style account switcher in the application header. */
+  protected readonly profileMenuOpen = signal(false);
+  protected readonly profileInitials = computed(() => {
+    const name = (this.displayName() || this.username() || 'U').trim();
+    const parts = name.split(/[\s._-]+/).filter(Boolean);
+    return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : name.slice(0, 2))
+      .toUpperCase();
+  });
 
   /** Sections, and items, this account may actually reach. */
   protected readonly sections = computed(() => {
@@ -624,6 +629,7 @@ export class App {
   });
 
   protected signOut(): void {
+    this.profileMenuOpen.set(false);
     // Navigate as soon as local state is cleared rather than waiting on the
     // API: the token is already gone from this browser either way.
     this.auth.signOut().subscribe();

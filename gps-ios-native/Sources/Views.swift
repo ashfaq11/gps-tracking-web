@@ -199,28 +199,43 @@ struct MoreView: View {
     var body: some View {
         NavigationStack {
             List {
-                NavigationLink("Notifications") { NativeAlertsView() }
-                if store.canMutate {
-                    NavigationLink("Device management") { NativeDeviceManagementView() }
+                Section("Monitor") {
+                    NavigationLink("Geofences") { NativeGeofenceManagerView() }
+                    NavigationLink("Geofence activity") { NativeGeofenceActivityView() }
+                    NavigationLink("History") { NativeHistoryView() }
+                    NavigationLink("Saved places") { NativeSavedPlacesView() }
                 }
-                NavigationLink("Support") { NativeSupportView() }
-                NavigationLink("Geofences") { NativeGeofenceManagerView() }
-                NavigationLink("Geofence activity") { NativeGeofenceActivityView() }
-                NavigationLink("History") { NativeHistoryView() }
-                NavigationLink("GPS AI") { NativeAskAIView() }
-                NavigationLink("Saved places") { NativeSavedPlacesView() }
-                NavigationLink("Tracker shop") { NativeShopView() }
-                NavigationLink("My orders") { NativeMyOrdersView() }
-                NavigationLink("Services") { NativeFeatureDirectory(adminOnly: false) }
-                NavigationLink("Settings") { SettingsView() }
-                NavigationLink("My account") { NativeAccountView() }
+                Section("Insights") {
+                    NavigationLink("Reports") { NativeReportsView() }
+                    NavigationLink("Notifications") { NativeAlertsView() }
+                    NavigationLink("GPS AI") { NativeAskAIView() }
+                }
                 if store.user?.isAdmin == true && !store.isViewingAs {
-                    Section("Administration") {
+                    Section("People & Sales") {
                         NavigationLink("Users") { NativeAdminUsersView() }
-                        NavigationLink("Commerce and announcements") { NativeCommerceAdminView() }
-                        NavigationLink("Audit and server logs") { NativeAdminDiagnosticsView() }
-                        NavigationLink("Administration center") { NativeFeatureDirectory(adminOnly: true) }
+                        NavigationLink("Orders and commerce") { NativeCommerceAdminView() }
                     }
+                    Section("Operations") {
+                        NavigationLink("Trackers and renewals") { NativeFeatureDirectory(adminOnly: true) }
+                        NavigationLink("Announcements") { NativeCommerceAdminView() }
+                    }
+                    Section("Diagnostics") {
+                        NavigationLink("Audit log and server logs") { NativeAdminDiagnosticsView() }
+                        NavigationLink("System health and app crashes") { NativeFeatureDirectory(adminOnly: true) }
+                    }
+                }
+                Section("Help & Updates") {
+                    NavigationLink("Tracker shop") { NativeShopView() }
+                    NavigationLink("My orders") { NativeMyOrdersView() }
+                    NavigationLink("Support") { NativeSupportView() }
+                }
+                Section("Preferences") {
+                    if store.canMutate {
+                        NavigationLink("Device management") { NativeDeviceManagementView() }
+                    }
+                    NavigationLink("Settings") { SettingsView() }
+                    NavigationLink("My account") { NativeAccountView() }
+                    NavigationLink("Services") { NativeFeatureDirectory(adminOnly: false) }
                 }
                 Section {
                     Button("Sign out", role: .destructive) { store.signOut() }

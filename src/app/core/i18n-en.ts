@@ -229,6 +229,7 @@ export const EN: Record<string, string> = {
   'settings.notifications.kind.power': 'Tracker alarms (power cut, SOS, tamper)',
   'notifications.kind.power': 'Tracker alarms',
   'nav.section.monitor': 'Monitor',
+  'nav.section.insights': 'Insights',
   'nav.section.administration': 'Administration',
   'nav.section.preferences': 'Preferences',
   'nav.support': 'Support',
