@@ -82,25 +82,38 @@ struct LiveMapView: View {
     @AppStorage("gps.ios.batterySaver") private var batterySaver = false
     @State private var position: MapCameraPosition = .automatic
     @State private var selectedDeviceID: String?
+    private var vehicleAnnotations: some MapContent {
+        ForEach(store.devices) { device in
+            if let fix = store.live.latest[device.id] ?? store.selectedFixes[device.id]?.last {
+                Annotation(device.label, coordinate: CLLocationCoordinate2D(latitude: fix.latitude, longitude: fix.longitude)) {
+                    vehicleMarker(for: device)
+                }
+            }
+        }
+    }
+
+    private func vehicleMarker(for device: Device) -> some View {
+        Button {
+            selectedDeviceID = device.id
+            Task { await store.live.setFocus(device.id) }
+        } label: {
+            Image(systemName: "car.fill")
+                .padding(9)
+                .background(
+                    selectedDeviceID == device.id
+                        ? Color.orange.opacity(0.25)
+                        : Color.primary.opacity(0.08),
+                    in: Circle()
+                )
+                .foregroundStyle(selectedDeviceID == device.id ? .orange : .tint)
+        }
+        .buttonStyle(.plain)
+    }
+
     var body: some View {
         NavigationStack {
             Map(position: $position) {
-                ForEach(store.devices) { device in
-                    if let fix = store.live.latest[device.id] ?? store.selectedFixes[device.id]?.last {
-                        Annotation(device.label, coordinate: CLLocationCoordinate2D(latitude: fix.latitude, longitude: fix.longitude)) {
-                            Button {
-                                selectedDeviceID = device.id
-                                Task { await store.live.setFocus(device.id) }
-                            } label: {
-                                Image(systemName: "car.fill")
-                                    .padding(9)
-                                    .background(selectedDeviceID == device.id ? Color.orange.opacity(0.25) : Color.primary.opacity(0.08), in: Circle())
-                                    .foregroundStyle(selectedDeviceID == device.id ? .orange : .tint)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
+                vehicleAnnotations
             }
             .mapControls {
                 MapCompass()
