@@ -1,3 +1,4 @@
+// SwiftUI views are composed in Views.swift and OperationsViews.swift.
 import SwiftUI
 import MapKit
 
