@@ -28,6 +28,7 @@ final class AppStore {
         do {
             let result = try await api.login(username: username, password: password)
             vault.write(result.token); user = result.user
+            live.start(baseURL: api.baseURL, token: result.token)
             await refreshFleet()
         } catch { self.error = error.localizedDescription }
     }
