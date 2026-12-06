@@ -200,7 +200,7 @@ struct NativeSupportView: View {
                             Text(ticket.status.capitalized).font(.caption).foregroundStyle(ticket.status == "open" ? .green : .secondary)
                         }
                         Text(ticket.lastMessage).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                        Text(ticket.lastMessageAt).font(.caption2).foregroundStyle(.tertiary)
+                        Text(ticket.lastMessageAt ?? "").font(.caption2).foregroundStyle(.tertiary)
                     }.padding(.vertical, 3)
                 }
             }
@@ -270,7 +270,7 @@ struct NativeSupportThreadView: View {
                             HStack {
                                 Text(message.authorName).fontWeight(.semibold)
                                 Spacer()
-                                Text(message.createdAt).font(.caption2).foregroundStyle(.secondary)
+                                Text(message.createdAt ?? "").font(.caption2).foregroundStyle(.secondary)
                             }
                             Text(message.body).textSelection(.enabled)
                         }.padding(.vertical, 4)
