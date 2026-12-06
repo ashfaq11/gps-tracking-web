@@ -148,16 +148,9 @@ struct NativeAccountView: View {
         guard let token = store.vault.read() else { return }
         deleting = true; defer { deleting = false }
         do {
-            let body = NativeDeleteAccountBody(current_password: deletePassword)
-            let _: APIValue = try await store.api.send("auth/me", method: "DELETE", token: token, body: body)
+            try await store.api.deleteNoContent("auth/me", token: token, body: NativeDeleteAccountBody(current_password: deletePassword))
             store.signOut()
-        } catch {
-            // Some API deployments return 204 for this endpoint; handle it with the no-content request path.
-            do {
-                try await store.api.deleteNoContent("auth/me", token: token)
-                store.signOut()
-            } catch { message = error.localizedDescription }
-        }
+        } catch { message = error.localizedDescription }
     }
 
     private func save() async {
