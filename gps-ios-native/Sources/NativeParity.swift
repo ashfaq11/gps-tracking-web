@@ -115,7 +115,7 @@ final class LiveFixStore {
 
     func setFocus(_ deviceID: String?) async {
         guard let task else { return }
-        let value: [String: Any] = ["focus": deviceID ?? NSNull()]
+        let value: [String: Any] = ["focus": deviceID.map { $0 as Any } ?? NSNull()]
         guard let data = try? JSONSerialization.data(withJSONObject: value),
               let payload = String(data: data, encoding: .utf8) else { return }
         try? await task.send(.string(payload))
