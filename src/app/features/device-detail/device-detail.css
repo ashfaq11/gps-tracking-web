@@ -310,32 +310,52 @@ tr.pinned td:first-child {
   }
 }
 
-/* Phone: the refresh controls share the name's line, and the IMEI line
-   runs full width beneath both -- beside the whole title block they
-   squeezed the name, status and IMEI into a narrow column. */
+/* Phone: keep the complete vehicle summary as one normal-flow block.
+   Flattening this wrapper with display:contents made every nested item
+   (GPS chips, directions, warnings and metadata) an independent grid item;
+   they then auto-placed into the refresh column and visibly overlapped.
+   Stack the summary and refresh actions instead, with no implicit grid cells. */
 @media (max-width: 600px) {
   .page-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    row-gap: 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
   }
 
   .page-head > :first-child {
-    display: contents;
+    display: block;
+    min-width: 0;
+    width: 100%;
   }
 
   .title-line {
-    grid-area: 1 / 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .title-line h1 {
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   .page-head > app-refresh-bar {
-    grid-area: 1 / 2;
-    align-self: start;
+    align-self: flex-start;
+    max-width: 100%;
   }
 
-  .id-line {
-    grid-area: 2 / 1 / 3 / 3;
+  .signal-chips {
+    max-width: 100%;
+  }
+
+  .signal-chips .chip {
+    white-space: normal;
+  }
+
+  .find {
+    max-width: 100%;
   }
 }
 
