@@ -2,6 +2,7 @@ import UIKit
 import BackgroundTasks
 import UserNotifications
 
+@MainActor
 final class NativeAppDelegate: NSObject, UIApplicationDelegate {
     static let refreshIdentifier = "com.gpstracking.ios.alert-refresh"
 
