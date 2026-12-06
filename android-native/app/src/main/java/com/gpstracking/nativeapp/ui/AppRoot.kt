@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -154,12 +155,13 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
     // Tapping the tab already open reloads that page: a fresh screen (new
     // state, data fetched again) rather than nothing happening.
     val reloads = remember { mutableStateMapOf<String, Int>() }
-    fun reload(tab: String) {
+    suspend fun reload(tab: String) {
         reloads[tab] = (reloads[tab] ?: 0) + 1
-        scope.launch { app.fleet.refresh() }
+        app.fleet.refresh()
     }
     // The server's unread count, so reading on the web clears the badge here too.
     val unread by app.fleet.unreadAlerts.collectAsStateWithLifecycle()
+    val refreshing by app.fleet.loading.collectAsStateWithLifecycle()
 
     // First start: ask for every permission the app uses -- notifications
     // (Android 13+), then staying exempt from battery saving -- and switch
@@ -271,8 +273,18 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
                         }
                     }
                     if (route in setOf("dashboard", "vehicles", "map")) {
-                        IconButton(onClick = { scope.launch { app.fleet.refresh() } }) {
-                            Icon(Icons.Default.Refresh, contentDescription = tr("native.a11y.refresh", "Refresh"))
+                        IconButton(
+                            onClick = { scope.launch { app.fleet.refresh() } },
+                            enabled = !refreshing,
+                        ) {
+                            if (refreshing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.padding(2.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(Icons.Default.Refresh, contentDescription = tr("native.a11y.refresh", "Refresh"))
+                            }
                         }
                     }
                     if (onVehiclePage) {
@@ -289,7 +301,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
                     TABS.filter { it.route != "history" || user?.hasFeature("history") != false }.forEach { tab ->
                         NavigationBarItem(
                             selected = route == tab.route,
-                            onClick = { if (route == tab.route) reload(tab.route) else nav.openTab(tab.route) },
+                            onClick = { if (route == tab.route) scope.launch { reload(tab.route) } else nav.openTab(tab.route) },
                             icon = { Icon(tab.icon, contentDescription = null) },
                             label = {
                                 Text(
@@ -337,7 +349,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
                 }
             }
             composable("map") { key(reloads["map"]) { LiveMapScreen(app, open) } }
-            composable("history") { PullRefresh({ scope.launch { app.fleet.refresh() } }) { HistoryScreen(app) { id, day -> nav.navigate("vehicle/$id?day=$day") } } }
+            composable("history") { PullRefresh({ app.fleet.refresh() }) { HistoryScreen(app) { id, day -> nav.navigate("vehicle/$id?day=$day") } } }
             composable("reports") { PullRefresh({ reload("reports") }) { key(reloads["reports"]) { ReportsScreen(app) } } }
             composable("ask-ai") { AskAiScreen(app) }
             composable("more") { key(reloads["more"]) { MoreScreen(app) { nav.navigate(it) } } }
@@ -349,7 +361,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             composable("alerts") {
                 // Pulling re-reads the list (keeping the chosen day, kind and vehicle) and the fleet.
                 var tick by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
-                PullRefresh({ tick++; scope.launch { app.fleet.refresh() } }) { AlertsScreen(app, open, refreshTick = tick) }
+                PullRefresh({ tick++; app.fleet.refresh() }) { AlertsScreen(app, open, refreshTick = tick) }
             }
             composable("shop") { ShopScreen(app) }
             composable("logs") { LogsScreen(app) }
