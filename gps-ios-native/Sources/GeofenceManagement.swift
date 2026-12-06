@@ -16,6 +16,18 @@ struct NativeGeofence: Decodable, Identifiable {
         case radiusM = "radius_m", deviceIds = "device_ids"
         case alertOnExit = "alert_on_exit", alertOnEnter = "alert_on_enter"
     }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(Int.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        kind = try values.decodeIfPresent(String.self, forKey: .kind) ?? "circle"
+        vertices = try values.decodeIfPresent([GeoPoint].self, forKey: .vertices)
+        center = try values.decodeIfPresent(GeoPoint.self, forKey: .center)
+        radiusM = try values.decodeIfPresent(Double.self, forKey: .radiusM)
+        deviceIds = try values.decodeIfPresent([String].self, forKey: .deviceIds) ?? []
+        alertOnExit = try values.decodeIfPresent(Bool.self, forKey: .alertOnExit) ?? true
+        alertOnEnter = try values.decodeIfPresent(Bool.self, forKey: .alertOnEnter) ?? false
+    }
 }
 struct NativeGeofenceWrite: Encodable {
     let name: String
