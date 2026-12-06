@@ -541,3 +541,29 @@ tr.pinned td:first-child {
   overflow-wrap: anywhere;
 }
 .link-button { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; justify-self: start; }
+
+/* Keep the refresh actions anchored to the page header. The dedicated
+   wrapper prevents the custom element from participating as an accidental
+   flex item in later page sections when the header wraps responsively. */
+.page-head > .refresh-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  align-self: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.refresh-toolbar app-refresh-bar {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 600px) {
+  .page-head > .refresh-toolbar {
+    align-self: flex-start;
+    width: max-content;
+    max-width: 100%;
+  }
+}
