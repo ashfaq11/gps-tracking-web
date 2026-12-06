@@ -22,7 +22,16 @@ struct DeviceSubscriptionWrite: Encodable {
 }
 struct DeviceSecretWrite: Encodable { let secret_code: String? }
 struct DeviceSecretResult: Decodable { let deviceId: String; let secretCode: String; enum CodingKeys: String, CodingKey { case deviceId = "device_id", secretCode = "secret_code" } }
-struct DeviceRelayState: Decodable { let enabled: Bool; let commands: [DeviceCommandInfo] }
+struct DeviceRelayState: Decodable {
+    let enabled: Bool
+    let commands: [DeviceCommandInfo]
+    enum CodingKeys: String, CodingKey { case enabled, commands }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try values.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+        commands = try values.decodeIfPresent([DeviceCommandInfo].self, forKey: .commands) ?? []
+    }
+}
 struct DeviceCommandInfo: Decodable, Identifiable {
     let id: Int
     let action: String
@@ -36,7 +45,18 @@ struct DeviceCommandInfo: Decodable, Identifiable {
 }
 struct DeviceRelayWrite: Encodable { let action: String; let password: String? }
 struct DeviceRelayEnableWrite: Encodable { let enabled: Bool }
-struct DeviceTrackerState: Decodable { let commands: [DeviceCommandInfo]; let centerKnown: Bool?; let centerNumber: String?; enum CodingKeys: String, CodingKey { case commands; case centerKnown = "center_known"; case centerNumber = "center_number" } }
+struct DeviceTrackerState: Decodable {
+    let commands: [DeviceCommandInfo]
+    let centerKnown: Bool?
+    let centerNumber: String?
+    enum CodingKeys: String, CodingKey { case commands; case centerKnown = "center_known"; case centerNumber = "center_number" }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        commands = try values.decodeIfPresent([DeviceCommandInfo].self, forKey: .commands) ?? []
+        centerKnown = try values.decodeIfPresent(Bool.self, forKey: .centerKnown)
+        centerNumber = try values.decodeIfPresent(String.self, forKey: .centerNumber)
+    }
+}
 struct DeviceTrackerIntervalWrite: Encodable { let moving_s: Int; let parked_s: Int }
 struct DeviceArchiveWrite: Encodable { let archived: Bool }
 struct DeviceArchiveResult: Decodable { let archived: Bool }
@@ -50,7 +70,18 @@ struct DevicePacketEntry: Decodable, Identifiable {
     let crcOK: Bool
     enum CodingKeys: String, CodingKey { case id, direction, at, name, summary, hex; case crcOK = "crc_ok" }
 }
-struct DevicePacketLog: Decodable { let capturing: Bool; let until: String?; let packets: [DevicePacketEntry] }
+struct DevicePacketLog: Decodable {
+    let capturing: Bool
+    let until: String?
+    let packets: [DevicePacketEntry]
+    enum CodingKeys: String, CodingKey { case capturing, until, packets }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        capturing = try values.decodeIfPresent(Bool.self, forKey: .capturing) ?? false
+        until = try values.decodeIfPresent(String.self, forKey: .until)
+        packets = try values.decodeIfPresent([DevicePacketEntry].self, forKey: .packets) ?? []
+    }
+}
 
 struct NativeDeviceManagementView: View {
     @Environment(AppStore.self) private var store
