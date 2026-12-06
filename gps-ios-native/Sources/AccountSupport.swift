@@ -1,6 +1,18 @@
 import SwiftUI
 import Foundation
 
+struct NativeClaimBody: Encodable { let device_id: String }
+struct NativeDeleteAccountBody: Encodable { let current_password: String }
+struct NativeSignupBody: Encodable {
+    let username: String
+    let password: String
+    let full_name: String?
+    let email: String?
+    let mobile: String?
+    let device_id: String?
+    let accepted_terms: Bool
+}
+
 struct ProfileUpdateBody: Encodable {
     let full_name: String?
     let email: String?
@@ -67,6 +79,11 @@ struct NativeAccountView: View {
     @State private var newPassword = ""
     @State private var message: String?
     @State private var saving = false
+    @State private var claimID = ""
+    @State private var claimMessage: String?
+    @State private var deletePassword = ""
+    @State private var confirmDelete = false
+    @State private var deleting = false
 
     var body: some View {
         Form {
@@ -87,13 +104,59 @@ struct NativeAccountView: View {
             } label: {
                 if saving { ProgressView() } else { Text("Save profile") }
             }
-            .disabled(saving || (!currentPassword.isEmpty != !newPassword.isEmpty))
+            .disabled(saving || (!currentPassword.isEmpty != !newPassword.isEmpty) || (newPassword.isEmpty != currentPassword.isEmpty))
+            Section("Add another vehicle") {
+                TextField("Tracker IMEI", text: $claimID).keyboardType(.numberPad)
+                if let claimMessage { Text(claimMessage).foregroundStyle(.secondary) }
+                Button("Claim tracker") { Task { await claim() } }.disabled(claimID.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            if store.user?.isAdmin == false {
+                Section("Delete account") {
+                    Text("Permanently removes your account and associated account data. This action cannot be undone.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    SecureField("Current password", text: $deletePassword)
+                    Button("Delete my account", role: .destructive) { confirmDelete = true }
+                        .disabled(deletePassword.isEmpty || deleting)
+                }
+            }
+        }
+        .alert("Delete your account permanently?", isPresented: $confirmDelete) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete permanently", role: .destructive) { Task { await deleteAccount() } }
+        } message: {
+            Text("This cannot be undone. Your account and associated records will be removed according to the service's retention rules.")
         }
         .navigationTitle("My account")
         .onAppear {
             name = store.user?.fullName ?? ""
             email = store.user?.email ?? ""
             mobile = store.user?.mobile ?? ""
+        }
+    }
+
+    private func claim() async {
+        guard let token = store.vault.read() else { return }
+        do {
+            let device: Device = try await store.api.send("devices/claim", method: "POST", token: token, body: NativeClaimBody(device_id: claimID.trimmingCharacters(in: .whitespaces)))
+            claimMessage = "\(device.label) added successfully."
+            claimID = ""
+            await store.refreshFleet()
+        } catch { claimMessage = error.localizedDescription }
+    }
+
+    private func deleteAccount() async {
+        guard let token = store.vault.read() else { return }
+        deleting = true; defer { deleting = false }
+        do {
+            let body = NativeDeleteAccountBody(current_password: deletePassword)
+            let _: APIValue = try await store.api.send("auth/me", method: "DELETE", token: token, body: body)
+            store.signOut()
+        } catch {
+            // Some API deployments return 204 for this endpoint; handle it with the no-content request path.
+            do {
+                try await store.api.deleteNoContent("auth/me", token: token)
+                store.signOut()
+            } catch { message = error.localizedDescription }
         }
     }
 
