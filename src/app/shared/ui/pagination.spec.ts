@@ -7,16 +7,16 @@ import { Pagination } from './pagination';
   imports: [Pagination],
   template: `
     <app-pagination
-      [page]="page"
+      [page]="page()"
       [total]="total"
       [pageSize]="pageSize"
-      (pageChange)="page = $event"
+      (pageChange)="page.set($event)"
       (pageSizeChange)="pageSize = $event"
     />
   `,
 })
 class Host {
-  page = 2;
+  readonly page = signal(2);
   total = 95;
   pageSize = 20;
 }
@@ -39,8 +39,8 @@ describe('Pagination', () => {
     expect(buttons[1].disabled).toBe(false);
     buttons[1].click();
     fixture.detectChanges();
-    expect(fixture.componentInstance.page).toBe(3);
-    fixture.componentInstance.page = 1;
+    expect(fixture.componentInstance.page()).toBe(3);
+    fixture.componentInstance.page.set(1);
     fixture.detectChanges();
     expect((el.querySelectorAll('button')[0] as HTMLButtonElement).disabled).toBe(true);
   });
