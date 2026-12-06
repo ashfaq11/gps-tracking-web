@@ -33,9 +33,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NATIVE_API_BASE_URL: ${{ vars.NATIVE_API_BASE_URL }}
-    defaults:
-      run:
-        working-directory: android-native
     steps:
       # Check signing before checkout or tool setup so an unconfigured build
       # consumes only this lightweight step and does not download dependencies.
@@ -82,6 +79,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+        working-directory: android-native
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
@@ -89,6 +87,7 @@ jobs:
 
       - name: Commit APK back to the repo
         if: steps.check.outputs.ready == 'true' && github.ref == 'refs/heads/main'
+        working-directory: android-native
         run: |
           cp app/build/outputs/apk/release/app-release.apk gps-tracking-native.apk
           VERSION=$(node -p "require('../package.json').version")
