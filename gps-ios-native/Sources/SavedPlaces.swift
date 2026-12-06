@@ -49,7 +49,7 @@ struct NativeSavedPlacesView: View {
             if places.isEmpty { ContentUnavailableView("No saved places", systemImage: "mappin.and.ellipse") }
         }
         .navigationTitle("Saved places")
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { creating = true } label: { Image(systemName: "plus") } } }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { if store.canMutate { Button { creating = true } label: { Image(systemName: "plus") } } } }
         .task { await load() }
         .refreshable { await load() }
         .sheet(isPresented: $creating) {
@@ -90,15 +90,16 @@ struct NativeSavedPlaceEditor: View {
                 if store.user?.isAdmin == true && !store.isViewingAs { Toggle("Share with all accounts", isOn: $shared) }
             }
             if let error { Text(error).foregroundStyle(.red) }
-            if place != nil {
+            if place != nil && store.canMutate {
                 Section { Button("Delete saved place", role: .destructive) { Task { await delete() } }.disabled(busy) }
             }
         }
         .navigationTitle(place == nil ? "New saved place" : "Edit saved place")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) { Button("Save") { Task { await save() } }.disabled(busy || name.isEmpty) }
+            ToolbarItem(placement: .confirmationAction) { if store.canMutate { Button("Save") { Task { await save() } }.disabled(busy || name.isEmpty) } }
         }
+        .disabled(!store.canMutate)
         .onAppear {
             guard let place else { return }
             name = place.name; latitude = String(place.latitude); longitude = String(place.longitude)
