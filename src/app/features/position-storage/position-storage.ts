@@ -241,7 +241,7 @@ export class PositionStorage {
       return (!idQuery || row.device_id.toLowerCase().includes(idQuery))
         && (!nameQuery || name.toLowerCase().includes(nameQuery))
         && (!usernameQuery || username.toLowerCase().includes(usernameQuery))
-        && (!assigned || (assigned === '__unassigned__' ? !username : username === assigned);
+        && (!assigned || (assigned === '__unassigned__' ? !username : username === assigned));
     });
   });
 
