@@ -1,13 +1,21 @@
 import SwiftUI
 
-struct NativeTrackerIntervalRow: Decodable, Identifiable {
-    let deviceId: String
+struct NativeTrackerIntervalSetting: Decodable {
     let movingS: Int
     let parkedS: Int
     let status: String
-    let updatedAt: String?
+    let at: String?
+    enum CodingKeys: String, CodingKey { case movingS = "moving_s", parkedS = "parked_s", status, at }
+}
+struct NativeTrackerIntervalRow: Decodable, Identifiable {
+    let deviceId: String
+    let name: String?
+    let lastSeen: String?
+    let current: NativeTrackerIntervalSetting?
+    let pending: NativeTrackerIntervalSetting?
+    let lastError: String?
     var id: String { deviceId }
-    enum CodingKeys: String, CodingKey { case deviceId = "device_id", movingS = "moving_s", parkedS = "parked_s", status; case updatedAt = "updated_at" }
+    enum CodingKeys: String, CodingKey { case deviceId = "device_id", name, lastSeen = "last_seen", current, pending, lastError = "last_error" }
 }
 struct NativeTrackerIntervalsBody: Encodable { let device_ids: [String]; let moving_s: Int }
 
@@ -37,8 +45,17 @@ struct NativeTrackerIntervalsView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(store.devices.first(where: { $0.id == row.deviceId })?.label ?? row.deviceId)
                                 .fontWeight(.medium)
-                            Text("Moving \(row.movingS)s · Parked \(row.parkedS)s · \(row.status.capitalized)")
-                                .font(.caption).foregroundStyle(.secondary)
+                            if let pending = row.pending {
+                                Text("Pending · Moving \(pending.movingS)s · Parked \(pending.parkedS)s · \(pending.status)")
+                                    .font(.caption).foregroundStyle(.orange)
+                            } else if let current = row.current {
+                                Text("Current · Moving \(current.movingS)s · Parked \(current.parkedS)s")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            } else {
+                                Text("Tracker default interval · \(row.lastSeen ?? "No recent report")")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            if let lastError = row.lastError { Text(lastError).font(.caption2).foregroundStyle(.red) }
                         }
                     }
                 }
