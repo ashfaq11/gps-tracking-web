@@ -58,7 +58,7 @@ struct NativeGeofenceManagerView: View {
             if geofences.isEmpty { ContentUnavailableView("No geofences", systemImage: "mappin.and.ellipse") }
         }
         .navigationTitle("Geofences")
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { creating = true } label: { Image(systemName: "plus") } } }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { if store.canMutate { Button { creating = true } label: { Image(systemName: "plus") } } } }
         .task { await load() }
         .refreshable { await load() }
         .sheet(isPresented: $creating) {
@@ -168,8 +168,10 @@ struct NativeGeofenceEditor: View {
             }
             if let error { Text(error).foregroundStyle(.red) }
             if fence != nil {
-                Section {
-                    Button("Delete geofence", role: .destructive) { Task { await delete() } }.disabled(saving)
+                if store.canMutate {
+                    Section {
+                        Button("Delete geofence", role: .destructive) { Task { await delete() } }.disabled(saving)
+                    }
                 }
             }
         }
@@ -177,9 +179,10 @@ struct NativeGeofenceEditor: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { Task { await save() } }.disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                if store.canMutate { Button("Save") { Task { await save() } }.disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty) }
             }
         }
+        .disabled(!store.canMutate)
         .onAppear { populate() }
     }
 
