@@ -142,7 +142,8 @@ struct MoreView: View {
                 NavigationLink("Geofences") { NativeGeofenceManagerView() }
                 NavigationLink("History") { NativeHistoryView() }
                 NavigationLink("GPS AI") { NativeAskAIView() }
-                NavigationLink("Services and saved places") { NativeFeatureDirectory(adminOnly: false) }
+                NavigationLink("Saved places") { NativeSavedPlacesView() }
+                NavigationLink("Services") { NativeFeatureDirectory(adminOnly: false) }
                 NavigationLink("Settings") { SettingsView() }
                 NavigationLink("My account") { NativeAccountView() }
                 if store.user?.isAdmin == true {
