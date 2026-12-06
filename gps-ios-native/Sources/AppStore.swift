@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 import WidgetKit
-import ActivityKit
+@preconcurrency import ActivityKit
 
 @MainActor @Observable
 final class AppStore {
