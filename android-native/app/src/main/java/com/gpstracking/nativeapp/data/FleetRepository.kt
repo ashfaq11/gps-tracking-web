@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -194,7 +195,14 @@ class FleetRepository(
         devicesState.value.firstOrNull { it.deviceId == deviceId }?.label ?: deviceId
 
     suspend fun refresh() {
-        if (session.token == null || loadingState.value) return
+        if (session.token == null) return
+        // If a screen already started a refresh, wait for it rather than
+        // returning early: pull-to-refresh must keep its spinner visible
+        // until the in-flight request actually completes.
+        if (loadingState.value) {
+            loadingState.first { !it }
+            return
+        }
         loadingState.value = true
         try {
             val devices = api.devices()
