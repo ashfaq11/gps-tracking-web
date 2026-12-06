@@ -6,6 +6,7 @@ import { ApiService } from '../../core/api.service';
 import { DailyPositionReport, Device, User } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { Loading } from '../../shared/ui/loading';
+import { Pagination } from '../../shared/ui/pagination';
 
 /**
  * Admin storage audit: positions actually inserted into device_locations,
@@ -13,7 +14,7 @@ import { Loading } from '../../shared/ui/loading';
  */
 @Component({
   selector: 'app-position-storage',
-  imports: [FormsModule, Loading],
+  imports: [FormsModule, Loading, Pagination],
   template: `
     <div class="page">
       <div class="page-head">
@@ -127,7 +128,7 @@ import { Loading } from '../../shared/ui/loading';
                   <tr><th>Storage date (IST)</th><th>Tracker name</th><th>Tracker ID</th><th>Username</th><th>Assigned to</th><th class="num">Positions stored</th></tr>
                 </thead>
                 <tbody>
-                  @for (row of filteredRows(); track row.day + '-' + row.device_id) {
+                  @for (row of pageRows(); track row.day + '-' + row.device_id) {
                     <tr>
                       <td>{{ row.day }}</td>
                       <td>{{ trackerName(row.device_id) }}</td>
@@ -141,6 +142,13 @@ import { Loading } from '../../shared/ui/loading';
               </table>
             }
           </div>
+          <app-pagination
+            [page]="page()"
+            [total]="filteredRows().length"
+            [pageSize]="pageSize()"
+            (pageChange)="goToPage($event)"
+            (pageSizeChange)="setPageSize($event)"
+          />
           <p class="table-foot">Showing {{ number(filteredRows().length) }} of {{ number(data.rows.length) }} tracker-day records.</p>
         </section>
 
@@ -152,7 +160,7 @@ import { Loading } from '../../shared/ui/loading';
             </div>
           </div>
           <div class="tracker-totals">
-            @for (tracker of filteredTrackerTotals(); track tracker.device_id) {
+            @for (tracker of pageTrackerTotals(); track tracker.device_id) {
               <div class="tracker-total">
                 <span><strong>{{ trackerName(tracker.device_id) }}</strong><br /><span class="mono">{{ tracker.device_id }}</span><small>{{ usernameFor(tracker.device_id) }} · {{ assignedToName(tracker.device_id) }}</small></span>
                 <strong>{{ number(tracker.positions) }}</strong>
@@ -160,6 +168,13 @@ import { Loading } from '../../shared/ui/loading';
               </div>
             }
           </div>
+          <app-pagination
+            [page]="trackerPage()"
+            [total]="filteredTrackerTotals().length"
+            [pageSize]="trackerPageSize()"
+            (pageChange)="goToTrackerPage($event)"
+            (pageSizeChange)="setTrackerPageSize($event)"
+          />
         </section>
       } @else if (!loading() && !error()) {
         <p class="empty card">Choose a date range and apply it to load position storage data.</p>
@@ -229,6 +244,11 @@ export class PositionStorage {
     return Number.isFinite(start) && Number.isFinite(end) && start <= end && (end - start) / 86_400_000 < 92;
   });
 
+  protected readonly page = signal(1);
+  protected readonly pageSize = signal(20);
+  protected readonly trackerPage = signal(1);
+  protected readonly trackerPageSize = signal(20);
+
   protected readonly filteredRows = computed(() => {
     const idQuery = this.query().trim().toLowerCase();
     const nameQuery = this.nameQuery().trim().toLowerCase();
@@ -251,6 +271,35 @@ export class PositionStorage {
     return [...totals.entries()].map(([device_id, positions]) => ({ device_id, positions }))
       .sort((a, b) => b.positions - a.positions || a.device_id.localeCompare(b.device_id));
   });
+  protected readonly pageRows = computed(() => {
+    const pages = Math.max(1, Math.ceil(this.filteredRows().length / this.pageSize()));
+    const page = Math.min(this.page(), pages);
+    const start = (page - 1) * this.pageSize();
+    return this.filteredRows().slice(start, start + this.pageSize());
+  });
+  protected readonly pageTrackerTotals = computed(() => {
+    const pages = Math.max(1, Math.ceil(this.filteredTrackerTotals().length / this.trackerPageSize()));
+    const page = Math.min(this.trackerPage(), pages);
+    const start = (page - 1) * this.trackerPageSize();
+    return this.filteredTrackerTotals().slice(start, start + this.trackerPageSize());
+  });
+
+  protected goToPage(page: number): void {
+    const pages = Math.max(1, Math.ceil(this.filteredRows().length / this.pageSize()));
+    this.page.set(Math.min(Math.max(1, page), pages));
+  }
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(1);
+  }
+  protected goToTrackerPage(page: number): void {
+    const pages = Math.max(1, Math.ceil(this.filteredTrackerTotals().length / this.trackerPageSize()));
+    this.trackerPage.set(Math.min(Math.max(1, page), pages));
+  }
+  protected setTrackerPageSize(size: number): void {
+    this.trackerPageSize.set(size);
+    this.trackerPage.set(1);
+  }
 
   constructor() { this.load(); this.loadMetadata(); }
 
@@ -328,6 +377,8 @@ export class PositionStorage {
   }
 
   protected load(): void {
+    this.page.set(1);
+    this.trackerPage.set(1);
     if (!this.validRange()) return;
     this.loading.set(true);
     this.error.set(null);
