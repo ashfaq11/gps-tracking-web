@@ -34,6 +34,12 @@ final class AppStore {
         } catch { self.error = error.localizedDescription }
     }
     func replaceUser(_ updated: User) { user = updated }
+    func acceptSession(_ result: LoginResponse) {
+        vault.write(result.token)
+        user = result.user
+        live.start(baseURL: api.baseURL, token: result.token)
+        Task { await refreshFleet() }
+    }
     func signOut() { live.stop(); vault.clear(); user = nil; devices = []; selectedFixes = [:]; report = nil }
     func refreshFleet() async {
         guard let token = vault.read() else { return }
