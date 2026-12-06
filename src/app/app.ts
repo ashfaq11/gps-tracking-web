@@ -280,6 +280,14 @@ export class App {
   protected readonly displayName = this.auth.displayName;
   protected readonly role = this.auth.role;
   protected readonly isAdmin = this.auth.isAdmin;
+  /** Google-style account switcher in the application header. */
+  protected readonly profileMenuOpen = signal(false);
+  protected readonly profileInitials = computed(() => {
+    const name = (this.displayName() || this.username() || 'U').trim();
+    const parts = name.split(/[\\s._-]+/).filter(Boolean);
+    return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : name.slice(0, 2))
+      .toUpperCase();
+  });
 
   /** Sections, and items, this account may actually reach. */
   protected readonly sections = computed(() => {
@@ -624,6 +632,7 @@ export class App {
   });
 
   protected signOut(): void {
+    this.profileMenuOpen.set(false);
     // Navigate as soon as local state is cleared rather than waiting on the
     // API: the token is already gone from this browser either way.
     this.auth.signOut().subscribe();
