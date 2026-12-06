@@ -156,6 +156,7 @@ struct MoreView: View {
                     Section("Administration") {
                         NavigationLink("Users") { NativeAdminUsersView() }
                         NavigationLink("Commerce and announcements") { NativeCommerceAdminView() }
+                        NavigationLink("Audit and server logs") { NativeAdminDiagnosticsView() }
                         NavigationLink("Administration center") { NativeFeatureDirectory(adminOnly: true) }
                     }
                 }
