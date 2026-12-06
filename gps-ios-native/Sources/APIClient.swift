@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import Observation
 
 enum APIError: LocalizedError {
     case invalidURL, invalidResponse, unauthorized, server(String), transport(String)
