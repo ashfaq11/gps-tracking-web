@@ -73,6 +73,11 @@ export class Trackers {
 
   protected readonly newImeiValid = computed(() => IMEI.test(this.newImei().trim()));
 
+  protected setQuery(value: string): void {
+    this.query.set(value);
+    this.allowedPage.set(1);
+  }
+
   protected readonly filtered = computed(() => {
     const needle = this.query().trim().toLowerCase();
     return needle
