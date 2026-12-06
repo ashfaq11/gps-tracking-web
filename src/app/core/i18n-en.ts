@@ -721,6 +721,8 @@ export const EN: Record<string, string> = {
   'users.feature.shop.hint': 'The shop page for ordering trackers.',
   'users.feature.share': 'Share location',
   'users.feature.share.hint': 'Share-location links and buttons.',
+  'users.feature.ai': 'GPS AI assistant',
+  'users.feature.ai.hint': 'Allow this customer to ask AI questions about their fleet.',
   'users.role.viewer.hint': 'Can see their vehicles but cannot change anything.',
   'users.status.active': 'Active',
   'users.status.deactivated': 'Deactivated',
