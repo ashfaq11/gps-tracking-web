@@ -1,22 +1,15 @@
 name: iOS native
 
+# macOS runners are expensive. Keep this workflow available for an explicit
+# manual run, but do not spend runner minutes on PRs or pushes automatically.
 on:
-  pull_request:
-    paths:
-      - "gps-ios-native/**"
-      - ".github/workflows/ios-native.yml"
-  push:
-    branches: [main]
-    paths:
-      - "gps-ios-native/**"
-      - ".github/workflows/ios-native.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ios-native-${{ github.ref }}
+  group: ios-native-manual
   cancel-in-progress: true
 
 jobs:
