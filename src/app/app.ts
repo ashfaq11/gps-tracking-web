@@ -190,7 +190,7 @@ const NAV: NavSection[] = [
     adminOnly: true,
     items: [
       { path: '/system', labelKey: 'nav.system', icon: 'grid', hintKey: 'nav.system.hint' },
-      { path: '/audit', labelKey: 'nav.audit', icon: 'shield', hintKey: 'nav.audit.hint' },
+      { path: '/audit', labelKey: 'nav.audit', icon: 'shield', hintKey: 'nav.audit.hint' },\n      { path: '/security', labelKey: 'nav.security', icon: 'shield-check', hintKey: 'nav.security.hint' },
       { path: '/logs', labelKey: 'nav.logs', icon: 'list', hintKey: 'nav.logs.hint' },
       { path: '/crashes', labelKey: 'nav.crashes', icon: 'shield', hintKey: 'nav.crashes.hint' },
     ],
