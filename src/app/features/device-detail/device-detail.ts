@@ -422,6 +422,17 @@ export class DeviceDetail {
   });
 
   protected readonly playing = signal(false);
+  protected readonly replayTab = signal<'timeline' | 'halts' | 'summary' | 'route'>('timeline');
+  protected readonly replayHalts = computed(() =>
+    this.stops().filter((stop) => stop.minutes >= HISTORY_HALT_MIN),
+  );
+  protected seekReplayFix(id: number): void {
+    const index = this.chronological().findIndex((fix) => fix.id === id);
+    if (index >= 0) {
+      this.scrub(index);
+      this.replayTab.set('timeline');
+    }
+  }
   /**
    * Playback speed as a multiple of real time. Real time itself is useless
    * here -- two hours of history would take two hours -- so the range starts
