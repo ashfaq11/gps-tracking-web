@@ -7,15 +7,16 @@ struct AlertItem: Decodable, Identifiable {
     let occurredAt: String
     let latitude: Double?
     let longitude: Double?
-    let message: String?
+    let speedKmh: Int?
+    let geofenceName: String?
     enum CodingKeys: String, CodingKey {
         case id, kind, latitude, longitude, message
-        case deviceId = "device_id", occurredAt = "occurred_at"
+        case deviceId = "device_id", occurredAt = "occurred_at", speedKmh = "speed_kmh", geofenceName = "geofence_name"
     }
 }
 struct AlertPage: Decodable { let entries: [AlertItem] }
-struct AlertUnread: Decodable { let unread: Int; let latestId: Int?
-    enum CodingKeys: String, CodingKey { case unread; case latestId = "latest_id" }
+struct AlertUnread: Decodable { let unread: Int; let seenId: Int
+    enum CodingKeys: String, CodingKey { case unread; case seenId = "seen_id" }
 }
 struct GeoPoint: Codable { let lat: Double; let lng: Double }
 struct Geofence: Decodable, Identifiable {
