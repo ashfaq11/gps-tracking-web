@@ -110,7 +110,7 @@ struct NativeAccountView: View {
                 if let claimMessage { Text(claimMessage).foregroundStyle(.secondary) }
                 Button("Claim tracker") { Task { await claim() } }.disabled(claimID.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            if store.user?.isAdmin == false {
+            if store.user?.isAdmin == false && !store.isViewingAs {
                 Section("Delete account") {
                     Text("Permanently removes your account and associated account data. This action cannot be undone.")
                         .font(.footnote).foregroundStyle(.secondary)
