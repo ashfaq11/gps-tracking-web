@@ -95,6 +95,7 @@ final class LiveFixStore {
     private var backoff: UInt64 = 1_000_000_000
     private var token: String?
     private let session: URLSession
+    var onUnauthorized: (() -> Void)?
 
     init(session: URLSession = .shared) { self.session = session }
 
@@ -103,6 +104,19 @@ final class LiveFixStore {
         stop()
         self.token = token
         connect(baseURL: baseURL, token: token)
+    }
+
+    func mergeSnapshot(_ fixes: [String: Fix]) {
+        for (deviceID, fix) in fixes {
+            if latest[deviceID].map({ $0.id <= fix.id }) ?? true { latest[deviceID] = fix }
+        }
+        if !fixes.isEmpty { lastMessageAt = .now }
+    }
+
+    func setFocus(_ deviceID: String?) async {
+        guard let task else { return }
+        let payload = deviceID.map { "{\\"focus\\":\\\"\($0)\\\"}" } ?? "{\\"focus\\":null}"
+        try? await task.send(.string(payload))
     }
 
     func stop() {
@@ -122,7 +136,7 @@ final class LiveFixStore {
         let socket = session.webSocketTask(with: url)
         task = socket
         socket.resume()
-        connected = true
+        connected = false
         backoff = 1_000_000_000
         receiveTask = Task { [weak self] in await self?.receiveLoop(socket, baseURL: baseURL, token: token) }
     }
@@ -140,10 +154,16 @@ final class LiveFixStore {
                 if let fix = try? JSONDecoder().decode(Fix.self, from: data) {
                     latest[fix.deviceId] = fix
                     lastMessageAt = .now
+                    connected = true
                 }
             }
         } catch {
             connected = false
+            if socket.closeCode.rawValue == 4401 {
+                self.token = nil
+                onUnauthorized?()
+                return
+            }
             if self.token == token { schedule(baseURL, token) }
         }
     }
