@@ -13,6 +13,7 @@ final class AppStore {
     private(set) var report: TripReport?
     var error: String?
     var isLoading = false
+    private var lastWidgetWriteAt = Date.distantPast
     let vault = TokenVault()
     let live = LiveFixStore()
     let api: APIClient
@@ -21,6 +22,7 @@ final class AppStore {
         let configured = Bundle.main.object(forInfoDictionaryKey: "API_BASE_URL") as? String ?? "https://gps-tracking-web.ashfaqonly1.workers.dev"
         api = APIClient(baseURL: URL(string: configured)!)
         live.onUnauthorized = { [weak self] in self?.signOut() }
+        live.onUpdate = { [weak self] in self?.writeWidgetSnapshot() }
     }
     func restoreSession() async {
         guard let token = vault.read() else { return }
@@ -81,6 +83,8 @@ final class AppStore {
         } catch { self.error = error.localizedDescription }
     }
     private func writeWidgetSnapshot() {
+        guard Date.now.timeIntervalSince(lastWidgetWriteAt) >= 30 else { return }
+        lastWidgetWriteAt = .now
         let vehicles = devices.map { device -> WidgetVehicleSnapshot in
             let fix = live.latest[device.id]
             return WidgetVehicleSnapshot(
