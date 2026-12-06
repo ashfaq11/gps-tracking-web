@@ -35,7 +35,8 @@ extension APIClient {
     func geofences(token: String) async throws -> [Geofence] { try await request("geofences", token: token) }
     func mapSettings(token: String) async throws -> [String] {
         struct Settings: Decodable { let mapsEnabled: [String]; enum CodingKeys: String, CodingKey { case mapsEnabled = "maps_enabled" } }
-        return try await request("map-settings", token: token).mapsEnabled
+        let settings: Settings = try await request("map-settings", token: token)
+        return settings.mapsEnabled
     }
     func users(token: String) async throws -> [User] { try await request("users", token: token) }
 }
