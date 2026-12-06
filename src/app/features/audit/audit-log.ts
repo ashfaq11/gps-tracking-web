@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import { formatShortTimestamp, relativeTime } from '../../core/format';
@@ -7,6 +8,7 @@ import { messageFor } from '../../core/tracking-store';
 import { MAT_TABLE } from '../../shared/ui/mat-table';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
+import { Pagination } from '../../shared/ui/pagination';
 
 type Filter = 'all' | 'login' | 'failed' | 'changes';
 
@@ -30,7 +32,7 @@ const ALARMING_ATTEMPTS = 5;
  */
 @Component({
   selector: 'app-audit-log',
-  imports: [...MAT_TABLE, Loading, TranslatePipe],
+  imports: [...MAT_TABLE, Loading, Pagination, TranslatePipe],
   template: `
     <div class="page">
       <div class="page-head">
@@ -45,7 +47,7 @@ const ALARMING_ATTEMPTS = 5;
         <section class="card failed">
           <div class="card-head"><h2>{{ 'audit.failed.title' | translate }}</h2></div>
           <ul>
-            @for (f of failed(); track $index) {
+            @for (f of failedPageRows(); track $index) {
               <li [class.bad]="f.attempts >= alarming">
                 <strong>{{ f.username ?? ('audit.unknownAccount' | translate) }}</strong>
                 · {{ f.ip ?? '--' }} ·
@@ -54,6 +56,13 @@ const ALARMING_ATTEMPTS = 5;
               </li>
             }
           </ul>
+          <app-pagination
+            [page]="failedPage()"
+            [total]="failed().length"
+            [pageSize]="failedPageSize()"
+            (pageChange)="failedPage.set($event)"
+            (pageSizeChange)="setFailedPageSize($event)"
+          />
         </section>
       }
 
@@ -115,13 +124,13 @@ const ALARMING_ATTEMPTS = 5;
             </table>
           </div>
         </section>
-        @if (hasMore()) {
-          <p class="more">
-            <button type="button" [disabled]="loading()" (click)="more()">
-              {{ 'audit.more' | translate }}
-            </button>
-          </p>
-        }
+        <app-pagination
+          [page]="page()"
+          [total]="total()"
+          [pageSize]="pageSize()"
+          (pageChange)="goToPage($event)"
+          (pageSizeChange)="setPageSize($event)"
+        />
       }
     </div>
   `,
@@ -132,7 +141,6 @@ const ALARMING_ATTEMPTS = 5;
     .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
     .chip.on { background: var(--accent-strong); color: var(--on-accent); }
     tr.bad td { color: var(--danger); }
-    .more { text-align: center; }
   `,
 })
 export class AuditLog {
@@ -147,11 +155,16 @@ export class AuditLog {
   protected readonly total = signal(0);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
-  private page = 1;
+  protected readonly page = signal(1);
+  protected readonly pageSize = signal(50);
+  protected readonly failedPage = signal(1);
+  protected readonly failedPageSize = signal(10);
+  private requestSequence = 0;
 
-  protected readonly hasMore = computed(
-    () => this.filter() !== 'changes' && this.events().length < this.total(),
-  );
+  protected readonly failedPageRows = computed(() => {
+    const start = (this.failedPage() - 1) * this.failedPageSize();
+    return this.failed().slice(start, start + this.failedPageSize());
+  });
   protected readonly time = formatShortTimestamp;
   protected readonly ago = (iso: string) => relativeTime(iso);
 
@@ -161,64 +174,110 @@ export class AuditLog {
 
   protected pick(filter: Filter): void {
     this.filter.set(filter);
+    this.page.set(1);
     this.load(true);
   }
 
   protected reload(): void {
+    this.page.set(1);
     this.load(true);
+    this.failedPage.set(1);
     this.api.failedLogins(24).subscribe({
       next: (rows) => this.failed.set(rows),
       error: () => this.failed.set([]),
     });
   }
 
-  protected more(): void {
-    this.page += 1;
+  protected goToPage(page: number): void {
+    const pages = Math.max(1, Math.ceil(this.total() / this.pageSize()));
+    this.page.set(Math.min(Math.max(1, page), pages));
     this.load(false);
   }
 
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(1);
+    this.load(true);
+  }
+
+  protected setFailedPageSize(size: number): void {
+    this.failedPageSize.set(size);
+    this.failedPage.set(1);
+  }
+
   private load(fresh: boolean): void {
+    const requestId = ++this.requestSequence;
     if (fresh) {
-      this.page = 1;
+      this.page.set(1);
       this.events.set([]);
       this.total.set(0);
     }
     this.loading.set(true);
     this.error.set(null);
     const wanted = this.filter();
+    const pageNumber = this.page();
+    const pageSize = this.pageSize();
+
     if (wanted === 'changes') {
-      // The API takes one action (or family) per request: ask for each family and merge.
-      let pending = CHANGE_FAMILIES.length;
-      const all: AuditEvent[] = [];
-      for (const family of CHANGE_FAMILIES) {
-        this.api.auditEvents({ action: family, page: 1, size: PAGE_SIZE }).subscribe({
-          next: (page) => all.push(...page.entries),
-          error: (e: unknown) => this.error.set(messageFor(e)),
-          complete: () => {
-            if (--pending === 0 && this.filter() === wanted) {
-              all.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id - a.id);
-              this.events.set(all.slice(0, PAGE_SIZE * 2));
-              this.total.set(this.events().length);
-              this.loading.set(false);
-            }
-          },
-        });
-      }
+      void this.loadChangePage(requestId, pageNumber, pageSize);
       return;
     }
+
     this.api
-      .auditEvents({ action: FILTER_ACTION[wanted], page: this.page, size: PAGE_SIZE })
+      .auditEvents({ action: FILTER_ACTION[wanted], page: pageNumber, size: pageSize })
       .subscribe({
-        next: (page) => {
-          if (this.filter() !== wanted) return;
-          this.events.update((list) => (fresh ? page.entries : [...list, ...page.entries]));
-          this.total.set(page.total);
+        next: (result) => {
+          if (requestId !== this.requestSequence || this.filter() !== wanted) return;
+          this.events.set(result.entries);
+          this.total.set(result.total);
           this.loading.set(false);
         },
         error: (e: unknown) => {
+          if (requestId !== this.requestSequence) return;
           this.loading.set(false);
           this.error.set(messageFor(e));
         },
       });
+  }
+
+  /**
+   * The API accepts one action family per request. Fetch only the leading
+   * rows needed from each family for this page, merge them by timestamp,
+   * then take the requested global slice. This keeps ordering correct without
+   * downloading the entire 90-day audit history at once.
+   */
+  private async loadChangePage(requestId: number, pageNumber: number, pageSize: number): Promise<void> {
+    const needed = pageNumber * pageSize;
+    try {
+      const families = await Promise.all(
+        CHANGE_FAMILIES.map(async (family) => {
+          const entries: AuditEvent[] = [];
+          let total = 0;
+          let familyPage = 1;
+          while (entries.length < needed) {
+            const result = await firstValueFrom(
+              this.api.auditEvents({ action: family, page: familyPage, size: pageSize }),
+            );
+            total = result.total;
+            entries.push(...result.entries);
+            if (!result.entries.length || entries.length >= total) break;
+            familyPage++;
+          }
+          return { entries, total };
+        }),
+      );
+
+      if (requestId !== this.requestSequence || this.filter() !== 'changes') return;
+      const merged = families.flatMap((family) => family.entries);
+      merged.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id - a.id);
+      const start = (pageNumber - 1) * pageSize;
+      this.events.set(merged.slice(start, start + pageSize));
+      this.total.set(families.reduce((sum, family) => sum + family.total, 0));
+      this.loading.set(false);
+    } catch (e) {
+      if (requestId !== this.requestSequence) return;
+      this.loading.set(false);
+      this.error.set(messageFor(e));
+    }
   }
 }
