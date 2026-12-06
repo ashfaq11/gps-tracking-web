@@ -42,7 +42,6 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
         if (user?.canUseGeofences == true) {
             Item(tr("nav.geofences", "Geofences"), tr("nav.geofences.hint", "Draw zones, see who came and went")) { onOpen("geofences") }
         }
-        Item(tr("nav.savedPlaces", "Saved places"), tr("nav.savedPlaces.hint", "Names for spots, shown instead of addresses")) { onOpen("savedplaces") }
 
         Heading(tr("nav.section.insights", "Insights"))
         Item(tr("nav.reports", "Reports"), tr("native.nav.reportsHint", "Trips, halts, driving, engine hours, trend")) { onOpen("reports") }
