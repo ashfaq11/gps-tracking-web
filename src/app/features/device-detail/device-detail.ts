@@ -1268,6 +1268,7 @@ export class DeviceDetail {
   protected formatSpeed = formatSpeed;
   protected formatCourse = formatCourse;
   protected formatTimestamp = formatTimestamp;
+  protected formatDurationMin = formatDurationMin;
   protected formatNumber = formatNumber;
   protected fixTime = fixTime;
   protected hasGpsLock = hasGpsLock;
