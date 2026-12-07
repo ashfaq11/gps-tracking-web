@@ -617,6 +617,9 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             Box(Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)))
                         }
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Box(Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)))
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Trip Replay", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             SpeedMenu(speed) { speed = it }
@@ -766,6 +769,15 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                                 }
                             }
                         }
+                        } else {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(formatDate(date) + " · " + formatDistanceKm(distanceKm), style = MaterialTheme.typography.labelMedium)
+                                Text(formatSpeed(shownFix?.speedKmh) + " · " + formatSeconds(replay.durationSeconds), style = MaterialTheme.typography.labelMedium)
+                            }
                         } else {
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
