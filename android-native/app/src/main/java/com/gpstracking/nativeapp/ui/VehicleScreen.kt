@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.HorizontalDivider
-import com.gpstracking.core.formatDateTimeSeconds
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -771,7 +770,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                             Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                shownFix?.let { formatDateTimeSeconds(it.time()) } ?: formatDate(date),
+                                shownFix?.let { formatDateTime(it.time()) } ?: formatDate(date),
                                 style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 1,
                                 modifier = Modifier.weight(1f),
