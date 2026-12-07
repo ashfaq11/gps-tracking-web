@@ -775,7 +775,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                                 Text(formatDate(date) + " · " + formatDistanceKm(distanceKm), style = MaterialTheme.typography.labelMedium)
                                 Text(formatSpeed(shownFix?.speedKmh) + " · " + formatSeconds(replay.durationSeconds), style = MaterialTheme.typography.labelMedium)
                             }
-
+                        }
                     }
                 }
             }
