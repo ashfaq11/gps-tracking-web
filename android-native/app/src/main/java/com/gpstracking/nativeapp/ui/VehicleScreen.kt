@@ -652,7 +652,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                             map?.let { m -> m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lng), maxOf(m.cameraPosition.zoom, 16.0)), 600) }
                             gMap?.let { GoogleLayers.goTo(it, p.lat, p.lng, minZoom = 16f, animate = true) }
                         },
-                    ) { Icon(FocusIcon, contentDescription = tr("native.map.focus", "Focus on vehicle")) }
+                    ) { Icon(FocusIcon, contentDescription = tr("native.map.focus", "Focus on vehicle"), modifier = Modifier.size(20.dp)) }
                 }
                 MapLayersButton()
                 // Zoom in / out, one rounded group as in the design.
@@ -661,7 +661,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                         IconButton(modifier = Modifier.size(mapButtonSize()), onClick = {
                             map?.animateCamera(CameraUpdateFactory.zoomIn(), 250)
                             gMap?.animateCamera(com.google.android.gms.maps.CameraUpdateFactory.zoomIn())
-                        }) { Icon(Icons.Default.Add, contentDescription = tr("native.map.zoomIn", "Zoom in")) }
+                        }) { Icon(Icons.Default.Add, contentDescription = tr("native.map.zoomIn", "Zoom in"), modifier = Modifier.size(20.dp)) }
                         HorizontalDivider(Modifier.width(24.dp))
                         IconButton(modifier = Modifier.size(mapButtonSize()), onClick = {
                             map?.animateCamera(CameraUpdateFactory.zoomOut(), 250)
@@ -680,6 +680,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                     Icon(
                         if (maximized) CollapseIcon else ExpandIcon,
                         contentDescription = if (maximized) tr("native.map.restore", "Restore the page") else tr("native.map.maximize", "Maximize the map"),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -689,13 +690,13 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 GlassButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("native.a11y.back", "Back"))
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("native.a11y.back", "Back"), modifier = Modifier.size(20.dp))
                 }
                 Box(Modifier.weight(1f).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
                     DayPill(date, today, { day = it.toString() })
                 }
                 GlassButton(onClick = onDetailsOpen) {
-                    Icon(Icons.Default.Info, contentDescription = tr("native.a11y.vehicleDetails", "Vehicle details"))
+                    Icon(Icons.Default.Info, contentDescription = tr("native.a11y.vehicleDetails", "Vehicle details"), modifier = Modifier.size(20.dp))
                 }
             }
             if (clusterStops.isNotEmpty() && selectedStop == null) {
@@ -915,7 +916,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                                     if (stops.none { it.isHalt }) item { Text(tr("native.replay.noHalts", "No halts recorded"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                                 }
                             }
-                            "summary" -> {
+                            else -> {
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                                         ReplayMetric(tr("report.kpi.distance", "Distance"), formatDistanceKm(distanceKm))
@@ -926,20 +927,6 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                                         ReplayMetric(tr("native.replay.maxSpeed", "Max speed"), formatSpeed(topFix?.speedKmh))
                                         ReplayMetric(tr("native.replay.avgSpeed", "Avg speed"), String.format(java.util.Locale.getDefault(), "%.1f km/h", averageSpeed))
                                         ReplayMetric(tr("report.kpi.halts", "Halts"), haltCount.toString())
-                                    }
-                                }
-                            }
-                            else -> {
-                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                        ReplayMetric(tr("native.replay.points", "GPS points"), route.size.toString())
-                                        ReplayMetric(tr("native.replay.start", "Start"), route.firstOrNull()?.let { formatClock(it.time()) } ?: "--")
-                                        ReplayMetric(tr("native.replay.end", "End"), route.lastOrNull()?.let { formatClock(it.time()) } ?: "--")
-                                    }
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                        ReplayMetric(tr("report.kpi.distance", "Distance"), formatDistanceKm(distanceKm))
-                                        ReplayMetric(tr("native.replay.movingTime", "Moving time"), formatDurationMin(movingMinutes))
-                                        ReplayMetric(tr("native.replay.stoppedTime", "Stopped time"), formatDurationMin(idleMinutes.toDouble()))
                                     }
                                 }
                             }

@@ -364,7 +364,7 @@ internal fun StylePicker(
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         if (asButton) com.gpstracking.nativeapp.ui.GlassButton(onClick = { open = true }) {
-            androidx.compose.material3.Icon(com.gpstracking.nativeapp.ui.LayersIcon, contentDescription = tr("native.map.layers", "Map type"))
+            androidx.compose.material3.Icon(com.gpstracking.nativeapp.ui.LayersIcon, contentDescription = tr("native.map.layers", "Map type"), modifier = Modifier.size(20.dp))
         } else Surface(
             onClick = { open = true },
             shape = RoundedCornerShape(16.dp),

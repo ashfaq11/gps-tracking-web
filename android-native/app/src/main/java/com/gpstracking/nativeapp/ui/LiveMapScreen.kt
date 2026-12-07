@@ -423,13 +423,13 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         Column(Modifier.align(Alignment.TopEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassButton(
                 onClick = { showAll() },
-            ) { Icon(Icons.Default.LocationOn, contentDescription = tr("native.a11y.showAll", "Show all vehicles")) }
+            ) { Icon(Icons.Default.LocationOn, contentDescription = tr("native.a11y.showAll", "Show all vehicles"), modifier = Modifier.size(20.dp)) }
             // Focus on the tapped vehicle (or the only one), and follow it.
             if (target != null) {
                 GlassButton(
                     onClick = { focus(target) },
                     selected = following == target,
-                ) { Icon(FocusIcon, contentDescription = tr("native.map.focus", "Focus on vehicle")) }
+                ) { Icon(FocusIcon, contentDescription = tr("native.map.focus", "Focus on vehicle"), modifier = Modifier.size(20.dp)) }
             }
             MapLayersButton()
         }
