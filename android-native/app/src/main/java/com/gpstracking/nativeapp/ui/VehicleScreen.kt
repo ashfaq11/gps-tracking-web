@@ -647,15 +647,20 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                             )
                             // Playback timeline
                             IconButton(onClick = {
-                                val f = shownFix ?: return@IconButton
                                 val name = app.fleet.labelFor(deviceId)
-                                val link = mapsLink(f.latitude, f.longitude)
-                                shareText(
-                                    context,
-                                    name,
-                                    "$name\n${formatDateTime(f.time())} · ${formatSpeed(f.speedKmh ?: 0)}\n$link",
-                                )
-                            }) { Icon(Icons.Default.Share, contentDescription = tr("native.share.location", "Share location")) }
+                                val lines = mutableListOf<String>()
+                                lines += name + " · Trip replay"
+                                lines += "Date: " + formatDate(date)
+                                lines += "Distance: " + formatDistanceKm(distanceKm)
+                                lines += "Moving: " + formatDurationMin(movingMinutes)
+                                lines += "Idle: " + formatDurationMin(idleMinutes.toDouble())
+                                lines += "Halts: " + haltCount
+                                lines += "Maximum speed: " + formatSpeed(topFix?.speedKmh)
+                                lines += "Average speed: " + String.format(java.util.Locale.getDefault(), "%.1f km/h", averageSpeed)
+                                replayEvents.forEach { lines += formatClock(it.time) + " · " + it.title + " · " + it.detail }
+                                shownFix?.let { lines += "Current position: " + mapsLink(it.latitude, it.longitude) }
+                                shareText(context, name + " · Trip replay", lines.joinToString("\n"))
+                            }) { Icon(Icons.Default.Share, contentDescription = "Share trip report") }
                         }
                         val index = shownIndex
                         if (index != null && shownFix != null) {
