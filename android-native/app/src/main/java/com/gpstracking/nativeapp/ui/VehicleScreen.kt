@@ -140,7 +140,7 @@ private const val MAX_DAYS_BACK = 90L
  * rules as the web app's vehicle page -- see core/Replay.kt and Route.kt.
  */
 @Composable
-fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetails: Boolean = false, onDetailsClosed: () -> Unit = {}, onBack: () -> Unit = {}) {
+fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetails: Boolean = false, onDetailsClosed: () -> Unit = {}, onBack: () -> Unit = {}, onDetailsOpen: () -> Unit = {}) {
     if (showDetails) VehicleDetailsSheet(app, deviceId, onDetailsClosed)
     var showReport by remember { mutableStateOf(false) }
     var selectedStop by remember { mutableStateOf<Int?>(null) }
@@ -612,7 +612,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                     }
                     Column(Modifier.weight(0.8f)) { Text("Distance", style = MaterialTheme.typography.labelSmall); Text(formatDistanceKm(distanceKm), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall) }
                     Column(Modifier.weight(0.8f)) { Text("Duration", style = MaterialTheme.typography.labelSmall); Text(formatDurationMin(movingMinutes + idleMinutes), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall) }
-                    IconButton(onClick = { showDetails = true }) { Icon(Icons.Default.Info, contentDescription = "Vehicle details") }
+                    IconButton(onClick = onDetailsOpen) { Icon(Icons.Default.Info, contentDescription = "Vehicle details") }
                     IconButton(onClick = { maximized = !maximized }) { Icon(if (maximized) CollapseIcon else ExpandIcon, contentDescription = "Expand map") }
                 }
             }
