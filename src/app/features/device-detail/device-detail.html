@@ -163,9 +163,9 @@
         </div>
         <div class="replay-workspace">
           <nav class="replay-tabs" aria-label="Trip replay views" role="tablist">
+            <button type="button" role="tab" [attr.aria-selected]="replayTab() === 'summary'" [class.active]="replayTab() === 'summary'" (click)="replayTab.set('summary')">Summary</button>
             <button type="button" role="tab" [attr.aria-selected]="replayTab() === 'timeline'" [class.active]="replayTab() === 'timeline'" (click)="replayTab.set('timeline')">Timeline</button>
             <button type="button" role="tab" [attr.aria-selected]="replayTab() === 'halts'" [class.active]="replayTab() === 'halts'" (click)="replayTab.set('halts')">Halts <span>{{ replayHalts().length }}</span></button>
-            <button type="button" role="tab" [attr.aria-selected]="replayTab() === 'summary'" [class.active]="replayTab() === 'summary'" (click)="replayTab.set('summary')">Summary</button>
             <button type="button" role="tab" [attr.aria-selected]="replayTab() === 'route'" [class.active]="replayTab() === 'route'" (click)="replayTab.set('route')">Route info</button>
           </nav>
           <div class="replay-tab-content">
