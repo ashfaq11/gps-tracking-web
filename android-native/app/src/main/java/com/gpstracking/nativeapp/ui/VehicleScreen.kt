@@ -313,10 +313,11 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
         if (at >= replay.end) at = 0.0
         map?.let { m ->
             replay.point(at)?.let { p ->
-                m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lng), maxOf(m.cameraPosition.zoom, 15.0)))
+                // Centre only: the viewer's own zoom is kept.
+                m.moveCamera(CameraUpdateFactory.newLatLng(LatLng(p.lat, p.lng)))
             }
         }
-        gMap?.let { g -> replay.point(at)?.let { p -> GoogleLayers.goTo(g, p.lat, p.lng, minZoom = 15f, animate = false) } }
+        gMap?.let { g -> replay.point(at)?.let { p -> GoogleLayers.goTo(g, p.lat, p.lng, minZoom = null, animate = false) } }
         var last = withFrameNanos { it }
         while (playing) {
             val now = withFrameNanos { it }
@@ -448,6 +449,9 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
     var headPos by remember { mutableStateOf<Offset?>(null) }
     var headTurn by remember { mutableFloatStateOf(0f) }
     var cameraMoves by remember { mutableIntStateOf(0) }
+    // A pinch or drag in progress: the replay stops following until the map settles, so moving the
+    // camera every frame does not cancel the viewer's zoom.
+    var userCamera by remember { mutableStateOf(false) }
     val speedLabel by remember(replay, liveNow) {
         derivedStateOf {
             // The speed rides on the vehicle while it moves: through a replay (or
@@ -490,7 +494,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
             // Playing: the map follows the vehicle every frame, as it always
             // did, and the vehicle stays centred. Same frame, so they never
             // drift apart.
-            if (p) m.moveCamera(CameraUpdateFactory.newLatLng(here))
+            if (p && !userCamera) m.moveCamera(CameraUpdateFactory.newLatLng(here))
             val xy = m.projection.toScreenLocation(here)
             headPos = Offset(xy.x, xy.y)
             // Turn towards each new segment's heading over a few frames
@@ -512,7 +516,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                 headPos = null
                 return@collect
             }
-            if (p) GoogleLayers.goTo(g, point.lat, point.lng, minZoom = null, animate = false)
+            if (p && !userCamera) GoogleLayers.goTo(g, point.lat, point.lng, minZoom = null, animate = false)
             val xy = runCatching { g.projection.toScreenLocation(GLatLng(point.lat, point.lng)) }.getOrNull() ?: return@collect
             headPos = Offset(xy.x.toFloat(), xy.y.toFloat())
             val target = ((point.bearing ?: facing?.toDouble() ?: 0.0) - g.cameraPosition.bearing).toFloat()
@@ -595,9 +599,11 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                     },
                     // The replay marker follows the map as it pans and zooms.
                     // (While playing it is the replay that moves the camera.)
-                    onCameraMove = { if (!playing) cameraMoves++ },
+                    onCameraMoveStarted = { byGesture -> if (byGesture) userCamera = true },
+                    onCameraMove = { if (!playing || userCamera) cameraMoves++ },
                     onCameraIdle = {
-                        if (!playing) cameraMoves++
+                        userCamera = false
+                        cameraMoves++
                         gMap?.let { lowZoom = it.cameraPosition.zoom < HALT_CLUSTER_ZOOM }
                     },
                 ) { ready ->
@@ -612,9 +618,13 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                 if (map !== readyMap) {
                     // The replay marker follows the map as it pans and zooms.
                     // (While playing it is the replay that moves the camera.)
-                    readyMap.addOnCameraMoveListener { if (!playing) cameraMoves++ }
+                    readyMap.addOnCameraMoveStartedListener { reason ->
+                        if (reason == org.maplibre.android.maps.MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) userCamera = true
+                    }
+                    readyMap.addOnCameraMoveListener { if (!playing || userCamera) cameraMoves++ }
                     readyMap.addOnCameraIdleListener {
-                        if (!playing) cameraMoves++
+                        userCamera = false
+                        cameraMoves++
                         lowZoom = readyMap.cameraPosition.zoom < HALT_CLUSTER_ZOOM
                     }
                     readyMap.addOnMapClickListener { point ->
@@ -659,13 +669,14 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                 Surface(Modifier.width(mapButtonSize()), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f), contentColor = MaterialTheme.colorScheme.primary, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         IconButton(modifier = Modifier.size(mapButtonSize()), onClick = {
-                            map?.animateCamera(CameraUpdateFactory.zoomIn(), 250)
-                            gMap?.animateCamera(com.google.android.gms.maps.CameraUpdateFactory.zoomIn())
+                            // While playing the camera moves every frame and would cut an animation short: step at once.
+                            if (playing) map?.moveCamera(CameraUpdateFactory.zoomIn()) else map?.animateCamera(CameraUpdateFactory.zoomIn(), 250)
+                            if (playing) gMap?.moveCamera(com.google.android.gms.maps.CameraUpdateFactory.zoomIn()) else gMap?.animateCamera(com.google.android.gms.maps.CameraUpdateFactory.zoomIn())
                         }) { Icon(Icons.Default.Add, contentDescription = tr("native.map.zoomIn", "Zoom in"), modifier = Modifier.size(20.dp)) }
                         HorizontalDivider(Modifier.width(24.dp))
                         IconButton(modifier = Modifier.size(mapButtonSize()), onClick = {
-                            map?.animateCamera(CameraUpdateFactory.zoomOut(), 250)
-                            gMap?.animateCamera(com.google.android.gms.maps.CameraUpdateFactory.zoomOut())
+                            if (playing) map?.moveCamera(CameraUpdateFactory.zoomOut()) else map?.animateCamera(CameraUpdateFactory.zoomOut(), 250)
+                            if (playing) gMap?.moveCamera(com.google.android.gms.maps.CameraUpdateFactory.zoomOut()) else gMap?.animateCamera(com.google.android.gms.maps.CameraUpdateFactory.zoomOut())
                         }) { Text("−", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
                     }
                 }
