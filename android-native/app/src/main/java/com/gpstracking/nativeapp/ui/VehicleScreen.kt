@@ -242,7 +242,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
 
     val all = fixes.orEmpty()
     var speed by rememberSaveable { mutableIntStateOf(60) }
-    var replayTab by rememberSaveable { mutableStateOf("timeline") }
+    var replayTab by rememberSaveable { mutableStateOf("summary") }
     var replayExpanded by rememberSaveable { mutableStateOf(false) }
     var replayDrag by remember { mutableFloatStateOf(0f) }
     val replay = remember(route, speed) { Replay(route, speed) }
@@ -855,9 +855,9 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                             Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)) {
                                 Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     listOf(
+                                        Triple("summary", tr("native.replay.summary", "Summary"), Icons.Default.Info),
                                         Triple("timeline", tr("native.replay.timeline", "Timeline"), Icons.AutoMirrored.Filled.List),
                                         Triple("halts", tr("native.replay.halts", "Halts ({count})", "count" to haltCount.toString()), Icons.Default.Place),
-                                        Triple("summary", tr("native.replay.summary", "Summary"), Icons.Default.Info),
                                     ).forEach { (key, label, icon) ->
                                         val on = replayTab == key
                                         Row(

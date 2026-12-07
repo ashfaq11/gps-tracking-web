@@ -422,7 +422,7 @@ export class DeviceDetail {
   });
 
   protected readonly playing = signal(false);
-  protected readonly replayTab = signal<'timeline' | 'halts' | 'summary' | 'route'>('timeline');
+  protected readonly replayTab = signal<'timeline' | 'halts' | 'summary' | 'route'>('summary');
   protected readonly replayHalts = computed(() =>
     this.stops().filter((stop) => stop.minutes >= HISTORY_HALT_MIN),
   );
