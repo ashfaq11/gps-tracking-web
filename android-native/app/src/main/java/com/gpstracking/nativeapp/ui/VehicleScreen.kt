@@ -600,26 +600,11 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 style = readyStyle
             }
             if (route.isNotEmpty()) ReplayMarker(vehicleType, { headPos }, { headTurn }, { speedLabel }, live = liveNow, parked = { parkedHere })
-            Surface(Modifier.align(Alignment.TopCenter).fillMaxWidth(), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f), shadowElevation = 3.dp) {
-                Row(Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-                    Column(Modifier.weight(1.15f)) {
-                        Text(app.fleet.labelFor(deviceId), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(if (liveNow) Color(0xFF16C784) else MaterialTheme.colorScheme.outline))
-                            Text(if (liveNow) "Online" else "History", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    Column(Modifier.weight(0.8f)) { Text("Distance", style = MaterialTheme.typography.labelSmall); Text(formatDistanceKm(distanceKm), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall) }
-                    Column(Modifier.weight(0.8f)) { Text("Duration", style = MaterialTheme.typography.labelSmall); Text(formatDurationMin(movingMinutes + idleMinutes), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall) }
-                    IconButton(onClick = onDetailsOpen) { Icon(Icons.Default.Info, contentDescription = "Vehicle details") }
-                    IconButton(onClick = { maximized = !maximized }) { Icon(if (maximized) CollapseIcon else ExpandIcon, contentDescription = "Expand map") }
-                }
-            }
+
 
             // The map's buttons: focus on the vehicle (where the replay is, or where it is now), and maximize.
             val allPointsLabel = tr("native.map.allPoints", "Show all points")
-            Column(Modifier.align(Alignment.TopEnd).padding(top = 78.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (route.isNotEmpty()) {
                     SmallFloatingActionButton(
                         onClick = {
@@ -643,8 +628,17 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                     )
                 }
             }
+            // Keep navigation and vehicle details as compact map controls; no full-width name bar.
+            Row(Modifier.align(Alignment.TopStart).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SmallFloatingActionButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+                SmallFloatingActionButton(onClick = onDetailsOpen) {
+                    Icon(Icons.Default.Info, contentDescription = "Vehicle details")
+                }
+            }
             // Maximized, the day picker is gone: its day, with a way to change it, floats here.
-            DayPill(date, today, { day = it.toString() }, Modifier.align(Alignment.TopCenter).padding(top = 78.dp))
+            DayPill(date, today, { day = it.toString() }, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
             if (clusterStops.isNotEmpty() && selectedStop == null) {
                 HaltListCard(
                     clusterStops.mapNotNull { i -> stops.getOrNull(i)?.let { i to it } },
