@@ -286,11 +286,6 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
                             }
                         }
                     }
-                    if (onVehiclePage) {
-                        IconButton(onClick = { showDetails = true }) {
-                            Icon(Icons.Default.Info, contentDescription = tr("native.a11y.vehicleDetails", "Vehicle details"))
-                        }
-                    }
                 },
             )
         },
