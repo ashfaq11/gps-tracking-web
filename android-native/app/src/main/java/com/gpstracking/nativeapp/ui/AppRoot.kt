@@ -393,7 +393,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             ) { entry ->
                 val id = entry.arguments?.getString("id").orEmpty()
                 val day = entry.arguments?.getString("day")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                VehicleScreen(app, id, day, showDetails = showDetails, onDetailsClosed = { showDetails = false }, onBack = { nav.popBackStack() })
+                VehicleScreen(app, id, day, showDetails = showDetails, onDetailsClosed = { showDetails = false }, onBack = { nav.popBackStack() }, onDetailsOpen = { showDetails = true })
             }
         }
         }
