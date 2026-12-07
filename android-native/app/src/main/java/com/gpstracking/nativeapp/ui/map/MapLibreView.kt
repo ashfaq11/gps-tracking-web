@@ -1,5 +1,6 @@
 package com.gpstracking.nativeapp.ui.map
 
+import androidx.compose.foundation.layout.size
 import android.content.Context
 import android.view.Gravity
 import android.widget.Toast
