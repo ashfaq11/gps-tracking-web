@@ -363,7 +363,7 @@ internal fun StylePicker(
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        if (asButton) androidx.compose.material3.SmallFloatingActionButton(onClick = { open = true }) {
+        if (asButton) com.gpstracking.nativeapp.ui.GlassButton(onClick = { open = true }) {
             androidx.compose.material3.Icon(com.gpstracking.nativeapp.ui.LayersIcon, contentDescription = tr("native.map.layers", "Map type"))
         } else Surface(
             onClick = { open = true },
@@ -379,7 +379,7 @@ internal fun StylePicker(
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             // Only the maps the admin switched on (website Settings > Map).
-            allowed.forEach { engine ->
+            allowed.sortedBy { it != MapEngine.GOOGLE }.forEach { engine ->
                 DropdownMenuItem(
                     text = { Text(tr(engine.key, engine.fallback), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) },
                     onClick = {},

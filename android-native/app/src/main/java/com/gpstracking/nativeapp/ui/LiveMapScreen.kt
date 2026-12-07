@@ -421,15 +421,14 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         }
 
         Column(Modifier.align(Alignment.TopEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SmallFloatingActionButton(
+            GlassButton(
                 onClick = { showAll() },
             ) { Icon(Icons.Default.LocationOn, contentDescription = tr("native.a11y.showAll", "Show all vehicles")) }
             // Focus on the tapped vehicle (or the only one), and follow it.
             if (target != null) {
-                SmallFloatingActionButton(
+                GlassButton(
                     onClick = { focus(target) },
-                    containerColor = if (following == target) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = if (following == target) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+                    selected = following == target,
                 ) { Icon(FocusIcon, contentDescription = tr("native.map.focus", "Focus on vehicle")) }
             }
             MapLayersButton()
