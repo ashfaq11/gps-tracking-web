@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,6 +22,8 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -224,6 +227,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     val all = fixes.orEmpty()
     var speed by rememberSaveable { mutableIntStateOf(60) }
     var replayTab by rememberSaveable { mutableStateOf("timeline") }
+    var replayExpanded by rememberSaveable { mutableStateOf(true) }
     val replay = remember(route, speed) { Replay(route, speed) }
     // Today, following the vehicle as it reports: the fix the marker was on (and how far past it)
     // when the newest fixes joined the day, so it drives on from there along the road instead of
@@ -602,8 +606,12 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Trip Replay", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             SpeedMenu(speed) { speed = it }
+                            IconButton(onClick = { replayExpanded = !replayExpanded }) {
+                                Icon(if (replayExpanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp, contentDescription = if (replayExpanded) "Collapse trip replay" else "Expand trip replay")
+                            }
                             IconButton(onClick = { maximized = !maximized }) { Icon(if (maximized) CollapseIcon else ExpandIcon, contentDescription = "Expand map") }
                         }
+                        if (replayExpanded) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             FilledIconButton(onClick = { playing = !playing }) {
                                 if (playing) Text("❚❚", fontWeight = FontWeight.Bold) else Icon(Icons.Default.PlayArrow, contentDescription = tr("native.a11y.play", "Play"))
@@ -669,23 +677,34 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                         }
                         when (replayTab) {
                             "timeline" -> {
-                                LazyRow(
-                                    Modifier.fillMaxWidth().height(54.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                Column(
+                                    Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp),
                                 ) {
-                                    items(route.takeLast(12)) { fix ->
-                                        val index = route.indexOf(fix)
-                                        Surface(
-                                            onClick = { at = index.toDouble(); playing = false },
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = if (shownFix?.id == fix.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                        ) {
-                                            Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                                Text(formatClock(fix.time()), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                                                Text(formatSpeed(fix.speedKmh), style = MaterialTheme.typography.labelSmall)
-                                            }
+                                    val events = buildList {
+                                        route.firstOrNull()?.let { fix ->
+                                            add(ReplayTimelineEvent(fix.time(), "Journey started", formatSpeed(fix.speedKmh), 0, "START", Color(0xFF16A34A)))
+                                        }
+                                        stops.filter { it.isHalt }.forEach { stop ->
+                                            val index = route.indexOfFirst { !it.time().isBefore(stop.from) }.let { if (it < 0) 0 else it }
+                                            add(ReplayTimelineEvent(stop.from, "Parking halt", formatDurationMin(stop.minutes), index, "PARK", MaterialTheme.colorScheme.primary))
+                                        }
+                                        topFix?.let { fix ->
+                                            val index = route.indexOfFirst { it.id == fix.id }.coerceAtLeast(0)
+                                            add(ReplayTimelineEvent(fix.time(), "High-speed point", formatSpeed(fix.speedKmh), index, "SPEED", TOP_SPEED_RED))
+                                        }
+                                        route.lastOrNull()?.let { fix ->
+                                            add(ReplayTimelineEvent(fix.time(), "Journey ended", formatSpeed(fix.speedKmh), route.lastIndex, "END", MaterialTheme.colorScheme.onSurfaceVariant))
+                                        }
+                                    }.sortedBy { it.time }
+                                    events.forEach { event ->
+                                        ReplayEventRow(event.title, event.detail, formatClock(event.time), event.tag, event.tint) {
+                                            at = event.fixIndex.toDouble()
+                                            playing = false
+                                            if (event.tag == "PARK") selectedStop = stops.indexOfFirst { it.isHalt && it.from == event.time }
                                         }
                                     }
+                                    if (events.isEmpty()) Text("No journey events recorded.", style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                             "halts" -> {
@@ -720,10 +739,46 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                                 }
                             }
                         }
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+private data class ReplayTimelineEvent(
+    val time: Instant,
+    val title: String,
+    val detail: String,
+    val fixIndex: Int,
+    val tag: String,
+    val tint: Color,
+)
+
+@Composable
+private fun ReplayEventRow(
+    title: String,
+    detail: String,
+    time: String,
+    tag: String,
+    tint: Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(tag, color = tint, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(time, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
     }
 }
 
