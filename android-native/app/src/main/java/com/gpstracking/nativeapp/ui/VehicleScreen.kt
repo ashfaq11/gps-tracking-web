@@ -28,6 +28,14 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.HorizontalDivider
+import com.gpstracking.core.formatDateTimeSeconds
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -614,6 +622,20 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                         },
                     ) { Icon(FocusIcon, contentDescription = tr("native.map.focus", "Focus on vehicle")) }
                 }
+                // Zoom in / out, one rounded group as in the design.
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 4.dp) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        IconButton(onClick = {
+                            map?.animateCamera(CameraUpdateFactory.zoomIn(), 250)
+                            gMap?.animateCamera(com.google.android.gms.maps.CameraUpdateFactory.zoomIn())
+                        }) { Icon(Icons.Default.Add, contentDescription = tr("native.map.zoomIn", "Zoom in")) }
+                        HorizontalDivider(Modifier.width(24.dp))
+                        IconButton(onClick = {
+                            map?.animateCamera(CameraUpdateFactory.zoomOut(), 250)
+                            gMap?.animateCamera(com.google.android.gms.maps.CameraUpdateFactory.zoomOut())
+                        }) { Text("−", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+                    }
+                }
                 if (isAdmin && all.isNotEmpty()) {
                     SmallFloatingActionButton(
                         onClick = { showAll = !showAll },
@@ -631,10 +653,10 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             // Keep navigation and vehicle details as compact map controls; no full-width name bar.
             Row(Modifier.align(Alignment.TopStart).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallFloatingActionButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("native.a11y.back", "Back"))
                 }
                 SmallFloatingActionButton(onClick = onDetailsOpen) {
-                    Icon(Icons.Default.Info, contentDescription = "Vehicle details")
+                    Icon(Icons.Default.Info, contentDescription = tr("native.a11y.vehicleDetails", "Vehicle details"))
                 }
             }
             // Maximized, the day picker is gone: its day, with a way to change it, floats here.
@@ -642,12 +664,12 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             if (clusterStops.isNotEmpty() && selectedStop == null) {
                 HaltListCard(
                     clusterStops.mapNotNull { i -> stops.getOrNull(i)?.let { i to it } },
-                    Modifier.align(Alignment.TopCenter).padding(top = if (maximized) 52.dp else 0.dp),
+                    Modifier.align(Alignment.TopCenter).padding(top = 52.dp),
                     onPick = { selectedStop = it },
                 ) { clusterStops = emptyList() }
             }
             stops.getOrNull(selectedStop ?: -1)?.let { stop ->
-                HaltCard(app.fleet.labelFor(deviceId), stop, Modifier.align(Alignment.TopCenter).padding(top = if (maximized) 52.dp else 0.dp)) { selectedStop = null }
+                HaltCard(app.fleet.labelFor(deviceId), stop, Modifier.align(Alignment.TopCenter).padding(top = 52.dp)) { selectedStop = null }
             }
             when {
                 error != null -> Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(16.dp))
@@ -665,63 +687,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                     derivedStateOf { if (replay.end <= 0) 0f else (Math.round(at / replay.end * 500) / 500.0 * replay.end).toFloat() }
                 }
                 val shownFix = shownIndex?.let { route.getOrNull(it) }
-                // The replay, floating over the bottom of the map.
-                Card(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f)),
-                ) {
-                    Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(
-                            Modifier.fillMaxWidth().pointerInput(replayExpanded) {
-                                detectVerticalDragGestures(
-                                    onVerticalDrag = { change, amount -> change.consume(); replayDrag += amount },
-                                    onDragEnd = {
-                                        if (replayDrag < -36f) replayExpanded = true
-                                        if (replayDrag > 36f) replayExpanded = false
-                                        replayDrag = 0f
-                                    },
-                                    onDragCancel = { replayDrag = 0f },
-                                )
-                            },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)))
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Trip Replay", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            SpeedMenu(speed) { speed = it }
-                            IconButton(onClick = { replayExpanded = !replayExpanded }) {
-                                Icon(if (replayExpanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp, contentDescription = if (replayExpanded) "Collapse trip replay" else "Expand trip replay")
-                            }
-                            IconButton(onClick = { maximized = !maximized }) { Icon(if (maximized) CollapseIcon else ExpandIcon, contentDescription = "Expand map") }
-                        }
-                        if (replayExpanded) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = {
-                                val previous = replayEvents.lastOrNull { it.fixIndex < (shownIndex ?: 0) }
-                                if (previous != null) { at = previous.fixIndex.toDouble(); playing = false }
-                            }, enabled = replayEvents.any { it.fixIndex < (shownIndex ?: 0) }) {
-                                Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Previous replay event")
-                            }
-                            FilledIconButton(onClick = { playing = !playing }) {
-                                if (playing) Text("❚❚", fontWeight = FontWeight.Bold) else Icon(Icons.Default.PlayArrow, contentDescription = tr("native.a11y.play", "Play"))
-                            }
-                            IconButton(onClick = {
-                                val next = replayEvents.firstOrNull { it.fixIndex > (shownIndex ?: 0) }
-                                if (next != null) { at = next.fixIndex.toDouble(); playing = false }
-                            }, enabled = replayEvents.any { it.fixIndex > (shownIndex ?: 0) }) {
-                                Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Next replay event")
-                            }
-                            Slider(
-                                value = sliderValue,
-                                onValueChange = { at = it.toDouble(); playing = false },
-                                valueRange = 0f..replay.end.toFloat().coerceAtLeast(0.001f),
-                                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                            )
-                            // Playback timeline
-                            IconButton(onClick = {
+                val shareTrip: () -> Unit = {
                                 val name = app.fleet.labelFor(deviceId)
                                 val lines = mutableListOf<String>()
                                 lines += name + " · Trip replay"
@@ -735,49 +701,124 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                                 replayEvents.forEach { lines += formatClock(it.time) + " · " + it.title + " · " + it.detail }
                                 shownFix?.let { lines += "Current position: " + mapsLink(it.latitude, it.longitude) }
                                 shareText(context, name + " · Trip replay", lines.joinToString("\n"))
-                            }) { Icon(Icons.Default.Share, contentDescription = "Share trip report") }
+                            }
+                val index = shownIndex
+                val halted = remember(route, index) { index?.let { haltedMinutesAt(route, it, dayWindow(date).since) } }
+                // The replay, floating over the bottom of the map: play, title, speed, share and
+                // collapse with the slider; the moment shown (to the second) always; the tabs when expanded.
+                Card(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f)),
+                ) {
+                    Column(
+                        Modifier.animateContentSize().padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        // The handle: a tall strip to tap or drag (up opens, down closes).
+                        Box(
+                            Modifier.fillMaxWidth().height(22.dp)
+                                .clickable { replayExpanded = !replayExpanded }
+                                .pointerInput(Unit) {
+                                    detectVerticalDragGestures(
+                                        onVerticalDrag = { change, amount -> change.consume(); replayDrag += amount },
+                                        onDragEnd = {
+                                            if (replayDrag < -36f) replayExpanded = true
+                                            if (replayDrag > 36f) replayExpanded = false
+                                            replayDrag = 0f
+                                        },
+                                        onDragCancel = { replayDrag = 0f },
+                                    )
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)))
                         }
-                        val index = shownIndex
-                        if (index != null && shownFix != null) {
-                            val halted = remember(route, index) { haltedMinutesAt(route, index, dayWindow(date).since) }
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    listOfNotNull(
-                                        formatDateTime(shownFix.time()),
-                                        formatSpeed(shownFix.speedKmh),
-                                        halted?.takeIf { it >= 1 }?.let { tr("native.replay.halted", "halted {duration}", "duration" to formatDurationMin(it)) },
-                                    ).joinToString(" · "),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(
-                                    tr("native.replay.takes", "replay ≈ {time}", "time" to formatSeconds(replay.durationSeconds)),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            FilledIconButton(onClick = { playing = !playing }, modifier = Modifier.size(56.dp)) {
+                                if (playing) Text("❚❚", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                else Icon(Icons.Default.PlayArrow, contentDescription = tr("native.a11y.play", "Play"), modifier = Modifier.size(32.dp))
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        tr("native.replay.title", "Trip Replay"),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    SpeedMenu(speed) { speed = it }
+                                    IconButton(onClick = shareTrip) { Icon(Icons.Default.Share, contentDescription = tr("native.replay.share", "Share trip report")) }
+                                    IconButton(onClick = { replayExpanded = !replayExpanded }) {
+                                        Icon(
+                                            if (replayExpanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
+                                            contentDescription = if (replayExpanded) tr("native.replay.collapse", "Collapse trip replay") else tr("native.replay.expand", "Expand trip replay"),
+                                        )
+                                    }
+                                }
+                                Slider(
+                                    value = sliderValue,
+                                    onValueChange = { at = it.toDouble(); playing = false },
+                                    valueRange = 0f..replay.end.toFloat().coerceAtLeast(0.001f),
                                 )
                             }
                         }
-                        // Native replay workspace: keep the map visible while switching views.
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            listOf("timeline" to "Timeline", "halts" to "Halts (${haltCount})", "summary" to "Summary", "route" to "Route info").forEach { (key, label) ->
-                                TextButton(
-                                    onClick = { replayTab = key },
-                                    contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp),
-                                ) {
-                                    Text(
-                                        label,
-                                        color = if (replayTab == key) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontWeight = if (replayTab == key) FontWeight.Bold else FontWeight.Normal,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1,
-                                    )
+                        // The moment on screen: date and time to the second, speed, how long the replay takes.
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                shownFix?.let { formatDateTimeSeconds(it.time()) } ?: formatDate(date),
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                listOfNotNull(
+                                    formatSpeed(shownFix?.speedKmh),
+                                    halted?.takeIf { it >= 1 }?.let { tr("native.replay.halted", "halted {duration}", "duration" to formatDurationMin(it)) },
+                                ).joinToString(" · "),
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                tr("native.replay.takes", "replay ≈ {time}", "time" to formatSeconds(replay.durationSeconds)),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                        if (replayExpanded) {
+                            // The views, as pills: the chosen one filled.
+                            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)) {
+                                Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    listOf(
+                                        Triple("timeline", tr("native.replay.timeline", "Timeline"), Icons.AutoMirrored.Filled.List),
+                                        Triple("halts", tr("native.replay.halts", "Halts ({count})", "count" to haltCount.toString()), Icons.Default.Place),
+                                        Triple("summary", tr("native.replay.summary", "Summary"), Icons.Default.Info),
+                                        Triple("route", tr("native.replay.route", "Route info"), Icons.Default.LocationOn),
+                                    ).forEach { (key, label, icon) ->
+                                        val on = replayTab == key
+                                        Row(
+                                            Modifier.weight(1f).clip(RoundedCornerShape(50))
+                                                .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
+                                                .clickable { replayTab = key }
+                                                .padding(vertical = 8.dp),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            val tint = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(label, color = tint, style = MaterialTheme.typography.labelMedium, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
                                 }
                             }
-                        }
                         when (replayTab) {
                             "timeline" -> {
                                 Column(
@@ -858,16 +899,6 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                                 }
                             }
                         }
-                        } else {
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(formatDate(date) + " · " + formatDistanceKm(distanceKm), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                                Text(formatSpeed(shownFix?.speedKmh) + " · " + formatSeconds(replay.durationSeconds), style = MaterialTheme.typography.labelMedium)
-                                SpeedMenu(speed) { speed = it }
-                            }
                         }
                     }
                 }
@@ -975,24 +1006,40 @@ private fun SpeedMenu(speed: Int, onPick: (Int) -> Unit) {
     }
 }
 
-/** The day on screen, as a pill over the map (the maximized map has no day picker). */
+/** The day on screen, as a see-through pill over the map; tap the date to pick another day. */
 @Composable
 private fun DayPill(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
     val earliest = today.minusDays(MAX_DAYS_BACK)
-    Surface(modifier, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), shadowElevation = 4.dp) {
+    var open by remember { mutableStateOf(false) }
+    Surface(
+        modifier,
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { onPick(date.minusDays(1)) }, enabled = date > earliest) {
                 Icon(Icons.Default.KeyboardArrowLeft, contentDescription = tr("native.a11y.prevDay", "Previous day"))
             }
-            Text(
-                if (date == today) "${tr("report.period.today", "Today")} · ${formatDate(date)}" else formatDate(date),
-                style = MaterialTheme.typography.labelLarge,
-            )
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).clickable { open = true }.padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.DateRange, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (date == today) "${tr("report.period.today", "Today")} · ${formatDate(date)}" else formatDate(date),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
             IconButton(onClick = { onPick(date.plusDays(1)) }, enabled = date < today) {
                 Icon(Icons.Default.KeyboardArrowRight, contentDescription = tr("native.a11y.nextDay", "Next day"))
             }
         }
     }
+    if (open) DayPickerDialog(date, earliest, today, onPick) { open = false }
 }
 
 /** A request whose answer is a bonus: null when it fails (cancellation still propagates). */
