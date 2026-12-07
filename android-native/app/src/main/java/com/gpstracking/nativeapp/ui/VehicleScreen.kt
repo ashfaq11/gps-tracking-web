@@ -344,6 +344,55 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     val haltCount = remember(stops) { stops.count { it.isHalt } }
     // A day spent parked has no top speed to mark.
     val topFix = topIndex?.let { route[it] }?.takeIf { (it.speedKmh ?: 0) > 0 }
+
+    val overspeedLimit = app.alerts.speedLimitKmh.value
+    val replayEvents = remember(route, stops, overspeedLimit) {
+        buildList {
+            route.firstOrNull()?.let { add(ReplayTimelineEvent(it.time(), "Journey started", formatSpeed(it.speedKmh), 0, "START", Color(0xFF16A34A))) }
+            var movingStart = -1
+            var highStart = -1
+            var highPeak = -1
+            route.forEachIndexed { index, fix ->
+                val moving = (fix.speedKmh ?: 0) > 0
+                if (moving && movingStart < 0) movingStart = index
+                if (!moving && movingStart >= 0) {
+                    val first = route[movingStart]
+                    val last = route[index - 1]
+                    add(ReplayTimelineEvent(first.time(), "Driving segment", formatClock(first.time()) + " – " + formatClock(last.time()), movingStart, "DRIVE", Color(0xFF2563EB)))
+                    movingStart = -1
+                }
+                val over = (fix.speedKmh ?: 0) > overspeedLimit
+                if (over) {
+                    if (highStart < 0) { highStart = index; highPeak = index }
+                    else if ((fix.speedKmh ?: 0) > (route[highPeak].speedKmh ?: 0)) highPeak = index
+                } else if (highStart >= 0) {
+                    val peak = route[highPeak]
+                    add(ReplayTimelineEvent(peak.time(), "Overspeed event", formatSpeed(peak.speedKmh) + " · began " + formatClock(route[highStart].time()), highPeak, "SPEED", TOP_SPEED_RED))
+                    highStart = -1
+                    highPeak = -1
+                }
+            }
+            if (movingStart >= 0) {
+                val first = route[movingStart]
+                val last = route.last()
+                add(ReplayTimelineEvent(first.time(), "Driving segment", formatClock(first.time()) + " – " + formatClock(last.time()), movingStart, "DRIVE", Color(0xFF2563EB)))
+            }
+            if (highStart >= 0) {
+                val peak = route[highPeak]
+                add(ReplayTimelineEvent(peak.time(), "Overspeed event", formatSpeed(peak.speedKmh) + " · began " + formatClock(route[highStart].time()), highPeak, "SPEED", TOP_SPEED_RED))
+            }
+            stops.filter { it.isHalt }.forEach { stop ->
+                val startIndex = route.indexOfFirst { !it.time().isBefore(stop.from) }.let { if (it < 0) 0 else it }
+                val endIndex = route.indexOfLast { !it.time().isAfter(stop.shownEnd) }.coerceAtLeast(startIndex)
+                add(ReplayTimelineEvent(stop.from, "Parking halt started", formatDurationMin(stop.minutes), startIndex, "PARK", MaterialTheme.colorScheme.primary))
+                add(ReplayTimelineEvent(stop.shownEnd, "Parking halt ended", formatDurationMin(stop.minutes), endIndex, "RESUME", Color(0xFF0D9488)))
+            }
+            route.lastOrNull()?.let { add(ReplayTimelineEvent(it.time(), "Journey ended", formatSpeed(it.speedKmh), route.lastIndex, "END", MaterialTheme.colorScheme.onSurfaceVariant)) }
+        }.distinctBy { Triple(it.time, it.tag, it.fixIndex) }.sortedBy { it.time }
+    }
+    val movingMinutes = tripFigures?.runningMinutes ?: 0.0
+    val idleMinutes = remember(stops) { stops.filter { it.isHalt }.sumOf { it.minutes } }
+    val averageSpeed = if (movingMinutes > 0) distanceKm / (movingMinutes / 60.0) else 0.0
     val topLabel = topFix?.let { tr("native.topSpeed.mark", "Top {speed}", "speed" to formatSpeed(it.speedKmh)) }.orEmpty()
     LaunchedEffect(style, gMap, topFix, topLabel) {
         style?.let { MapLayers.setTopSpeed(it, topFix, topLabel) }
