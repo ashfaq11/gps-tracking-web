@@ -677,23 +677,35 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                         }
                         when (replayTab) {
                             "timeline" -> {
-                                LazyRow(
-                                    Modifier.fillMaxWidth().height(54.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                Column(
+                                    Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp),
                                 ) {
-                                    items(route.takeLast(12)) { fix ->
-                                        val index = route.indexOf(fix)
-                                        Surface(
-                                            onClick = { at = index.toDouble(); playing = false },
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = if (shownFix?.id == fix.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                        ) {
-                                            Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                                Text(formatClock(fix.time()), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                                                Text(formatSpeed(fix.speedKmh), style = MaterialTheme.typography.labelSmall)
-                                            }
+                                    route.firstOrNull()?.let { fix ->
+                                        ReplayEventRow("Journey started", formatSpeed(fix.speedKmh), formatClock(fix.time()), "START", Color(0xFF16A34A)) {
+                                            at = 0.0; playing = false
                                         }
                                     }
+                                    stops.filter { it.isHalt }.sortedBy { it.from }.forEach { stop ->
+                                        val index = route.indexOfFirst { !it.time().isBefore(stop.from) }.let { if (it < 0) 0 else it }
+                                        ReplayEventRow("Parking halt", formatDurationMin(stop.minutes), formatClock(stop.from), "PARK", MaterialTheme.colorScheme.primary) {
+                                            at = index.toDouble(); playing = false
+                                            selectedStop = stops.indexOf(stop)
+                                        }
+                                    }
+                                    topFix?.let { fix ->
+                                        val index = route.indexOfFirst { it.id == fix.id }.coerceAtLeast(0)
+                                        ReplayEventRow("High-speed point", formatSpeed(fix.speedKmh), formatClock(fix.time()), "SPEED", TOP_SPEED_RED) {
+                                            at = index.toDouble(); playing = false
+                                            showTopSpeed()
+                                        }
+                                    }
+                                    route.lastOrNull()?.let { fix ->
+                                        ReplayEventRow("Journey ended", formatSpeed(fix.speedKmh), formatClock(fix.time()), "END", MaterialTheme.colorScheme.onSurfaceVariant) {
+                                            at = route.lastIndex.toDouble(); playing = false
+                                        }
+                                    }
+                                    if (route.isEmpty()) Text("No journey events recorded.", style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                             "halts" -> {
@@ -733,6 +745,32 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ReplayEventRow(
+    title: String,
+    detail: String,
+    time: String,
+    tag: String,
+    tint: Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(tag, color = tint, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(time, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
     }
 }
 
