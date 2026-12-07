@@ -597,7 +597,18 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 val shownFix = shownIndex?.let { route.getOrNull(it) }
                 // The replay, floating over the bottom of the map.
                 Card(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)
+                        .pointerInput(replayExpanded) {
+                            detectVerticalDragGestures(
+                                onVerticalDrag = { change, amount -> change.consume(); replayDrag += amount },
+                                onDragEnd = {
+                                    if (replayDrag < -36f) replayExpanded = true
+                                    if (replayDrag > 36f) replayExpanded = false
+                                    replayDrag = 0f
+                                },
+                                onDragCancel = { replayDrag = 0f },
+                            )
+                        },
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
                     elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f)),
@@ -613,8 +624,20 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                         }
                         if (replayExpanded) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = {
+                                val previous = replayEvents.lastOrNull { it.fixIndex < (shownIndex ?: 0) }
+                                if (previous != null) { at = previous.fixIndex.toDouble(); playing = false }
+                            }, enabled = replayEvents.any { it.fixIndex < (shownIndex ?: 0) }) {
+                                Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Previous replay event")
+                            }
                             FilledIconButton(onClick = { playing = !playing }) {
                                 if (playing) Text("❚❚", fontWeight = FontWeight.Bold) else Icon(Icons.Default.PlayArrow, contentDescription = tr("native.a11y.play", "Play"))
+                            }
+                            IconButton(onClick = {
+                                val next = replayEvents.firstOrNull { it.fixIndex > (shownIndex ?: 0) }
+                                if (next != null) { at = next.fixIndex.toDouble(); playing = false }
+                            }, enabled = replayEvents.any { it.fixIndex > (shownIndex ?: 0) }) {
+                                Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Next replay event")
                             }
                             Slider(
                                 value = sliderValue,
@@ -681,30 +704,20 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                                     Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
                                     verticalArrangement = Arrangement.spacedBy(5.dp),
                                 ) {
-                                    val events = buildList {
-                                        route.firstOrNull()?.let { fix ->
-                                            add(ReplayTimelineEvent(fix.time(), "Journey started", formatSpeed(fix.speedKmh), 0, "START", Color(0xFF16A34A)))
-                                        }
-                                        stops.filter { it.isHalt }.forEach { stop ->
-                                            val index = route.indexOfFirst { !it.time().isBefore(stop.from) }.let { if (it < 0) 0 else it }
-                                            add(ReplayTimelineEvent(stop.from, "Parking halt", formatDurationMin(stop.minutes), index, "PARK", MaterialTheme.colorScheme.primary))
-                                        }
-                                        topFix?.let { fix ->
-                                            val index = route.indexOfFirst { it.id == fix.id }.coerceAtLeast(0)
-                                            add(ReplayTimelineEvent(fix.time(), "High-speed point", formatSpeed(fix.speedKmh), index, "SPEED", TOP_SPEED_RED))
-                                        }
-                                        route.lastOrNull()?.let { fix ->
-                                            add(ReplayTimelineEvent(fix.time(), "Journey ended", formatSpeed(fix.speedKmh), route.lastIndex, "END", MaterialTheme.colorScheme.onSurfaceVariant))
-                                        }
-                                    }.sortedBy { it.time }
-                                    events.forEach { event ->
+                                    replayEvents.forEach { event ->
                                         ReplayEventRow(event.title, event.detail, formatClock(event.time), event.tag, event.tint) {
                                             at = event.fixIndex.toDouble()
                                             playing = false
-                                            if (event.tag == "PARK") selectedStop = stops.indexOfFirst { it.isHalt && it.from == event.time }
+                                            if (event.tag == "PARK" || event.tag == "RESUME") {
+                                                selectedStop = stops.indexOfFirst { it.isHalt && (it.from == event.time || it.shownEnd == event.time) }
+                                            }
+                                            route.getOrNull(event.fixIndex)?.let { fix ->
+                                                map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(fix.latitude, fix.longitude), 15.5), 450)
+                                                gMap?.let { GoogleLayers.goTo(it, fix.latitude, fix.longitude, minZoom = 15.5f, animate = true) }
+                                            }
                                         }
                                     }
-                                    if (events.isEmpty()) Text("No journey events recorded.", style = MaterialTheme.typography.labelSmall)
+                                    if (replayEvents.isEmpty()) Text("No journey events recorded.", style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                             "halts" -> {
@@ -724,11 +737,17 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                                 }
                             }
                             "summary" -> {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                    ReplayMetric("Distance", formatDistanceKm(distanceKm))
-                                    ReplayMetric("Moving", formatDurationMin(tripFigures?.runningMinutes ?: 0.0))
-                                    ReplayMetric("Halts", haltCount.toString())
-                                    ReplayMetric("Top speed", formatSpeed(topFix?.speedKmh))
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                        ReplayMetric("Distance", formatDistanceKm(distanceKm))
+                                        ReplayMetric("Moving", formatDurationMin(movingMinutes))
+                                        ReplayMetric("Idle", formatDurationMin(idleMinutes.toDouble()))
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                        ReplayMetric("Max speed", formatSpeed(topFix?.speedKmh))
+                                        ReplayMetric("Avg speed", String.format(java.util.Locale.getDefault(), "%.1f km/h", averageSpeed))
+                                        ReplayMetric("Halts", haltCount.toString())
+                                    }
                                 }
                             }
                             else -> {
