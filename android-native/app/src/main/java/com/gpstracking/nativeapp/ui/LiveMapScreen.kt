@@ -1,5 +1,6 @@
 package com.gpstracking.nativeapp.ui
 
+import androidx.compose.foundation.layout.size
 import android.graphics.PointF
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
