@@ -473,79 +473,9 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     val movingFixes = remember(route) { route.filter { (it.speedKmh ?: 0) > 0 } }
     val haltedMinutes = remember(stops) { stops.filter { it.isHalt }.sumOf { it.minutes } }
 
-    // Not scrollable: a scrolling page would take the map's drag gestures.
+    // Map-first replay workspace: keep the map full-height and float controls over it.
     Column(Modifier.fillMaxSize()) {
-        if (!maximized) {
-            DayPicker(date, today, onPick = { day = it.toString() })
-            if (all.isNotEmpty()) {
-                // Everything the day gives, to swipe through; each opens the day's report
-                // (top speed jumps to where it happened).
-                val figures = buildList {
-                    add(Figure(tr("report.kpi.distance", "Distance"), formatDistanceKm(distanceKm)) { showReport = true })
-                    topFix?.let {
-                        add(
-                            Figure(
-                                tr("report.kpi.topSpeed", "Top speed"),
-                                formatSpeed(it.speedKmh),
-                                tr("native.topSpeed.at", "at {time}", "time" to formatClock(it.time())),
-                                TOP_SPEED_RED,
-                            ) { showTopSpeed() },
-                        )
-                    }
-                    tripFigures?.takeIf { it.runningMinutes > 0 && distanceKm > 0 }?.let { t ->
-                        add(
-                            Figure(
-                                tr("native.stat.avgSpeed", "Avg speed"),
-                                formatSpeed((distanceKm / (t.runningMinutes / 60.0)).roundToInt()),
-                                tr("native.stat.whileRunning", "while running"),
-                            ) { showReport = true },
-                        )
-                    }
-                    tripFigures?.let { add(Figure(tr("report.kpi.running", "Running time"), formatDurationMin(it.runningMinutes)) { showReport = true }) }
-                    add(
-                        Figure(
-                            tr("report.kpi.halts", "Halts"),
-                            haltCount.toString(),
-                            tr("native.stat.haltedTotal", "{duration} halted", "duration" to formatDurationMin(haltedMinutes)),
-                        ) { showReport = true },
-                    )
-                    val first = movingFixes.firstOrNull()
-                    val last = movingFixes.lastOrNull()
-                    if (first != null && last != null) {
-                        add(
-                            Figure(
-                                tr("native.stat.moving", "Moving"),
-                                formatClock(first.time()),
-                                tr("native.stat.until", "until {time}", "time" to formatClock(last.time())),
-                            ) { showReport = true },
-                        )
-                    }
-                    drivingFigures?.let { d ->
-                        d.score?.let {
-                            add(
-                                Figure(
-                                    tr("native.report.score", "Driving score"),
-                                    it.toString(),
-                                    tr("native.stat.harsh", "{count} harsh", "count" to (d.suddenStops + d.suddenStarts)),
-                                ) { showReport = true },
-                            )
-                        }
-                        if (d.overspeedMinutes > 0) add(Figure(tr("driving.overspeed", "Overspeed"), formatDurationMin(d.overspeedMinutes)) { showReport = true })
-                    }
-                }
-                SummaryStrip(figures) { showReport = true }
-            }
-        }
-
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(horizontal = if (maximized) 0.dp else 12.dp)
-                .padding(bottom = if (maximized) 0.dp else 12.dp)
-                // Not rounded: the map is a surface of its own, which a rounded clip would not follow.
-                .clipToBounds(),
-        ) {
+        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
             if (google) {
                 GoogleMapView(
                     Modifier.fillMaxSize(),
@@ -634,7 +564,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 }
             }
             // Maximized, the day picker is gone: its day, with a way to change it, floats here.
-            if (maximized) DayPill(date, today, { day = it.toString() }, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+            DayPill(date, today, { day = it.toString() }, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
             if (clusterStops.isNotEmpty() && selectedStop == null) {
                 HaltListCard(
                     clusterStops.mapNotNull { i -> stops.getOrNull(i)?.let { i to it } },
@@ -663,10 +593,17 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 val shownFix = shownIndex?.let { route.getOrNull(it) }
                 // The replay, floating over the bottom of the map.
                 Card(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f)),
                 ) {
-                    Column(Modifier.padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
+                    Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Trip Replay", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            SpeedMenu(speed) { speed = it }
+                            IconButton(onClick = { maximized = !maximized }) { Icon(if (maximized) CollapseIcon else ExpandIcon, contentDescription = "Expand map") }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             FilledIconButton(onClick = { playing = !playing }) {
                                 if (playing) Text("❚❚", fontWeight = FontWeight.Bold) else Icon(Icons.Default.PlayArrow, contentDescription = tr("native.a11y.play", "Play"))
@@ -677,8 +614,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                                 valueRange = 0f..replay.end.toFloat().coerceAtLeast(0.001f),
                                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                             )
-                            SpeedMenu(speed) { speed = it }
-                            // Share where the vehicle is (or was, at this point of the replay).
+                            // Playback timeline
                             IconButton(onClick = {
                                 val f = shownFix ?: return@IconButton
                                 val name = app.fleet.labelFor(deviceId)
@@ -693,7 +629,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                         val index = shownIndex
                         if (index != null && shownFix != null) {
                             val halted = remember(route, index) { haltedMinutesAt(route, index, dayWindow(date).since) }
-                            Row(Modifier.padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     listOfNotNull(
                                         formatDateTime(shownFix.time()),
@@ -712,8 +648,8 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                         }
                         // Native replay workspace: keep the map visible while switching views.
                         Row(
-                            Modifier.fillMaxWidth().padding(top = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            Modifier.fillMaxWidth().padding(top = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             listOf("timeline" to "Timeline", "halts" to "Halts (${haltCount})", "summary" to "Summary", "route" to "Route info").forEach { (key, label) ->
