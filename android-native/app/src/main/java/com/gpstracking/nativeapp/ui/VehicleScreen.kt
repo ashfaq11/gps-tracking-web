@@ -230,6 +230,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     var speed by rememberSaveable { mutableIntStateOf(60) }
     var replayTab by rememberSaveable { mutableStateOf("timeline") }
     var replayExpanded by rememberSaveable { mutableStateOf(true) }
+    var replayDrag by remember { mutableFloatStateOf(0f) }
     val replay = remember(route, speed) { Replay(route, speed) }
     // Today, following the vehicle as it reports: the fix the marker was on (and how far past it)
     // when the newest fixes joined the day, so it drives on from there along the road instead of
