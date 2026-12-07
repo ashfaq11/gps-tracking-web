@@ -119,6 +119,7 @@ import com.gpstracking.core.trackDistanceKm
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
+import com.gpstracking.nativeapp.ui.map.MapLayersButton
 import com.gpstracking.nativeapp.ui.map.GoogleLayers
 import com.gpstracking.nativeapp.ui.map.GoogleMapView
 import com.gpstracking.nativeapp.ui.map.useGoogleMap
@@ -147,7 +148,7 @@ private const val MAX_DAYS_BACK = 90L
  * rules as the web app's vehicle page -- see core/Replay.kt and Route.kt.
  */
 @Composable
-fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetails: Boolean = false, onDetailsClosed: () -> Unit = {}, onBack: () -> Unit = {}, onDetailsOpen: () -> Unit = {}) {
+fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: Boolean = false, showDetails: Boolean = false, onDetailsClosed: () -> Unit = {}, onBack: () -> Unit = {}, onDetailsOpen: () -> Unit = {}) {
     if (showDetails) VehicleDetailsSheet(app, deviceId, onDetailsClosed)
     var showReport by remember { mutableStateOf(false) }
     var selectedStop by remember { mutableStateOf<Int?>(null) }
@@ -253,6 +254,15 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
         mutableDoubleStateOf(start?.coerceAtMost(replay.end) ?: replay.end)
     }
     var playing by remember(route) { mutableStateOf(false) }
+    // Opened with "Replay today": play from the start once the day has loaded.
+    var autoplayed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(route) {
+        if (autoplay && !autoplayed && route.size >= 2) {
+            autoplayed = true
+            at = 0.0
+            playing = true
+        }
+    }
     LaunchedEffect(playing) { replayPlaying = playing }
     // The glide on to the newest fix: at an even pace over about the time the tracker took to
     // report it (core/MarkerGlide.kt's limits), through every fix in between. Play or a drag of
@@ -359,9 +369,17 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     val topFix = topIndex?.let { route[it] }?.takeIf { (it.speedKmh ?: 0) > 0 }
 
     val overspeedLimit by app.alerts.speedLimitKmh.collectAsStateWithLifecycle()
-    val replayEvents = remember(route, stops, overspeedLimit) {
+    // Timeline titles, translated here (the list is built outside composition).
+    val evStart = tr("native.replay.ev.start", "Journey started")
+    val evDrive = tr("native.replay.ev.drive", "Driving segment")
+    val evOver = tr("native.replay.ev.overspeed", "Overspeed event")
+    val evParkStart = tr("native.replay.ev.parkStart", "Parking halt started")
+    val evParkEnd = tr("native.replay.ev.parkEnd", "Parking halt ended")
+    val evEnd = tr("native.replay.ev.end", "Journey ended")
+    val evBegan = tr("native.replay.ev.began", " · began ")
+    val replayEvents = remember(route, stops, overspeedLimit, evStart) {
         buildList {
-            route.firstOrNull()?.let { add(ReplayTimelineEvent(it.time(), "Journey started", formatSpeed(it.speedKmh), 0, "START", Color(0xFF16A34A))) }
+            route.firstOrNull()?.let { add(ReplayTimelineEvent(it.time(), evStart, formatSpeed(it.speedKmh), 0, "START", Color(0xFF16A34A))) }
             var movingStart = -1
             var highStart = -1
             var highPeak = -1
@@ -371,7 +389,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 if (!moving && movingStart >= 0) {
                     val first = route[movingStart]
                     val last = route[index - 1]
-                    add(ReplayTimelineEvent(first.time(), "Driving segment", formatClock(first.time()) + " – " + formatClock(last.time()), movingStart, "DRIVE", Color(0xFF2563EB)))
+                    add(ReplayTimelineEvent(first.time(), evDrive, formatClock(first.time()) + " – " + formatClock(last.time()), movingStart, "DRIVE", Color(0xFF2563EB)))
                     movingStart = -1
                 }
                 val over = (fix.speedKmh ?: 0) > overspeedLimit
@@ -380,7 +398,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                     else if ((fix.speedKmh ?: 0) > (route[highPeak].speedKmh ?: 0)) highPeak = index
                 } else if (highStart >= 0) {
                     val peak = route[highPeak]
-                    add(ReplayTimelineEvent(peak.time(), "Overspeed event", formatSpeed(peak.speedKmh) + " · began " + formatClock(route[highStart].time()), highPeak, "SPEED", TOP_SPEED_RED))
+                    add(ReplayTimelineEvent(peak.time(), evOver, formatSpeed(peak.speedKmh) + evBegan + formatClock(route[highStart].time()), highPeak, "SPEED", TOP_SPEED_RED))
                     highStart = -1
                     highPeak = -1
                 }
@@ -388,19 +406,19 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             if (movingStart >= 0) {
                 val first = route[movingStart]
                 val last = route.last()
-                add(ReplayTimelineEvent(first.time(), "Driving segment", formatClock(first.time()) + " – " + formatClock(last.time()), movingStart, "DRIVE", Color(0xFF2563EB)))
+                add(ReplayTimelineEvent(first.time(), evDrive, formatClock(first.time()) + " – " + formatClock(last.time()), movingStart, "DRIVE", Color(0xFF2563EB)))
             }
             if (highStart >= 0) {
                 val peak = route[highPeak]
-                add(ReplayTimelineEvent(peak.time(), "Overspeed event", formatSpeed(peak.speedKmh) + " · began " + formatClock(route[highStart].time()), highPeak, "SPEED", TOP_SPEED_RED))
+                add(ReplayTimelineEvent(peak.time(), evOver, formatSpeed(peak.speedKmh) + evBegan + formatClock(route[highStart].time()), highPeak, "SPEED", TOP_SPEED_RED))
             }
             stops.filter { it.isHalt }.forEach { stop ->
                 val startIndex = route.indexOfFirst { !it.time().isBefore(stop.from) }.let { if (it < 0) 0 else it }
                 val endIndex = route.indexOfLast { !it.time().isAfter(stop.shownEnd) }.coerceAtLeast(startIndex)
-                add(ReplayTimelineEvent(stop.from, "Parking halt started", formatDurationMin(stop.minutes), startIndex, "PARK", Color(0xFF2563EB)))
-                add(ReplayTimelineEvent(stop.shownEnd, "Parking halt ended", formatDurationMin(stop.minutes), endIndex, "RESUME", Color(0xFF0D9488)))
+                add(ReplayTimelineEvent(stop.from, evParkStart, formatDurationMin(stop.minutes), startIndex, "PARK", Color(0xFF2563EB)))
+                add(ReplayTimelineEvent(stop.shownEnd, evParkEnd, formatDurationMin(stop.minutes), endIndex, "RESUME", Color(0xFF0D9488)))
             }
-            route.lastOrNull()?.let { add(ReplayTimelineEvent(it.time(), "Journey ended", formatSpeed(it.speedKmh), route.lastIndex, "END", Color(0xFF64748B))) }
+            route.lastOrNull()?.let { add(ReplayTimelineEvent(it.time(), evEnd, formatSpeed(it.speedKmh), route.lastIndex, "END", Color(0xFF64748B))) }
         }.distinctBy { Triple(it.time, it.tag, it.fixIndex) }.sortedBy { it.time }
     }
     val topLabel = topFix?.let { tr("native.topSpeed.mark", "Top {speed}", "speed" to formatSpeed(it.speedKmh)) }.orEmpty()
@@ -549,6 +567,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             if (google) {
                 GoogleMapView(
                     Modifier.fillMaxSize(),
+                    stylePicker = false,
                     loading = fixes == null && error == null,
                     // A tap on a halt badge opens its card (a merged one lists its halts); elsewhere closes it.
                     onMarkerClick = { tag ->
@@ -576,7 +595,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                     lowZoom = ready.cameraPosition.zoom < HALT_CLUSTER_ZOOM
                     gMap = ready
                 }
-            } else MapLibreView(Modifier.fillMaxSize(), loading = fixes == null && error == null) { readyMap, readyStyle ->
+            } else MapLibreView(Modifier.fillMaxSize(), stylePicker = false, loading = fixes == null && error == null) { readyMap, readyStyle ->
                 MapLayers.addImages(context, readyStyle)
                 MapLayers.addDay(readyStyle)
                 // Tap a halt dot for its details (registered once per map).
@@ -621,6 +640,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                         },
                     ) { Icon(FocusIcon, contentDescription = tr("native.map.focus", "Focus on vehicle")) }
                 }
+                MapLayersButton()
                 // Zoom in / out, one rounded group as in the design.
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 4.dp) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -837,7 +857,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                                             }
                                         }
                                     }
-                                    if (replayEvents.isEmpty()) Text("No journey events recorded.", style = MaterialTheme.typography.labelSmall)
+                                    if (replayEvents.isEmpty()) Text(tr("native.replay.noEvents", "No journey events recorded."), style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                             "halts" -> {
@@ -866,34 +886,34 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                                             }
                                         }
                                     }
-                                    if (stops.none { it.isHalt }) item { Text("No halts recorded", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                    if (stops.none { it.isHalt }) item { Text(tr("native.replay.noHalts", "No halts recorded"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                                 }
                             }
                             "summary" -> {
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                        ReplayMetric("Distance", formatDistanceKm(distanceKm))
-                                        ReplayMetric("Moving", formatDurationMin(movingMinutes))
-                                        ReplayMetric("Idle", formatDurationMin(idleMinutes.toDouble()))
+                                        ReplayMetric(tr("report.kpi.distance", "Distance"), formatDistanceKm(distanceKm))
+                                        ReplayMetric(tr("native.replay.moving", "Moving"), formatDurationMin(movingMinutes))
+                                        ReplayMetric(tr("native.replay.idle", "Idle"), formatDurationMin(idleMinutes.toDouble()))
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                        ReplayMetric("Max speed", formatSpeed(topFix?.speedKmh))
-                                        ReplayMetric("Avg speed", String.format(java.util.Locale.getDefault(), "%.1f km/h", averageSpeed))
-                                        ReplayMetric("Halts", haltCount.toString())
+                                        ReplayMetric(tr("native.replay.maxSpeed", "Max speed"), formatSpeed(topFix?.speedKmh))
+                                        ReplayMetric(tr("native.replay.avgSpeed", "Avg speed"), String.format(java.util.Locale.getDefault(), "%.1f km/h", averageSpeed))
+                                        ReplayMetric(tr("report.kpi.halts", "Halts"), haltCount.toString())
                                     }
                                 }
                             }
                             else -> {
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                        ReplayMetric("GPS points", route.size.toString())
-                                        ReplayMetric("Start", route.firstOrNull()?.let { formatClock(it.time()) } ?: "--")
-                                        ReplayMetric("End", route.lastOrNull()?.let { formatClock(it.time()) } ?: "--")
+                                        ReplayMetric(tr("native.replay.points", "GPS points"), route.size.toString())
+                                        ReplayMetric(tr("native.replay.start", "Start"), route.firstOrNull()?.let { formatClock(it.time()) } ?: "--")
+                                        ReplayMetric(tr("native.replay.end", "End"), route.lastOrNull()?.let { formatClock(it.time()) } ?: "--")
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                        ReplayMetric("Distance", formatDistanceKm(distanceKm))
-                                        ReplayMetric("Moving time", formatDurationMin(movingMinutes))
-                                        ReplayMetric("Stopped time", formatDurationMin(idleMinutes.toDouble()))
+                                        ReplayMetric(tr("report.kpi.distance", "Distance"), formatDistanceKm(distanceKm))
+                                        ReplayMetric(tr("native.replay.movingTime", "Moving time"), formatDurationMin(movingMinutes))
+                                        ReplayMetric(tr("native.replay.stoppedTime", "Stopped time"), formatDurationMin(idleMinutes.toDouble()))
                                     }
                                 }
                             }

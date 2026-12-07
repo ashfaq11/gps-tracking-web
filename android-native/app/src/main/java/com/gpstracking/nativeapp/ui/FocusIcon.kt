@@ -37,3 +37,11 @@ val ExpandIcon: ImageVector by lazy {
 val CollapseIcon: ImageVector by lazy {
     glyph("Collapse", "M5,16h3v3h2v-5H5v2zM8,8H5v2h5V5H8v3zM14,19h2v-3h3v-2h-5v5zM16,8V5h-2v5h5V8h-3z")
 }
+
+/** Material's layers icon (map type), drawn here for the same reason. */
+val LayersIcon: ImageVector by lazy {
+    glyph(
+        "Layers",
+        "M11.99,18.54l-7.37,-5.73L3,14.07l9,7 9,-7 -1.63,-1.27 -7.38,5.74zM12,16l7.36,-5.73L21,9l-9,-7 -9,7 1.63,1.27L12,16z",
+    )
+}

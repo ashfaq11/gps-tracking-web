@@ -97,6 +97,9 @@ class FleetRepository(
      */
     val last24h: StateFlow<TripReport?> = last24hState.asStateFlow()
 
+    /** A status the Vehicles list is filtered to (set by tapping a status on the Dashboard); null = all. */
+    val statusFilter = MutableStateFlow<com.gpstracking.core.DeviceStatus?>(null)
+
     private var liveJob: Job? = null
     private var alertJob: Job? = null
 

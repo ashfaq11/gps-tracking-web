@@ -64,6 +64,7 @@ fun useGoogleMap(): Boolean {
 @Composable
 fun GoogleMapView(
     modifier: Modifier = Modifier,
+    stylePicker: Boolean = true,
     loading: Boolean = false,
     onMapClick: ((LatLng) -> Unit)? = null,
     onMarkerClick: (Any?) -> Unit = {},
@@ -202,7 +203,7 @@ fun GoogleMapView(
         if (loading || !loaded) {
             AppLoadingMark(Modifier.align(Alignment.Center))
         }
-        StylePicker(
+        if (stylePicker) StylePicker(
             mapStyle,
             allowed,
             { picked -> prefs.set(picked) },

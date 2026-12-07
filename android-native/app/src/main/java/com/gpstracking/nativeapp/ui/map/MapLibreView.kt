@@ -179,6 +179,8 @@ fun MapLibreView(
     modifier: Modifier = Modifier,
     // The screen is still fetching what goes on the map: a spinner over it
     // until then, as there is until the basemap itself has loaded.
+    // false: the screen shows its own MapLayersButton among its map buttons instead of the corner picker.
+    stylePicker: Boolean = true,
     loading: Boolean = false,
     onReady: (MapLibreMap, Style) -> Unit,
 ) {
@@ -297,7 +299,7 @@ fun MapLibreView(
         if (loading || !styleReady) {
             AppLoadingMark(Modifier.align(Alignment.Center))
         }
-        StylePicker(
+        if (stylePicker) StylePicker(
             mapStyle, allowed,
             { picked ->
                 // Your own pick is shown as chosen: forget any fallback remembered for it.
@@ -356,10 +358,14 @@ internal fun StylePicker(
     // Google's maps only: its live traffic, switched on and off here (null: not offered).
     traffic: Boolean? = null,
     onTraffic: (Boolean) -> Unit = {},
+    // A round layers button (beside the other map buttons) instead of the named pill.
+    asButton: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        Surface(
+        if (asButton) androidx.compose.material3.SmallFloatingActionButton(onClick = { open = true }) {
+            androidx.compose.material3.Icon(com.gpstracking.nativeapp.ui.LayersIcon, contentDescription = tr("native.map.layers", "Map type"))
+        } else Surface(
             onClick = { open = true },
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
@@ -399,4 +405,31 @@ internal fun StylePicker(
             )
         }
     }
+}
+
+/**
+ * The basemap picker as a round layers button, for a screen that places it among its own map
+ * buttons (with stylePicker = false on its map). Same choices and rules as the corner picker.
+ */
+@Composable
+fun MapLayersButton(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val prefs = (context.applicationContext as App).map
+    val mapStyle by prefs.style.collectAsStateWithLifecycle()
+    val allowed by prefs.allowed.collectAsStateWithLifecycle()
+    val traffic by prefs.traffic.collectAsStateWithLifecycle()
+    val dark = LocalDarkTheme.current
+    val store = remember { PrefsSourceStore(context) }
+    StylePicker(
+        mapStyle,
+        allowed,
+        { picked ->
+            if (picked.engine != MapEngine.GOOGLE) forgetSource(store, sourcesFor(picked, dark).first().id)
+            prefs.set(picked)
+        },
+        modifier,
+        traffic = traffic,
+        onTraffic = { prefs.setTraffic(it) },
+        asButton = true,
+    )
 }

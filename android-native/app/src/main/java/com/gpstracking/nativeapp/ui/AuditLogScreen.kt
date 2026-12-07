@@ -60,6 +60,7 @@ private fun actionFor(filter: String): String? = when (filter) {
  */
 @Composable
 fun AuditLogScreen(app: App) {
+    var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("all") }
     val entries = remember { mutableStateListOf<AuditEvent>() }
     var failed by remember { mutableStateOf<List<FailedLogin>>(emptyList()) }
@@ -118,6 +119,7 @@ fun AuditLogScreen(app: App) {
                 FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(tr("audit.filter.$option", option)) })
             }
         }
+        SearchField(query, { query = it })
         ErrorText(error)
         if (loading && entries.isEmpty()) {
             Loading()
@@ -150,7 +152,10 @@ fun AuditLogScreen(app: App) {
             if (entries.isEmpty() && error == null) {
                 item { Muted(tr("audit.none", "Nothing recorded yet."), Modifier.padding(vertical = 8.dp)) }
             }
-            items(entries, key = { it.id }) { e ->
+            val shownEntries = if (query.isBlank()) entries else entries.filter { e ->
+                listOfNotNull(e.actor, e.action, e.target, e.ip, e.detail).any { it.contains(query.trim(), ignoreCase = true) }
+            }
+            items(shownEntries, key = { it.id }) { e ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         val bad = e.action == "login_failed" || e.action == "relay.password_failed"

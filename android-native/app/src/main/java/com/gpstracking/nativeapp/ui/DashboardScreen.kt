@@ -1,5 +1,8 @@
 package com.gpstracking.nativeapp.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -42,7 +45,7 @@ import kotlinx.coroutines.launch
 /** The first screen: the fleet at a glance and the last 24 hours. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit, onOrder: () -> Unit, onAskAi: () -> Unit) {
+fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit, onOrder: () -> Unit, onAskAi: () -> Unit, onStatus: (DeviceStatus) -> Unit = {}) {
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
     val latest by app.fleet.latest.collectAsStateWithLifecycle()
     val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
@@ -77,10 +80,6 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
         app.session.user.value?.let {
             Text(tr("native.welcome", "Welcome, {name}", "name" to it.displayName), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         }
-        if (askAiEnabled) SectionCard(tr("native.ai.title", "GPS AI")) {
-            Muted(tr("native.ai.dashboardHint", "Ask questions about your fleet and vehicle activity."))
-            TextButton(onClick = onAskAi) { Text(tr("native.ai.open", "Open GPS AI →")) }
-        }
 
         if (loadedAt == null && devices.isEmpty()) {
             // A failed first load: say so with a Retry instead of zero counts that look real.
@@ -108,12 +107,22 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
                     Triple(tr("dash.tile.lastUpdate", "Last update"), agoText(newest), newest?.let { formatDateTime(it) }),
                 ),
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Each status with its name and count; a tap opens Vehicles filtered to it.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 DeviceStatus.entries.forEach { status ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable { onStatus(status) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         StatusDot(status)
-                        Spacer(Modifier.width(4.dp))
-                        Text("${statuses[status] ?: 0}", style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "${statusName(status)} ${statuses[status] ?: 0}",
+                            style = MaterialTheme.typography.labelLarge,
+                        )
                     }
                 }
             }
@@ -145,7 +154,7 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
         }
 
         SectionCard(tr("dash.recentlySeen", "Recently seen")) {
-            devices.take(6).forEach { device ->
+            devices.sortedByDescending { parseTime(it.lastSeen) }.take(6).forEach { device ->
                 val fix = latest[device.deviceId]
                 Row(
                     Modifier.fillMaxWidth().clickable { onOpen(device.deviceId) }.padding(vertical = 6.dp),
@@ -170,5 +179,18 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
                 }
             }
         }
+        if (askAiEnabled) SectionCard(tr("native.ai.title", "GPS AI")) {
+            Muted(tr("native.ai.dashboardHint", "Ask questions about your fleet and vehicle activity."))
+            TextButton(onClick = onAskAi) { Text(tr("native.ai.open", "Open GPS AI →")) }
+        }
     }
+}
+
+/** A status's name, translated (the web app's keys). */
+@Composable
+fun statusName(status: DeviceStatus): String = when (status) {
+    DeviceStatus.LIVE -> tr("status.live", "Online")
+    DeviceStatus.IDLE -> tr("status.idle", "Recently seen")
+    DeviceStatus.STALE -> tr("status.stale", "Not updating")
+    DeviceStatus.OFFLINE -> tr("status.offline", "Offline")
 }
