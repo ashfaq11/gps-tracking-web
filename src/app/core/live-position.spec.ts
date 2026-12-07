@@ -1,0 +1,53 @@
+import { Fix } from './models';
+import { SeenPosition, placeLiveFix, rememberPosition } from './live-position';
+
+const T0 = Date.parse('2026-12-08T05:00:00Z');
+
+function fix(lat: number, minute: number, extra: Partial<Fix> = {}): Fix {
+  const at = new Date(T0 + minute * 60_000).toISOString();
+  return {
+    id: minute,
+    device_id: 'd1',
+    latitude: lat,
+    longitude: 77.6,
+    speed_kmh: 40,
+    course_deg: 10,
+    gps_fixed: true,
+    satellites: 9,
+    fixed_at: at,
+    received_at: at,
+    ...extra,
+  };
+}
+
+describe('placeLiveFix', () => {
+  it('keeps the shown position for a stale repeat of the halt spot', () => {
+    let seen: SeenPosition[] = [];
+    const halt = fix(12.9, 0, { speed_kmh: 0 });
+    seen = rememberPosition(seen, halt);
+    const moved = fix(12.91, 1);
+    seen = rememberPosition(seen, moved);
+    const repeat = fix(12.9, 2);
+    const placed = placeLiveFix(moved, repeat, seen);
+    expect(placed.latitude).toBe(12.91);
+    expect(placed.received_at).toBe(repeat.received_at);
+  });
+
+  it('keeps the shown position for a fix with no lock', () => {
+    const shown = fix(12.91, 1);
+    expect(placeLiveFix(shown, fix(12.5, 2, { gps_fixed: false }), []).latitude).toBe(12.91);
+    expect(placeLiveFix(shown, fix(12.5, 2, { satellites: 0 }), []).latitude).toBe(12.91);
+  });
+
+  it('takes a real new position, and a parked repeat with a new fix time', () => {
+    const shown = fix(12.9, 0, { speed_kmh: 0 });
+    const seen = rememberPosition([], shown);
+    expect(placeLiveFix(shown, fix(12.92, 1), seen).latitude).toBe(12.92);
+    expect(placeLiveFix(shown, fix(12.9, 1, { speed_kmh: 0 }), seen).latitude).toBe(12.9);
+  });
+
+  it('forgets positions older than 30 minutes', () => {
+    const seen = rememberPosition(rememberPosition([], fix(12.9, 0)), fix(12.95, 31));
+    expect(seen.map((p) => p.latitude)).toEqual([12.95]);
+  });
+});

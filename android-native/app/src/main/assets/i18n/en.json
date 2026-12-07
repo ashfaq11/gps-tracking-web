@@ -1235,6 +1235,7 @@
  "settings.vehicle.iconHint": "Vehicle logo",
  "settings.vehicle.name": "Name",
  "settings.vehicle.nameHint": "Vehicle number or name",
+ "share.lastKnown": "Last known position - may not be where it is now",
  "shop.addProducts": "Add products on the Orders page.",
  "shop.admin.addProduct": "Add product",
  "shop.admin.adminNote": "Private note (admins only)",

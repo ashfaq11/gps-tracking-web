@@ -357,10 +357,17 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                                 }
                                 if (account?.hasFeature("share") != false) {
                                     QuickAction(Icons.Default.Share, tr("native.share.location", "Share location"), Modifier.weight(1f)) {
+                                        // An offline vehicle or one with no lock: say it is the last known position.
+                                        val old = status == DeviceStatus.OFFLINE || !fix.hasGpsLock()
                                         shareText(
                                             context,
                                             device.label,
-                                            "${device.label}\n${formatDateTime(fix.time())} · ${formatSpeed(fix.speedKmh ?: 0)}\n${mapsLink(fix.latitude, fix.longitude)}",
+                                            listOfNotNull(
+                                                device.label,
+                                                "${formatDateTime(fix.time())} · ${formatSpeed(fix.speedKmh ?: 0)}",
+                                                if (old) tr("share.lastKnown", "Last known position - may not be where it is now") else null,
+                                                mapsLink(fix.latitude, fix.longitude),
+                                            ).joinToString("\n"),
                                         )
                                     }
                                 }

@@ -12,11 +12,11 @@ import { forkJoin, of } from 'rxjs';
 import { AddressService } from '../../core/address.service';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { batteryBars, digitsOnly, formatNumber, formatSpeed, hasGpsLock, needsAttention, parseTime, signalIsFresh, statusOf } from '../../core/format';
+import { batteryBars, digitsOnly, fixTime, formatNumber, formatSpeed, formatTimestamp, hasGpsLock, needsAttention, parseTime, signalIsFresh, statusOf } from '../../core/format';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceSubscriptionPanel } from '../device-detail/device-subscription';
 import { Language } from '../../core/language.service';
-import { DeviceStatus, DeviceWithFix, User } from '../../core/models';
+import { DeviceStatus, DeviceWithFix, Fix, User } from '../../core/models';
 import { createPoller } from '../../core/polling';
 import { DeviceNames } from '../../core/device-names.service';
 import { AntiTheftStore } from '../../core/anti-theft-store';
@@ -247,14 +247,19 @@ export class Devices {
     return `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
   }
 
-  /** The phone's share sheet where there is one, else the link on the clipboard. */
-  protected async shareLocation(name: string, fix: { latitude: number; longitude: number }): Promise<void> {
+  /** The phone's share sheet where there is one, else the text on the clipboard: the name, when the
+   * position was taken and, for an offline vehicle or one with no GPS lock, that it is the last known one. */
+  protected async shareLocation(name: string, fix: Fix, lastSeen: string | null | undefined): Promise<void> {
     const url = this.mapsUrl(fix.latitude, fix.longitude);
+    const old = !hasGpsLock(fix) || statusOf(lastSeen) === 'offline';
+    const text = [name, formatTimestamp(fixTime(fix)), old ? this.language.t('share.lastKnown') : null]
+      .filter((line): line is string => !!line)
+      .join('\n');
     try {
       if (navigator.share) {
-        await navigator.share({ title: name, text: name, url });
+        await navigator.share({ title: name, text, url });
       } else {
-        await navigator.clipboard.writeText(`${name}\n${url}`);
+        await navigator.clipboard.writeText(`${text}\n${url}`);
       }
     } catch {
       /* Cancelled share sheet or blocked clipboard: nothing to undo. */

@@ -8,6 +8,7 @@ import { ApiFailure } from './api-error.interceptor';
 import { fixTime, parseTime, statusOf } from './format';
 import { loadFleetSnapshot, saveFleetSnapshot } from './fleet-snapshot';
 import { LiveSocket } from './live-socket.service';
+import { SeenPosition, placeLiveFix, rememberPosition } from './live-position';
 import { Device, DeviceStatus, DeviceWithFix, Fix, Health, StatsSummary } from './models';
 
 /**
@@ -92,6 +93,8 @@ export class TrackingStore {
    * search per marker made the live map O(n²) on a big fleet. */
   private readonly devicesById = computed(() => new Map(this.devicesRaw().map((d) => [d.device_id, d])));
   private readonly latestByDevice = signal<Record<string, Fix>>({});
+  /** Each vehicle's real positions of the last 30 minutes, to spot a stale repeat (see live-position.ts). */
+  private readonly seenPositions = new Map<string, SeenPosition[]>();
   private readonly summaryState = signal<StatsSummary | null>(null);
   private readonly healthState = signal<Health | null>(null);
   private readonly loadingState = signal(false);
@@ -356,6 +359,7 @@ export class TrackingStore {
         for (const [deviceId, fix] of Object.entries(all)) {
           if (visibleIds.has(deviceId)) {
             next[deviceId] = fix;
+            this.seenPositions.set(deviceId, rememberPosition(this.seenPositions.get(deviceId) ?? [], fix));
           }
         }
         this.latestByDevice.set(next);
@@ -518,6 +522,7 @@ export class TrackingStore {
   clear(): void {
     this.devicesRaw.set([]);
     this.latestByDevice.set({});
+    this.seenPositions.clear();
     this.summaryState.set(null);
     this.healthState.set(null);
     this.errorState.set(null);
@@ -580,9 +585,13 @@ export class TrackingStore {
     // where its old speed would also read as moving and blank the halt.
     const current = this.latestByDevice()[fix.device_id];
     if (!current || newerOrSame(fix, current)) {
-      this.latestByDevice.update((latest) => ({ ...latest, [fix.device_id]: fix }));
+      // A fix with no lock or a stale repeat of the halt spot keeps the position shown.
+      const seen = this.seenPositions.get(fix.device_id) ?? [];
+      const placed = placeLiveFix(current, fix, seen);
+      this.seenPositions.set(fix.device_id, rememberPosition(seen, fix));
+      this.latestByDevice.update((latest) => ({ ...latest, [fix.device_id]: placed }));
       if (current) {
-        this.detectLiveMotionChange(current, fix);
+        this.detectLiveMotionChange(current, placed);
       }
     }
     const before = this.devicesRaw();

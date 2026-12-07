@@ -10,9 +10,11 @@ import com.gpstracking.core.Device
 import com.gpstracking.core.VehicleEvent
 import com.gpstracking.core.toEvent
 import com.gpstracking.core.Fix
+import com.gpstracking.core.SeenPosition
+import com.gpstracking.core.placeFix
+import com.gpstracking.core.rememberPosition
 import com.gpstracking.core.TripReport
 import com.gpstracking.core.byFixTime
-import com.gpstracking.core.hasGpsLock
 import com.gpstracking.nativeapp.ui.offlineMessage
 import com.gpstracking.core.time
 import com.gpstracking.core.Stop
@@ -68,6 +70,8 @@ class FleetRepository(
     // Open on the last saved list (if it is this account's) while the real one loads.
     private val saved = if (session.token != null) cache?.load(session.user.value?.id) else null
     private val devicesState = MutableStateFlow<List<Device>>(saved?.devices.orEmpty())
+    /** Each vehicle's real positions of the last 30 minutes, to spot a stale repeat. */
+    private val seenPositions = java.util.concurrent.ConcurrentHashMap<String, List<SeenPosition>>()
     private val latestState = MutableStateFlow<Map<String, Fix>>(saved?.latest.orEmpty())
     private val loadingState = MutableStateFlow(false)
     private val errorState = MutableStateFlow<String?>(null)
@@ -184,10 +188,11 @@ class FleetRepository(
      * ignored. An older fix (a buffered one arriving late) never moves it back.
      */
     private fun placed(known: Fix?, fix: Fix): Fix {
-        if (known == null) return fix
-        if (fix.time().isBefore(known.time())) return known
-        val usable = fix.hasGpsLock() && !(fix.latitude == 0.0 && fix.longitude == 0.0)
-        return if (usable) fix else fix.copy(latitude = known.latitude, longitude = known.longitude, courseDeg = known.courseDeg)
+        if (known != null && fix.time().isBefore(known.time())) return known
+        // No lock or a stale repeat of the halt spot: keep the position shown (core/LivePosition.kt).
+        val seen = seenPositions[fix.deviceId].orEmpty()
+        seenPositions[fix.deviceId] = rememberPosition(seen, fix)
+        return placeFix(known, fix, seen)
     }
 
     /** The vehicle type the owner picked for the map (car if none). */
@@ -457,6 +462,7 @@ class FleetRepository(
         unreadState.value = 0
         devicesState.value = emptyList()
         latestState.value = emptyMap()
+        seenPositions.clear()
         loadedAtState.value = null
         errorState.value = null
         unreachableState.value = false
