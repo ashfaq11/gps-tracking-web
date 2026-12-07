@@ -1412,6 +1412,7 @@ export const EN: Record<string, string> = {
   'devices.openMaps': 'Open in Maps',
   'devices.directions': 'Directions',
   'devices.shareLocation': 'Share location',
+  'share.lastKnown': 'Last known position - may not be where it is now',
   'devices.track': 'Track',
   // --- Device detail ---
   'detail.positions': '{count} positions',

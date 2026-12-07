@@ -260,7 +260,7 @@
                       <button
                         type="button"
                         class="btn icon-btn"
-                        (click)="shareLocation(entry.label, fix)"
+                        (click)="shareLocation(entry.label, fix, entry.device.last_seen)"
                         [title]="'devices.shareLocation' | translate"
                         [attr.aria-label]="'devices.shareLocation' | translate"
                       >
