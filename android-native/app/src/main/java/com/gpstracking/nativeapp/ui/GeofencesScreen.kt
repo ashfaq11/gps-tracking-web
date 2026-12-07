@@ -254,6 +254,14 @@ fun GeofenceEditScreen(app: App, fenceId: Long?, onDone: () -> Unit) {
         gMap?.let { GoogleLayers.fit(it, focus, padding) }
     }
 
+    // A new radius (or centre): frame the whole circle, so a large one does not run off the map.
+    LaunchedEffect(radiusIndex, center) {
+        if (kind != "circle" || center == null || ring.isEmpty()) return@LaunchedEffect
+        kotlinx.coroutines.delay(250) // while the slider is dragged, fit once it rests
+        map?.let { MapLayers.fit(it, ring, padding) }
+        gMap?.let { GoogleLayers.fit(it, ring, padding) }
+    }
+
     val problems = listOfNotNull(
         tr("geofence.problem.name", "Give it a name.").takeIf { name.isBlank() },
         tr("geofence.problem.center", "Tap the map to place the centre.").takeIf { kind == "circle" && center == null },

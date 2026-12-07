@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
@@ -64,7 +65,7 @@ private const val EXPIRY_SHOWN_DAYS = 60L
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
+fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Unit = onOpen) {
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
     val latest by app.fleet.latest.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -101,12 +102,15 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
 
     // Trackers whose battery is very low or whose signal is very weak: a filter appears when there are any.
     var onlyAttention by rememberSaveable { mutableStateOf(false) }
+    // A status picked on the Dashboard.
+    val statusFilter by app.fleet.statusFilter.collectAsStateWithLifecycle()
     val attention = devices.count { it.needsAttention() }
     // Pinned vehicles first (the star on a card), the existing order within each group.
     var pinned by remember(account?.id) { mutableStateOf(app.pins.load(account?.id)) }
     val shown = devices.filter {
         (query.isBlank() || it.label.contains(query, ignoreCase = true) || it.deviceId.contains(query)) &&
-            (!onlyAttention || it.needsAttention())
+            (!onlyAttention || it.needsAttention()) &&
+            (statusFilter == null || statusOf(it.lastSeen, now) == statusFilter)
     }.sortedByDescending { it.deviceId in pinned }
 
     Column(Modifier.fillMaxSize()) {
@@ -117,6 +121,15 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         )
+        statusFilter?.let { s ->
+            androidx.compose.material3.FilterChip(
+                selected = true,
+                onClick = { app.fleet.statusFilter.value = null },
+                leadingIcon = { StatusDot(s) },
+                label = { Text(statusName(s) + "  ✕") },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
         if (attention > 0 || onlyAttention) {
             androidx.compose.material3.FilterChip(
                 selected = onlyAttention,
@@ -155,7 +168,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                     tr("devices.empty.noMatch.body", "Nothing matches that filter."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = { query = ""; onlyAttention = false }) {
+                TextButton(onClick = { query = ""; onlyAttention = false; app.fleet.statusFilter.value = null }) {
                     Text(tr("native.clearFilter", "Clear filter"))
                 }
             }
@@ -314,8 +327,11 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit) {
                         }
                         // Quick actions on the last known position: the Maps app, or a link to send.
                         if (fix != null) {
-                            // One line whatever the phone's width: three equal buttons, icon over a short label.
+                            // One line whatever the phone's width: four equal buttons, icon over a short label.
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                QuickAction(Icons.Default.PlayArrow, tr("native.replayToday", "Replay today"), Modifier.weight(1f)) {
+                                    onReplay(device.deviceId)
+                                }
                                 QuickAction(Icons.Default.Place, tr("native.openMaps", "Open in Maps"), Modifier.weight(1f)) {
                                     val uri = android.net.Uri.parse(
                                         "geo:${fix.latitude},${fix.longitude}?q=${fix.latitude},${fix.longitude}(${android.net.Uri.encode(device.label)})",

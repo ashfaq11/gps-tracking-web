@@ -55,6 +55,7 @@ import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.VehiclePulse
 import com.gpstracking.nativeapp.ui.map.MapLibreView
+import com.gpstracking.nativeapp.ui.map.MapLayersButton
 import com.gpstracking.nativeapp.ui.map.GoogleLayers
 import com.gpstracking.nativeapp.ui.map.GoogleMapView
 import com.gpstracking.nativeapp.ui.map.useGoogleMap
@@ -360,6 +361,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         if (google) {
             GoogleMapView(
                 Modifier.fillMaxSize(),
+                stylePicker = false,
                 loading = waiting,
                 onMarkerClick = { tag ->
                     (tag as? GoogleLayers.VehicleTag)?.let {
@@ -375,7 +377,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                     }
                 },
             ) { ready -> gMap = ready }
-        } else MapLibreView(Modifier.fillMaxSize(), loading = waiting) { readyMap, readyStyle ->
+        } else MapLibreView(Modifier.fillMaxSize(), stylePicker = false, loading = waiting) { readyMap, readyStyle ->
             // The vehicles first, and each step on its own: nothing that goes
             // wrong with the trail's layers may cost the map its vehicles.
             runCatching { MapLayers.addImages(context, readyStyle) }
@@ -430,6 +432,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                     contentColor = if (following == target) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
                 ) { Icon(FocusIcon, contentDescription = tr("native.map.focus", "Focus on vehicle")) }
             }
+            MapLayersButton()
         }
 
         val selected = devices.firstOrNull { it.deviceId == selectedId }

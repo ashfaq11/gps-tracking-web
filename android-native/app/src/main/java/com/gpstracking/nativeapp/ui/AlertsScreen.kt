@@ -1,5 +1,8 @@
 package com.gpstracking.nativeapp.ui
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -124,6 +127,8 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit, refreshTick: Int = 0) {
     var reload by remember { mutableIntStateOf(0) }
     // The read mark when the screen opened, so what was unread stays marked.
     var seenOnOpen by remember { mutableStateOf<Long?>(null) }
+    // Alerts swiped as read on this screen (the server's mark is a high-water line, set on opening).
+    var readHere by remember { mutableStateOf(setOf<Long>()) }
     val scope = rememberCoroutineScope()
 
     suspend fun fetch(pageNo: Int): com.gpstracking.core.AlertPage {
@@ -218,10 +223,38 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit, refreshTick: Int = 0) {
                 )
             }
         }
-        items(entries, key = { it.id }) { e ->
+        // One day at a time, so the list is grouped by hour (IST), newest first.
+        entries.groupBy { e -> parseTime(e.occurredAt)?.atZone(IST_ZONE)?.truncatedTo(java.time.temporal.ChronoUnit.HOURS) }
+            .forEach { (hour, inHour) ->
+        if (hour != null) item(key = "h-$hour") {
+            Text(
+                formatClock(hour.toInstant()),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        items(inHour, key = { it.id }) { e ->
             val event = e.toEvent()
             val (title, text) = event?.let { Notifier.describe(context, it, app.fleet.labelFor(e.deviceId)) } ?: (e.kind to "")
-            val unread = e.id > (seenOnOpen ?: Long.MAX_VALUE)
+            val unread = e.id > (seenOnOpen ?: Long.MAX_VALUE) && e.id !in readHere
+            // Swipe either way to mark it read: the highlight goes, the alert stays (alerts are never deleted).
+            val swipe = androidx.compose.material3.rememberSwipeToDismissBoxState(
+                confirmValueChange = { v ->
+                    if (v != androidx.compose.material3.SwipeToDismissBoxValue.Settled) readHere = readHere + e.id
+                    false
+                },
+            )
+            androidx.compose.material3.SwipeToDismissBox(
+                state = swipe,
+                backgroundContent = {
+                    Box(
+                        Modifier.fillMaxSize().clip(CardDefaults.shape).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) { Text(tr("native.alert.markRead", "Mark read"), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelLarge) }
+                },
+            ) {
             Card(
                 Modifier.fillMaxWidth().clickable { shown = e },
                 colors = if (unread) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors(),
@@ -246,7 +279,9 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit, refreshTick: Int = 0) {
                     }
                 }
             }
+            }
         }
+            }
         if (!loading && entries.size < total) {
             item {
                 var more by remember { mutableStateOf(false) }
@@ -413,3 +448,5 @@ fun SpeedLimitPicker(limit: Int, isAdmin: Boolean, range: IntRange, onPick: (Int
         }
     }
 }
+
+private val IST_ZONE: java.time.ZoneId = java.time.ZoneId.of("Asia/Kolkata")

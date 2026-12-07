@@ -42,6 +42,7 @@ private const val PAGE = 50
  */
 @Composable
 fun EngineLogScreen(app: App) {
+    var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("all") }
     val entries = remember { mutableStateListOf<DeviceCommand>() }
     var total by remember { mutableStateOf(0) }
@@ -76,6 +77,7 @@ fun EngineLogScreen(app: App) {
                 FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(tr("engineLog.action.$option", option)) })
             }
         }
+        SearchField(query, { query = it })
         ErrorText(error)
         if (loading && entries.isEmpty()) {
             Loading()
@@ -86,7 +88,10 @@ fun EngineLogScreen(app: App) {
             return@Column
         }
         LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(entries, key = { it.id }) { c ->
+            val shownEntries = if (query.isBlank()) entries else entries.filter { c ->
+                listOfNotNull(c.deviceId?.let(app.fleet::labelFor), c.deviceId, c.requestedBy, c.action).any { it.contains(query.trim(), ignoreCase = true) }
+            }
+            items(shownEntries, key = { it.id }) { c ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {

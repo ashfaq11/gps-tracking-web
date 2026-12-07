@@ -41,7 +41,10 @@ import java.time.LocalDate
 fun HistoryScreen(app: App, onOpen: (deviceId: String, day: LocalDate) -> Unit) {
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
     val today = remember { todayIst() }
-    var vehicle by rememberSaveable { mutableStateOf<String?>(null) }
+    // The vehicle picked last time, kept on the phone so History opens on it.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val saved = remember { context.getSharedPreferences("history", android.content.Context.MODE_PRIVATE) }
+    var vehicle by rememberSaveable { mutableStateOf(saved.getString("vehicle", null)) }
     var dayText by rememberSaveable { mutableStateOf(today.toString()) }
     var picking by remember { mutableStateOf(false) }
     val day = runCatching { LocalDate.parse(dayText) }.getOrDefault(today)
@@ -59,7 +62,7 @@ fun HistoryScreen(app: App, onOpen: (deviceId: String, day: LocalDate) -> Unit) 
         VehicleDropdown(
             chosen?.let(app.fleet::labelFor) ?: "",
             devices.map<Device, Pair<String?, String>> { it.deviceId to app.fleet.labelFor(it.deviceId) },
-            onPick = { vehicle = it },
+            onPick = { vehicle = it; saved.edit().putString("vehicle", it).apply() },
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(selected = day == today, onClick = { dayText = today.toString() }, label = { Text(tr("report.period.today", "Today")) })

@@ -330,16 +330,16 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
         val twoPane = widthDp >= 840
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         NavHost(nav, startDestination = "dashboard", modifier = if (fullWidth) Modifier.fillMaxSize() else Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-            composable("dashboard") { PullRefresh({ reload("dashboard") }) { key(reloads["dashboard"]) { DashboardScreen(app, open, onAllReports = { nav.navigate("reports") { launchSingleTop = true } }, onOrder = { nav.navigate("shop") }, onAskAi = { nav.navigate("ask-ai") { launchSingleTop = true } }) } } }
+            composable("dashboard") { PullRefresh({ reload("dashboard") }) { key(reloads["dashboard"]) { DashboardScreen(app, open, onAllReports = { nav.navigate("reports") { launchSingleTop = true } }, onOrder = { nav.navigate("shop") }, onAskAi = { nav.navigate("ask-ai") { launchSingleTop = true } }, onStatus = { app.fleet.statusFilter.value = it; nav.openTab("vehicles") }) } } }
             composable("vehicles") {
                 if (twoPane) {
                     // Wide screens: the list beside the live map.
                     Row(Modifier.fillMaxSize()) {
-                        Box(Modifier.width(380.dp).fillMaxHeight()) { key(reloads["vehicles"]) { VehiclesScreen(app, open) } }
+                        Box(Modifier.width(380.dp).fillMaxHeight()) { key(reloads["vehicles"]) { VehiclesScreen(app, open, onReplay = { nav.navigate("vehicle/$it?play=true") }) } }
                         Box(Modifier.weight(1f).fillMaxHeight()) { LiveMapScreen(app, open) }
                     }
                 } else {
-                    PullRefresh({ reload("vehicles") }) { key(reloads["vehicles"]) { VehiclesScreen(app, open) } }
+                    PullRefresh({ reload("vehicles") }) { key(reloads["vehicles"]) { VehiclesScreen(app, open, onReplay = { nav.navigate("vehicle/$it?play=true") }) } }
                 }
             }
             composable("map") { key(reloads["map"]) { LiveMapScreen(app, open) } }
@@ -380,15 +380,16 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             }
             composable("devices") { DevicesScreen(app, open, onAddVehicle = { nav.navigate("account") }) }
             composable(
-                "vehicle/{id}?day={day}",
+                "vehicle/{id}?day={day}&play={play}",
                 arguments = listOf(
                     navArgument("id") { type = NavType.StringType },
                     navArgument("day") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("play") { type = NavType.BoolType; defaultValue = false },
                 ),
             ) { entry ->
                 val id = entry.arguments?.getString("id").orEmpty()
                 val day = entry.arguments?.getString("day")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                VehicleScreen(app, id, day, showDetails = showDetails, onDetailsClosed = { showDetails = false }, onBack = { nav.popBackStack() }, onDetailsOpen = { showDetails = true })
+                VehicleScreen(app, id, day, autoplay = entry.arguments?.getBoolean("play") == true, showDetails = showDetails, onDetailsClosed = { showDetails = false }, onBack = { nav.popBackStack() }, onDetailsOpen = { showDetails = true })
             }
         }
         }

@@ -1,5 +1,6 @@
 package com.gpstracking.nativeapp.ui
 
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -119,6 +120,7 @@ import com.gpstracking.core.trackDistanceKm
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
+import com.gpstracking.nativeapp.ui.map.MapLayersButton
 import com.gpstracking.nativeapp.ui.map.GoogleLayers
 import com.gpstracking.nativeapp.ui.map.GoogleMapView
 import com.gpstracking.nativeapp.ui.map.useGoogleMap
@@ -147,7 +149,7 @@ private const val MAX_DAYS_BACK = 90L
  * rules as the web app's vehicle page -- see core/Replay.kt and Route.kt.
  */
 @Composable
-fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetails: Boolean = false, onDetailsClosed: () -> Unit = {}, onBack: () -> Unit = {}, onDetailsOpen: () -> Unit = {}) {
+fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: Boolean = false, showDetails: Boolean = false, onDetailsClosed: () -> Unit = {}, onBack: () -> Unit = {}, onDetailsOpen: () -> Unit = {}) {
     if (showDetails) VehicleDetailsSheet(app, deviceId, onDetailsClosed)
     var showReport by remember { mutableStateOf(false) }
     var selectedStop by remember { mutableStateOf<Int?>(null) }
@@ -253,6 +255,15 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
         mutableDoubleStateOf(start?.coerceAtMost(replay.end) ?: replay.end)
     }
     var playing by remember(route) { mutableStateOf(false) }
+    // Opened with "Replay today": play from the start once the day has loaded.
+    var autoplayed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(route) {
+        if (autoplay && !autoplayed && route.size >= 2) {
+            autoplayed = true
+            at = 0.0
+            playing = true
+        }
+    }
     LaunchedEffect(playing) { replayPlaying = playing }
     // The glide on to the newest fix: at an even pace over about the time the tracker took to
     // report it (core/MarkerGlide.kt's limits), through every fix in between. Play or a drag of
@@ -359,9 +370,17 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     val topFix = topIndex?.let { route[it] }?.takeIf { (it.speedKmh ?: 0) > 0 }
 
     val overspeedLimit by app.alerts.speedLimitKmh.collectAsStateWithLifecycle()
-    val replayEvents = remember(route, stops, overspeedLimit) {
+    // Timeline titles, translated here (the list is built outside composition).
+    val evStart = tr("native.replay.ev.start", "Journey started")
+    val evDrive = tr("native.replay.ev.drive", "Driving segment")
+    val evOver = tr("native.replay.ev.overspeed", "Overspeed event")
+    val evParkStart = tr("native.replay.ev.parkStart", "Parking halt started")
+    val evParkEnd = tr("native.replay.ev.parkEnd", "Parking halt ended")
+    val evEnd = tr("native.replay.ev.end", "Journey ended")
+    val evBegan = tr("native.replay.ev.began", " · began ")
+    val replayEvents = remember(route, stops, overspeedLimit, evStart) {
         buildList {
-            route.firstOrNull()?.let { add(ReplayTimelineEvent(it.time(), "Journey started", formatSpeed(it.speedKmh), 0, "START", Color(0xFF16A34A))) }
+            route.firstOrNull()?.let { add(ReplayTimelineEvent(it.time(), evStart, formatSpeed(it.speedKmh), 0, "START", Color(0xFF16A34A))) }
             var movingStart = -1
             var highStart = -1
             var highPeak = -1
@@ -371,7 +390,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 if (!moving && movingStart >= 0) {
                     val first = route[movingStart]
                     val last = route[index - 1]
-                    add(ReplayTimelineEvent(first.time(), "Driving segment", formatClock(first.time()) + " – " + formatClock(last.time()), movingStart, "DRIVE", Color(0xFF2563EB)))
+                    add(ReplayTimelineEvent(first.time(), evDrive, formatClock(first.time()) + " – " + formatClock(last.time()), movingStart, "DRIVE", Color(0xFF2563EB)))
                     movingStart = -1
                 }
                 val over = (fix.speedKmh ?: 0) > overspeedLimit
@@ -380,7 +399,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                     else if ((fix.speedKmh ?: 0) > (route[highPeak].speedKmh ?: 0)) highPeak = index
                 } else if (highStart >= 0) {
                     val peak = route[highPeak]
-                    add(ReplayTimelineEvent(peak.time(), "Overspeed event", formatSpeed(peak.speedKmh) + " · began " + formatClock(route[highStart].time()), highPeak, "SPEED", TOP_SPEED_RED))
+                    add(ReplayTimelineEvent(peak.time(), evOver, formatSpeed(peak.speedKmh) + evBegan + formatClock(route[highStart].time()), highPeak, "SPEED", TOP_SPEED_RED))
                     highStart = -1
                     highPeak = -1
                 }
@@ -388,19 +407,19 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             if (movingStart >= 0) {
                 val first = route[movingStart]
                 val last = route.last()
-                add(ReplayTimelineEvent(first.time(), "Driving segment", formatClock(first.time()) + " – " + formatClock(last.time()), movingStart, "DRIVE", Color(0xFF2563EB)))
+                add(ReplayTimelineEvent(first.time(), evDrive, formatClock(first.time()) + " – " + formatClock(last.time()), movingStart, "DRIVE", Color(0xFF2563EB)))
             }
             if (highStart >= 0) {
                 val peak = route[highPeak]
-                add(ReplayTimelineEvent(peak.time(), "Overspeed event", formatSpeed(peak.speedKmh) + " · began " + formatClock(route[highStart].time()), highPeak, "SPEED", TOP_SPEED_RED))
+                add(ReplayTimelineEvent(peak.time(), evOver, formatSpeed(peak.speedKmh) + evBegan + formatClock(route[highStart].time()), highPeak, "SPEED", TOP_SPEED_RED))
             }
             stops.filter { it.isHalt }.forEach { stop ->
                 val startIndex = route.indexOfFirst { !it.time().isBefore(stop.from) }.let { if (it < 0) 0 else it }
                 val endIndex = route.indexOfLast { !it.time().isAfter(stop.shownEnd) }.coerceAtLeast(startIndex)
-                add(ReplayTimelineEvent(stop.from, "Parking halt started", formatDurationMin(stop.minutes), startIndex, "PARK", Color(0xFF2563EB)))
-                add(ReplayTimelineEvent(stop.shownEnd, "Parking halt ended", formatDurationMin(stop.minutes), endIndex, "RESUME", Color(0xFF0D9488)))
+                add(ReplayTimelineEvent(stop.from, evParkStart, formatDurationMin(stop.minutes), startIndex, "PARK", Color(0xFF2563EB)))
+                add(ReplayTimelineEvent(stop.shownEnd, evParkEnd, formatDurationMin(stop.minutes), endIndex, "RESUME", Color(0xFF0D9488)))
             }
-            route.lastOrNull()?.let { add(ReplayTimelineEvent(it.time(), "Journey ended", formatSpeed(it.speedKmh), route.lastIndex, "END", Color(0xFF64748B))) }
+            route.lastOrNull()?.let { add(ReplayTimelineEvent(it.time(), evEnd, formatSpeed(it.speedKmh), route.lastIndex, "END", Color(0xFF64748B))) }
         }.distinctBy { Triple(it.time, it.tag, it.fixIndex) }.sortedBy { it.time }
     }
     val topLabel = topFix?.let { tr("native.topSpeed.mark", "Top {speed}", "speed" to formatSpeed(it.speedKmh)) }.orEmpty()
@@ -544,11 +563,22 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     val haltedMinutes = remember(stops) { stops.filter { it.isHalt }.sumOf { it.minutes } }
 
     // Map-first replay workspace: keep the map full-height and float controls over it.
+    // The map's own compass and logo stay clear of the top row, the button column and the replay card.
+    val density = LocalDensity.current
+    val topInsetPx = with(density) { TOP_ROW_SPACE.roundToPx() }
+    val rightInsetPx = with(density) { 56.dp.roundToPx() }
+    var panelPx by remember { mutableIntStateOf(with(density) { 160.dp.roundToPx() }) }
+    LaunchedEffect(gMap, panelPx) { gMap?.setPadding(0, topInsetPx, rightInsetPx, panelPx) }
+    LaunchedEffect(map, panelPx) {
+        map?.uiSettings?.setLogoMargins(16, 16, 16, panelPx + 16)
+        map?.uiSettings?.setAttributionMargins(200, 16, 16, panelPx + 16)
+    }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
             if (google) {
                 GoogleMapView(
                     Modifier.fillMaxSize(),
+                    stylePicker = false,
                     loading = fixes == null && error == null,
                     // A tap on a halt badge opens its card (a merged one lists its halts); elsewhere closes it.
                     onMarkerClick = { tag ->
@@ -574,9 +604,10 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                     },
                 ) { ready ->
                     lowZoom = ready.cameraPosition.zoom < HALT_CLUSTER_ZOOM
+                    ready.setPadding(0, topInsetPx, rightInsetPx, panelPx)
                     gMap = ready
                 }
-            } else MapLibreView(Modifier.fillMaxSize(), loading = fixes == null && error == null) { readyMap, readyStyle ->
+            } else MapLibreView(Modifier.fillMaxSize(), stylePicker = false, loading = fixes == null && error == null) { readyMap, readyStyle ->
                 MapLayers.addImages(context, readyStyle)
                 MapLayers.addDay(readyStyle)
                 // Tap a halt dot for its details (registered once per map).
@@ -603,6 +634,9 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                         hit != null
                     }
                 }
+                readyMap.uiSettings.setCompassMargins(16, topInsetPx, rightInsetPx, 16)
+                readyMap.uiSettings.setLogoMargins(16, 16, 16, panelPx + 16)
+                readyMap.uiSettings.setAttributionMargins(200, 16, 16, panelPx + 16)
                 map = readyMap
                 style = readyStyle
             }
@@ -611,7 +645,8 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
 
             // The map's buttons: focus on the vehicle (where the replay is, or where it is now), and maximize.
             val allPointsLabel = tr("native.map.allPoints", "Show all points")
-            Column(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The map's buttons, one even column under the top row.
+            Column(Modifier.align(Alignment.TopEnd).padding(top = TOP_ROW_SPACE, end = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (route.isNotEmpty()) {
                     SmallFloatingActionButton(
                         onClick = {
@@ -621,15 +656,16 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                         },
                     ) { Icon(FocusIcon, contentDescription = tr("native.map.focus", "Focus on vehicle")) }
                 }
+                MapLayersButton()
                 // Zoom in / out, one rounded group as in the design.
-                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 4.dp) {
+                Surface(Modifier.width(40.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 6.dp) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        IconButton(onClick = {
+                        IconButton(modifier = Modifier.size(40.dp), onClick = {
                             map?.animateCamera(CameraUpdateFactory.zoomIn(), 250)
                             gMap?.animateCamera(com.google.android.gms.maps.CameraUpdateFactory.zoomIn())
                         }) { Icon(Icons.Default.Add, contentDescription = tr("native.map.zoomIn", "Zoom in")) }
                         HorizontalDivider(Modifier.width(24.dp))
-                        IconButton(onClick = {
+                        IconButton(modifier = Modifier.size(40.dp), onClick = {
                             map?.animateCamera(CameraUpdateFactory.zoomOut(), 250)
                             gMap?.animateCamera(com.google.android.gms.maps.CameraUpdateFactory.zoomOut())
                         }) { Text("−", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
@@ -649,26 +685,30 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                     )
                 }
             }
-            // Keep navigation and vehicle details as compact map controls; no full-width name bar.
-            Row(Modifier.align(Alignment.TopStart).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The top row: back on the left, the day in the middle, the vehicle's details on the right.
+            Row(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 SmallFloatingActionButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("native.a11y.back", "Back"))
+                }
+                Box(Modifier.weight(1f).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                    DayPill(date, today, { day = it.toString() })
                 }
                 SmallFloatingActionButton(onClick = onDetailsOpen) {
                     Icon(Icons.Default.Info, contentDescription = tr("native.a11y.vehicleDetails", "Vehicle details"))
                 }
             }
-            // Maximized, the day picker is gone: its day, with a way to change it, floats here.
-            DayPill(date, today, { day = it.toString() }, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
             if (clusterStops.isNotEmpty() && selectedStop == null) {
                 HaltListCard(
                     clusterStops.mapNotNull { i -> stops.getOrNull(i)?.let { i to it } },
-                    Modifier.align(Alignment.TopCenter).padding(top = 52.dp),
+                    Modifier.align(Alignment.TopCenter).padding(top = TOP_ROW_SPACE, end = 48.dp),
                     onPick = { selectedStop = it },
                 ) { clusterStops = emptyList() }
             }
             stops.getOrNull(selectedStop ?: -1)?.let { stop ->
-                HaltCard(app.fleet.labelFor(deviceId), stop, Modifier.align(Alignment.TopCenter).padding(top = 52.dp)) { selectedStop = null }
+                HaltCard(app.fleet.labelFor(deviceId), stop, Modifier.align(Alignment.TopCenter).padding(top = TOP_ROW_SPACE, end = 48.dp)) { selectedStop = null }
             }
             when {
                 error != null -> Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(16.dp))
@@ -706,7 +746,8 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 // The replay, floating over the bottom of the map: play, title, speed, share and
                 // collapse with the slider; the moment shown (to the second) always; the tabs when expanded.
                 Card(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)
+                        .onSizeChanged { panelPx = it.height + with(density) { 10.dp.roundToPx() } },
                     shape = RoundedCornerShape(28.dp),
                     elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f)),
@@ -837,7 +878,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                                             }
                                         }
                                     }
-                                    if (replayEvents.isEmpty()) Text("No journey events recorded.", style = MaterialTheme.typography.labelSmall)
+                                    if (replayEvents.isEmpty()) Text(tr("native.replay.noEvents", "No journey events recorded."), style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                             "halts" -> {
@@ -866,34 +907,34 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                                             }
                                         }
                                     }
-                                    if (stops.none { it.isHalt }) item { Text("No halts recorded", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                    if (stops.none { it.isHalt }) item { Text(tr("native.replay.noHalts", "No halts recorded"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                                 }
                             }
                             "summary" -> {
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                        ReplayMetric("Distance", formatDistanceKm(distanceKm))
-                                        ReplayMetric("Moving", formatDurationMin(movingMinutes))
-                                        ReplayMetric("Idle", formatDurationMin(idleMinutes.toDouble()))
+                                        ReplayMetric(tr("report.kpi.distance", "Distance"), formatDistanceKm(distanceKm))
+                                        ReplayMetric(tr("native.replay.moving", "Moving"), formatDurationMin(movingMinutes))
+                                        ReplayMetric(tr("native.replay.idle", "Idle"), formatDurationMin(idleMinutes.toDouble()))
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                        ReplayMetric("Max speed", formatSpeed(topFix?.speedKmh))
-                                        ReplayMetric("Avg speed", String.format(java.util.Locale.getDefault(), "%.1f km/h", averageSpeed))
-                                        ReplayMetric("Halts", haltCount.toString())
+                                        ReplayMetric(tr("native.replay.maxSpeed", "Max speed"), formatSpeed(topFix?.speedKmh))
+                                        ReplayMetric(tr("native.replay.avgSpeed", "Avg speed"), String.format(java.util.Locale.getDefault(), "%.1f km/h", averageSpeed))
+                                        ReplayMetric(tr("report.kpi.halts", "Halts"), haltCount.toString())
                                     }
                                 }
                             }
                             else -> {
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                        ReplayMetric("GPS points", route.size.toString())
-                                        ReplayMetric("Start", route.firstOrNull()?.let { formatClock(it.time()) } ?: "--")
-                                        ReplayMetric("End", route.lastOrNull()?.let { formatClock(it.time()) } ?: "--")
+                                        ReplayMetric(tr("native.replay.points", "GPS points"), route.size.toString())
+                                        ReplayMetric(tr("native.replay.start", "Start"), route.firstOrNull()?.let { formatClock(it.time()) } ?: "--")
+                                        ReplayMetric(tr("native.replay.end", "End"), route.lastOrNull()?.let { formatClock(it.time()) } ?: "--")
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                        ReplayMetric("Distance", formatDistanceKm(distanceKm))
-                                        ReplayMetric("Moving time", formatDurationMin(movingMinutes))
-                                        ReplayMetric("Stopped time", formatDurationMin(idleMinutes.toDouble()))
+                                        ReplayMetric(tr("report.kpi.distance", "Distance"), formatDistanceKm(distanceKm))
+                                        ReplayMetric(tr("native.replay.movingTime", "Moving time"), formatDurationMin(movingMinutes))
+                                        ReplayMetric(tr("native.replay.stoppedTime", "Stopped time"), formatDurationMin(idleMinutes.toDouble()))
                                     }
                                 }
                             }
@@ -1017,11 +1058,11 @@ private fun DayPill(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> Un
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onPick(date.minusDays(1)) }, enabled = date > earliest) {
+            IconButton(onClick = { onPick(date.minusDays(1)) }, enabled = date > earliest, modifier = Modifier.size(36.dp)) {
                 Icon(Icons.Default.KeyboardArrowLeft, contentDescription = tr("native.a11y.prevDay", "Previous day"))
             }
             Row(
-                Modifier.clip(RoundedCornerShape(50)).clickable { open = true }.padding(horizontal = 6.dp, vertical = 6.dp),
+                Modifier.clip(RoundedCornerShape(50)).clickable { open = true }.padding(horizontal = 4.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Default.DateRange, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
@@ -1031,9 +1072,11 @@ private fun DayPill(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> Un
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = { onPick(date.plusDays(1)) }, enabled = date < today) {
+            IconButton(onClick = { onPick(date.plusDays(1)) }, enabled = date < today, modifier = Modifier.size(36.dp)) {
                 Icon(Icons.Default.KeyboardArrowRight, contentDescription = tr("native.a11y.nextDay", "Next day"))
             }
         }
@@ -1168,3 +1211,6 @@ private fun shortestTurn(from: Float, to: Float): Float {
     val d = ((to - from) % 360f + 540f) % 360f - 180f
     return if (d == -180f) 180f else d
 }
+
+/** Room the top row (back, day, details) takes over the map: 8 dp + 40 dp buttons + 8 dp + a gap. */
+private val TOP_ROW_SPACE = 60.dp

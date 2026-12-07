@@ -95,7 +95,8 @@ fun KpiGrid(items: List<Triple<String, String, String?>>) {
 
 @Composable
 fun Loading(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { AppLoadingMark() }
+    // Placeholder rows rather than a lone spinner: the screen keeps its shape while it loads.
+    SkeletonRows(3, modifier)
 }
 
 @Composable
@@ -370,4 +371,19 @@ fun RetryPanel(onRetry: () -> Unit) {
         )
         androidx.compose.material3.Button(onClick = onRetry) { Text(tr("track.retry", "Try again")) }
     }
+}
+
+/** A one-line search box over a list; filters what is loaded as you type. */
+@Composable
+fun SearchField(query: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    androidx.compose.material3.OutlinedTextField(
+        value = query,
+        onValueChange = { onChange(it.take(100)) },
+        placeholder = { Text(tr("native.search", "Search…")) },
+        singleLine = true,
+        trailingIcon = if (query.isNotEmpty()) {
+            { androidx.compose.material3.TextButton(onClick = { onChange("") }) { Text("✕") } }
+        } else null,
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+    )
 }

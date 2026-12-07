@@ -1,5 +1,11 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.gpstracking.nativeapp.ui
 
+import kotlinx.coroutines.CancellationException
+import com.gpstracking.core.ApiException
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -99,6 +105,9 @@ fun AskAiScreen(app: App) {
     val listState = rememberLazyListState()
     var promptOffset by remember { mutableStateOf(0) }
     val failedText = tr("ai.failed", "Could not get an answer. Try again shortly.")
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val limitText = tr("native.ai.limit", "GPS AI has reached its free limit for now. Please try again in a little while.")
+    val copiedText = tr("native.ai.copied", "Answer copied")
 
     fun request(question: String, history: List<AiChatMessage>, addUserMessage: Boolean) {
         if (sending || question.isBlank()) return
@@ -113,8 +122,17 @@ fun AskAiScreen(app: App) {
                 val turns = history.takeLast(10).map { AskTurn(if (it.fromUser) "user" else "model", it.text) }
                 val answer = app.api.askAi(question, turns)
                 messages.add(AiChatMessage(false, answer.answer))
+            } catch (failure: CancellationException) {
+                throw failure
             } catch (failure: Exception) {
-                error = failure.message?.takeIf { it.isNotBlank() } ?: failedText
+                error = when {
+                    // The free Gemini tier is used up (both models busy or out of quota).
+                    failure is ApiException && failure.status == 503 -> limitText
+                    // Our own per-account / everyone limits: the server's message says how long to wait.
+                    failure is ApiException && failure.status == 429 -> failure.message?.takeIf { it.isNotBlank() } ?: limitText
+                    failure is ApiException -> failure.message?.takeIf { it.isNotBlank() } ?: failedText
+                    else -> failedText
+                }
             } finally {
                 sending = false
             }
@@ -163,7 +181,17 @@ fun AskAiScreen(app: App) {
                     horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start,
                 ) {
                     Card(
-                        modifier = Modifier.widthIn(max = 560.dp),
+                        // Long-press an answer to copy it.
+                        modifier = Modifier.widthIn(max = 560.dp).clip(RoundedCornerShape(18.dp)).combinedClickable(
+                            onClick = {},
+                            onLongClick = {
+                                if (!message.fromUser) {
+                                    val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+                                    clip?.setPrimaryClip(android.content.ClipData.newPlainText("GPS AI", message.text))
+                                    android.widget.Toast.makeText(context, copiedText, android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                        ),
                         shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = if (message.fromUser) MaterialTheme.colorScheme.primaryContainer
@@ -191,7 +219,7 @@ fun AskAiScreen(app: App) {
                 TextButton(
                     onClick = { request(lastQuestion, messages.dropLast(1).toList(), addUserMessage = false) },
                     enabled = !sending,
-                ) { Text("Try again") }
+                ) { Text(tr("native.tryAgain", "Try again")) }
             }
         }
 
