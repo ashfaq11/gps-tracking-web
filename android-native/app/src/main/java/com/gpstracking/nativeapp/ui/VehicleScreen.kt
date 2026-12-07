@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,6 +22,8 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -224,6 +227,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     val all = fixes.orEmpty()
     var speed by rememberSaveable { mutableIntStateOf(60) }
     var replayTab by rememberSaveable { mutableStateOf("timeline") }
+    var replayExpanded by rememberSaveable { mutableStateOf(true) }
     val replay = remember(route, speed) { Replay(route, speed) }
     // Today, following the vehicle as it reports: the fix the marker was on (and how far past it)
     // when the newest fixes joined the day, so it drives on from there along the road instead of
@@ -602,8 +606,12 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Trip Replay", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             SpeedMenu(speed) { speed = it }
+                            IconButton(onClick = { replayExpanded = !replayExpanded }) {
+                                Icon(if (replayExpanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp, contentDescription = if (replayExpanded) "Collapse trip replay" else "Expand trip replay")
+                            }
                             IconButton(onClick = { maximized = !maximized }) { Icon(if (maximized) CollapseIcon else ExpandIcon, contentDescription = "Expand map") }
                         }
+                        if (replayExpanded) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             FilledIconButton(onClick = { playing = !playing }) {
                                 if (playing) Text("❚❚", fontWeight = FontWeight.Bold) else Icon(Icons.Default.PlayArrow, contentDescription = tr("native.a11y.play", "Play"))
@@ -719,6 +727,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                                     ReplayMetric("End", route.lastOrNull()?.let { formatClock(it.time()) } ?: "--")
                                 }
                             }
+                        }
                         }
                     }
                 }
