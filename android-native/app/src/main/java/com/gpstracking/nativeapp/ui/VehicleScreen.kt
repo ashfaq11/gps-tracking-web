@@ -347,7 +347,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
     // A day spent parked has no top speed to mark.
     val topFix = topIndex?.let { route[it] }?.takeIf { (it.speedKmh ?: 0) > 0 }
 
-    val overspeedLimit = app.alerts.speedLimitKmh.value
+    val overspeedLimit by app.alerts.speedLimitKmh.collectAsStateWithLifecycle()
     val replayEvents = remember(route, stops, overspeedLimit) {
         buildList {
             route.firstOrNull()?.let { add(ReplayTimelineEvent(it.time(), "Journey started", formatSpeed(it.speedKmh), 0, "START", Color(0xFF16A34A))) }
@@ -386,10 +386,10 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             stops.filter { it.isHalt }.forEach { stop ->
                 val startIndex = route.indexOfFirst { !it.time().isBefore(stop.from) }.let { if (it < 0) 0 else it }
                 val endIndex = route.indexOfLast { !it.time().isAfter(stop.shownEnd) }.coerceAtLeast(startIndex)
-                add(ReplayTimelineEvent(stop.from, "Parking halt started", formatDurationMin(stop.minutes), startIndex, "PARK", MaterialTheme.colorScheme.primary))
+                add(ReplayTimelineEvent(stop.from, "Parking halt started", formatDurationMin(stop.minutes), startIndex, "PARK", Color(0xFF2563EB)))
                 add(ReplayTimelineEvent(stop.shownEnd, "Parking halt ended", formatDurationMin(stop.minutes), endIndex, "RESUME", Color(0xFF0D9488)))
             }
-            route.lastOrNull()?.let { add(ReplayTimelineEvent(it.time(), "Journey ended", formatSpeed(it.speedKmh), route.lastIndex, "END", MaterialTheme.colorScheme.onSurfaceVariant)) }
+            route.lastOrNull()?.let { add(ReplayTimelineEvent(it.time(), "Journey ended", formatSpeed(it.speedKmh), route.lastIndex, "END", Color(0xFF64748B))) }
         }.distinctBy { Triple(it.time, it.tag, it.fixIndex) }.sortedBy { it.time }
     }
     val movingMinutes = tripFigures?.runningMinutes ?: remember(route) {
