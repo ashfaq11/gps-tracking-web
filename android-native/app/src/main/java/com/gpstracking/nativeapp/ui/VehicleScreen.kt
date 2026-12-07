@@ -1,5 +1,6 @@
 package com.gpstracking.nativeapp.ui
 
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -562,6 +563,16 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
     val haltedMinutes = remember(stops) { stops.filter { it.isHalt }.sumOf { it.minutes } }
 
     // Map-first replay workspace: keep the map full-height and float controls over it.
+    // The map's own compass and logo stay clear of the top row, the button column and the replay card.
+    val density = LocalDensity.current
+    val topInsetPx = with(density) { TOP_ROW_SPACE.roundToPx() }
+    val rightInsetPx = with(density) { 56.dp.roundToPx() }
+    var panelPx by remember { mutableIntStateOf(with(density) { 160.dp.roundToPx() }) }
+    LaunchedEffect(gMap, panelPx) { gMap?.setPadding(0, topInsetPx, rightInsetPx, panelPx) }
+    LaunchedEffect(map, panelPx) {
+        map?.uiSettings?.setLogoMargins(16, 16, 16, panelPx + 16)
+        map?.uiSettings?.setAttributionMargins(200, 16, 16, panelPx + 16)
+    }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
             if (google) {
@@ -593,6 +604,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                     },
                 ) { ready ->
                     lowZoom = ready.cameraPosition.zoom < HALT_CLUSTER_ZOOM
+                    ready.setPadding(0, topInsetPx, rightInsetPx, panelPx)
                     gMap = ready
                 }
             } else MapLibreView(Modifier.fillMaxSize(), stylePicker = false, loading = fixes == null && error == null) { readyMap, readyStyle ->
@@ -622,6 +634,9 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                         hit != null
                     }
                 }
+                readyMap.uiSettings.setCompassMargins(16, topInsetPx, rightInsetPx, 16)
+                readyMap.uiSettings.setLogoMargins(16, 16, 16, panelPx + 16)
+                readyMap.uiSettings.setAttributionMargins(200, 16, 16, panelPx + 16)
                 map = readyMap
                 style = readyStyle
             }
@@ -630,7 +645,8 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
 
             // The map's buttons: focus on the vehicle (where the replay is, or where it is now), and maximize.
             val allPointsLabel = tr("native.map.allPoints", "Show all points")
-            Column(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The map's buttons, one even column under the top row.
+            Column(Modifier.align(Alignment.TopEnd).padding(top = TOP_ROW_SPACE, end = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (route.isNotEmpty()) {
                     SmallFloatingActionButton(
                         onClick = {
@@ -642,14 +658,14 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                 }
                 MapLayersButton()
                 // Zoom in / out, one rounded group as in the design.
-                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 4.dp) {
+                Surface(Modifier.width(40.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 6.dp) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        IconButton(onClick = {
+                        IconButton(modifier = Modifier.size(40.dp), onClick = {
                             map?.animateCamera(CameraUpdateFactory.zoomIn(), 250)
                             gMap?.animateCamera(com.google.android.gms.maps.CameraUpdateFactory.zoomIn())
                         }) { Icon(Icons.Default.Add, contentDescription = tr("native.map.zoomIn", "Zoom in")) }
                         HorizontalDivider(Modifier.width(24.dp))
-                        IconButton(onClick = {
+                        IconButton(modifier = Modifier.size(40.dp), onClick = {
                             map?.animateCamera(CameraUpdateFactory.zoomOut(), 250)
                             gMap?.animateCamera(com.google.android.gms.maps.CameraUpdateFactory.zoomOut())
                         }) { Text("−", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
@@ -669,26 +685,30 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                     )
                 }
             }
-            // Keep navigation and vehicle details as compact map controls; no full-width name bar.
-            Row(Modifier.align(Alignment.TopStart).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The top row: back on the left, the day in the middle, the vehicle's details on the right.
+            Row(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 SmallFloatingActionButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("native.a11y.back", "Back"))
+                }
+                Box(Modifier.weight(1f).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                    DayPill(date, today, { day = it.toString() })
                 }
                 SmallFloatingActionButton(onClick = onDetailsOpen) {
                     Icon(Icons.Default.Info, contentDescription = tr("native.a11y.vehicleDetails", "Vehicle details"))
                 }
             }
-            // Maximized, the day picker is gone: its day, with a way to change it, floats here.
-            DayPill(date, today, { day = it.toString() }, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
             if (clusterStops.isNotEmpty() && selectedStop == null) {
                 HaltListCard(
                     clusterStops.mapNotNull { i -> stops.getOrNull(i)?.let { i to it } },
-                    Modifier.align(Alignment.TopCenter).padding(top = 52.dp),
+                    Modifier.align(Alignment.TopCenter).padding(top = TOP_ROW_SPACE, end = 48.dp),
                     onPick = { selectedStop = it },
                 ) { clusterStops = emptyList() }
             }
             stops.getOrNull(selectedStop ?: -1)?.let { stop ->
-                HaltCard(app.fleet.labelFor(deviceId), stop, Modifier.align(Alignment.TopCenter).padding(top = 52.dp)) { selectedStop = null }
+                HaltCard(app.fleet.labelFor(deviceId), stop, Modifier.align(Alignment.TopCenter).padding(top = TOP_ROW_SPACE, end = 48.dp)) { selectedStop = null }
             }
             when {
                 error != null -> Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(16.dp))
@@ -726,7 +746,8 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                 // The replay, floating over the bottom of the map: play, title, speed, share and
                 // collapse with the slider; the moment shown (to the second) always; the tabs when expanded.
                 Card(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)
+                        .onSizeChanged { panelPx = it.height + with(density) { 10.dp.roundToPx() } },
                     shape = RoundedCornerShape(28.dp),
                     elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f)),
@@ -1037,11 +1058,11 @@ private fun DayPill(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> Un
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onPick(date.minusDays(1)) }, enabled = date > earliest) {
+            IconButton(onClick = { onPick(date.minusDays(1)) }, enabled = date > earliest, modifier = Modifier.size(36.dp)) {
                 Icon(Icons.Default.KeyboardArrowLeft, contentDescription = tr("native.a11y.prevDay", "Previous day"))
             }
             Row(
-                Modifier.clip(RoundedCornerShape(50)).clickable { open = true }.padding(horizontal = 6.dp, vertical = 6.dp),
+                Modifier.clip(RoundedCornerShape(50)).clickable { open = true }.padding(horizontal = 4.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Default.DateRange, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
@@ -1051,9 +1072,11 @@ private fun DayPill(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> Un
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = { onPick(date.plusDays(1)) }, enabled = date < today) {
+            IconButton(onClick = { onPick(date.plusDays(1)) }, enabled = date < today, modifier = Modifier.size(36.dp)) {
                 Icon(Icons.Default.KeyboardArrowRight, contentDescription = tr("native.a11y.nextDay", "Next day"))
             }
         }
@@ -1188,3 +1211,6 @@ private fun shortestTurn(from: Float, to: Float): Float {
     val d = ((to - from) % 360f + 540f) % 360f - 180f
     return if (d == -180f) 180f else d
 }
+
+/** Room the top row (back, day, details) takes over the map: 8 dp + 40 dp buttons + 8 dp + a gap. */
+private val TOP_ROW_SPACE = 60.dp
