@@ -392,7 +392,11 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             route.lastOrNull()?.let { add(ReplayTimelineEvent(it.time(), "Journey ended", formatSpeed(it.speedKmh), route.lastIndex, "END", MaterialTheme.colorScheme.onSurfaceVariant)) }
         }.distinctBy { Triple(it.time, it.tag, it.fixIndex) }.sortedBy { it.time }
     }
-    val movingMinutes = tripFigures?.runningMinutes ?: 0.0
+    val movingMinutes = tripFigures?.runningMinutes ?: remember(route) {
+        route.zipWithNext().sumOf { (from, to) ->
+            if ((from.speedKmh ?: 0) > 0) Duration.between(from.time(), to.time()).toMillis().coerceAtLeast(0) / 60_000.0 else 0.0
+        }
+    }
     val idleMinutes = remember(stops) { stops.filter { it.isHalt }.sumOf { it.minutes } }
     val averageSpeed = if (movingMinutes > 0) distanceKm / (movingMinutes / 60.0) else 0.0
     val topLabel = topFix?.let { tr("native.topSpeed.mark", "Top {speed}", "speed" to formatSpeed(it.speedKmh)) }.orEmpty()
@@ -785,7 +789,20 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     items(stops.filter { it.isHalt }) { stop ->
-                                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                        Surface(
+                                            onClick = {
+                                                val index = route.indexOfFirst { !it.time().isBefore(stop.from) }.let { if (it < 0) 0 else it }
+                                                at = index.toDouble()
+                                                playing = false
+                                                selectedStop = stops.indexOf(stop)
+                                                route.getOrNull(index)?.let { fix ->
+                                                    map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(fix.latitude, fix.longitude), 15.5), 450)
+                                                    gMap?.let { GoogleLayers.goTo(it, fix.latitude, fix.longitude, minZoom = 15.5f, animate = true) }
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant,
+                                        ) {
                                             Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
                                                 Text(formatClock(stop.from), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                                 Text(formatDurationMin(stop.minutes), style = MaterialTheme.typography.labelSmall)
@@ -810,10 +827,17 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                                 }
                             }
                             else -> {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                    ReplayMetric("Points", route.size.toString())
-                                    ReplayMetric("Start", route.firstOrNull()?.let { formatClock(it.time()) } ?: "--")
-                                    ReplayMetric("End", route.lastOrNull()?.let { formatClock(it.time()) } ?: "--")
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                        ReplayMetric("GPS points", route.size.toString())
+                                        ReplayMetric("Start", route.firstOrNull()?.let { formatClock(it.time()) } ?: "--")
+                                        ReplayMetric("End", route.lastOrNull()?.let { formatClock(it.time()) } ?: "--")
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                        ReplayMetric("Distance", formatDistanceKm(distanceKm))
+                                        ReplayMetric("Moving time", formatDurationMin(movingMinutes))
+                                        ReplayMetric("Stopped time", formatDurationMin(idleMinutes.toDouble()))
+                                    }
                                 }
                             }
                         }
