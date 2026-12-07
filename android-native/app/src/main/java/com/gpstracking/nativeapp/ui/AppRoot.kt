@@ -244,7 +244,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            if (!immersive) TopAppBar(
+            if (!immersive && !onVehiclePage) TopAppBar(
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     if (!isTab) {
@@ -393,7 +393,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             ) { entry ->
                 val id = entry.arguments?.getString("id").orEmpty()
                 val day = entry.arguments?.getString("day")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                VehicleScreen(app, id, day, showDetails = showDetails, onDetailsClosed = { showDetails = false })
+                VehicleScreen(app, id, day, showDetails = showDetails, onDetailsClosed = { showDetails = false }, onBack = { nav.popBackStack() }, onDetailsOpen = { showDetails = true })
             }
         }
         }

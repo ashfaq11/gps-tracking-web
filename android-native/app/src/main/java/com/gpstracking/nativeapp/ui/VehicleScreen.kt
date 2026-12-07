@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -139,7 +140,7 @@ private const val MAX_DAYS_BACK = 90L
  * rules as the web app's vehicle page -- see core/Replay.kt and Route.kt.
  */
 @Composable
-fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetails: Boolean = false, onDetailsClosed: () -> Unit = {}) {
+fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetails: Boolean = false, onDetailsClosed: () -> Unit = {}, onBack: () -> Unit = {}, onDetailsOpen: () -> Unit = {}) {
     if (showDetails) VehicleDetailsSheet(app, deviceId, onDetailsClosed)
     var showReport by remember { mutableStateOf(false) }
     var selectedStop by remember { mutableStateOf<Int?>(null) }
@@ -599,9 +600,11 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 style = readyStyle
             }
             if (route.isNotEmpty()) ReplayMarker(vehicleType, { headPos }, { headTurn }, { speedLabel }, live = liveNow, parked = { parkedHere })
+
+
             // The map's buttons: focus on the vehicle (where the replay is, or where it is now), and maximize.
             val allPointsLabel = tr("native.map.allPoints", "Show all points")
-            Column(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (route.isNotEmpty()) {
                     SmallFloatingActionButton(
                         onClick = {
@@ -625,8 +628,17 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                     )
                 }
             }
+            // Keep navigation and vehicle details as compact map controls; no full-width name bar.
+            Row(Modifier.align(Alignment.TopStart).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SmallFloatingActionButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+                SmallFloatingActionButton(onClick = onDetailsOpen) {
+                    Icon(Icons.Default.Info, contentDescription = "Vehicle details")
+                }
+            }
             // Maximized, the day picker is gone: its day, with a way to change it, floats here.
-            DayPill(date, today, { day = it.toString() }, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
+            DayPill(date, today, { day = it.toString() }, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
             if (clusterStops.isNotEmpty() && selectedStop == null) {
                 HaltListCard(
                     clusterStops.mapNotNull { i -> stops.getOrNull(i)?.let { i to it } },
@@ -852,8 +864,9 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(formatDate(date) + " · " + formatDistanceKm(distanceKm), style = MaterialTheme.typography.labelMedium)
+                                Text(formatDate(date) + " · " + formatDistanceKm(distanceKm), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
                                 Text(formatSpeed(shownFix?.speedKmh) + " · " + formatSeconds(replay.durationSeconds), style = MaterialTheme.typography.labelMedium)
+                                SpeedMenu(speed) { speed = it }
                             }
                         }
                     }
