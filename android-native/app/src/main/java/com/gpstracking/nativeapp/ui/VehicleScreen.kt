@@ -652,24 +652,26 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                 val shownFix = shownIndex?.let { route.getOrNull(it) }
                 // The replay, floating over the bottom of the map.
                 Card(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)
-                        .pointerInput(replayExpanded) {
-                            detectVerticalDragGestures(
-                                onVerticalDrag = { change, amount -> change.consume(); replayDrag += amount },
-                                onDragEnd = {
-                                    if (replayDrag < -36f) replayExpanded = true
-                                    if (replayDrag > 36f) replayExpanded = false
-                                    replayDrag = 0f
-                                },
-                                onDragCancel = { replayDrag = 0f },
-                            )
-                        },
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
                     elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f)),
                 ) {
                     Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.fillMaxWidth().pointerInput(replayExpanded) {
+                                detectVerticalDragGestures(
+                                    onVerticalDrag = { change, amount -> change.consume(); replayDrag += amount },
+                                    onDragEnd = {
+                                        if (replayDrag < -36f) replayExpanded = true
+                                        if (replayDrag > 36f) replayExpanded = false
+                                        replayDrag = 0f
+                                    },
+                                    onDragCancel = { replayDrag = 0f },
+                                )
+                            },
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Box(Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)))
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
