@@ -393,13 +393,6 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             route.lastOrNull()?.let { add(ReplayTimelineEvent(it.time(), "Journey ended", formatSpeed(it.speedKmh), route.lastIndex, "END", Color(0xFF64748B))) }
         }.distinctBy { Triple(it.time, it.tag, it.fixIndex) }.sortedBy { it.time }
     }
-    val movingMinutes = tripFigures?.runningMinutes ?: remember(route) {
-        route.zipWithNext().sumOf { (from, to) ->
-            if ((from.speedKmh ?: 0) > 0) Duration.between(from.time(), to.time()).toMillis().coerceAtLeast(0) / 60_000.0 else 0.0
-        }
-    }
-    val idleMinutes = remember(stops) { stops.filter { it.isHalt }.sumOf { it.minutes } }
-    val averageSpeed = if (movingMinutes > 0) distanceKm / (movingMinutes / 60.0) else 0.0
     val topLabel = topFix?.let { tr("native.topSpeed.mark", "Top {speed}", "speed" to formatSpeed(it.speedKmh)) }.orEmpty()
     LaunchedEffect(style, gMap, topFix, topLabel) {
         style?.let { MapLayers.setTopSpeed(it, topFix, topLabel) }
@@ -530,6 +523,13 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
             drivingFigures = d.await()?.devices?.firstOrNull { it.deviceId == deviceId }
         }
     }
+    val movingMinutes = tripFigures?.runningMinutes ?: remember(route) {
+        route.zipWithNext().sumOf { (from, to) ->
+            if ((from.speedKmh ?: 0) > 0) Duration.between(from.time(), to.time()).toMillis().coerceAtLeast(0) / 60_000.0 else 0.0
+        }
+    }
+    val idleMinutes = remember(stops) { stops.filter { it.isHalt }.sumOf { it.minutes } }
+    val averageSpeed = if (movingMinutes > 0) distanceKm / (movingMinutes / 60.0) else 0.0
     val movingFixes = remember(route) { route.filter { (it.speedKmh ?: 0) > 0 } }
     val haltedMinutes = remember(stops) { stops.filter { it.isHalt }.sumOf { it.minutes } }
 
