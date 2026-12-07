@@ -771,7 +771,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                             "summary" -> {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                                     ReplayMetric("Distance", formatDistanceKm(distanceKm))
-                                    ReplayMetric("Moving", formatDurationMin(tripFigures?.runningMinutes ?: 0))
+                                    ReplayMetric("Moving", formatDurationMin(tripFigures?.runningMinutes ?: 0.0))
                                     ReplayMetric("Halts", haltCount.toString())
                                     ReplayMetric("Top speed", formatSpeed(topFix?.speedKmh))
                                 }
