@@ -121,6 +121,9 @@ object MapLayers {
     internal val PARKED_AMBER = 0xFFF59E0B.toInt()
     internal val OFFLINE_GREY = 0xFF94A3B8.toInt()
 
+    /** The picture for a vehicle type (car when unknown). */
+    fun vehicleArt(type: String?): Int = VEHICLE_ART[type] ?: R.drawable.veh_car
+
     private val VEHICLE_ART = mapOf(
         "car" to R.drawable.veh_car,
         "bike" to R.drawable.veh_bike,

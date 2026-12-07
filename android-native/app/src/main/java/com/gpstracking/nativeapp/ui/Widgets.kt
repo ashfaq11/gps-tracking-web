@@ -387,3 +387,33 @@ fun SearchField(query: String, onChange: (String) -> Unit, modifier: Modifier = 
         modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
     )
 }
+
+/** Map button size for this screen: a little smaller on narrow phones. */
+@Composable
+fun mapButtonSize(): androidx.compose.ui.unit.Dp =
+    if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 380) 36.dp else 40.dp
+
+/** A see-through round map button, like the day pill: the map shows through it. */
+@Composable
+fun GlassButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    androidx.compose.material3.Surface(
+        onClick = onClick,
+        modifier = modifier.size(mapButtonSize()),
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.material3.LocalContentColor provides
+                    if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+            ) { content() }
+        }
+    }
+}
