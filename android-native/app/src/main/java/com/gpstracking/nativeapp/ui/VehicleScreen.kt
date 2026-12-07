@@ -681,31 +681,30 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
                                     Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
                                     verticalArrangement = Arrangement.spacedBy(5.dp),
                                 ) {
-                                    route.firstOrNull()?.let { fix ->
-                                        ReplayEventRow("Journey started", formatSpeed(fix.speedKmh), formatClock(fix.time()), "START", Color(0xFF16A34A)) {
-                                            at = 0.0; playing = false
+                                    val events = buildList {
+                                        route.firstOrNull()?.let { fix ->
+                                            add(ReplayTimelineEvent(fix.time(), "Journey started", formatSpeed(fix.speedKmh), 0, "START", Color(0xFF16A34A)))
+                                        }
+                                        stops.filter { it.isHalt }.forEach { stop ->
+                                            val index = route.indexOfFirst { !it.time().isBefore(stop.from) }.let { if (it < 0) 0 else it }
+                                            add(ReplayTimelineEvent(stop.from, "Parking halt", formatDurationMin(stop.minutes), index, "PARK", MaterialTheme.colorScheme.primary))
+                                        }
+                                        topFix?.let { fix ->
+                                            val index = route.indexOfFirst { it.id == fix.id }.coerceAtLeast(0)
+                                            add(ReplayTimelineEvent(fix.time(), "High-speed point", formatSpeed(fix.speedKmh), index, "SPEED", TOP_SPEED_RED))
+                                        }
+                                        route.lastOrNull()?.let { fix ->
+                                            add(ReplayTimelineEvent(fix.time(), "Journey ended", formatSpeed(fix.speedKmh), route.lastIndex, "END", MaterialTheme.colorScheme.onSurfaceVariant))
+                                        }
+                                    }.sortedBy { it.time }
+                                    events.forEach { event ->
+                                        ReplayEventRow(event.title, event.detail, formatClock(event.time), event.tag, event.tint) {
+                                            at = event.fixIndex.toDouble()
+                                            playing = false
+                                            if (event.tag == "PARK") selectedStop = stops.indexOfFirst { it.isHalt && it.from == event.time }
                                         }
                                     }
-                                    stops.filter { it.isHalt }.sortedBy { it.from }.forEach { stop ->
-                                        val index = route.indexOfFirst { !it.time().isBefore(stop.from) }.let { if (it < 0) 0 else it }
-                                        ReplayEventRow("Parking halt", formatDurationMin(stop.minutes), formatClock(stop.from), "PARK", MaterialTheme.colorScheme.primary) {
-                                            at = index.toDouble(); playing = false
-                                            selectedStop = stops.indexOf(stop)
-                                        }
-                                    }
-                                    topFix?.let { fix ->
-                                        val index = route.indexOfFirst { it.id == fix.id }.coerceAtLeast(0)
-                                        ReplayEventRow("High-speed point", formatSpeed(fix.speedKmh), formatClock(fix.time()), "SPEED", TOP_SPEED_RED) {
-                                            at = index.toDouble(); playing = false
-                                            showTopSpeed()
-                                        }
-                                    }
-                                    route.lastOrNull()?.let { fix ->
-                                        ReplayEventRow("Journey ended", formatSpeed(fix.speedKmh), formatClock(fix.time()), "END", MaterialTheme.colorScheme.onSurfaceVariant) {
-                                            at = route.lastIndex.toDouble(); playing = false
-                                        }
-                                    }
-                                    if (route.isEmpty()) Text("No journey events recorded.", style = MaterialTheme.typography.labelSmall)
+                                    if (events.isEmpty()) Text("No journey events recorded.", style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                             "halts" -> {
@@ -747,6 +746,15 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, showDetail
         }
     }
 }
+
+private data class ReplayTimelineEvent(
+    val time: Instant,
+    val title: String,
+    val detail: String,
+    val fixIndex: Int,
+    val tag: String,
+    val tint: Color,
+)
 
 @Composable
 private fun ReplayEventRow(
