@@ -14,8 +14,8 @@ import vm from 'node:vm';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
-// English lives in i18n-en.ts (so the web app ships only it up front);
-// i18n.ts imports it and holds the rest.
+// Each language lives in its own i18n-xx.ts (the web app loads only the one
+// picked); i18n.ts gathers them into DICTS.
 function load(file, localRequire) {
   const source = fs.readFileSync(path.join(root, 'src/app/core', file), 'utf8');
   const js = ts.transpileModule(source, {
@@ -26,9 +26,8 @@ function load(file, localRequire) {
   vm.runInNewContext(js, sandbox);
   return sandbox.module.exports;
 }
-const en = load('i18n-en.ts', require);
-const te = load('i18n-te.ts', require);
-const dicts = load('i18n.ts', (id) => (id === './i18n-en' ? en : id === './i18n-te' ? te : require(id))).DICTS;
+const local = (id) => (id.startsWith('./i18n-') ? load(`${id.slice(2)}.ts`, require) : require(id));
+const dicts = load('i18n.ts', local).DICTS;
 if (!dicts) throw new Error('DICTS not exported from i18n.ts');
 
 const out = path.join(root, 'android-native/app/src/main/assets/i18n');

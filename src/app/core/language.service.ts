@@ -23,6 +23,24 @@ const FORMAT_LOCALE = 'en-IN';
  * language (including the Indic scripts) reads left-to-right. */
 const RTL_LANGS: ReadonlySet<Lang> = new Set(['ur']);
 
+type Dict = Record<string, string>;
+
+/** One lazily loaded chunk per language: picking Kannada downloads Kannada,
+ * not all seven. English is built in. */
+const LOADERS: Record<Exclude<Lang, 'en'>, () => Promise<Dict>> = {
+  hi: () => import('./i18n-hi').then((m) => m.HI),
+  kn: () => import('./i18n-kn').then((m) => m.KN),
+  mr: () => import('./i18n-mr').then((m) => m.MR),
+  ta: () => import('./i18n-ta').then((m) => m.TA),
+  ml: () => import('./i18n-ml').then((m) => m.ML),
+  ur: () => import('./i18n-ur').then((m) => m.UR),
+  te: () => import('./i18n-te').then((m) => m.TE),
+};
+
+function loadDict(lang: Lang): Promise<Dict> {
+  return lang === 'en' ? Promise.resolve(EN) : LOADERS[lang]();
+}
+
 /**
  * UI language, same pattern as theme.service.ts: a signal, written to
  * localStorage and to the root element's `lang` attribute, so a screen
@@ -31,10 +49,9 @@ const RTL_LANGS: ReadonlySet<Lang> = new Set(['ur']);
 @Injectable({ providedIn: 'root' })
 export class Language {
   readonly lang = signal<Lang>(restore());
-  /** The active dictionary. English is built in; the other six languages are
-   * one lazily loaded chunk (i18n.ts), fetched the first time one is picked,
-   * so an English visitor never downloads half a megabyte of translations.
-   * Until it arrives, English shows. */
+  /** The active dictionary. English is built in; every other language is
+   * its own lazily loaded chunk (see LOADERS), fetched the first time it is
+   * picked. Until it arrives, English shows. */
   private readonly dict = signal<Record<string, string>>(preloaded ?? EN);
 
   constructor() {
@@ -43,8 +60,8 @@ export class Language {
       if (lang === 'en') {
         this.dict.set(EN);
       } else {
-        void import('./i18n').then((m) => {
-          if (this.lang() === lang) this.dict.set(m.DICTS[lang]);
+        void loadDict(lang).then((dict) => {
+          if (this.lang() === lang) this.dict.set(dict);
         });
       }
       setFormatLocale(FORMAT_LOCALE);
@@ -89,15 +106,15 @@ export async function preloadSavedLanguage(): Promise<void> {
   const lang = restore();
   if (lang === 'en') return;
   try {
-    preloaded = (await import('./i18n')).DICTS[lang];
+    preloaded = await loadDict(lang);
   } catch {
     /* offline or a stale chunk: the app starts in English and loads it later */
   }
 }
 
 /** Every language the UI ships, and the single source of truth for the
- * settings switcher -- adding a dictionary to i18n.ts means adding it here
- * once, not in each place that enumerates languages. */
+ * settings switcher -- adding a language means its i18n-xx.ts file, a LOADERS entry and
+ * this list, not in each place that enumerates languages. */
 export const LANGS: readonly Lang[] = ['en', 'hi', 'kn', 'mr', 'ta', 'ml', 'ur', 'te'];
 
 function restore(): Lang {
