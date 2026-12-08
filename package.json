@@ -9,6 +9,7 @@
     "start": "ng serve",
     "prebuild": "npm run config && node scripts/copy-maplibre-worker.mjs && node scripts/publish-app.mjs",
     "build": "ng build",
+    "postbuild": "node scripts/write-csp.mjs",
     "watch": "ng build --watch --configuration development",
     "pretest": "npm run config",
     "test": "ng test",
