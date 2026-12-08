@@ -347,8 +347,11 @@
   />
 }
 
-@if (shownAlert(); as alert) {
-  <app-alert-map-dialog [alert]="alert" (closed)="shownAlert.set(null)" />
+<!-- The dialog carries the map code; fetched once the page is idle, so it stays out of the first download. -->
+@defer (on idle) {
+  @if (shownAlert(); as alert) {
+    <app-alert-map-dialog [alert]="alert" (closed)="shownAlert.set(null)" />
+  }
 }
 
 <!-- One nav row's icon and label, shared by both kinds of row above. -->

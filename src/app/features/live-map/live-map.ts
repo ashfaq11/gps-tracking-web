@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ApiService } from '../../core/api.service';
@@ -24,6 +24,7 @@ import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { Loading } from '../../shared/ui/loading';
 import { AskAi } from '../../shared/ui/ask-ai';
 import { AiStore } from '../../core/ai-store';
+import { focusSearchOnSlash } from '../../shared/slash-focus';
 
 /** The most positions kept per vehicle for its live line. */
 const MAX_TRAIL_FIXES = 600;
@@ -74,14 +75,11 @@ export class LiveMap {
   /** Client-side fleet search; it never triggers another API request. */
   protected readonly search = signal('');
   protected readonly visibleEntries = computed(() => {
-    const query = this.search().trim().toLocaleLowerCase();
+    const query = this.search();
     const entries = this.store.positioned();
-    if (!query) return entries;
-    return entries.filter(({ device }) => {
-      const id = device.device_id.toLocaleLowerCase();
-      const label = this.names.labelFor(device.device_id).toLocaleLowerCase();
-      return id.includes(query) || label.includes(query);
-    });
+    if (!query.trim()) return entries;
+    // Same rule as the Devices list: name, id or owner, spaces and dashes ignored.
+    return entries.filter(({ device }) => this.names.matches(device.device_id, query));
   });
   protected readonly follow = signal(false);
   /** Admin-only diagnostics: individual received fixes stay hidden until requested. */
@@ -190,8 +188,11 @@ export class LiveMap {
     true,
   );
 
+  private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('searchBox');
+
   constructor() {
     this.store.refreshIfStale();
+    focusSearchOnSlash(() => this.searchBox()?.nativeElement);
     const live = inject(LiveSocket);
     // The tapped vehicle in real time, the rest every 30 s; back to every fix on leaving.
     effect(() => live.setFocus(this.selected()));

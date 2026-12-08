@@ -32,7 +32,9 @@
       <span class="sr-only">{{ 'map.search' | translate }}</span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 4 4"></path></svg>
       <input
+        #searchBox
         type="search"
+        aria-keyshortcuts="/"
         [value]="search()"
         (input)="search.set($any($event.target).value)"
         [placeholder]="'map.search' | translate"

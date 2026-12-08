@@ -38,6 +38,7 @@ import { NativeChrome } from './core/native-chrome.service';
 import { createPoller } from './core/polling';
 import { BatterySaver } from './core/battery-saver.service';
 import { NativeNotifications } from './core/native-notifications.service';
+import { PageTitleStrategy } from './core/page-title.strategy';
 import { SupportUnread } from './core/support-unread.service';
 import { Theme } from './core/theme.service';
 import { TrackingStore } from './core/tracking-store';
@@ -417,6 +418,10 @@ export class App {
     afterNextRender(() => mapEngine.warmUp());
     // Data tables turn into one card per row on phones (see styles.css).
     afterNextRender(() => startTableCards());
+
+    // "(3) Live map - GPS Tracking": new alerts show on a background tab.
+    const pageTitle = inject(PageTitleStrategy);
+    effect(() => pageTitle.setUnread(this.signedIn() ? this.alerts.unread() : 0));
 
     // Following a link on a phone should reveal the page it went to, not
     // leave the panel covering it.

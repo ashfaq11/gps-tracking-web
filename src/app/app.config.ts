@@ -9,6 +9,7 @@ import {
   NavigationEnd,
   PreloadAllModules,
   Router,
+  TitleStrategy,
   provideRouter,
   withComponentInputBinding,
   withInMemoryScrolling,
@@ -22,10 +23,13 @@ import { apiActivityInterceptor } from './core/api-activity';
 import { apiErrorInterceptor } from './core/api-error.interceptor';
 import { authInterceptor } from './core/auth.interceptor';
 import { AuthService } from './core/auth.service';
+import { PageTitleStrategy } from './core/page-title.strategy';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    // Puts the unread alert count in the tab title; see PageTitleStrategy.
+    { provide: TitleStrategy, useExisting: PageTitleStrategy },
     provideRouter(
       routes,
       // Route params arrive as component inputs, so DeviceDetail can take a
