@@ -1368,6 +1368,9 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
           this.iconKeys.set(marker.id, iconKey);
         }
         existing.setRotation(this.screenRotation(marker));
+        if (existing.getElement().getAttribute('aria-label') !== marker.label) {
+          existing.getElement().setAttribute('aria-label', marker.label);
+        }
         // Popup DOM is only visible while open. Rebuilding it on every GPS
         // sync creates needless DOM work for every vehicle in the fleet.
         const popup = existing.getPopup();
@@ -1381,6 +1384,11 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       const element = document.createElement('div');
       element.innerHTML = this.pinHtml(marker, isSelected);
       element.style.cursor = 'pointer';
+      // Reachable by Tab and announced by name, as Leaflet's markers already
+      // are; Enter or Space does what a click does (below).
+      element.tabIndex = 0;
+      element.setAttribute('role', 'button');
+      element.setAttribute('aria-label', marker.label);
       // A gliding marker (animateMarkerTo) moves out from under the pointer
       // between press and release, so a plain 'click' -- which needs the
       // same element under the cursor at both -- routinely misses a moving
@@ -1411,6 +1419,12 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
         event.stopPropagation();
         this.markerClick.emit(marker.id);
         pin.togglePopup();
+      });
+      element.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          element.click();
+        }
       });
 
       this.pins.set(marker.id, pin);

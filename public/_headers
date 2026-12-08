@@ -57,16 +57,8 @@
   Content-Disposition: attachment; filename="gps-tracking.apk"
   Cache-Control: no-cache
 
-# Deliberately not set here: a full Content-Security-Policy.
-#
-# A real one would have to allow 'unsafe-inline' for scripts to keep the
-# inline `onload` that index.html uses to load its stylesheet without
-# blocking render, which gives away most of what a CSP is for. It would
-# also have to name every basemap host -- and the basemap provider is
-# configurable (see the map's BASEMAPS), so a tight img-src would break a
-# provider someone configures later, silently, in production only.
-#
-# Worth doing properly: drop the inline onload, hash the inline <style>,
-# and derive img-src/connect-src from the configured provider at build
-# time. That is a change to the app, not to this file, which is why it is
-# not quietly half-done here.
+# Content-Security-Policy above holds only frame-ancestors here; the build
+# (scripts/write-csp.mjs, npm's postbuild) replaces that line with the full
+# policy, hashing index.html's inline scripts from the built file. img-src and
+# connect-src stay open: the basemap provider is configurable, and a tight
+# list would break a new provider in production only.

@@ -9,7 +9,7 @@ covers the API, gateway, schema and deploy).
 | Path | What |
 |---|---|
 | `src/app/` | Angular dashboard (standalone components, signals). Also the iOS app via Capacitor (`ios/`). |
-| `src/app/core/` | `api.service.ts` (every API call), `auth.service.ts` + `session.ts` (role, feature switches), `format.ts` (IST time, `istDayStart`), `models.ts` (API types), `i18n-en.ts` (English, built in) + `i18n.ts` (6 more languages, lazy chunk) |
+| `src/app/core/` | `api.service.ts` (every API call), `auth.service.ts` + `session.ts` (role, feature switches), `format.ts` (IST time, `istDayStart`), `models.ts` (API types), `i18n-en.ts` (English, built in) + `i18n-xx.ts` (one lazy chunk per language; `i18n.ts` gathers them for tests and the Android export) |
 | `src/app/features/<page>/` | One folder per page; routes in `app.routes.ts`, side nav in `app.ts` (`NAV`) |
 | `android-native/` | Native Kotlin/Compose Android app. `core/` = models + `ApiClient.kt` + `Time.kt`; `app/.../ui/` screens (`AppRoot.kt` routes and tabs, `MoreScreen.kt` menu); `app/.../data/` (`FleetRepository`, `Session`) |
 | `android-native/tools/export-i18n.mjs` | Copies the web translations into the app's `assets/i18n/*.json`. Run after any i18n change, and do not hide its output (it fails on a syntax error). |
@@ -21,7 +21,7 @@ covers the API, gateway, schema and deploy).
 ```bash
 # Web build: the Angular CLI needs Node >= 22.22.3; this machine has 22.22.0.
 npx -y node@24 node_modules/@angular/cli/bin/ng.js build
-node android-native/tools/export-i18n.mjs     # after editing i18n-en.ts / i18n.ts
+node android-native/tools/export-i18n.mjs     # after editing any i18n-*.ts
 npx -y npm@11 audit                           # npm 10's audit fix crashes on this lockfile
 ```
 

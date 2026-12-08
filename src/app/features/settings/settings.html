@@ -326,6 +326,7 @@
             role="switch"
             class="switch"
             [attr.aria-checked]="notifications.active()"
+            [attr.aria-label]="(notifications.onNative ? 'settings.notifications.phoneTitle' : 'settings.notifications.rowTitle') | translate"
             [class.on]="notifications.active()"
             [disabled]="!notifications.supported || notifications.busy()"
             (click)="toggleStartStop()"
@@ -345,6 +346,7 @@
               role="switch"
               class="switch"
               [attr.aria-checked]="summaryOn()"
+              [attr.aria-label]="'settings.summary.title' | translate"
               [class.on]="summaryOn()"
               (click)="toggleSummary()"
             >
