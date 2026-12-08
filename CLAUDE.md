@@ -21,7 +21,7 @@ covers the API, gateway, schema and deploy).
 ```bash
 # Web build: the Angular CLI needs Node >= 22.22.3; this machine has 22.22.0.
 npx -y node@24 node_modules/@angular/cli/bin/ng.js build
-node android-native/tools/export-i18n.mjs     # after editing i18n-en.ts / i18n.ts
+node android-native/tools/export-i18n.mjs     # after editing any i18n-*.ts
 npx -y npm@11 audit                           # npm 10's audit fix crashes on this lockfile
 ```
 
