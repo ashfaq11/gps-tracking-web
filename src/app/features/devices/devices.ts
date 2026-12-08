@@ -1,4 +1,4 @@
-import { Component, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, TemplateRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { MatButton, MatFabButton } from '@angular/material/button';
 import { MatChipListbox, MatChipOption } from '@angular/material/chips';
 import { MatDialog, MatDialogActions, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
@@ -34,10 +34,25 @@ import { DEFAULT_VEHICLE_ICON, VehicleIcon } from '../../shared/map/vehicle-icon
 import { CardState, cardState } from './card-state';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { Pagination } from '../../shared/ui/pagination';
+import { focusSearchOnSlash } from '../../shared/slash-focus';
 
 const ROW_LIMIT = 100;
 
 type SortKey = 'device' | 'lastSeen' | 'fixes' | 'speed';
+
+/** How the list was left -- search, filter, sort and page -- so opening a
+ * vehicle and coming back shows the same list. Kept for this page load only,
+ * per account. */
+interface ListView {
+  user: number | null;
+  query: string;
+  status: DeviceStatus | 'all' | 'attention';
+  sortKey: SortKey;
+  sortAsc: boolean;
+  page: number;
+  pageSize: number;
+}
+let lastView: ListView | null = null;
 
 @Component({
   selector: 'app-devices',
@@ -381,7 +396,30 @@ export class Devices {
     false,
   );
 
+  private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('searchBox');
+
   constructor() {
+    focusSearchOnSlash(() => this.searchBox()?.nativeElement);
+    const saved = lastView;
+    if (saved && saved.user === (this.auth.userId() ?? null)) {
+      this.query.set(saved.query);
+      this.statusFilter.set(saved.status);
+      this.sortKey.set(saved.sortKey);
+      this.sortAsc.set(saved.sortAsc);
+      this.page.set(saved.page);
+      this.pageSize.set(saved.pageSize);
+    }
+    effect(() => {
+      lastView = {
+        user: this.auth.userId() ?? null,
+        query: this.query(),
+        status: this.statusFilter(),
+        sortKey: this.sortKey(),
+        sortAsc: this.sortAsc(),
+        page: this.page(),
+        pageSize: this.pageSize(),
+      };
+    });
     this.pins.set(this.loadPins());
     this.store.refreshIfStale();
     this.antiTheft.ensureLoaded();

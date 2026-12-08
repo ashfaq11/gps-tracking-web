@@ -61,19 +61,25 @@ export class DeviceNames {
     this.set(deviceId, '');
   }
 
-  /** Does this device match a search term, by name or by id? */
+  /**
+   * Does this device match a search term, by name, id or owner? Spaces,
+   * dashes and dots are ignored, so "ka36ab1234" finds "KA 36 AB-1234".
+   */
   matches(deviceId: string, needle: string): boolean {
-    const term = needle.trim().toLowerCase();
+    const term = squash(needle);
     if (!term) {
       return true;
     }
-    return (
-      deviceId.toLowerCase().includes(term) ||
-      (this.nameFor(deviceId) ?? '').toLowerCase().includes(term)
-    );
+    const row = this.deviceRow(deviceId);
+    return [deviceId, row?.name, row?.owner_username].some((text) => !!text && squash(text).includes(term));
   }
 
   private deviceRow(deviceId: string) {
     return this.store.devices().find((device) => device.device_id === deviceId);
   }
+}
+
+/** Lower case, without the spaces and separators people type differently. */
+function squash(text: string): string {
+  return text.toLowerCase().replace(/[\s\-._/]+/g, '');
 }

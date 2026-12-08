@@ -32,7 +32,9 @@
 
   <div class="controls">
     <input
+      #searchBox
       type="search"
+      aria-keyshortcuts="/"
       [placeholder]="'devices.filterPlaceholder' | translate"
       [attr.aria-label]="'devices.filterAria' | translate"
       [ngModel]="query()"
