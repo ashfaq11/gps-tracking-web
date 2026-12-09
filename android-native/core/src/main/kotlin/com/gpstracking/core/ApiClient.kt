@@ -219,6 +219,16 @@ class ApiClient(
             }
         }
 
+    /** Positions stored per IST day and per tracker (admin), `since`..`until` inclusive, at most 92 days. */
+    suspend fun dailyPositions(since: java.time.LocalDate, until: java.time.LocalDate): DailyPositionReport =
+        get(
+            url("stats/positions/daily") {
+                addQueryParameter("since", since.toString())
+                addQueryParameter("until", until.toString())
+            },
+            DailyPositionReport.serializer(),
+        )
+
     suspend fun trend(weeks: Int = 8): TrendReport =
         get(url("stats/trend") { addQueryParameter("weeks", weeks.toString()) }, TrendReport.serializer())
 

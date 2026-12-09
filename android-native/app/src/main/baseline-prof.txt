@@ -1,0 +1,18 @@
+# Baseline Profile: code Android compiles ahead of time at install (via
+# androidx.profileinstaller), so cold start, the first screen and map panning
+# skip the slow interpreted/JIT phase. AGP rewrites these rules through R8's
+# obfuscation map. Compose, MapLibre's Java side and OkHttp ship their own
+# profiles; these cover this app's own code on the startup and live-map paths.
+HSPLcom/gpstracking/nativeapp/App;->**(**)**
+HSPLcom/gpstracking/nativeapp/MainActivity;->**(**)**
+HSPLcom/gpstracking/nativeapp/data/**;->**(**)**
+HSPLcom/gpstracking/nativeapp/ui/AppRootKt**;->**(**)**
+HSPLcom/gpstracking/nativeapp/ui/DashboardScreenKt**;->**(**)**
+HSPLcom/gpstracking/nativeapp/ui/LiveMapScreenKt**;->**(**)**
+HSPLcom/gpstracking/nativeapp/ui/VehiclesScreenKt**;->**(**)**
+HSPLcom/gpstracking/nativeapp/ui/Common**;->**(**)**
+HSPLcom/gpstracking/nativeapp/ui/Theme**;->**(**)**
+HSPLcom/gpstracking/nativeapp/ui/map/**;->**(**)**
+HSPLcom/gpstracking/core/**;->**(**)**
+Lcom/gpstracking/nativeapp/**;
+Lcom/gpstracking/core/**;

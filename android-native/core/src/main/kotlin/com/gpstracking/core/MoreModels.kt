@@ -887,3 +887,23 @@ data class MapSettings(
         val MAP_ORDER = listOf("maplibre", "leaflet", "google")
     }
 }
+
+/** `GET /stats/positions/daily`: positions actually stored, by IST day and by tracker. */
+@Serializable
+data class DailyPositionReport(
+    val since: String = "",
+    val until: String = "",
+    @SerialName("total_positions") val totalPositions: Long = 0,
+    val days: List<DayCount> = emptyList(),
+    val trackers: List<TrackerCount> = emptyList(),
+    val rows: List<TrackerDayCount> = emptyList(),
+)
+
+@Serializable
+data class DayCount(val day: String, val positions: Long = 0)
+
+@Serializable
+data class TrackerCount(@SerialName("device_id") val deviceId: String, val positions: Long = 0)
+
+@Serializable
+data class TrackerDayCount(val day: String, @SerialName("device_id") val deviceId: String, val positions: Long = 0)

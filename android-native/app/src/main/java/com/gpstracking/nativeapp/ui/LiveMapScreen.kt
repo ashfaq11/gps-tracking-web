@@ -380,7 +380,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             // The vehicles first, and each step on its own: nothing that goes
             // wrong with the trail's layers may cost the map its vehicles.
             runCatching { MapLayers.addImages(context, readyStyle) }
-            runCatching { MapLayers.addVehicles(readyStyle) }
+            runCatching { MapLayers.addVehicles(readyStyle, cluster = true) }
             // Added first so the tapped vehicle's route (added next, also under the vehicles) draws over them.
             runCatching { MapLayers.addOtherRoutes(readyStyle, below = MapLayers.VEHICLES) }
             runCatching { MapLayers.addDay(readyStyle, below = MapLayers.VEHICLES) }
@@ -398,6 +398,13 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             }
             readyMap.addOnMapClickListener { point ->
                 val screen: PointF = readyMap.projection.toScreenLocation(point)
+                // A group bubble: zoom in on it until its vehicles separate.
+                val group = readyMap.queryRenderedFeatures(screen, MapLayers.CLUSTERS).firstOrNull()
+                if (group != null) {
+                    val zoom = maxOf(readyMap.cameraPosition.zoom + 2.0, MapLayers.CLUSTER_MAX_ZOOM + 1.0)
+                    readyMap.animateCamera(CameraUpdateFactory.newLatLngZoom(point, zoom))
+                    return@addOnMapClickListener true
+                }
                 val hit = readyMap.queryRenderedFeatures(screen, MapLayers.VEHICLES).firstOrNull()
                 hit?.getStringProperty("id")?.let { id ->
                     selectedId = id

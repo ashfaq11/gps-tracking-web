@@ -64,6 +64,8 @@ class FleetRepository(
     private val session: Session,
     private val scope: CoroutineScope,
     private val cache: FleetCache? = null,
+    /** Opened history days kept on the phone (Room), for a quick and offline History. */
+    private val days: DayStore? = null,
     /** 3 while the battery saver is on, else 1: the one multiplier on every refresh delay. */
     private val slowFactor: () -> Int = { 1 },
 ) {
@@ -269,10 +271,31 @@ class FleetRepository(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Fix>>?) = size > DAY_CACHE_ENTRIES
     }
 
+    private val dayFromPhoneState = MutableStateFlow<Instant?>(null)
+
+    /**
+     * Set when the last day History opened came from the phone's saved copy because the
+     * server could not be reached: when that copy was saved. Null after a normal load.
+     */
+    val dayFromPhone: StateFlow<Instant?> = dayFromPhoneState.asStateFlow()
+
+    init {
+        // Days older than the offline window go once per start.
+        days?.let { store -> scope.launch(Dispatchers.IO) { store.prune() } }
+    }
+
     /** One IST day of a vehicle's positions, oldest first. */
     suspend fun day(deviceId: String, day: LocalDate): List<Fix> {
         val window = dayWindow(day)
         val key = "$deviceId|$day"
+        val userId = session.user.value?.id
+        // Not in memory: the copy saved on the phone (if any) is the starting point, so only
+        // what arrived since it was saved is downloaded.
+        var stored: Pair<Long, List<Fix>>? = null
+        if (dayCache[key] == null && userId != null && days != null) {
+            stored = withContext(Dispatchers.IO) { days.load(userId, deviceId, day) }
+            stored?.let { dayCache[key] = it.second }
+        }
         val cached = dayCache[key]
         return try {
             val sorted = withContext(Dispatchers.Default) {
@@ -291,12 +314,27 @@ class FleetRepository(
                 (cached.orEmpty() + fresh).distinctBy { it.id }.byFixTime()
             }
             dayCache[key] = sorted
+            dayFromPhoneState.value = null
+            if (userId != null && days != null && fresh(cached, sorted)) {
+                scope.launch(Dispatchers.IO) { days.save(userId, deviceId, day, sorted) }
+            }
             sorted
         } catch (e: ApiException) {
             if (e.isUnauthorized) session.clear()
             throw e
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // No network (or the server is down): show what the phone has, if anything.
+            if (cached.isNullOrEmpty()) throw e
+            dayFromPhoneState.value = stored?.let { Instant.ofEpochMilli(it.first) } ?: Instant.now()
+            cached
         }
     }
+
+    /** True when `sorted` holds anything `before` did not (worth saving again). */
+    private fun fresh(before: List<Fix>?, sorted: List<Fix>) =
+        before == null || before.size != sorted.size || before.lastOrNull()?.id != sorted.lastOrNull()?.id
 
     /** A day ready to draw: its fixes, the cleaned route and the stops found in it. */
     class DayView(val fixes: List<Fix>, val route: List<Fix>, val stops: List<Stop>)
@@ -470,7 +508,9 @@ class FleetRepository(
         last24hAt = null
         dayCache.clear()
         viewCache.clear()
+        dayFromPhoneState.value = null
         cache?.delete()
+        days?.let { store -> scope.launch(Dispatchers.IO) { store.clear() } }
     }
 
     private fun handle(e: Exception) {
