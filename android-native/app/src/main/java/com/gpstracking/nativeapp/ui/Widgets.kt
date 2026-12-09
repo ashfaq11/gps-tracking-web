@@ -144,34 +144,6 @@ fun messageFor(e: Throwable): String = when (e) {
 }
 
 /**
- * Pull down to reload a page. `onRefresh` starts the reload (it need not wait);
- * the spinner shows for a moment so the pull is acknowledged. The content must
- * scroll for the pull to register.
- */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-fun PullRefresh(onRefresh: suspend () -> Unit, content: @Composable () -> Unit) {
-    var refreshing by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
-        isRefreshing = refreshing,
-        onRefresh = {
-            if (!refreshing) {
-                refreshing = true
-                scope.launch {
-                    try {
-                        onRefresh()
-                    } finally {
-                        refreshing = false
-                    }
-                }
-            }
-        },
-        modifier = Modifier.fillMaxSize(),
-    ) { content() }
-}
-
-/**
  * The link every shared location carries: Google Maps, which opens in the
  * Maps app on nearly every phone -- the web dashboard shares the same.
  */

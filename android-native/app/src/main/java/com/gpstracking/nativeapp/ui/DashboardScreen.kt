@@ -83,7 +83,7 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
 
         if (loadedAt == null && devices.isEmpty()) {
             // A failed first load: say so with a Retry instead of zero counts that look real.
-            if (error != null) RetryPanel { retryScope.launch { app.fleet.refresh() } } else Loading()
+            if (error != null) RetryPanel { retryScope.launch { app.fleet.refresh() } } else SkeletonRows(shape = SkeletonShape.TILES, modifier = Modifier.padding(horizontal = 0.dp))
             return@Column
         }
         // A later refresh failed: the figures below are the last good ones.

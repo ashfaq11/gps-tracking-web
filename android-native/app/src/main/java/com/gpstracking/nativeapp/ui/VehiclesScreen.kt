@@ -146,7 +146,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
             if (error != null) {
                 RetryPanel { scope.launch { app.fleet.refresh() } }
             } else {
-                SkeletonRows(5)
+                SkeletonRows(6, shape = SkeletonShape.VEHICLE)
             }
             return@Column
         }

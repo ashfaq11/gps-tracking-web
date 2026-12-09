@@ -173,7 +173,7 @@ fun ArchiveVehiclesScreen(app: App) {
             )
         }
         when {
-            list == null -> if (error == null) SkeletonRows(5) else Unit
+            list == null -> if (error == null) SkeletonRows(5, shape = SkeletonShape.VEHICLE) else Unit
             shown.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                 Text(
                     when {
