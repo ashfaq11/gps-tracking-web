@@ -268,7 +268,14 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     val cleanedTrailCache = remember { mutableMapOf<String, Pair<List<Fix>, List<Fix>>>() }
     // The vehicles' shown positions make their trails: every refresh and every live batch (core/LiveTrail.kt).
     // Not the socket's raw fixes: a tracker's stale repeat of its halt spot drew the line back to that old halt.
-    LaunchedEffect(latest) { trails = withLiveTrail(trails, latest.values, MAX_TRAIL_POINTS) }
+    // Last session's saved positions (shown until the first refresh) are not where watching began.
+    LaunchedEffect(latest) {
+        val at = app.fleet.loadedAt.value ?: return@LaunchedEffect
+        if (java.time.Duration.between(at, java.time.Instant.now()) > SAVED_POSITIONS_OLD) return@LaunchedEffect
+        trails = withLiveTrail(trails, latest.values, MAX_TRAIL_POINTS)
+    }
+    // Every real position the socket sends, late ones from a backlog included, so the line misses none.
+    LaunchedEffect(Unit) { app.fleet.livePositions.collect { fix -> trails = withLiveTrail(trails, listOf(fix), MAX_TRAIL_POINTS) } }
     // Close in on a tapped vehicle, then keep it in view as it moves.
     LaunchedEffect(target, map, focusTaps) {
         if (focusTaps == 0) return@LaunchedEffect
@@ -481,6 +488,9 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
 
 /** The most positions kept per vehicle: tens of minutes of driving, still light to redraw. */
 private const val MAX_TRAIL_POINTS = 400
+
+/** Fleet positions loaded longer ago than this (a saved snapshot) do not seed the trails. */
+private val SAVED_POSITIONS_OLD: java.time.Duration = java.time.Duration.ofMinutes(10)
 
 /** A vehicle has "moved" once its line spans at least this far from where it started. */
 private const val MOVED_METRES = 30.0

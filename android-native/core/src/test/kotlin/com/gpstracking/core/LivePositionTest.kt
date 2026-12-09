@@ -35,4 +35,14 @@ class LivePositionTest {
         val seen = rememberPosition(rememberPosition(emptyList(), fix(1, 0)), fix(2, 31 * 60L, 500.0))
         assertEquals(1, seen.size)
     }
+
+    @Test
+    fun aLateFixIsALivePositionButARepeatIsNot() {
+        val halt = fix(1, 0, speed = 0)
+        val moved = fix(2, 60, 500.0)
+        val seen = rememberPosition(rememberPosition(emptyList(), halt), moved)
+        assertEquals(false, fix(3, 120, speed = 40).isLivePosition(seen))
+        assertEquals(true, fix(4, 30, 250.0).isLivePosition(seen))
+        assertEquals(false, fix(5, 120, 800.0, gpsFixed = false).isLivePosition(seen))
+    }
 }
