@@ -36,6 +36,8 @@ Set `API_BASE_URL` to the deployed dashboard/Cloudflare Worker origin in the Xco
 - Admin data views for system health/usage/latency, audit, engine audit, crashes, logs, products, orders and announcements
 - Web map-provider availability controls; iOS maps use Apple MapKit
 
+- Android-style navigation: Home / Vehicles / Live / History / More tabs; Home status tiles (Online, Recently seen, Not updating, Offline) that open a filtered Vehicles list, today's distance and halts, recently seen; Vehicles search, status filter and pinning; More menu grouped as on Android
+
 ## Remaining parity work
 This port is **not yet complete Android parity**. The Android reference still has working flows without complete native iOS equivalents:
 - Map-drawn geofence editor and geofence event/report drill-down
