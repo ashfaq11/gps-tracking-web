@@ -189,8 +189,25 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
     // otherwise they would wait for the app to next come to the front.
     // And the account as the server has it now: an admin may have changed
     // it (switched geofences on or off, say) since this phone signed in.
-    // A newer APK on the web site? (once every 12 hours at most; silent on any failure)
-    LaunchedEffect(user?.id) { app.updates.check() }
+    // A newer APK on the web site? Asked on every opening of the app (at most every half hour;
+    // silent on any failure). On Wi-Fi with install permission it downloads and installs by itself,
+    // once per version: Android then shows its own "Update this app?" screen. Elsewhere the banner
+    // offers it, so an update never eats mobile data unasked.
+    val updateLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(user?.id, updateLifecycle) {
+        updateLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            app.updates.check(com.gpstracking.nativeapp.data.UpdateChecker.ON_OPEN)
+            val offer = app.updates.available.value ?: return@repeatOnLifecycle
+            val connectivity = app.getSystemService(android.net.ConnectivityManager::class.java)
+            val unmetered = connectivity?.isActiveNetworkMetered == false
+            if (unmetered && app.installer.canInstall() &&
+                app.installer.status.value == com.gpstracking.nativeapp.data.UpdateInstaller.State.Idle &&
+                app.updates.takeAutoInstall(offer)
+            ) {
+                app.installer.start(app.updates.downloadUrl)
+            }
+        }
+    }
     // The admin's announcements: on signing in, on every return to the app, and every 5 minutes
     // while it is in front. A failure is silent -- a notice is never worth an error.
     val announceLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle

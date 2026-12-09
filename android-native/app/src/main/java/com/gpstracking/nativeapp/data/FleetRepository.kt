@@ -281,6 +281,9 @@ class FleetRepository(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Fix>>?) = size > DAY_CACHE_ENTRIES
     }
 
+    /** A vehicle's day if it is already in memory (no download): for small previews like a sparkline. */
+    fun cachedDay(deviceId: String, day: LocalDate): List<Fix>? = synchronized(dayCache) { dayCache["$deviceId|$day"] }
+
     private val dayFromPhoneState = MutableStateFlow<Instant?>(null)
 
     /**
