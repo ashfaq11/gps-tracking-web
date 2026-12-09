@@ -16,6 +16,7 @@ import { environment } from '../../../environments/environment';
 import { MapView } from '../../shared/map/map';
 import { ExtraStats, toDeviceMarkers } from '../../shared/map/device-markers';
 import { MapMarker, MapPoint, MapTrack, MapTrail } from '../../shared/map/map.types';
+import { ClusterResult, clusterMarkers } from '../../shared/map/marker-clusters';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
@@ -152,7 +153,29 @@ export class LiveMap {
     this.seen.update((all) => withLiveTrail(all, fixes, MAX_TRAIL_FIXES));
   }
 
-  protected readonly markers = computed<MapMarker[]>(() =>
+  /** The vehicles of a group marker the user clicked: only they are shown (so the map frames them). */
+  protected readonly groupOnly = signal<readonly string[] | null>(null);
+
+  /** Every vehicle's marker, crowded ones grouped on a big fleet (see marker-clusters.ts). */
+  private readonly clustered = computed<ClusterResult>(() => {
+    const only = this.groupOnly();
+    const all = this.vehicleMarkers();
+    const shown = only ? all.filter((m) => only.includes(m.id)) : all;
+    return clusterMarkers(shown, this.selected(), (count) => this.language.t('map.group', { count }));
+  });
+  protected readonly markers = computed<MapMarker[]>(() => this.clustered().markers);
+
+  /** A click on a marker: a group shows only its vehicles, a vehicle is selected. */
+  protected onMarker(id: string): void {
+    const members = this.clustered().members[id];
+    if (members) {
+      this.groupOnly.set(members);
+      return;
+    }
+    this.select(id);
+  }
+
+  private readonly vehicleMarkers = computed<MapMarker[]>(() =>
     toDeviceMarkers(
       this.store.positioned(),
       (id) => this.names.labelFor(id),
@@ -238,6 +261,7 @@ export class LiveMap {
   }
 
   protected clearSelection(): void {
+    this.groupOnly.set(null);
     this.selected.set(null);
     this.follow.set(false);
   }

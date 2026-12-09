@@ -1,0 +1,389 @@
+:host {
+  display: block;
+  position: relative;
+  height: 100%;
+  min-height: 240px;
+  background: var(--map-surface);
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+}
+
+:host ::ng-deep .fullscreen-control a {
+  font-size: 15px;
+  line-height: 26px;
+  text-align: center;
+}
+
+.loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+/* Marker styles are global-ish by necessity: Leaflet appends icon
+   elements outside this component's DOM, so emulated encapsulation
+   attributes never reach them. */
+/* The vehicle marker: the bare vehicle glyph itself and a heading arrow
+   outside it -- no ring, disc or wash framing the icon in its resting
+   state; the vehicle's own shape is the marker. */
+:host ::ng-deep .device-pin {
+  display: grid;
+  place-items: center;
+  width: calc(65px * var(--marker-scale, 1));
+  height: calc(65px * var(--marker-scale, 1));
+  position: relative;
+}
+
+/* The moving-vehicle pulse -- an expanding, fading ring behind the
+   glyph, the same "this one is live" cue Google Maps and friends use
+   for a moving location dot. Only rendered while showHeading is true
+   (map.ts's iconFor), so a halted or stale vehicle never gets one. */
+:host ::ng-deep .device-pin .pulse {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: calc(36px * var(--marker-scale, 1));
+  height: calc(36px * var(--marker-scale, 1));
+  border-radius: 50%;
+  background: var(--pin-color);
+  z-index: 0;
+  pointer-events: none;
+  animation: device-pin-pulse 1.6s ease-out infinite;
+}
+
+/* Google-style moving look: a steady translucent blue ring around the
+   vehicle and a blue pulse that keeps blinking outward, while it moves. */
+:host ::ng-deep .device-pin.moving::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: calc(40px * var(--marker-scale, 1));
+  height: calc(40px * var(--marker-scale, 1));
+  border-radius: 50%;
+  background: rgba(66, 133, 244, 0.18);
+  border: 1.5px solid rgba(66, 133, 244, 0.5);
+  z-index: 0;
+  pointer-events: none;
+}
+
+:host ::ng-deep .device-pin.moving .pulse {
+  background: #4285f4;
+  animation-duration: 1.3s;
+}
+
+@keyframes device-pin-pulse {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+/* Zoomed out, a pulse several times the vehicle's size is what reads
+   as "the markers are still big" -- the heading caret alone says the
+   vehicle is moving. */
+:host ::ng-deep .device-pin.compact .pulse {
+  display: none;
+}
+
+/* No disc at all -- just the bare vehicle glyph. No border, no
+   background, no circular (or any) frame around it in the resting
+   state; see .selected .veh below for the one state that highlights
+   it, and that traces the vehicle's own silhouette, not a shape of
+   its own. */
+:host ::ng-deep .device-pin .disc {
+  width: calc(46px * var(--marker-scale, 1));
+  height: calc(46px * var(--marker-scale, 1));
+  background: transparent;
+  border: 0;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+}
+
+:host ::ng-deep .device-pin .veh {
+  width: calc(32px * var(--marker-scale, 1));
+  height: calc(32px * var(--marker-scale, 1));
+  display: block;
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  transition: width 0.15s ease, height 0.15s ease, filter 0.15s ease;
+}
+
+/* A small heading caret above the vehicle, reinforcing the icon's own
+   rotation rather than replacing it -- the top-down artwork already
+   shows direction (windshield/headlights vs taillights), but a second,
+   simpler cue reads faster at a glance across a busy fleet map. Full-size
+   wrapper: rotating this spins the caret about the marker's centre,
+   which is the point being reported, rather than around its own tip. */
+:host ::ng-deep .device-pin .dir {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+:host ::ng-deep .device-pin .dir i {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  width: 0;
+  height: 0;
+  border-left: calc(8px * var(--marker-scale, 1)) solid transparent;
+  border-right: calc(8px * var(--marker-scale, 1)) solid transparent;
+  border-bottom: calc(12px * var(--marker-scale, 1)) solid var(--pin-color);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+
+/* Bigger and violet: findable at a glance among ten markers. The
+   highlight is stacked drop-shadows on the glyph itself, not a box or
+   ring around it -- each shadow is a soft copy of the vehicle's own
+   silhouette, so the glow traces the actual logo shape rather than
+   framing it in a circle. */
+:host ::ng-deep .device-pin.selected .disc {
+  width: calc(57px * var(--marker-scale, 1));
+  height: calc(57px * var(--marker-scale, 1));
+}
+
+:host ::ng-deep .device-pin.selected .veh {
+  width: calc(41px * var(--marker-scale, 1));
+  height: calc(41px * var(--marker-scale, 1));
+  filter: drop-shadow(0 0 1.5px var(--pin-color)) drop-shadow(0 0 2.5px var(--pin-color))
+    drop-shadow(0 3px 8px rgba(168, 85, 247, 0.55));
+}
+
+/* A parked-vehicle badge, corner-mounted so it never has to share the
+   disc with the status colour or the selection ring. */
+:host ::ng-deep .device-pin .halted-badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: calc(22px * var(--marker-scale, 1));
+  height: calc(22px * var(--marker-scale, 1));
+  border-radius: 50%;
+  background: #6366f1;
+  border: 1.5px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5px;
+  z-index: 3;
+}
+
+:host ::ng-deep .device-pin .halted-badge i {
+  display: block;
+  width: 2px;
+  height: 8px;
+  background: #fff;
+  border-radius: 1px;
+  font-style: normal;
+}
+
+/* The viewer's own position -- the familiar blue dot with a white
+   collar, distinct from the vehicle markers by shape as well as size. */
+:host ::ng-deep .viewer-dot {
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin: 2px;
+  border-radius: 50%;
+  background: #4285f4;
+  border: 2.5px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  box-sizing: border-box;
+}
+
+/* Small arrows along the trail, showing which way the journey ran. */
+:host ::ng-deep .trail-arrow {
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-bottom: 7px solid currentColor;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.8));
+}
+
+/* The dropped pin: the standard red teardrop, tip on the spot. */
+:host ::ng-deep .drop-pin {
+  width: 22px;
+  height: 30px;
+  position: relative;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+}
+
+:host ::ng-deep .drop-pin .head {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  background: #ea4335;
+  border: 2px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  rotate: -45deg;
+  box-sizing: border-box;
+}
+
+:host ::ng-deep .drop-pin::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 7px;
+  width: 7px;
+  height: 7px;
+  background: #fff;
+  border-radius: 50%;
+  translate: -50% 0;
+}
+
+/* A compact card: the title and details each take a full row, and the
+   two actions share the last one side by side rather than stacking --
+   that stacked pair was most of the card's height. */
+:host ::ng-deep .pin-popup {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 4px;
+}
+
+:host ::ng-deep .pin-popup .title,
+:host ::ng-deep .pin-popup dl {
+  flex-basis: 100%;
+}
+
+:host ::ng-deep .pin-popup dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0 10px;
+  margin: 3px 0 0;
+}
+
+:host ::ng-deep .pin-popup dt {
+  color: var(--text-muted);
+}
+
+:host ::ng-deep .pin-popup dd {
+  color: var(--text);
+  font-weight: 500;
+}
+
+:host ::ng-deep .pin-popup dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+:host ::ng-deep .pin-popup .title {
+  font-weight: 600;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:host ::ng-deep .pin-popup .popup-share {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  margin-top: 5px;
+  padding: 3px 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg-raised-2) 70%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.68rem;
+  cursor: pointer;
+  text-align: center;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+:host ::ng-deep .pin-popup .popup-share:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* The halted-duration label -- just the duration text under the marker,
+   in the same amber as the pause badge on the disc so the two read as
+   one fact rather than two separate indicators. Transparent and small:
+   the badge on the disc already carries the "halted" signal, so this
+   is a quiet caption, not a second badge competing with the map. */
+:host ::ng-deep .leaflet-tooltip.halt-label {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--idle);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  padding: 0;
+  /* A solid white outline, not a blur -- legible against Streets'
+     busy, varied-colour tiles (park green, road yellow, water blue),
+     where a soft shadow alone washed out depending on what was
+     underneath it. */
+  text-shadow:
+    -1px -1px 0 #fff,
+    1px -1px 0 #fff,
+    -1px 1px 0 #fff,
+    1px 1px 0 #fff,
+    0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+/* The speed tag by a moving vehicle (live map): the same quiet caption, in the accent colour. */
+:host ::ng-deep .leaflet-tooltip.halt-label.speed-label {
+  color: var(--accent);
+}
+
+:host ::ng-deep .leaflet-tooltip.halt-label::before {
+  display: none;
+}
+
+/* Trail heading arrows: small enough that a dense trail still reads as
+   a route, with a soft shadow so they lift off the line beneath. */
+:host ::ng-deep .trail-heading {
+  display: block;
+  width: 12px;
+  height: 12px;
+  filter: drop-shadow(0 0.5px 1px rgba(0, 0, 0, 0.35));
+}
+
+/* Google-style teardrop pin for stops and trip ends: coloured head, white
+   rim and centre dot, tip on the spot (bottom of the box). */
+:host ::ng-deep .stop-pin {
+  width: 22px;
+  height: 28px;
+  position: relative;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
+}
+
+:host ::ng-deep .stop-pin::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  background: var(--pin-fill, #ea4335);
+  border: 2px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  rotate: -45deg;
+  box-sizing: border-box;
+}
+
+:host ::ng-deep .stop-pin::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 7px;
+  width: 7px;
+  height: 7px;
+  background: #fff;
+  border-radius: 50%;
+  translate: -50% 0;
+}
