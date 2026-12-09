@@ -8,9 +8,10 @@ covers the API, gateway, schema and deploy).
 
 | Path | What |
 |---|---|
-| `src/app/` | Angular dashboard (standalone components, signals). Also the iOS app via Capacitor (`ios/`). |
+| `src/app/` | Angular dashboard (standalone components, signals). Web only; the old Capacitor `android/` and `ios/` shells were removed. |
 | `src/app/core/` | `api.service.ts` (every API call), `auth.service.ts` + `session.ts` (role, feature switches), `format.ts` (IST time, `istDayStart`), `models.ts` (API types), `i18n-en.ts` (English, built in) + `i18n-xx.ts` (one lazy chunk per language; `i18n.ts` gathers them for tests and the Android export) |
 | `src/app/features/<page>/` | One folder per page; routes in `app.routes.ts`, side nav in `app.ts` (`NAV`) |
+| `gps-ios-native/` | Native SwiftUI iOS app (XcodeGen `project.yml`); parity target is `android-native/` |
 | `android-native/` | Native Kotlin/Compose Android app. `core/` = models + `ApiClient.kt` + `Time.kt`; `app/.../ui/` screens (`AppRoot.kt` routes and tabs, `MoreScreen.kt` menu); `app/.../data/` (`FleetRepository`, `Session`) |
 | `android-native/tools/export-i18n.mjs` | Copies the web translations into the app's `assets/i18n/*.json`. Run after any i18n change, and do not hide its output (it fails on a syntax error). |
 | `worker/index.ts` | Cloudflare Worker: serves `dist/web/browser`, forwards `/api/*` to the API server. |
@@ -30,7 +31,7 @@ The Android app is not built locally; CI builds it on merge.
 ## Conventions for every change
 
 - Bump `version` in `package.json` (1.2.x) with each user-visible change; the app's update prompt reads it.
-- Do a feature in the web app and in `android-native/` together; iOS gets it from the web build.
+- Do a feature in the web app and in `android-native/` together; `gps-ios-native/` should follow (see its README for gaps).
 - New UI text goes in `i18n-en.ts`; other languages fall back to English until translated.
 - Map sources are free, key-less providers (OpenFreeMap, Esri, OpenTopoMap, OpenStreetMap's own tiles),
   and any of them can start refusing us (OSM already blocks traffic it flags). The app switches by

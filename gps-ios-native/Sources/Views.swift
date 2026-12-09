@@ -29,53 +29,8 @@ struct LoginView: View {
     }
 }
 
-struct MainTabView: View {
-    var body: some View {
-        TabView {
-            DashboardView().tabItem { Label("Home", systemImage: "square.grid.2x2") }
-            FleetView().tabItem { Label("Vehicles", systemImage: "car.side") }
-            LiveMapView().tabItem { Label("Live map", systemImage: "map") }
-            ReportsView().tabItem { Label("Reports", systemImage: "chart.bar") }
-            MoreView().tabItem { Label("More", systemImage: "ellipsis") }
-        }
-    }
-}
 
-struct DashboardView: View {
-    @Environment(AppStore.self) private var store
-    var body: some View {
-        NavigationStack {
-            List {
-                Section("Fleet overview") {
-                    LabeledContent("Vehicles", value: "\(store.devices.count)")
-                    LabeledContent("Online / recently seen", value: "\(store.devices.filter { $0.lastSeen != nil }.count)")
-                }
-                Section("Vehicles") {
-                    ForEach(store.devices.prefix(5)) { device in NavigationLink(device.label) { VehicleDetailView(device: device) } }
-                }
-            }
-            .navigationTitle("Dashboard")
-            .refreshable { await store.refreshFleet() }
-        }
-    }
-}
 
-struct FleetView: View {
-    @Environment(AppStore.self) private var store
-    var body: some View {
-        NavigationStack {
-            List(store.devices) { device in NavigationLink { VehicleDetailView(device: device) } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "car.side.fill").font(.title2).foregroundStyle(.tint).frame(width: 38)
-                    VStack(alignment: .leading) { Text(device.label).fontWeight(.semibold); Text(device.deviceId).font(.caption.monospaced()).foregroundStyle(.secondary) }
-                    Spacer()
-                    if device.ignition == true { Label("Ignition", systemImage: "key.fill").font(.caption).foregroundStyle(.green) }
-                }.padding(.vertical, 4)
-            }}
-            .navigationTitle("Vehicles").refreshable { await store.refreshFleet() }
-        }
-    }
-}
 
 struct LiveMapView: View {
     @Environment(AppStore.self) private var store
@@ -222,55 +177,6 @@ struct ReportsView: View {
     var body: some View { NavigationStack { NativeReportsView() } }
 }
 
-struct MoreView: View {
-    @Environment(AppStore.self) private var store
-    var body: some View {
-        NavigationStack {
-            List {
-                Section("Monitor") {
-                    NavigationLink("Geofences") { NativeGeofenceManagerView() }
-                    NavigationLink("Geofence activity") { NativeGeofenceActivityView() }
-                    NavigationLink("History") { NativeHistoryView() }
-                }
-                Section("Insights") {
-                    NavigationLink("Reports") { NativeReportsView() }
-                    NavigationLink("Notifications") { NativeAlertsView() }
-                    NavigationLink("GPS AI") { NativeAskAIView() }
-                }
-                if store.user?.isAdmin == true && !store.isViewingAs {
-                    Section("People & Sales") {
-                        NavigationLink("Users") { NativeAdminUsersView() }
-                        NavigationLink("Orders and commerce") { NativeCommerceAdminView() }
-                    }
-                    Section("Operations") {
-                        NavigationLink("Trackers and renewals") { NativeFeatureDirectory(adminOnly: true) }
-                        NavigationLink("Announcements") { NativeCommerceAdminView() }
-                    }
-                    Section("Diagnostics") {
-                        NavigationLink("Audit log and server logs") { NativeAdminDiagnosticsView() }
-                        NavigationLink("System health and app crashes") { NativeFeatureDirectory(adminOnly: true) }
-                    }
-                }
-                Section("Help & Updates") {
-                    NavigationLink("Tracker shop") { NativeShopView() }
-                    NavigationLink("My orders") { NativeMyOrdersView() }
-                    NavigationLink("Support") { NativeSupportView() }
-                }
-                Section("Preferences") {
-                    if store.canMutate {
-                        NavigationLink("Device management") { NativeDeviceManagementView() }
-                    }
-                    NavigationLink("Settings") { SettingsView() }
-                    NavigationLink("My account") { NativeAccountView() }
-                    NavigationLink("Services") { NativeFeatureDirectory(adminOnly: false) }
-                }
-                Section {
-                    Button("Sign out", role: .destructive) { store.signOut() }
-                }
-            }.navigationTitle("More")
-        }
-    }
-}
 
 struct SettingsView: View {
     @Environment(AppStore.self) private var store

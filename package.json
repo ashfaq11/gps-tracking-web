@@ -13,8 +13,7 @@
     "watch": "ng build --watch --configuration development",
     "pretest": "npm run config",
     "test": "ng test",
-    "seed": "node scripts/seed-demo-data.mjs",
-    "assets": "capacitor-assets generate --android --ios --iconBackgroundColor '#0f766e' --iconBackgroundColorDark '#10212a' --splashBackgroundColor '#f3f6fa' --splashBackgroundColorDark '#0a111d'"
+    "seed": "node scripts/seed-demo-data.mjs"
   },
   "private": true,
   "packageManager": "npm@11.9.0",
