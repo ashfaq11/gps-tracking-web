@@ -40,15 +40,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.gpstracking.core.withLiveTrail
 import com.gpstracking.core.Fix
 import com.gpstracking.core.MarkerGlide
-import com.gpstracking.core.byFixTime
 import com.gpstracking.core.cleanRoute
 import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.statusOf
-import com.gpstracking.core.time
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -267,10 +266,9 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     // withTrail replaces only the changed vehicle's immutable list. Reuse its cleaned
     // geometry for every other vehicle instead of cleaning the whole fleet on each fix.
     val cleanedTrailCache = remember { mutableMapOf<String, Pair<List<Fix>, List<Fix>>>() }
-    // The vehicles' current positions seed their trails (and add every refresh's new position).
-    LaunchedEffect(latest) { trails = withTrail(trails, latest.values) }
-    // Each live fix as it arrives.
-    LaunchedEffect(Unit) { app.fleet.liveFixes.collect { fix -> trails = withTrail(trails, listOf(fix)) } }
+    // The vehicles' shown positions make their trails: every refresh and every live batch (core/LiveTrail.kt).
+    // Not the socket's raw fixes: a tracker's stale repeat of its halt spot drew the line back to that old halt.
+    LaunchedEffect(latest) { trails = withLiveTrail(trails, latest.values, MAX_TRAIL_POINTS) }
     // Close in on a tapped vehicle, then keep it in view as it moves.
     LaunchedEffect(target, map, focusTaps) {
         if (focusTaps == 0) return@LaunchedEffect
@@ -490,25 +488,4 @@ private fun hasMoved(route: List<Fix>): Boolean {
     if (route.size < 2) return false
     val first = route.first()
     return route.any { com.gpstracking.core.haversineMetres(first, it) >= MOVED_METRES }
-}
-
-/**
- * [trails] with `fixes` added to their vehicles' trails: new ones appended in arrival order (a late one
- * sorted in), ones already held dropped, each trail capped. Returns the same map when nothing was new.
- */
-private fun withTrail(trails: Map<String, List<Fix>>, fixes: Collection<Fix>): Map<String, List<Fix>> {
-    var out: MutableMap<String, List<Fix>>? = null
-    for (fix in fixes) {
-        val held = (out ?: trails)[fix.deviceId]
-        if (held != null && held.any { it.id == fix.id }) continue
-        val last = held?.lastOrNull()
-        val next = when {
-            held == null -> listOf(fix)
-            last == null || !fix.time().isBefore(last.time()) -> held + fix
-            else -> (held + fix).byFixTime()
-        }
-        if (out == null) out = trails.toMutableMap()
-        out[fix.deviceId] = next.takeLast(MAX_TRAIL_POINTS)
-    }
-    return out ?: trails
 }

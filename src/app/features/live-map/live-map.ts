@@ -7,8 +7,9 @@ import { createPoller } from '../../core/polling';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { Language } from '../../core/language.service';
-import { HALTED_THRESHOLD_MIN, byFixTime, cleanRoute, formatDurationMin, istDayStart, trackDistanceKm, trackSummary } from '../../core/format';
+import { HALTED_THRESHOLD_MIN, cleanRoute, formatDurationMin, istDayStart, trackDistanceKm, trackSummary } from '../../core/format';
 import { LiveSocket } from '../../core/live-socket.service';
+import { withLiveTrail } from '../../core/live-trail';
 import { Fix, Geofence } from '../../core/models';
 import { TrackingStore } from '../../core/tracking-store';
 import { environment } from '../../../environments/environment';
@@ -146,20 +147,7 @@ export class LiveMap {
   });
 
   private addFixes(fixes: readonly Fix[]): void {
-    this.seen.update((all) => {
-      let next = all;
-      for (const fix of fixes) {
-        if (fix.latitude === 0 && fix.longitude === 0) {
-          continue;
-        }
-        const have = next[fix.device_id] ?? [];
-        if (have.some((f) => f.id === fix.id)) {
-          continue;
-        }
-        next = { ...next, [fix.device_id]: byFixTime([...have, fix]).slice(-MAX_TRAIL_FIXES) };
-      }
-      return next;
-    });
+    this.seen.update((all) => withLiveTrail(all, fixes, MAX_TRAIL_FIXES));
   }
 
   protected readonly markers = computed<MapMarker[]>(() =>
@@ -197,13 +185,12 @@ export class LiveMap {
     // The tapped vehicle in real time, the rest every 30 s; back to every fix on leaving.
     effect(() => live.setFocus(this.selected()));
     inject(DestroyRef).onDestroy(() => live.setFocus(null));
-    // Every refresh adds each vehicle's newest position to its line; so does every live fix.
+    // Every refresh and every live fix adds each vehicle's shown position to its line. Not the
+    // socket's raw fixes: a tracker's stale repeat of its halt spot drew the line back to that halt.
     effect(() => {
       const entries = this.store.positioned();
       untracked(() => this.addFixes(entries.map((e) => e.latest)));
     });
-    const positions = live.fixes$.subscribe((fix) => this.addFixes([fix]));
-    inject(DestroyRef).onDestroy(() => positions.unsubscribe());
     // Once per visit, not per poll: fences change only when someone edits
     // them in Settings, and a failure just leaves the map without outlines.
     // Only for an account with geofences switched on -- the API refuses others.
