@@ -299,14 +299,19 @@ struct MoreView: View {
                     Section("People & Sales") {
                         NavigationLink { NativeAdminUsersView() } label: { item("Users", "Accounts and vehicle access") }
                         NavigationLink { NativeCommerceAdminView() } label: { item("Orders", "Customer orders and products on sale") }
+                        NavigationLink { AdminRenewalsView() } label: { item("Renewals", "Subscriptions and SIMs ending soon") }
+                        NavigationLink { NativeTrackerIntervalsView() } label: { item("Tracker report rate", "How often trackers send positions") }
                     }
                     Section("Operations") {
-                        NavigationLink { NativeFeatureDirectory(adminOnly: true) } label: { item("Trackers and renewals", "Approve trackers, report rate, attention list") }
+                        NavigationLink { NativeTrackerAdminView() } label: { item("Trackers", "Approve trackers, auto-approve or hold") }
+                        NavigationLink { AdminAttentionView() } label: { item("Trackers needing attention", "Ignition wire, battery and SIM problems") }
+                        NavigationLink { AdminArchivedVehiclesView() } label: { item("Archive vehicles", "Hide sold or retired vehicles") }
                         NavigationLink { NativeCommerceAdminView() } label: { item("Announcements", "Notices every account sees as a banner") }
                     }
                     Section("Diagnostics") {
+                        NavigationLink { AdminSystemHealthView() } label: { item("System health", "Trackers, database, backups and errors at a glance") }
                         NavigationLink { NativeAdminDiagnosticsView() } label: { item("Audit log and server logs", "Sign-ins, admin changes, errors") }
-                        NavigationLink { NativeFeatureDirectory(adminOnly: true) } label: { item("System health and app crashes", "Trackers, database, backups and errors") }
+                        NavigationLink { AdminCrashesView() } label: { item("App crashes", "Errors the app crashed with") }
                     }
                 }
                 Section("Help and updates") {
