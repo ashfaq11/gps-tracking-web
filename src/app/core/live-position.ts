@@ -37,6 +37,11 @@ export function isStaleRepeat(fix: Fix, seen: readonly SeenPosition[]): boolean 
   );
 }
 
+/** A real new position: a GPS lock, not 0,0, not a stale repeat of a recent spot. A late (buffered) fix counts. */
+export function isLivePosition(fix: Fix, seen: readonly SeenPosition[]): boolean {
+  return hasLock(fix) && !isStaleRepeat(fix, seen);
+}
+
 /** `fix` as it should stand on the map, given the position shown now and the vehicle's recent positions. */
 export function placeLiveFix(current: Fix | undefined, fix: Fix, seen: readonly SeenPosition[]): Fix {
   if (!current || (hasLock(fix) && !isStaleRepeat(fix, seen))) {

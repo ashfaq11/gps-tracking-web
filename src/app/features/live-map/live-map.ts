@@ -31,6 +31,8 @@ import { focusSearchOnSlash } from '../../shared/slash-focus';
 const MAX_TRAIL_FIXES = 600;
 /** A vehicle gets a line once it has gone this far since the map was opened. */
 const MIN_TRAIL_METRES = 30;
+/** Fleet positions loaded longer ago than this (a saved snapshot) do not seed the trails. */
+const SAVED_POSITIONS_OLD_MS = 10 * 60_000;
 const TRAIL_COLORS = ['#0ea5e9', '#f97316', '#10b981', '#e11d48', '#8b5cf6', '#eab308', '#14b8a6', '#ec4899'];
 
 /** One stable colour per vehicle. */
@@ -185,12 +187,25 @@ export class LiveMap {
     // The tapped vehicle in real time, the rest every 30 s; back to every fix on leaving.
     effect(() => live.setFocus(this.selected()));
     inject(DestroyRef).onDestroy(() => live.setFocus(null));
-    // Every refresh and every live fix adds each vehicle's shown position to its line. Not the
-    // socket's raw fixes: a tracker's stale repeat of its halt spot drew the line back to that halt.
+    // Every refresh and live batch adds each vehicle's shown position to its line -- not last
+    // session's saved ones, which are not where watching began.
     effect(() => {
       const entries = this.store.positioned();
-      untracked(() => this.addFixes(entries.map((e) => e.latest)));
+      untracked(() => {
+        const at = this.store.lastLoadedAt();
+        if (at !== null && Date.now() - at <= SAVED_POSITIONS_OLD_MS) {
+          this.addFixes(entries.map((e) => e.latest));
+        }
+      });
     });
+    // And every real position the socket sends, late ones from a backlog included. Not a raw stale
+    // repeat of the halt spot: that drew the line back to the old halt.
+    const positions = live.fixes$.subscribe((fix) => {
+      if (this.store.isLivePosition(fix)) {
+        this.addFixes([fix]);
+      }
+    });
+    inject(DestroyRef).onDestroy(() => positions.unsubscribe());
     // Once per visit, not per poll: fences change only when someone edits
     // them in Settings, and a failure just leaves the map without outlines.
     // Only for an account with geofences switched on -- the API refuses others.

@@ -11,6 +11,7 @@ import com.gpstracking.core.VehicleEvent
 import com.gpstracking.core.toEvent
 import com.gpstracking.core.Fix
 import com.gpstracking.core.SeenPosition
+import com.gpstracking.core.isLivePosition
 import com.gpstracking.core.placeFix
 import com.gpstracking.core.rememberPosition
 import com.gpstracking.core.TripReport
@@ -178,6 +179,15 @@ class FleetRepository(
 
     /** Every fix as the live socket delivers it -- the vehicle page keeps today's route current with it. */
     val liveFixes: SharedFlow<Fix> = liveFixesFlow.asSharedFlow()
+
+    private val livePositionsFlow = MutableSharedFlow<Fix>(extraBufferCapacity = 64)
+
+    /**
+     * The live fixes that are real positions, late (buffered) ones included: no-lock fixes and a
+     * tracker's stale repeats of a spot it has left (core/LivePosition.kt) are left out. The live
+     * map's trails and today's History route join these; a raw repeat pulled their line back to the old halt.
+     */
+    val livePositions: SharedFlow<Fix> = livePositionsFlow.asSharedFlow()
 
     /**
      * Where to draw a vehicle: its newest fix, unless that fix has no GPS
@@ -393,6 +403,7 @@ class FleetRepository(
                         liveState.value = true
                         backoff = 2_000L
                         liveFixesFlow.tryEmit(fix)
+                        if (fix.isLivePosition(seenPositions[fix.deviceId].orEmpty())) livePositionsFlow.tryEmit(fix)
                         alertNudge.trySend(Unit)
                         queueLiveFix(fix)
                     }

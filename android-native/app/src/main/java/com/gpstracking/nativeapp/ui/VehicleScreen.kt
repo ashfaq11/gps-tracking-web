@@ -214,7 +214,8 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
             // while a replay plays, so the replay is not restarted under you.
             if (date == today) {
                 var pending = emptyList<Fix>()
-                app.fleet.liveFixes.collect { fix ->
+                // Real positions only: a raw stale repeat of the halt spot pulled the line back there.
+                app.fleet.livePositions.collect { fix ->
                     if (fix.deviceId != deviceId) return@collect
                     pending = pending + fix
                     if (replayPlaying) return@collect

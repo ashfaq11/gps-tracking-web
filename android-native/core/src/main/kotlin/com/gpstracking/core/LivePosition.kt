@@ -29,6 +29,9 @@ fun Fix.isStaleRepeat(seen: List<SeenPosition>): Boolean {
     }
 }
 
+/** True for a real new position: a GPS lock, not 0,0, not a stale repeat of a recent spot. A late (buffered) fix counts. */
+fun Fix.isLivePosition(seen: List<SeenPosition>): Boolean = isRealPosition() && !isStaleRepeat(seen)
+
 /** [fix] as it should stand, given the position shown now ([known]) and the vehicle's recent positions. */
 fun placeFix(known: Fix?, fix: Fix, seen: List<SeenPosition>): Fix {
     if (known == null || (fix.isRealPosition() && !fix.isStaleRepeat(seen))) return fix

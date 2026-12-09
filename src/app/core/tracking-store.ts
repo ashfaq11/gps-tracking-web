@@ -8,7 +8,7 @@ import { ApiFailure } from './api-error.interceptor';
 import { fixTime, parseTime, statusOf } from './format';
 import { loadFleetSnapshot, saveFleetSnapshot } from './fleet-snapshot';
 import { LiveSocket } from './live-socket.service';
-import { SeenPosition, placeLiveFix, rememberPosition } from './live-position';
+import { SeenPosition, placeLiveFix, rememberPosition, isLivePosition } from './live-position';
 import { Device, DeviceStatus, DeviceWithFix, Fix, Health, StatsSummary } from './models';
 
 /**
@@ -165,6 +165,11 @@ export class TrackingStore {
   readonly loading = this.loadingState.asReadonly();
   readonly error = this.errorState.asReadonly();
   readonly lastLoadedAt = this.loadedAt.asReadonly();
+
+  /** A live fix that is a real position (late ones included), judged by this vehicle's recent positions (live-position.ts). */
+  isLivePosition(fix: Fix): boolean {
+    return isLivePosition(fix, this.seenPositions.get(fix.device_id) ?? []);
+  }
   readonly offline = this.offlineState.asReadonly();
   readonly hasLoaded = computed(() => this.loadedAt() !== null);
   /** The devices that just crossed stopped/moving on the most recent poll.
