@@ -9,6 +9,10 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -121,58 +125,34 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        statusFilter?.let { s ->
-            androidx.compose.material3.FilterChip(
-                selected = true,
-                onClick = { app.fleet.statusFilter.value = null },
-                leadingIcon = { StatusDot(s) },
-                label = { Text(statusName(s) + "  ✕") },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-        if (attention > 0 || onlyAttention) {
-            androidx.compose.material3.FilterChip(
-                selected = onlyAttention,
-                onClick = { onlyAttention = !onlyAttention },
-                label = { Text(tr("signal.attention", "Needs attention ({count})", "count" to attention)) },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-        error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp))
-        }
-        if (loadedAt == null && devices.isEmpty()) {
-            // The first load failed: a Retry, not an endless spinner under the error.
-            if (error != null) {
-                RetryPanel { scope.launch { app.fleet.refresh() } }
-            } else {
-                SkeletonRows(5)
-            }
-            return@Column
-        }
-        if (devices.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(tr("dash.empty.title", "No devices yet"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            return@Column
-        }
-        if (shown.isEmpty()) {
-            // The search (or the attention filter) matches nothing: say so, with a way back.
-            Column(
-                Modifier.fillMaxWidth().padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(tr("devices.empty.noMatch.title", "No matching devices"), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    tr("devices.empty.noMatch.body", "Nothing matches that filter."),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // One row of filters: all, each status with its count, and the trackers that need a look.
+        val counts = devices.groupingBy { statusOf(it.lastSeen, now) }.eachCount()
+        androidx.compose.foundation.lazy.LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            item {
+                androidx.compose.material3.FilterChip(
+                    selected = statusFilter == null && !onlyAttention,
+                    onClick = { app.fleet.statusFilter.value = null; onlyAttention = false },
+                    label = { Text(tr("native.filter.all", "All {count}", "count" to devices.size)) },
                 )
-                TextButton(onClick = { query = ""; onlyAttention = false; app.fleet.statusFilter.value = null }) {
-                    Text(tr("native.clearFilter", "Clear filter"))
-                }
             }
-            return@Column
+            items(DeviceStatus.entries.toList()) { s ->
+                androidx.compose.material3.FilterChip(
+                    selected = statusFilter == s,
+                    onClick = { app.fleet.statusFilter.value = if (statusFilter == s) null else s },
+                    leadingIcon = { StatusDot(s) },
+                    label = { Text(statusName(s) + " " + (counts[s] ?: 0)) },
+                )
+            }
+            if (attention > 0 || onlyAttention) item {
+                androidx.compose.material3.FilterChip(
+                    selected = onlyAttention,
+                    onClick = { onlyAttention = !onlyAttention },
+                    label = { Text(tr("signal.attention", "Needs attention ({count})", "count" to attention)) },
+                )
+            }
         }
         LazyColumn(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -182,7 +162,10 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                 val fix = latest[device.deviceId]
                 val status = statusOf(device.lastSeen, now)
                 Card(Modifier.fillMaxWidth().clickable { onOpen(device.deviceId) }) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                  // The status as a coloured strip down the left edge.
+                  Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                    Box(Modifier.width(5.dp).fillMaxHeight().background(statusColor(status)))
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             StatusDot(status)
                             Spacer(Modifier.width(8.dp))
@@ -197,6 +180,8 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                             )
                             // Signal and battery at the right of the name; only a recent reading (an offline
                             // vehicle's last one is old news, not its network now).
+                            StatusChip(status)
+                            Spacer(Modifier.width(6.dp))
                             device.signalIsFresh().let { fresh ->
                                 TrackerSignalIcons(device.gsmLevel.takeIf { fresh }, device.batteryBars.takeIf { fresh })
                             }
@@ -213,6 +198,8 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                                 )
                             }
                         }
+                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         // The id under a name; not twice when the vehicle has no name of its own.
                         if (device.label != device.deviceId) {
                             Text(
@@ -260,9 +247,9 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                             )
                         }
                         IgnitionChip(app, device.deviceId)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(agoText(parseTime(device.lastSeen), now), style = MaterialTheme.typography.bodyMedium)
-                            Text(formatSpeed(fix?.speedKmh), style = MaterialTheme.typography.bodyMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(agoText(parseTime(device.lastSeen), now), style = MaterialTheme.typography.bodySmall)
+                            Text(formatSpeed(fix?.speedKmh), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                             if (status == DeviceStatus.OFFLINE) {
                                 // Not heard from for over a day: its last ignition and "halted 28d" are old news.
                                 Text(
@@ -275,6 +262,10 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                                 IgnitionPill(device.ignition)
                                 HaltedPill(device.haltedSince)
                             }
+                        }
+                        }
+                        // Today on the right: speed over the day as a small line, distance and top speed.
+                        TodayFigures(app, device.deviceId, day[device.deviceId], statusColor(status), now)
                         }
                         // A tracker that sends its signal but no battery (some models never do): say so.
                         if (device.signalIsFresh() && device.gsmLevel != null && device.batteryBars == null) {
@@ -315,24 +306,14 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                                 color = expiryColor(daysUntil(device.simExpiryDate)),
                             )
                         }
-                        // The last 24 hours at a glance -- the server's trip
-                        // report, so the figures match the Reports page.
-                        day[device.deviceId]?.let { d ->
-                            Muted(
-                                listOfNotNull(
-                                    d.maxSpeedKmh.shownSpeed()?.let { "${tr("popup.topSpeed", "Top speed (today)")}: ${formatSpeed(it)}" },
-                                    "${tr("popup.distance", "Distance (today)")}: ${formatDistanceKm(d.distanceKm)}",
-                                ).joinToString(" · "),
-                            )
-                        }
                         // Quick actions on the last known position: the Maps app, or a link to send.
                         if (fix != null) {
                             // One line whatever the phone's width: four equal buttons, icon over a short label.
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                QuickAction(Icons.Default.PlayArrow, tr("native.replayToday", "Replay today"), Modifier.weight(1f)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                QuickAction(Icons.Default.PlayArrow, tr("native.quick.replay", "Replay"), Modifier.weight(1f)) {
                                     onReplay(device.deviceId)
                                 }
-                                QuickAction(Icons.Default.Place, tr("native.openMaps", "Open in Maps"), Modifier.weight(1f)) {
+                                QuickAction(Icons.Default.Place, tr("native.quick.maps", "Maps"), Modifier.weight(1f)) {
                                     val uri = android.net.Uri.parse(
                                         "geo:${fix.latitude},${fix.longitude}?q=${fix.latitude},${fix.longitude}(${android.net.Uri.encode(device.label)})",
                                     )
@@ -357,7 +338,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                                 }
                                 if (account?.hasFeature("share") != false) {
                                     val lastKnown = tr("share.lastKnown", "Last known position - may not be where it is now")
-                                    QuickAction(Icons.Default.Share, tr("native.share.location", "Share location"), Modifier.weight(1f)) {
+                                    QuickAction(Icons.Default.Share, tr("native.quick.share", "Share"), Modifier.weight(1f)) {
                                         // An offline vehicle or one with no lock: say it is the last known position.
                                         val old = status == DeviceStatus.OFFLINE || !fix.hasGpsLock()
                                         shareText(
@@ -375,28 +356,89 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                             }
                         }
                     }
+                  }
                 }
             }
         }
     }
 }
 
-/** One of the vehicle card's quick actions: an icon over a short label, sharing the row equally. */
+/** One of the vehicle card's quick actions: a small pill, icon and short label, sharing the row equally. */
 @Composable
 private fun QuickAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        modifier = modifier,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+    Row(
+        modifier.height(36.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 2,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
+        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+/** A status as a small coloured label (the card's header). */
+@Composable
+private fun StatusChip(status: DeviceStatus) {
+    val color = statusColor(status)
+    Text(
+        statusName(status),
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = color,
+        maxLines = 1,
+        modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+            .background(color.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+/**
+ * The card's right side: today's speed as a small line (from the day History already holds in
+ * memory, nothing downloaded for it), then today's distance and top speed from the trip report.
+ */
+@Composable
+private fun TodayFigures(app: App, deviceId: String, day: com.gpstracking.core.DeviceReport?, color: androidx.compose.ui.graphics.Color, now: java.time.Instant) {
+    val speeds = remember(deviceId, now) {
+        app.fleet.cachedDay(deviceId, com.gpstracking.core.todayIst())?.let { fixes -> sparkline(fixes.map { (it.speedKmh ?: 0).toFloat() }) }
+    }
+    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        if (speeds != null && speeds.any { it > 0f }) {
+            androidx.compose.foundation.Canvas(Modifier.width(64.dp).height(24.dp)) {
+                val max = speeds.max().coerceAtLeast(1f)
+                val step = size.width / (speeds.size - 1).coerceAtLeast(1)
+                val path = androidx.compose.ui.graphics.Path()
+                speeds.forEachIndexed { i, v ->
+                    val x = i * step
+                    val y = size.height - v / max * (size.height - 2f) - 1f
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
         }
+        if (day != null) {
+            Text(
+                formatDistanceKm(day.distanceKm) + " " + tr("native.today.short", "today"),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+            day.maxSpeedKmh.shownSpeed()?.let {
+                Text(tr("native.top", "top {speed}", "speed" to formatSpeed(it)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** A day's speeds squeezed into at most 24 points (each the highest speed of its slice). */
+private fun sparkline(speeds: List<Float>): List<Float>? {
+    if (speeds.size < 2) return null
+    val buckets = minOf(24, speeds.size)
+    return (0 until buckets).map { b ->
+        val from = b * speeds.size / buckets
+        val to = maxOf(from + 1, (b + 1) * speeds.size / buckets)
+        speeds.subList(from, to).max()
     }
 }
