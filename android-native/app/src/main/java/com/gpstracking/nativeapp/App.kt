@@ -118,7 +118,10 @@ class App : Application() {
                 .cache(okhttp3.Cache(java.io.File(cacheDir, "http"), 10L * 1024 * 1024))
                 .build(),
         )
-        fleet = FleetRepository(api, session, scope, FleetCache(this)) { saver.factor() }
+        fleet = FleetRepository(
+            api, session, scope, FleetCache(this),
+            com.gpstracking.nativeapp.data.RoomDayStore(com.gpstracking.nativeapp.data.OfflineDb.open(this).dayTrails()),
+        ) { saver.factor() }
         Notifier.createChannels(this)
         // Its own plain client: this one talks to the web site, not the API.
         updates = com.gpstracking.nativeapp.data.UpdateChecker(this, ApiClient.defaultHttp())

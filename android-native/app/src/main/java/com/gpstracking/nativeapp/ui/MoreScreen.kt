@@ -57,6 +57,7 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
             Item(tr("nav.orders", "Orders"), tr("nav.orders.hint", "Customer orders and products on sale")) { onOpen("orders") }
             Item(tr("nav.renewals", "Renewals"), tr("nav.renewals.hint", "Subscriptions and SIMs ending soon")) { onOpen("renewals") }
             Item(tr("nav.trackerRate", "Tracker report rate"), tr("nav.trackerRate.hint", "How often trackers send positions")) { onOpen("trackerrate") }
+            Item(tr("nav.positionStorage", "Daily position storage"), tr("nav.positionStorage.hint", "Daily stored positions for every tracker")) { onOpen("positionstorage") }
 
             Heading(tr("nav.group.operations", "Operations"))
             Item(tr("nav.trackers", "Trackers"), tr("nav.trackers.hint", "Approve trackers, auto-approve or hold")) { onOpen("trackers") }

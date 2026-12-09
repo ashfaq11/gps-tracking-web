@@ -41,6 +41,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -118,6 +120,8 @@ private val TITLES = mapOf(
     "archivevehicles" to ("nav.archive" to "Archive vehicles"),
     "trackerrate" to ("nav.trackerRate" to "Tracker report rate"),
     "renewals" to ("nav.renewals" to "Renewals"),
+    "positionstorage" to ("nav.positionStorage" to "Daily position storage"),
+    "driver/{id}" to ("native.driver.title" to "Driver mode"),
     "attention" to ("nav.attention" to "Trackers needing attention"),
     "system" to ("nav.system" to "System health"),
     "account" to ("settings.account.title" to "My account"),
@@ -241,6 +245,9 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
     }
 
     val immersive by app.immersive.collectAsStateWithLifecycle()
+    // Medium and wider screens (tablets, foldables open, phones on their side): the tabs move
+    // from the bottom bar to a rail on the left, so the map and lists get the full height.
+    val railLayout = LocalConfiguration.current.screenWidthDp >= 600
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
@@ -263,6 +270,13 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
                     }
                     IconButton(onClick = { app.theme.next() }) {
                         Text(themeIcon, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { contentDescription = themeLabel })
+                    }
+                    // Driver mode: one vehicle, big and simple, screen kept on (a dashboard mount).
+                    if (onVehiclePage && vehicleId != null) {
+                        val driverLabel = tr("native.driver.title", "Driver mode")
+                        IconButton(onClick = { nav.navigate("driver/$vehicleId") }) {
+                            Text("⛶", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { contentDescription = driverLabel })
+                        }
                     }
                     if (isTab) {
                         IconButton(onClick = { nav.navigate("alerts") { launchSingleTop = true } }) {
@@ -290,7 +304,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             )
         },
         bottomBar = {
-            if (isTab) {
+            if (isTab && !railLayout) {
                 NavigationBar {
                     TABS.filter { it.route != "history" || user?.hasFeature("history") != false }.forEach { tab ->
                         NavigationBarItem(
@@ -313,7 +327,20 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
         },
     ) { padding ->
         val open: (String) -> Unit = { nav.navigate("vehicle/$it") }
-        Column(Modifier.padding(padding)) {
+        Row(Modifier.padding(padding)) {
+        if (isTab && railLayout) {
+            NavigationRail {
+                TABS.filter { it.route != "history" || user?.hasFeature("history") != false }.forEach { tab ->
+                    NavigationRailItem(
+                        selected = route == tab.route,
+                        onClick = { if (route == tab.route) scope.launch { reload(tab.route) } else nav.openTab(tab.route) },
+                        icon = { Icon(tab.icon, contentDescription = null) },
+                        label = { Text(tr(tab.shortKey, tab.shortFallback), maxLines = 1, style = MaterialTheme.typography.labelSmall) },
+                    )
+                }
+            }
+        }
+        Column(Modifier.weight(1f)) {
         ViewBanner(app) {
             app.exitView()
             nav.navigate("users")
@@ -366,6 +393,10 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             composable("archivevehicles") { ArchiveVehiclesScreen(app) }
             composable("trackerrate") { TrackerRateScreen(app) }
             composable("renewals") { RenewalsScreen(app) }
+            composable("positionstorage") { PositionStorageScreen(app) }
+            composable("driver/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+                DriverModeScreen(app, entry.arguments?.getString("id").orEmpty()) { nav.popBackStack() }
+            }
             composable("attention") { AttentionScreen(app) { id -> open(id) } }
             composable("system") { SystemHealthScreen(app) }
             composable("users") { UsersScreen(app, onViewing = { nav.openTab("dashboard") }) }
@@ -391,6 +422,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
                 val day = entry.arguments?.getString("day")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                 VehicleScreen(app, id, day, autoplay = entry.arguments?.getBoolean("play") == true, showDetails = showDetails, onDetailsClosed = { showDetails = false }, onBack = { nav.popBackStack() }, onDetailsOpen = { showDetails = true })
             }
+        }
         }
         }
         }

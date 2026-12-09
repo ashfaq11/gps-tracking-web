@@ -30,6 +30,7 @@ import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonOptions
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -56,6 +57,9 @@ object MapLayers {
     private const val PULSE = "vehicles-pulse"
     private const val PULSE_HALT = "vehicles-pulse-halt"
     private const val RING = "vehicles-ring"
+    /** Bubbles for vehicles grouped together at low zoom (live map only, [addVehicles] with cluster). */
+    const val CLUSTERS = "vehicles-clusters"
+    private const val CLUSTER_COUNT = "vehicles-cluster-count"
     private const val GOOGLE_BLUE = "#4285F4"
     private const val HALT_INDIGO = "#6366F1"
     const val FENCE = "fence"
@@ -144,11 +148,23 @@ object MapLayers {
         )
 
     /** All vehicles, labelled -- the live map. */
-    fun addVehicles(style: Style) {
-        style.addSource(GeoJsonSource(VEHICLES, FeatureCollection.fromFeatures(emptyList())))
+    fun addVehicles(style: Style, cluster: Boolean = false) {
+        val empty = FeatureCollection.fromFeatures(emptyList())
+        // A big fleet: vehicles close together at low zoom merge into one counted bubble, so the
+        // map stays readable and smooth; from zoom 12 every vehicle is drawn on its own again.
+        style.addSource(
+            if (cluster) {
+                GeoJsonSource(
+                    VEHICLES, empty,
+                    GeoJsonOptions().withCluster(true).withClusterMaxZoom(CLUSTER_MAX_ZOOM).withClusterRadius(45),
+                )
+            } else GeoJsonSource(VEHICLES, empty),
+        )
+        // Every vehicle layer leaves the cluster bubbles (features with point_count) alone.
+        val single = Expression.not(Expression.has("point_count"))
         // Google-style moving look, under the vehicles: a steady translucent
         // blue ring plus a blue pulse that [pulse] keeps blinking outward.
-        val moving = Expression.eq(Expression.get("icon"), Expression.literal(IMG_MOVING))
+        val moving = Expression.all(single, Expression.eq(Expression.get("icon"), Expression.literal(IMG_MOVING)))
         style.addLayer(
             CircleLayer(PULSE, VEHICLES).withProperties(
                 PropertyFactory.circleColor(GOOGLE_BLUE),
@@ -167,6 +183,7 @@ object MapLayers {
                 PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP),
             ).withFilter(
                 Expression.all(
+                    single,
                     Expression.eq(Expression.get("live"), Expression.literal(true)),
                     Expression.neq(Expression.get("icon"), Expression.literal(IMG_MOVING)),
                 ),
@@ -198,9 +215,9 @@ object MapLayers {
                 PropertyFactory.textHaloColor("#FFFFFF"),
                 PropertyFactory.textHaloWidth(1.5f),
                 PropertyFactory.textOptional(true),
-            ),
+            ).withFilter(single),
         )
-        style.addLayer(glyphLayer("$VEHICLES-glyph", VEHICLES))
+        style.addLayer(glyphLayer("$VEHICLES-glyph", VEHICLES).withFilter(single))
         // A vehicle's speed while it moves, above it: small, and empty (so drawn as nothing) when it stands still.
         style.addLayer(
             SymbolLayer("$VEHICLES-speed", VEHICLES).withProperties(
@@ -214,7 +231,40 @@ object MapLayers {
                 PropertyFactory.textHaloWidth(1.5f),
                 PropertyFactory.textAllowOverlap(true),
                 PropertyFactory.textIgnorePlacement(true),
-            ).withFilter(Expression.neq(Expression.get("speed"), Expression.literal(""))),
+            ).withFilter(Expression.all(single, Expression.neq(Expression.get("speed"), Expression.literal("")))),
+        )
+        if (cluster) addClusterLayers(style)
+    }
+
+    /** Zoom above which no vehicles are grouped. */
+    const val CLUSTER_MAX_ZOOM = 11
+
+    private fun addClusterLayers(style: Style) {
+        val grouped = Expression.has("point_count")
+        style.addLayer(
+            CircleLayer(CLUSTERS, VEHICLES).withProperties(
+                PropertyFactory.circleColor(GOOGLE_BLUE),
+                PropertyFactory.circleOpacity(0.88f),
+                // Bigger bubble for more vehicles: 10+ and 50+ step up.
+                PropertyFactory.circleRadius(
+                    Expression.step(
+                        Expression.get("point_count"), Expression.literal(16f),
+                        Expression.stop(10, 21f), Expression.stop(50, 27f),
+                    ),
+                ),
+                PropertyFactory.circleStrokeColor("#FFFFFF"),
+                PropertyFactory.circleStrokeWidth(2f),
+            ).withFilter(grouped),
+        )
+        style.addLayer(
+            SymbolLayer(CLUSTER_COUNT, VEHICLES).withProperties(
+                PropertyFactory.textField(Expression.toString(Expression.get("point_count"))),
+                PropertyFactory.textFont(FONT),
+                PropertyFactory.textSize(12f),
+                PropertyFactory.textColor("#FFFFFF"),
+                PropertyFactory.textAllowOverlap(true),
+                PropertyFactory.textIgnorePlacement(true),
+            ).withFilter(grouped),
         )
     }
 

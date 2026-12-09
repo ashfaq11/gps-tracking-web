@@ -3,6 +3,7 @@ plugins {
     kotlin("android")
     kotlin("plugin.serialization")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
 }
 
 /**
@@ -146,6 +147,12 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-process:2.8.7")
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // Installs src/main/baseline-prof.txt at install time (sideloaded APKs get no Play cloud profiles).
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    // Offline store of opened history days (data/OfflineDb.kt).
+    implementation("androidx.room:room-runtime:2.6.1")
+    implementation("androidx.room:room-ktx:2.6.1")
+    ksp("androidx.room:room-compiler:2.6.1")
 
     // Free, open-source vector maps (OpenFreeMap styles) -- no API key.
     implementation("org.maplibre.gl:android-sdk:11.8.0")
