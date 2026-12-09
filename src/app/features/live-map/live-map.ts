@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ApiService } from '../../core/api.service';
@@ -7,8 +7,9 @@ import { createPoller } from '../../core/polling';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { Language } from '../../core/language.service';
-import { HALTED_THRESHOLD_MIN, byFixTime, cleanRoute, formatDurationMin, istDayStart, trackDistanceKm, trackSummary } from '../../core/format';
+import { HALTED_THRESHOLD_MIN, cleanRoute, formatDurationMin, istDayStart, trackDistanceKm, trackSummary } from '../../core/format';
 import { LiveSocket } from '../../core/live-socket.service';
+import { withLiveTrail } from '../../core/live-trail';
 import { Fix, Geofence } from '../../core/models';
 import { TrackingStore } from '../../core/tracking-store';
 import { environment } from '../../../environments/environment';
@@ -24,6 +25,7 @@ import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { Loading } from '../../shared/ui/loading';
 import { AskAi } from '../../shared/ui/ask-ai';
 import { AiStore } from '../../core/ai-store';
+import { focusSearchOnSlash } from '../../shared/slash-focus';
 
 /** The most positions kept per vehicle for its live line. */
 const MAX_TRAIL_FIXES = 600;
@@ -74,14 +76,11 @@ export class LiveMap {
   /** Client-side fleet search; it never triggers another API request. */
   protected readonly search = signal('');
   protected readonly visibleEntries = computed(() => {
-    const query = this.search().trim().toLocaleLowerCase();
+    const query = this.search();
     const entries = this.store.positioned();
-    if (!query) return entries;
-    return entries.filter(({ device }) => {
-      const id = device.device_id.toLocaleLowerCase();
-      const label = this.names.labelFor(device.device_id).toLocaleLowerCase();
-      return id.includes(query) || label.includes(query);
-    });
+    if (!query.trim()) return entries;
+    // Same rule as the Devices list: name, id or owner, spaces and dashes ignored.
+    return entries.filter(({ device }) => this.names.matches(device.device_id, query));
   });
   protected readonly follow = signal(false);
   /** Admin-only diagnostics: individual received fixes stay hidden until requested. */
@@ -148,20 +147,7 @@ export class LiveMap {
   });
 
   private addFixes(fixes: readonly Fix[]): void {
-    this.seen.update((all) => {
-      let next = all;
-      for (const fix of fixes) {
-        if (fix.latitude === 0 && fix.longitude === 0) {
-          continue;
-        }
-        const have = next[fix.device_id] ?? [];
-        if (have.some((f) => f.id === fix.id)) {
-          continue;
-        }
-        next = { ...next, [fix.device_id]: byFixTime([...have, fix]).slice(-MAX_TRAIL_FIXES) };
-      }
-      return next;
-    });
+    this.seen.update((all) => withLiveTrail(all, fixes, MAX_TRAIL_FIXES));
   }
 
   protected readonly markers = computed<MapMarker[]>(() =>
@@ -190,19 +176,21 @@ export class LiveMap {
     true,
   );
 
+  private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('searchBox');
+
   constructor() {
     this.store.refreshIfStale();
+    focusSearchOnSlash(() => this.searchBox()?.nativeElement);
     const live = inject(LiveSocket);
     // The tapped vehicle in real time, the rest every 30 s; back to every fix on leaving.
     effect(() => live.setFocus(this.selected()));
     inject(DestroyRef).onDestroy(() => live.setFocus(null));
-    // Every refresh adds each vehicle's newest position to its line; so does every live fix.
+    // Every refresh and every live fix adds each vehicle's shown position to its line. Not the
+    // socket's raw fixes: a tracker's stale repeat of its halt spot drew the line back to that halt.
     effect(() => {
       const entries = this.store.positioned();
       untracked(() => this.addFixes(entries.map((e) => e.latest)));
     });
-    const positions = live.fixes$.subscribe((fix) => this.addFixes([fix]));
-    inject(DestroyRef).onDestroy(() => positions.unsubscribe());
     // Once per visit, not per poll: fences change only when someone edits
     // them in Settings, and a failure just leaves the map without outlines.
     // Only for an account with geofences switched on -- the API refuses others.

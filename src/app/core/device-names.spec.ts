@@ -72,4 +72,12 @@ describe('DeviceNames', () => {
     // An empty search matches everything, so the list is not emptied.
     expect(names.matches('868120303372111', '  ')).toBe(true);
   });
+
+  it('ignores spaces and dashes, so a registration matches however it is typed', () => {
+    names.set('868120303372111', 'KA 36 AB-1234');
+
+    expect(names.matches('868120303372111', 'ka36ab1234')).toBe(true);
+    expect(names.matches('868120303372111', 'AB 12')).toBe(true);
+    expect(names.matches('868120303372111', 'ka37')).toBe(false);
+  });
 });
