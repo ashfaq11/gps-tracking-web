@@ -39,12 +39,13 @@ Set `API_BASE_URL` to the deployed dashboard/Cloudflare Worker origin in the Xco
 - Android-style navigation: Home / Vehicles / Live / History / More tabs; Home status tiles (Online, Recently seen, Not updating, Offline) that open a filtered Vehicles list, today's distance and halts, recently seen; Vehicles search, status filter and pinning; More menu grouped as on Android
 
 ## Remaining parity work
-This port is **not yet complete Android parity**. The Android reference still has working flows without complete native iOS equivalents:
-- Map-drawn geofence editor and geofence event/report drill-down
-- Full alert kind/date/vehicle filters, paging, mark-seen synchronization, alert preferences and reliable background notification delivery
-- Full shop product CRUD, checkout, order status/shipping/tracker assignment, announcement authoring/targeting/expiry
-- Server-log and audit filtering/paging/drill-down; PDF and remaining CSV exports
-- Signup, claim-device, view-as support, account deletion, first-run tour, biometric app lock, localization/RTL, theme/battery preferences and app-update flow
-- iOS push registration/delivery, background processing, widgets/Live Activities, accessibility review and automated API/UI tests
+Already native: alert filters/paging/mark-seen/preferences, map-tap geofence editor, shop checkout and order management, product and announcement authoring, signup, claim-device, view-as, account deletion, first-run tour, biometric lock, theme/battery preferences, widget and Live Activity.
+
+Still open versus Android:
+- Dedicated admin screens (renewals, tracker report rate, position storage, archive vehicles, crashes) -- iOS shows them through the generic `NativeFeatureDirectory`
+- Server-log and audit filtering/drill-down; PDF export
+- Localization/RTL (Android reads the exported web `assets/i18n/*.json`)
+- Real push delivery: needs APNs credentials and a server sender, which this repo does not have
+- Offline history cache, marker clustering, in-app update prompt, automated API/UI tests
 
 The GitHub Actions workflow generates the Xcode project and builds an iOS Simulator target on macOS. A green simulator build does not establish production API integration, background delivery, or full parity.
