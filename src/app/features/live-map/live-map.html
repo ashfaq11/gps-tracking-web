@@ -109,7 +109,7 @@
       [autoFit]="!follow()"
       [animateMoves]="true"
       [geofences]="showGeofences() ? geofences() : []"
-      (markerClick)="select($event)"
+      (markerClick)="onMarker($event)"
     />
 
     @if (isAdmin()) {
@@ -133,6 +133,12 @@
           </div>
         }
       </div>
+    }
+
+    @if (groupOnly(); as group) {
+      <button type="button" class="group-chip" (click)="showAll()">
+        {{ 'map.groupShowing' | translate: { count: group.length } }} · {{ 'native.a11y.showAll' | translate }}
+      </button>
     }
 
     <!-- Floating controls, as in the app: show all, follow, geofences. -->

@@ -185,6 +185,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/settings/settings').then((m) => m.Settings),
       },
       {
+        path: 'driver/:deviceId',
+        title: 'Driver mode - GPS Tracking',
+        loadComponent: () => import('./features/driver/driver-mode').then((m) => m.DriverMode),
+      },
+      {
         path: 'devices/:deviceId',
         title: 'Device - GPS Tracking',
         loadComponent: () =>

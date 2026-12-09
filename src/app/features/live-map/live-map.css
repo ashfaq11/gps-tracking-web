@@ -567,3 +567,19 @@
 .admin-map-menu-item:hover, .admin-map-menu-item.selected { background: var(--accent-soft); color: var(--accent); }
 .admin-map-menu-count { min-width: 24px; padding: 2px 7px; border-radius: 999px; background: var(--bg-raised-2); color: var(--text-muted); text-align: center; font-size: .75rem; font-variant-numeric: tabular-nums; }
 .admin-map-menu-hint { margin: 4px 10px 2px; color: var(--text-muted); font-size: .72rem; }
+
+/* "Showing 12 vehicles · Show all" after a group marker was clicked. */
+.group-chip {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: .82rem;
+  box-shadow: 0 2px 8px rgb(0 0 0 / .15);
+}

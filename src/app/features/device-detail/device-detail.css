@@ -645,3 +645,5 @@ tr.pinned td:first-child {
   .replay-metrics { gap: 4px; }
   .replay-metrics strong { font-size: 0.72rem; }
 }
+
+.driver-link { font-size: .82rem; padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; text-decoration: none; color: inherit; white-space: nowrap; }

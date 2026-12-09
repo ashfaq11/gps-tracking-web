@@ -8,6 +8,7 @@
           [changedAt]="deviceRow()?.ignition_changed_at"
         />
         <app-ignition-chip [deviceId]="deviceId()" />
+        <a class="driver-link" [routerLink]="['/driver', deviceId()]" [title]="'native.driver.title' | translate">⛶ {{ 'native.driver.title' | translate }}</a>
       </div>
       <p class="faint id-line">
         @if (named()) {
