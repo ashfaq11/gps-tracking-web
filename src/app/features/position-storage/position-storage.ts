@@ -7,6 +7,8 @@ import { DailyPositionReport, Device, User } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { Loading } from '../../shared/ui/loading';
 import { Pagination } from '../../shared/ui/pagination';
+import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { Language } from '../../core/language.service';
 
 /**
  * Admin storage audit: positions actually inserted into device_locations,
@@ -14,33 +16,33 @@ import { Pagination } from '../../shared/ui/pagination';
  */
 @Component({
   selector: 'app-position-storage',
-  imports: [FormsModule, Loading, Pagination],
+  imports: [FormsModule, Loading, Pagination, TranslatePipe],
   template: `
     <div class="page">
       <div class="page-head">
         <div>
-          <h1 class="tab-title">Daily Position Storage</h1>
-          <p class="sub">Fleet-wide positions saved per day, with a tracker-by-tracker breakdown. Dates use India Standard Time.</p>
+          <h1 class="tab-title">{{ 'storage.title' | translate }}</h1>
+          <p class="sub">{{ 'storage.subtitle' | translate }}</p>
         </div>
-        <button type="button" (click)="refresh()" [disabled]="loading()">Refresh</button>
+        <button type="button" (click)="refresh()" [disabled]="loading()">{{ 'storage.refresh' | translate }}</button>
       </div>
 
       <section class="filters card">
         <label>
-          <span>From date</span>
+          <span>{{ 'storage.from' | translate }}</span>
           <input type="date" [ngModel]="since()" (ngModelChange)="since.set($event)" [disabled]="loading()" />
         </label>
         <label>
-          <span>To date</span>
+          <span>{{ 'storage.to' | translate }}</span>
           <input type="date" [ngModel]="until()" (ngModelChange)="until.set($event)" [disabled]="loading()" />
         </label>
-        <button type="button" class="primary" (click)="load()" [disabled]="loading() || !validRange()">Apply</button>
-        <button type="button" (click)="exportCsv()" [disabled]="!report() || !filteredRows().length">Export CSV</button>
-        <span class="hint">Maximum range: 92 days</span>
+        <button type="button" class="primary" (click)="load()" [disabled]="loading() || !validRange()">{{ 'storage.apply' | translate }}</button>
+        <button type="button" (click)="exportCsv()" [disabled]="!report() || !filteredRows().length">{{ 'storage.export' | translate }}</button>
+        <span class="hint">{{ 'storage.maxRange' | translate }}</span>
       </section>
 
       @if (!validRange()) {
-        <p class="alert" role="alert">Choose a valid date range of up to 92 days.</p>
+        <p class="alert" role="alert">{{ 'storage.invalidRange' | translate }}</p>
       }
       @if (error(); as message) {
         <p class="alert" role="alert">{{ message }}</p>
@@ -50,39 +52,39 @@ import { Pagination } from '../../shared/ui/pagination';
       } @else if (report(); as data) {
         <section class="metrics">
           <article class="metric card">
-            <span class="metric-label">Positions stored</span>
+            <span class="metric-label">{{ 'storage.positionsStored' | translate }}</span>
             <strong>{{ number(data.total_positions) }}</strong>
-            <span class="metric-foot">{{ data.since }} to {{ data.until }}</span>
+            <span class="metric-foot">{{ 'storage.range' | translate: { since: data.since, until: data.until } }}</span>
           </article>
           <article class="metric card">
-            <span class="metric-label">Trackers reporting</span>
+            <span class="metric-label">{{ 'storage.trackersReporting' | translate }}</span>
             <strong>{{ number(data.trackers.length) }}</strong>
-            <span class="metric-foot">With at least one stored position</span>
+            <span class="metric-foot">{{ 'storage.trackersReportingFoot' | translate }}</span>
           </article>
           <article class="metric card">
-            <span class="metric-label">Days with data</span>
+            <span class="metric-label">{{ 'storage.daysWithData' | translate }}</span>
             <strong>{{ number(daysWithData(data.days)) }}</strong>
-            <span class="metric-foot">Of {{ daySpan() }} selected days</span>
+            <span class="metric-foot">{{ 'storage.daysWithDataFoot' | translate: { days: daySpan() } }}</span>
           </article>
           <article class="metric card">
-            <span class="metric-label">Daily average</span>
+            <span class="metric-label">{{ 'storage.dailyAverage' | translate }}</span>
             <strong>{{ number(average(data.total_positions, daySpan())) }}</strong>
-            <span class="metric-foot">Positions per selected calendar day</span>
+            <span class="metric-foot">{{ 'storage.dailyAverageFoot' | translate }}</span>
           </article>
         </section>
 
         <section class="card section">
           <div class="section-head">
             <div>
-              <h2>Daily fleet volume</h2>
-              <p class="sub">Total positions stored across all trackers each day</p>
+              <h2>{{ 'storage.fleetVolume' | translate }}</h2>
+              <p class="sub">{{ 'storage.fleetVolumeSub' | translate }}</p>
             </div>
-            <strong>{{ number(data.total_positions) }} total</strong>
+            <strong>{{ 'storage.total' | translate: { count: number(data.total_positions) } }}</strong>
           </div>
           @if (!data.total_positions) {
-            <p class="empty">No stored positions in this date range.</p>
+            <p class="empty">{{ 'storage.none' | translate }}</p>
           } @else {
-            <div class="chart" role="img" aria-label="Daily positions stored chart">
+            <div class="chart" role="img" [attr.aria-label]="'storage.chartLabel' | translate">
               @for (day of data.days; track day.day) {
                 <div class="bar-column" [title]="day.day + ': ' + number(day.positions) + ' positions'">
                   <span class="bar-value">{{ compact(day.positions) }}</span>
@@ -99,48 +101,48 @@ import { Pagination } from '../../shared/ui/pagination';
         <section class="card section">
           <div class="section-head">
             <div>
-              <h2>Daily positions by tracker</h2>
-              <p class="sub">Non-zero tracker/day records; archived and expired trackers are included</p>
+              <h2>{{ 'storage.byTracker' | translate }}</h2>
+              <p class="sub">{{ 'storage.byTrackerSub' | translate }}</p>
             </div>
-            <div class="table-filters" role="search" aria-label="Filter daily positions by tracker">
+            <div class="table-filters" role="search" [attr.aria-label]="'storage.filterLabel' | translate">
               <label class="filter-control search-control">
-                <span class="sr-only">Search trackers</span>
-                <input class="search" type="search" placeholder="Search tracker, name or username" autocomplete="off"
+                <span class="sr-only">{{ 'storage.search' | translate }}</span>
+                <input class="search" type="search" [placeholder]="'storage.searchPlaceholder' | translate" autocomplete="off"
                   [ngModel]="query()" (ngModelChange)="setTrackerSearch($event)" />
               </label>
               <label class="filter-control">
-                <span class="sr-only">Filter by tracker</span>
-                <select class="search" aria-label="Tracker" [ngModel]="trackerFilter()"
+                <span class="sr-only">{{ 'storage.filterTracker' | translate }}</span>
+                <select class="search" [attr.aria-label]="'storage.tracker' | translate" [ngModel]="trackerFilter()"
                   (ngModelChange)="setTrackerFilter($event)">
-                  <option value="">All trackers</option>
+                  <option value="">{{ 'storage.allTrackers' | translate }}</option>
                   @for (tracker of trackerOptions(); track tracker.device_id) {
                     <option [value]="tracker.device_id">{{ tracker.name }} · {{ tracker.device_id }}</option>
                   }
                 </select>
               </label>
               <label class="filter-control">
-                <span class="sr-only">Filter by assigned user</span>
-                <select class="search" aria-label="Assigned to" [ngModel]="assignedToFilter()"
+                <span class="sr-only">{{ 'storage.filterAssigned' | translate }}</span>
+                <select class="search" [attr.aria-label]="'storage.assignedTo' | translate" [ngModel]="assignedToFilter()"
                   (ngModelChange)="setAssignedTo($event)">
-                  <option value="">All assigned users</option>
-                  <option value="__unassigned__">Unassigned</option>
+                  <option value="">{{ 'storage.allAssigned' | translate }}</option>
+                  <option value="__unassigned__">{{ 'storage.unassigned' | translate }}</option>
                   @for (account of accounts(); track account.id) {
                     <option [value]="account.username">{{ account.full_name || account.username }} ({{ account.username }})</option>
                   }
                 </select>
               </label>
               @if (hasActiveTrackerFilters()) {
-                <button type="button" class="clear-filters" (click)="clearTrackerFilters()">Clear filters</button>
+                <button type="button" class="clear-filters" (click)="clearTrackerFilters()">{{ 'storage.clearFilters' | translate }}</button>
               }
             </div>
           </div>
           <div class="table-wrap">
             @if (!filteredRows().length) {
-              <p class="empty">No matching tracker positions.</p>
+              <p class="empty">{{ 'storage.noMatch' | translate }}</p>
             } @else {
               <table>
                 <thead>
-                  <tr><th>Storage date (IST)</th><th>Tracker name</th><th>Tracker ID</th><th>Username</th><th>Assigned to</th><th class="num">Positions stored</th></tr>
+                  <tr><th>{{ 'storage.col.date' | translate }}</th><th>{{ 'storage.col.name' | translate }}</th><th>{{ 'storage.col.id' | translate }}</th><th>{{ 'storage.col.username' | translate }}</th><th>{{ 'storage.assignedTo' | translate }}</th><th class="num">{{ 'storage.positionsStored' | translate }}</th></tr>
                 </thead>
                 <tbody>
                   @for (row of pageRows(); track row.day + '-' + row.device_id) {
@@ -164,14 +166,14 @@ import { Pagination } from '../../shared/ui/pagination';
             (pageChange)="goToPage($event)"
             (pageSizeChange)="setPageSize($event)"
           />
-          <p class="table-foot">Showing {{ number(filteredRows().length) }} of {{ number(data.rows.length) }} tracker-day records.</p>
+          <p class="table-foot">{{ 'storage.showing' | translate: { shown: number(filteredRows().length), total: number(data.rows.length) } }}</p>
         </section>
 
         <section class="card section">
           <div class="section-head">
             <div>
-              <h2>Tracker totals</h2>
-              <p class="sub">Ranked by positions stored in the selected date range</p>
+              <h2>{{ 'storage.totals' | translate }}</h2>
+              <p class="sub">{{ 'storage.totalsSub' | translate }}</p>
             </div>
           </div>
           <div class="tracker-totals">
@@ -192,7 +194,7 @@ import { Pagination } from '../../shared/ui/pagination';
           />
         </section>
       } @else if (!loading() && !error()) {
-        <p class="empty card">Choose a date range and apply it to load position storage data.</p>
+        <p class="empty card">{{ 'storage.prompt' | translate }}</p>
       }
     </div>
   `,
@@ -245,6 +247,7 @@ import { Pagination } from '../../shared/ui/pagination';
 })
 export class PositionStorage {
   private readonly api = inject(ApiService);
+  private readonly language = inject(Language);
   protected readonly since = signal(daysAgoInIst(29));
   protected readonly until = signal(todayInIst());
   protected readonly query = signal('');
@@ -359,12 +362,12 @@ export class PositionStorage {
   }
 
   protected usernameFor(deviceId: string): string {
-    return this.deviceFor(deviceId)?.owner_username || 'Unassigned';
+    return this.deviceFor(deviceId)?.owner_username || this.language.t('storage.unassigned');
   }
 
   protected assignedToName(deviceId: string): string {
     const username = this.deviceFor(deviceId)?.owner_username;
-    if (!username) return 'Unassigned';
+    if (!username) return this.language.t('storage.unassigned');
     const account = this.accounts().find((item) => item.username === username);
     return account?.full_name || username;
   }
@@ -440,7 +443,7 @@ export class PositionStorage {
     if (!rows.length) return;
     const quote = (value: string | number) => '"' + String(value).replaceAll('"', '""') + '"';
     const csv = [
-      ['Storage date (IST)', 'Tracker name', 'Tracker ID', 'Username', 'Assigned to', 'Positions stored'].map(quote).join(','),
+      ['storage.col.date', 'storage.col.name', 'storage.col.id', 'storage.col.username', 'storage.assignedTo', 'storage.positionsStored'].map((key) => this.language.t(key)).map(quote).join(','),
       ...rows.map((row) => [row.day, this.trackerName(row.device_id), row.device_id, this.usernameFor(row.device_id), this.assignedToName(row.device_id), row.positions].map(quote).join(',')),
     ].join('\r\n');
     const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));

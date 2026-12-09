@@ -11,6 +11,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { EMPTY, Observable, Subscription, expand, forkJoin, map, reduce } from 'rxjs';
 
+import { RouterLink } from '@angular/router';
 import { AddressService } from '../../core/address.service';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -155,6 +156,7 @@ const DIM = 'var(--text-faint)';
 @Component({
   selector: 'app-device-detail',
   imports: [
+    RouterLink,
     Segmented,
     Loading,
     FormsModule,
