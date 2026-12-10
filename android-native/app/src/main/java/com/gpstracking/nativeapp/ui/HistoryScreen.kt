@@ -1,42 +1,98 @@
 package com.gpstracking.nativeapp.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.gpstracking.core.Device
+import com.gpstracking.core.DeviceReport
+import com.gpstracking.core.Fix
+import com.gpstracking.core.dayWindow
+import com.gpstracking.core.formatClock
 import com.gpstracking.core.formatDate
+import com.gpstracking.core.formatDistanceKm
+import com.gpstracking.core.formatDurationMin
+import com.gpstracking.core.formatSpeed
+import com.gpstracking.core.plausibleTopSpeed
+import com.gpstracking.core.time
 import com.gpstracking.core.todayIst
+import com.gpstracking.core.trackDistanceKm
 import com.gpstracking.nativeapp.App
+import com.gpstracking.nativeapp.data.FleetRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
- * History: pick a vehicle and a day (up to 90 days back), then open that day's route, stops and
- * replay on the vehicle's page. Nothing is fetched here: the vehicle page loads the day when it opens.
+ * Every vehicle's trip report for one IST day. A past day never changes: kept for the app's
+ * lifetime, per account, so the week strip costs one request (today) after the first visit and
+ * switching vehicle costs none.
  */
-@OptIn(ExperimentalLayoutApi::class)
+private object HistoryDays {
+    val reports = HashMap<String, Map<String, DeviceReport>>()
+}
+
+private suspend fun dayReports(app: App, day: LocalDate): Map<String, DeviceReport> {
+    val key = "${app.session.user.value?.id ?: 0}|$day"
+    HistoryDays.reports[key]?.takeIf { day != todayIst() }?.let { return it }
+    val w = dayWindow(day)
+    return app.api.tripReport(w.since, w.until).devices.associateBy { it.deviceId }.also { HistoryDays.reports[key] = it }
+}
+
+/**
+ * History: pick a vehicle (chips) and a day (the week strip, or any day up to 90 days back), see
+ * that day at a glance -- its route, figures and trips and halts in order -- and open the replay.
+ */
 @Composable
 fun HistoryScreen(app: App, onOpen: (deviceId: String, day: LocalDate) -> Unit) {
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
@@ -50,35 +106,259 @@ fun HistoryScreen(app: App, onOpen: (deviceId: String, day: LocalDate) -> Unit) 
     val day = runCatching { LocalDate.parse(dayText) }.getOrDefault(today)
     val chosen = vehicle?.takeIf { id -> devices.any { it.deviceId == id } } ?: devices.firstOrNull()?.deviceId
 
+    // The last 7 days' reports (the week strip) and the picked day's, when it is older.
+    var week by remember { mutableStateOf<Map<LocalDate, Map<String, DeviceReport>>>(emptyMap()) }
+    LaunchedEffect(Unit) {
+        val days = (6 downTo 0).map { today.minusDays(it.toLong()) }
+        week = runCatching {
+            coroutineScope { days.map { d -> async { d to dayReports(app, d) } }.awaitAll().toMap() }
+        }.getOrDefault(emptyMap())
+    }
+    var picked by remember { mutableStateOf<DeviceReport?>(null) }
+    LaunchedEffect(day, chosen, week) {
+        val id = chosen ?: return@LaunchedEffect
+        picked = week[day]?.get(id) ?: runCatching { dayReports(app, day)[id] }.getOrNull()
+    }
+    // The picked day's positions: the route preview and the trips and halts.
+    var view by remember { mutableStateOf<FleetRepository.DayView?>(null) }
+    var viewFailed by remember { mutableStateOf(false) }
+    LaunchedEffect(day, chosen) {
+        view = null
+        viewFailed = false
+        val id = chosen ?: return@LaunchedEffect
+        try {
+            view = app.fleet.dayView(id, day)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            viewFailed = true
+        }
+    }
+
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(tr("history.subtitle", "Pick a day and a vehicle to replay its route."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (devices.isEmpty()) {
-            Muted(tr("dash.empty.title", "No devices yet"))
+            Muted(tr("dash.empty.title", "No devices yet"), Modifier.padding(horizontal = 16.dp))
             return@Column
         }
-        VehicleDropdown(
-            chosen?.let(app.fleet::labelFor) ?: "",
-            devices.map<Device, Pair<String?, String>> { it.deviceId to app.fleet.labelFor(it.deviceId) },
-            onPick = { vehicle = it; saved.edit().putString("vehicle", it).apply() },
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = day == today, onClick = { dayText = today.toString() }, label = { Text(tr("report.period.today", "Today")) })
-            FilterChip(selected = day == today.minusDays(1), onClick = { dayText = today.minusDays(1).toString() }, label = { Text(tr("report.period.yesterday", "Yesterday")) })
-            FilterChip(
-                selected = day != today && day != today.minusDays(1),
-                onClick = { picking = true },
-                leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                label = { Text(if (day != today && day != today.minusDays(1)) formatDate(day) else tr("native.report.pickDate", "Date")) },
-            )
+        // The vehicles as chips: one tap switches.
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(devices, key = { it.deviceId }) { d ->
+                FilterChip(
+                    selected = d.deviceId == chosen,
+                    onClick = { vehicle = d.deviceId; saved.edit().putString("vehicle", d.deviceId).apply() },
+                    leadingIcon = { StatusDot(com.gpstracking.core.statusOf(d.lastSeen)) },
+                    label = { Text(app.fleet.labelFor(d.deviceId), maxLines = 1) },
+                )
+            }
         }
-        Button(onClick = { chosen?.let { onOpen(it, day) } }, enabled = chosen != null, modifier = Modifier.fillMaxWidth()) {
-            Text(tr("history.replay", "Replay"))
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            WeekStrip(today, day, week, chosen, onPick = { dayText = it.toString() }, onPickDate = { picking = true })
+            RoutePreview(view?.route.orEmpty(), view == null && !viewFailed, app.fleet.labelFor(chosen ?: ""), day)
+            DayFigures(picked)
+            DayTimeline(view, viewFailed)
+            Button(onClick = { chosen?.let { onOpen(it, day) } }, enabled = chosen != null, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(tr("native.history.replayDay", "Replay this day"))
+            }
         }
     }
     if (picking) {
         DayPickerDialog(day, today.minusDays(90), today, onPick = { dayText = it.toString() }) { picking = false }
     }
+}
+
+/** The last 7 days as tappable cells, each with a bar for the picked vehicle's km. */
+@Composable
+private fun WeekStrip(
+    today: LocalDate,
+    day: LocalDate,
+    week: Map<LocalDate, Map<String, DeviceReport>>,
+    vehicle: String?,
+    onPick: (LocalDate) -> Unit,
+    onPickDate: () -> Unit,
+) {
+    val days = (6 downTo 0).map { today.minusDays(it.toLong()) }
+    val km = days.map { d -> vehicle?.let { week[d]?.get(it)?.distanceKm } }
+    val max = km.maxOfOrNull { it ?: 0.0 }?.coerceAtLeast(1.0) ?: 1.0
+    val dayName = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
+    SectionCard(null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (day.isBefore(days.first())) formatDate(day) else DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH).format(day),
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onPickDate) {
+                Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(tr("native.report.pickDate", "Date"))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            days.forEachIndexed { i, d ->
+                val on = d == day
+                val fg = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                        .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
+                        .clickable { onPick(d) }.padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Text(dayName.format(d), style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.8f))
+                    Text(d.dayOfMonth.toString(), fontWeight = FontWeight.Bold, color = fg)
+                    Box(Modifier.height(30.dp), contentAlignment = Alignment.BottomCenter) {
+                        val k = km[i] ?: 0.0
+                        Box(
+                            Modifier.width(8.dp).height((30 * k / max).dp.coerceAtLeast(2.dp)).clip(RoundedCornerShape(3.dp))
+                                .background(
+                                    when {
+                                        on -> MaterialTheme.colorScheme.onPrimary
+                                        k > 0 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                                        else -> MaterialTheme.colorScheme.outlineVariant
+                                    },
+                                ),
+                        )
+                    }
+                    Text(km[i]?.takeIf { it > 0 }?.roundToInt()?.toString() ?: "–", style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.85f))
+                }
+            }
+        }
+        Muted(tr("native.history.weekHint", "km per day · any day up to 90 days back from Date"))
+    }
+}
+
+/** The day's route drawn to fit a small box: a glance at where it went, not a map. */
+@Composable
+private fun RoutePreview(route: List<Fix>, loading: Boolean, vehicle: String, day: LocalDate) {
+    val line = MaterialTheme.colorScheme.primary
+    val start = com.gpstracking.nativeapp.ui.StatusColors.live
+    val end = MaterialTheme.colorScheme.error
+    Box(
+        Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        when {
+            loading -> SkeletonRows(1)
+            route.size < 2 -> Muted(tr("native.history.noRoute", "No movement on this day"), Modifier.align(Alignment.Center))
+            else -> Canvas(Modifier.fillMaxSize().padding(16.dp)) {
+                val lats = route.map { it.latitude }
+                val lngs = route.map { it.longitude }
+                val minLat = lats.min()
+                val minLng = lngs.min()
+                val spanLat = (lats.max() - minLat).coerceAtLeast(1e-6)
+                val spanLng = (lngs.max() - minLng).coerceAtLeast(1e-6)
+                // Same scale both ways (a long east-west trip is not stretched tall), centred.
+                val scale = minOf(size.width / spanLng.toFloat(), size.height / spanLat.toFloat())
+                val offX = (size.width - spanLng.toFloat() * scale) / 2
+                val offY = (size.height - spanLat.toFloat() * scale) / 2
+                fun at(f: Fix) = Offset(offX + ((f.longitude - minLng).toFloat() * scale), size.height - offY - ((f.latitude - minLat).toFloat() * scale))
+                val path = Path()
+                route.forEachIndexed { i, f -> val p = at(f); if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
+                drawPath(path, line, style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawCircle(start, 6.dp.toPx(), at(route.first()))
+                drawCircle(end, 6.dp.toPx(), at(route.last()))
+            }
+        }
+        Text(
+            "${formatDate(day)} · $vehicle",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
+                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp),
+        )
+    }
+}
+
+/** Distance, running time, halts and top speed for the picked vehicle and day (the server's report). */
+@Composable
+private fun DayFigures(report: DeviceReport?) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(
+            tr("report.kpi.distance", "Distance") to (report?.let { formatDistanceKm(it.distanceKm) } ?: "–"),
+            tr("native.history.running", "Running") to (report?.let { formatDurationMin(it.runningMinutes) } ?: "–"),
+            tr("report.kpi.halts", "Halts") to (report?.haltCount?.toString() ?: "–"),
+            tr("native.history.top", "Top") to (report?.maxSpeedKmh.shownSpeed()?.let { formatSpeed(it) } ?: "–"),
+        ).forEach { (label, value) ->
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(vertical = 8.dp, horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(value, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** The day in order: each trip (times, km, top speed) and each halt (times, how long). */
+@Composable
+private fun DayTimeline(view: FleetRepository.DayView?, failed: Boolean) {
+    SectionCard(tr("native.history.timeline", "Day timeline")) {
+        when {
+            failed -> Muted(offlineMessage())
+            view == null -> SkeletonRows(2, shape = SkeletonShape.ALERT)
+            else -> {
+                val entries = timeline(view)
+                if (entries.isEmpty()) Muted(tr("native.history.noRoute", "No movement on this day"))
+                entries.forEachIndexed { i, e ->
+                    Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                        Column(Modifier.width(16.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.size(12.dp).clip(RoundedCornerShape(50)).background(if (e.trip) MaterialTheme.colorScheme.primary else Color(0xFF4F46E5)))
+                            if (i < entries.lastIndex) Box(Modifier.width(2.dp).weight(1f).background(MaterialTheme.colorScheme.outlineVariant))
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f).padding(bottom = 10.dp)) {
+                            Row {
+                                Text(e.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Text(e.time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (e.detail.isNotEmpty()) Text(e.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private class TimelineEntry(val trip: Boolean, val title: String, val time: String, val detail: String)
+
+/** Trips between the halts, and the halts, in order. */
+private fun timeline(view: FleetRepository.DayView): List<TimelineEntry> {
+    val halts = view.stops.filter { it.isHalt }
+    val route = view.route
+    if (route.size < 2) return emptyList()
+    val out = ArrayList<TimelineEntry>()
+    var from = route.first().time()
+    fun trip(until: java.time.Instant) {
+        val part = route.filter { !it.time().isBefore(from) && !it.time().isAfter(until) }
+        if (part.size < 2) return
+        val km = trackDistanceKm(part)
+        if (km < 0.2) return
+        out += TimelineEntry(
+            true,
+            UiText.t("native.history.trip", "Trip · {km}", "km" to formatDistanceKm(km)),
+            formatClock(part.first().time()) + " – " + formatClock(part.last().time()),
+            plausibleTopSpeed(part)?.let { UiText.t("native.top", "top {speed}", "speed" to formatSpeed(it)) } ?: "",
+        )
+    }
+    halts.forEach { h ->
+        trip(h.from)
+        out += TimelineEntry(
+            false,
+            UiText.t("native.history.halt", "Halt · {duration}", "duration" to formatDurationMin(h.minutes)),
+            formatClock(h.from) + " – " + formatClock(h.shownEnd),
+            "",
+        )
+        from = h.to
+    }
+    trip(route.last().time())
+    return out
 }
