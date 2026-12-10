@@ -3,10 +3,13 @@ package com.gpstracking.nativeapp.ui
 import androidx.compose.foundation.layout.size
 import android.graphics.PointF
 import androidx.compose.foundation.background
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.animation.animateContentSize
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -91,8 +94,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     var style by remember { mutableStateOf<Style?>(null) }
     // Not saved: coming back to the map shows every vehicle again.
     var selectedId by remember { mutableStateOf<String?>(null) }
-    // The search box and status chips over the map: only the matching vehicles are drawn and framed.
-    var query by remember { mutableStateOf("") }
+    // The status chips over the map: only the matching vehicles are drawn and framed.
     var statusChip by remember { mutableStateOf<com.gpstracking.core.DeviceStatus?>(null) }
     var framed by remember { mutableStateOf(false) }
     // Dragged or zoomed by hand: stop re-framing the fleet until "show all".
@@ -156,8 +158,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     VehiclePulse(style, active = latest.values.any { (it.speedKmh ?: 0) > 0 })
 
     val markers = devices.filter { d ->
-        (query.isBlank() || d.label.contains(query, ignoreCase = true) || d.deviceId.contains(query)) &&
-            (statusChip == null || statusOf(d.lastSeen) == statusChip)
+        (statusChip == null || statusOf(d.lastSeen) == statusChip)
     }.mapNotNull { device ->
         val fix = latest[device.deviceId] ?: return@mapNotNull null
         // A tracker that never had a lock reports 0,0: no place to draw (or fly to).
@@ -444,29 +445,16 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             }
         }
 
-        // A new search or status chip frames the vehicles it leaves on the map.
+        // A new status chip frames the vehicles it leaves on the map.
         fun reframe() {
             framed = false
             userMoved = false
             following = null
             selectedId = null
         }
-        // Top: search, then the status chips with their counts (as on Vehicles).
+        // Top: the status chips with their counts (as on Vehicles).
         val counts = devices.groupingBy { statusOf(it.lastSeen) }.eachCount()
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.material3.OutlinedTextField(
-                value = query,
-                onValueChange = { query = it; reframe() },
-                placeholder = { Text(tr("native.map.search", "Search vehicles")) },
-                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Default.Search, contentDescription = null) },
-                singleLine = true,
-                shape = RoundedCornerShape(50),
-                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                ),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            )
             androidx.compose.foundation.lazy.LazyRow(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -492,7 +480,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                 )
             }
         }
-        Column(Modifier.align(Alignment.TopEnd).padding(top = 132.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.align(Alignment.TopEnd).padding(top = 68.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassButton(
                 onClick = { showAll() },
             ) { Icon(Icons.Default.LocationOn, contentDescription = tr("native.a11y.showAll", "Show all vehicles"), modifier = Modifier.size(20.dp)) }
@@ -551,14 +539,29 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             val fix = latest[selected.deviceId]
             val status = statusOf(selected.lastSeen)
             val d = today[selected.deviceId]
+            // Minimised: only the name row stays, so the map is almost full screen. Tap the handle or
+            // the arrow, or swipe the sheet down / up, to switch. A new vehicle opens it again.
+            var collapsed by remember(selected.deviceId) { mutableStateOf(false) }
+            var dragged by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
             Card(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .animateContentSize()
+                    .draggable(
+                        orientation = androidx.compose.foundation.gestures.Orientation.Vertical,
+                        state = androidx.compose.foundation.gestures.rememberDraggableState { dragged += it },
+                        onDragStarted = { dragged = 0f },
+                        onDragStopped = {
+                            if (dragged > 40f) collapsed = true else if (dragged < -40f) collapsed = false
+                        },
+                    ),
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
             ) {
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50)))
+                    Box(
+                        Modifier.align(Alignment.CenterHorizontally).clickable { collapsed = !collapsed }.padding(horizontal = 24.dp, vertical = 4.dp),
+                    ) { Box(Modifier.width(40.dp).height(4.dp).background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(selected.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text(
@@ -571,8 +574,15 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                         IconButton(onClick = { focus(selected.deviceId) }) {
                             Icon(FocusIcon, contentDescription = tr("native.map.focus", "Focus on vehicle"), tint = MaterialTheme.colorScheme.primary)
                         }
+                        IconButton(onClick = { collapsed = !collapsed }) {
+                            Icon(
+                                if (collapsed) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                contentDescription = if (collapsed) tr("native.map.expand", "Show details") else tr("native.map.collapse", "Minimise"),
+                            )
+                        }
                         TextButton(onClick = { selectedId = null; showAll() }) { Text("✕") }
                     }
+                    if (!collapsed) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val live = status == com.gpstracking.core.DeviceStatus.LIVE
                         Text(if (live) "${fix?.speedKmh ?: 0}" else "0", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -611,6 +621,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                             enabled = fix != null,
                             modifier = Modifier.weight(1f),
                         ) { Text(tr("devices.directions", "Directions")) }
+                    }
                     }
                 }
             }
