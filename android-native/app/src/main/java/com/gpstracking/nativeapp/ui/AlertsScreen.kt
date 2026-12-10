@@ -213,7 +213,7 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit, refreshTick: Int = 0) {
                 Muted(tr("notifications.count", "{count} notification(s)", "count" to total))
             }
         }
-        if (loading) item { SkeletonRows(3) }
+        if (loading) item { SkeletonRows(6, shape = SkeletonShape.ALERT) }
         error?.let { message -> item { ErrorText(message); TextButton(onClick = { reload++ }) { Text(tr("trackers.refresh", "Refresh")) } } }
         if (!loading && error == null && entries.isEmpty()) {
             item {

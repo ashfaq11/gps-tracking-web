@@ -128,7 +128,7 @@ fun SystemHealthScreen(app: App) {
                 }
             }
         } else if (error == null) {
-            AppLoadingMark()
+            SkeletonRows(2)
         }
         usage?.let { u ->
             Text(tr("system.usage.title", "Usage today"), fontWeight = FontWeight.SemiBold)

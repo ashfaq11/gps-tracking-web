@@ -154,6 +154,43 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                 )
             }
         }
+        error?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp))
+        }
+        if (loadedAt == null && devices.isEmpty()) {
+            // The first load failed: a Retry, not an endless spinner under the error.
+            if (error != null) {
+                RetryPanel { scope.launch { app.fleet.refresh() } }
+            } else {
+                SkeletonRows(6, shape = SkeletonShape.VEHICLE)
+            }
+            return@Column
+        }
+        if (devices.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                Text(tr("dash.empty.title", "No devices yet"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            return@Column
+        }
+        if (shown.isEmpty()) {
+            // The search (or the attention filter) matches nothing: say so, with a way back.
+            Column(
+                Modifier.fillMaxWidth().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(tr("devices.empty.noMatch.title", "No matching devices"), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    tr("devices.empty.noMatch.body", "Nothing matches that filter."),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = { query = ""; onlyAttention = false; app.fleet.statusFilter.value = null }) {
+                    Text(tr("native.clearFilter", "Clear filter"))
+                }
+            }
+            return@Column
+        }
+        LazyColumn(
         LazyColumn(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
