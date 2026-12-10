@@ -685,10 +685,16 @@ object MapLayers {
      * the map short), and a camera MapLibre cannot compute falls back to the
      * points' centre -- framing must never be what brings the app down.
      */
-    fun fit(map: MapLibreMap, points: List<LatLng>, paddingPx: Int, animate: Boolean = false) {
+    /**
+     * Returns false when the points could not really be framed yet: none, or the map not laid out
+     * (no size, so only a guess at the centre was made). A screen that must show its vehicles tries
+     * again shortly instead of taking the guess as done.
+     */
+    fun fit(map: MapLibreMap, points: List<LatLng>, paddingPx: Int, animate: Boolean = false): Boolean {
         val distinct = points.distinct()
+        var exact = true
         val update = when {
-            distinct.isEmpty() -> return
+            distinct.isEmpty() -> return false
             distinct.size == 1 -> CameraUpdateFactory.newLatLngZoom(distinct[0], 15.0)
             else -> {
                 val bounds = LatLngBounds.Builder().includes(distinct).build()
@@ -697,6 +703,7 @@ object MapLayers {
                 val camera = runCatching { map.getCameraForLatLngBounds(bounds, intArrayOf(pad, pad, pad, pad)) }.getOrNull()
                 val zoom = camera?.zoom
                 if (camera == null || zoom == null || zoom.isNaN() || zoom.isInfinite() || w <= 0 || h <= 0) {
+                    exact = false
                     CameraUpdateFactory.newLatLngZoom(bounds.center, 13.0)
                 } else {
                     CameraUpdateFactory.newCameraPosition(camera)
@@ -704,6 +711,7 @@ object MapLayers {
             }
         }
         if (animate) map.animateCamera(update, 500) else map.moveCamera(update)
+        return exact
     }
 
     private fun iconFor(moving: Boolean, status: DeviceStatus): String = when {

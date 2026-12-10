@@ -572,10 +572,12 @@ object GoogleLayers {
      * a small map, and a camera Google cannot compute falls back to the points' centre -- framing must
      * never be what brings the app down.
      */
-    fun fit(map: GoogleMap, points: List<LibreLatLng>, paddingPx: Int, animate: Boolean = false) {
+    /** As MapLayers.fit: false when not really framed yet (no points, or the map not laid out). */
+    fun fit(map: GoogleMap, points: List<LibreLatLng>, paddingPx: Int, animate: Boolean = false): Boolean {
         val distinct = points.distinct()
+        var exact = true
         val update: CameraUpdate = when {
-            distinct.isEmpty() -> return
+            distinct.isEmpty() -> return false
             distinct.size == 1 -> CameraUpdateFactory.newLatLngZoom(distinct[0].g(), 15f)
             else -> {
                 val builder = LatLngBounds.builder()
@@ -585,6 +587,7 @@ object GoogleLayers {
                 val w = view?.width ?: 0
                 val h = view?.height ?: 0
                 if (w <= 0 || h <= 0) {
+                    exact = false
                     CameraUpdateFactory.newLatLngZoom(bounds.center, 13f)
                 } else {
                     // The map's own top padding (the basemap button's row) is already kept clear.
@@ -598,6 +601,7 @@ object GoogleLayers {
                 val centre = LatLngBounds.builder().apply { distinct.forEach { p -> include(p.g()) } }.build().center
                 runCatching { map.moveCamera(CameraUpdateFactory.newLatLngZoom(centre, 13f)) }
             }
+        return exact
     }
 
     /** Go to a spot, zooming in to at least `minZoom` (never out); `animate` glides there. */
