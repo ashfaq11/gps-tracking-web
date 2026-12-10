@@ -3,6 +3,10 @@ package com.gpstracking.nativeapp.ui
 import androidx.compose.foundation.layout.size
 import android.graphics.PointF
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,6 +91,9 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     var style by remember { mutableStateOf<Style?>(null) }
     // Not saved: coming back to the map shows every vehicle again.
     var selectedId by remember { mutableStateOf<String?>(null) }
+    // The search box and status chips over the map: only the matching vehicles are drawn and framed.
+    var query by remember { mutableStateOf("") }
+    var statusChip by remember { mutableStateOf<com.gpstracking.core.DeviceStatus?>(null) }
     var framed by remember { mutableStateOf(false) }
     // Dragged or zoomed by hand: stop re-framing the fleet until "show all".
     var userMoved by remember { mutableStateOf(false) }
@@ -148,7 +155,10 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     }
     VehiclePulse(style, active = latest.values.any { (it.speedKmh ?: 0) > 0 })
 
-    val markers = devices.mapNotNull { device ->
+    val markers = devices.filter { d ->
+        (query.isBlank() || d.label.contains(query, ignoreCase = true) || d.deviceId.contains(query)) &&
+            (statusChip == null || statusOf(d.lastSeen) == statusChip)
+    }.mapNotNull { device ->
         val fix = latest[device.deviceId] ?: return@mapNotNull null
         // A tracker that never had a lock reports 0,0: no place to draw (or fly to).
         if (fix.latitude == 0.0 && fix.longitude == 0.0) return@mapNotNull null
@@ -434,22 +444,58 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             }
         }
 
-        if (saving) {
-            Text(
-                tr("native.saver.chip", "Battery saver on"),
-                modifier = Modifier.align(Alignment.TopStart).padding(12.dp)
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), RoundedCornerShape(50))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+        // A new search or status chip frames the vehicles it leaves on the map.
+        fun reframe() {
+            framed = false
+            userMoved = false
+            following = null
+            selectedId = null
         }
-
-        Column(Modifier.align(Alignment.TopEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Top: search, then the status chips with their counts (as on Vehicles).
+        val counts = devices.groupingBy { statusOf(it.lastSeen) }.eachCount()
+        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.OutlinedTextField(
+                value = query,
+                onValueChange = { query = it; reframe() },
+                placeholder = { Text(tr("native.map.search", "Search vehicles")) },
+                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Default.Search, contentDescription = null) },
+                singleLine = true,
+                shape = RoundedCornerShape(50),
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                ),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            )
+            androidx.compose.foundation.lazy.LazyRow(
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                item {
+                    MapChip(tr("native.filter.all", "All {count}", "count" to devices.size), null, statusChip == null) { statusChip = null; reframe() }
+                }
+                items(com.gpstracking.core.DeviceStatus.entries.toList()) { st ->
+                    MapChip(statusName(st) + " " + (counts[st] ?: 0), statusColor(st), statusChip == st) {
+                        statusChip = if (statusChip == st) null else st
+                        reframe()
+                    }
+                }
+            }
+            if (saving) {
+                Text(
+                    tr("native.saver.chip", "Battery saver on"),
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+        Column(Modifier.align(Alignment.TopEnd).padding(top = 132.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassButton(
                 onClick = { showAll() },
             ) { Icon(Icons.Default.LocationOn, contentDescription = tr("native.a11y.showAll", "Show all vehicles"), modifier = Modifier.size(20.dp)) }
-            // Focus on the tapped vehicle (or the only one), and follow it.
             if (target != null) {
                 GlassButton(
                     onClick = { focus(target) },
@@ -458,43 +504,140 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             }
             MapLayersButton()
         }
-
+        val today = last24h?.devices.orEmpty().associateBy { it.deviceId }
         val selected = devices.firstOrNull { it.deviceId == selectedId }
-        if (selected != null) {
+        if (selected == null) {
+            // Nothing picked: the vehicles as cards along the bottom; swipe through, tap one to pick it.
+            val shownIds = markers.mapTo(HashSet()) { it.id }
+            val cards = devices.filter { it.deviceId in shownIds }.sortedByDescending { parseTime(it.lastSeen) }
+            if (cards.isNotEmpty()) {
+                androidx.compose.foundation.lazy.LazyRow(
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(cards, key = { it.deviceId }) { d ->
+                        val fix = latest[d.deviceId]
+                        val place = placeName(app, fix?.latitude, fix?.longitude, fix?.gpsFixed)
+                        Card(
+                            Modifier.width(230.dp).clickable { selectedId = d.deviceId; focusTaps++ },
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    StatusDot(statusOf(d.lastSeen))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(d.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    today[d.deviceId]?.let { Text(formatDistanceKm(it.distanceKm), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
+                                }
+                                Text(
+                                    listOfNotNull(
+                                        if ((fix?.speedKmh ?: 0) > 0) formatSpeed(fix?.speedKmh) else agoText(parseTime(d.lastSeen)),
+                                        place,
+                                    ).joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            // A vehicle picked: its sheet from the bottom -- speed, where, today, and what to do next.
             val fix = latest[selected.deviceId]
+            val status = statusOf(selected.lastSeen)
+            val d = today[selected.deviceId]
             Card(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
             ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50)))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        StatusDot(statusOf(selected.lastSeen))
-                        Spacer(Modifier.width(8.dp))
-                        Text(selected.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(selected.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(
+                            statusName(status),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = statusColor(status),
+                            modifier = Modifier.background(statusColor(status).copy(alpha = 0.14f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
                         IconButton(onClick = { focus(selected.deviceId) }) {
                             Icon(FocusIcon, contentDescription = tr("native.map.focus", "Focus on vehicle"), tint = MaterialTheme.colorScheme.primary)
                         }
                         TextButton(onClick = { selectedId = null; showAll() }) { Text("✕") }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(agoText(parseTime(selected.lastSeen)))
-                        Text(formatSpeed(fix?.speedKmh))
-                        IgnitionPill(selected.ignition)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val live = status == com.gpstracking.core.DeviceStatus.LIVE
+                        Text(if (live) "${fix?.speedKmh ?: 0}" else "0", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(4.dp))
+                        Muted("km/h")
+                        Spacer(Modifier.weight(1f))
                         HaltedPill(selected.haltedSince)
+                        Spacer(Modifier.width(6.dp))
+                        IgnitionPill(selected.ignition)
                     }
-                    last24h?.devices?.firstOrNull { it.deviceId == selected.deviceId }?.let { d ->
-                        Text(
-                            listOfNotNull(
-                                d.maxSpeedKmh.shownSpeed()?.let { "${tr("popup.topSpeed", "Top speed (today)")}: ${formatSpeed(it)}" },
-                                "${tr("popup.distance", "Distance (today)")}: ${formatDistanceKm(d.distanceKm)}",
-                            ).joinToString(" · "),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                    Text(
+                        listOfNotNull(
+                            placeName(app, fix?.latitude, fix?.longitude, fix?.gpsFixed),
+                            agoText(parseTime(selected.lastSeen)),
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SheetFigure(tr("native.driver.today", "Today"), d?.let { formatDistanceKm(it.distanceKm) } ?: "–", Modifier.weight(1f))
+                        SheetFigure(tr("native.driver.top", "Top speed"), d?.maxSpeedKmh.shownSpeed()?.let { formatSpeed(it) } ?: "–", Modifier.weight(1f))
+                        SheetFigure(tr("report.kpi.halts", "Halts"), d?.haltCount?.toString() ?: "–", Modifier.weight(1f))
                     }
-                    Button(onClick = { onOpen(selected.deviceId) }) { Text(tr("nav.history", "History")) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { onOpen(selected.deviceId) }, modifier = Modifier.weight(1f)) { Text(tr("nav.history", "History")) }
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = {
+                                val f = fix ?: return@OutlinedButton
+                                val uri = android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${f.latitude},${f.longitude}")
+                                runCatching {
+                                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                                }
+                            },
+                            enabled = fix != null,
+                            modifier = Modifier.weight(1f),
+                        ) { Text(tr("devices.directions", "Directions")) }
+                    }
                 }
             }
         }
+    }
+}
+
+/** A status chip over the map: solid surface so it reads on any basemap. */
+@Composable
+private fun MapChip(label: String, dot: androidx.compose.ui.graphics.Color?, selected: Boolean, onClick: () -> Unit) {
+    androidx.compose.material3.FilterChip(
+        selected = selected,
+        onClick = onClick,
+        leadingIcon = { if (dot != null) Box(Modifier.size(8.dp).background(dot, RoundedCornerShape(50))) },
+        label = { Text(label) },
+        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface),
+    )
+}
+
+@Composable
+private fun SheetFigure(label: String, value: String, modifier: Modifier) {
+    Column(
+        modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(value, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
