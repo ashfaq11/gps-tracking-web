@@ -96,50 +96,8 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
             return@Column
         }
 
-        SectionCard(null) {
-            KpiGrid(
-                listOf(
-                    Triple(
-                        tr("dash.tile.devices", "Devices"),
-                        devices.size.toString(),
-                        tr("dash.tile.devices.hint", "{count} reporting now", "count" to (statuses[DeviceStatus.LIVE] ?: 0)),
-                    ),
-                    Triple(tr("dash.tile.lastUpdate", "Last update"), agoText(newest), newest?.let { formatDateTime(it) }),
-                ),
-            )
-            // The four statuses as equal tiles in one row: the count large, the name under it;
-            // a tap opens Vehicles filtered to it.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                DeviceStatus.entries.forEach { status ->
-                    Column(
-                        Modifier.weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable { onStatus(status) }
-                            .padding(horizontal = 4.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            StatusDot(status)
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                (statuses[status] ?: 0).toString(),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                        Text(
-                            statusName(status),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
+        // Fleet now: the ring of statuses (a tap filters Vehicles), then today, then the week.
+        FleetRing(statuses, tr("native.dash.updated", "updated {ago}", "ago" to agoText(newest)), onStatus)
 
         SectionCard(tr("dash.drive.title", "Today, {date}", "date" to java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH).format(todayIst()))) {
             val totals = report?.totals
@@ -165,6 +123,8 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
             }
             TextButton(onClick = onAllReports) { Text(tr("dash.drive.all", "All reports →")) }
         }
+
+        WeekDistanceCard(app)
 
         SectionCard(tr("dash.recentlySeen", "Recently seen")) {
             devices.sortedByDescending { parseTime(it.lastSeen) }.take(6).forEach { device ->

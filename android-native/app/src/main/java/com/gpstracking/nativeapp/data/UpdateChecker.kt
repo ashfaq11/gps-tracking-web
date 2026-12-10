@@ -34,9 +34,13 @@ class UpdateChecker(context: Context, private val http: OkHttpClient) {
     /** Where the APK is: opening it in the browser downloads it and Android offers to install. */
     val downloadUrl: String get() = BuildConfig.WEB_BASE_URL + "/app/gps-tracking.apk"
 
-    suspend fun check() {
+    /**
+     * Looks for a newer version. [everyMs] is the shortest gap between two real looks: the app asks on
+     * every opening (see AppRoot), so a new release is seen within half an hour of it going out.
+     */
+    suspend fun check(everyMs: Long = TWELVE_HOURS) {
         val now = System.currentTimeMillis()
-        if (now - prefs.getLong(CHECKED_AT, 0) >= TWELVE_HOURS) {
+        if (now - prefs.getLong(CHECKED_AT, 0) >= everyMs) {
             runCatching { fetch() }.onSuccess { latest ->
                 prefs.edit().putLong(CHECKED_AT, now).putInt(CODE, latest.versionCode).putString(NAME, latest.versionName).apply()
             }
@@ -75,6 +79,17 @@ class UpdateChecker(context: Context, private val http: OkHttpClient) {
         }
     }
 
+    /**
+     * Whether to download and install [latest] by itself, without the person tapping Update: once per
+     * version only, so a "Cancel" on Android's install screen is not asked again and again (the
+     * banner's Update button stays for that).
+     */
+    fun takeAutoInstall(latest: Latest): Boolean {
+        if (prefs.getInt(AUTO_TRIED, 0) == latest.versionCode) return false
+        prefs.edit().putInt(AUTO_TRIED, latest.versionCode).apply()
+        return true
+    }
+
     /** "Later": not for this version again; a newer one is offered afresh. */
     fun dismiss(latest: Latest) {
         prefs.edit().putInt(DISMISSED, latest.versionCode).apply()
@@ -89,11 +104,14 @@ class UpdateChecker(context: Context, private val http: OkHttpClient) {
         }
     }
 
-    private companion object {
+    companion object {
         const val CHECKED_AT = "checkedAt"
         const val CODE = "latestCode"
         const val NAME = "latestName"
         const val DISMISSED = "dismissedCode"
+        const val AUTO_TRIED = "autoInstallTriedCode"
         const val TWELVE_HOURS = 12L * 3_600_000L
+        /** On opening: at most one look per half hour. */
+        const val ON_OPEN = 30L * 60_000L
     }
 }
