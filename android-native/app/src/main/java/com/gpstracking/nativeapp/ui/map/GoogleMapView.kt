@@ -166,7 +166,7 @@ fun GoogleMapView(
     }
 
     // The basemap: Google's map type, with the app's dark colours on a dark-themed phone.
-    LaunchedEffect(map, mapStyle, dark, traffic) {
+    LaunchedEffect(map, mapStyle, dark, traffic, loaded) {
         val m = map ?: return@LaunchedEffect
         m.mapType = when (mapStyle) {
             MapStyle.GOOGLE_SATELLITE -> GoogleMap.MAP_TYPE_SATELLITE
@@ -175,7 +175,10 @@ fun GoogleMapView(
             else -> GoogleMap.MAP_TYPE_NORMAL
         }
         runCatching { m.setMapStyle(if (dark) MapStyleOptions(GOOGLE_NIGHT_STYLE) else null) }
-        m.isTrafficEnabled = traffic
+        // Traffic only after the first full load: its tiles keep refreshing, so with it on from the start
+        // Google's map-loaded callback can never come, the 20 s check below calls Google down and the
+        // screen drops to MapLibre (the "traffic shows MapLibre" bug).
+        m.isTrafficEnabled = traffic && loaded
     }
 
     // Google's map that never draws (a key Google refuses, Google unreachable): the free map instead.
