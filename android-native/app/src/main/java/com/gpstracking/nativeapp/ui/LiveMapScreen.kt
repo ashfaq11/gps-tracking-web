@@ -118,7 +118,9 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         followedAt[0] = null
     }
 
-    LaunchedEffect(Unit) { if (app.fleet.loadedAt.value == null) app.fleet.refresh() }
+    // Fresh positions every time the map comes to the front (opened, or back from another app),
+    // unless the last load is under half a minute old; until they arrive the saved ones show.
+    fun stale() = app.fleet.loadedAt.value?.let { java.time.Duration.between(it, java.time.Instant.now()).seconds >= 30 } ?: true
     // Positions come over the live socket. While it is down (a network change, a
     // reconnect backing off), look the way the vehicle list does, so the markers
     // never freeze: every 30 s while a vehicle moves, every 3 minutes when all are
@@ -126,6 +128,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            if (stale()) app.fleet.refresh()
             while (true) {
                 delay(app.fleet.refreshDelayMs())
                 if (!app.fleet.live.value) app.fleet.refresh()
@@ -163,6 +166,11 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         )
     }
 
+    // What the camera frames: the vehicles heard from in the last day, so one parked far away for
+    // weeks does not zoom the map out over half the country; all of them when none is recent.
+    val framePoints = markers.filter { it.status != com.gpstracking.core.DeviceStatus.OFFLINE }.ifEmpty { markers }
+        .map { LatLng(it.lat, it.lng) }
+
     // The vehicle whose trail is drawn and followed: the tapped one, or the only one.
     val target = selectedId ?: markers.singleOrNull()?.id
 
@@ -190,15 +198,18 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         var tries = 0
         while (!MapLayers.setVehicles(s, drawnAt(now())) && tries++ < 20) delay(250)
         val m = map
-        if (!framed && m != null && markers.isNotEmpty()) {
-            // Every vehicle's current position in view; a tap closes in on one.
-            MapLayers.fit(m, markers.map { LatLng(it.lat, it.lng) }, padding)
+        if (!framed && m != null && framePoints.isNotEmpty()) {
+            // The vehicles' current (or last saved) positions in view; a tap closes in on one. A map
+            // not laid out yet cannot frame them (it would only guess a centre at street zoom and
+            // show no vehicle at all): try again every 200 ms for a few seconds.
+            var tries = 0
+            while (!MapLayers.fit(m, framePoints, padding) && tries++ < 25) delay(200)
             framed = true
         } else if (m != null && following == null && !userMoved) {
-            // Keep every vehicle in view as they move -- as the web's live map does.
+            // Keep the vehicles in view as they move or a refresh brings new positions -- as the web's live map does.
             val shown = runCatching { m.projection.visibleRegion.latLngBounds }.getOrNull()
-            if (shown != null && markers.any { !shown.contains(LatLng(it.lat, it.lng)) }) {
-                MapLayers.fit(m, markers.map { LatLng(it.lat, it.lng) }, padding, animate = true)
+            if (shown != null && framePoints.any { !shown.contains(it) }) {
+                MapLayers.fit(m, framePoints, padding, animate = true)
             }
         }
         // The glide, about 30 frames a second while any vehicle is on its way. A new position
@@ -231,11 +242,12 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         val g = gMap ?: return@LaunchedEffect
         retarget()
         GoogleLayers.setVehicles(g, drawnAt(now()))
-        if (!framed && markers.isNotEmpty()) {
-            GoogleLayers.fit(g, markers.map { LatLng(it.lat, it.lng) }, padding)
+        if (!framed && framePoints.isNotEmpty()) {
+            var tries = 0
+            while (!GoogleLayers.fit(g, framePoints, padding) && tries++ < 25) delay(200)
             framed = true
-        } else if (following == null && !userMoved && markers.any { !GoogleLayers.inView(g, it.lat, it.lng) }) {
-            GoogleLayers.fit(g, markers.map { LatLng(it.lat, it.lng) }, padding, animate = true)
+        } else if (following == null && !userMoved && framePoints.any { !GoogleLayers.inView(g, it.latitude, it.longitude) }) {
+            GoogleLayers.fit(g, framePoints, padding, animate = true)
         }
         var drawnMs = 0L
         while (glide.moving(now())) {
