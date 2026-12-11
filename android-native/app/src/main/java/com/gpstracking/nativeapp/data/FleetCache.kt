@@ -4,6 +4,7 @@ import android.content.Context
 import com.gpstracking.core.Device
 import com.gpstracking.core.Fix
 import com.gpstracking.core.ServerAlert
+import com.gpstracking.core.TripReport
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -23,6 +24,8 @@ class FleetCache(context: Context) {
         val savedAtMillis: Long,
         val devices: List<Device>,
         val latest: Map<String, Fix>,
+        /** Today's trip report when saved; shown on the next start only if it is still that day. */
+        val report: TripReport? = null,
     )
 
     /** The saved snapshot, only if it belongs to `userId`; null when absent, unreadable or someone else's. */

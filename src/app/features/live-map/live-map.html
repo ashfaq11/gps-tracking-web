@@ -179,7 +179,7 @@
             <span class="halted-pill">{{ 'native.halted.for' | translate: { duration: halted } }}</span>
           }
         </div>
-        @if (extraStats()[entry.device.device_id]; as stats) {
+        @if (todayStats.get(entry.device.device_id); as stats) {
           <p class="vc-stats faint">
             {{ 'popup.topSpeed' | translate }}: {{ stats.topSpeed }} · {{ 'popup.distance' | translate }}: {{ stats.distance }}
           </p>

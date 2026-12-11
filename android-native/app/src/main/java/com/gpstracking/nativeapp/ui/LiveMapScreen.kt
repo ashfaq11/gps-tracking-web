@@ -54,6 +54,8 @@ import com.gpstracking.core.cleanRoute
 import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
+import com.gpstracking.core.todayIst
+import com.gpstracking.nativeapp.data.isFor
 import com.gpstracking.core.statusOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -140,7 +142,11 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             if (stale()) app.fleet.refresh()
             while (true) {
                 delay(app.fleet.refreshDelayMs())
-                if (!app.fleet.live.value) app.fleet.refresh()
+                // With the socket up, still check the server now and then: a refresh that failed
+                // (a network change on resume) used to leave last session's saved positions -- an
+                // old halt -- and no figures on screen for as long as the socket stayed connected.
+                val old = app.fleet.loadedAt.value?.let { java.time.Duration.between(it, java.time.Instant.now()) > LIVE_RECHECK } ?: true
+                if (!app.fleet.live.value || old) app.fleet.refresh()
             }
         }
     }
@@ -148,11 +154,15 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     LaunchedEffect(selectedId) { app.fleet.setFocus(selectedId) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { app.fleet.setFocus(null) } }
     // A tapped vehicle's card shows its last 24 hours; make sure they are recent.
+    // Kept current while the card is open (today's distance grows as it drives), and tried again
+    // after a failed load instead of showing dashes until the next tap.
     LaunchedEffect(selectedId) {
-        if (selectedId != null) {
+        val id = selectedId ?: return@LaunchedEffect
+        // The vehicle just tapped: its History for today, ready before the button is.
+        app.fleet.prefetchTodayOf(id)
+        while (true) {
             app.fleet.refreshLast24h()
-            // The vehicle just tapped: its History for today, ready before the button is.
-            app.fleet.prefetchTodayOf(selectedId!!)
+            delay(if (app.fleet.todayReport() == null) 10_000L else 60_000L)
         }
     }
     VehiclePulse(style, active = latest.values.any { (it.speedKmh ?: 0) > 0 })
@@ -492,7 +502,8 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             }
             MapLayersButton()
         }
-        val today = last24h?.devices.orEmpty().associateBy { it.deviceId }
+        // Today's figures only: after midnight yesterday's report is not shown as today.
+        val today = last24h?.takeIf { it.isFor(todayIst()) }?.devices.orEmpty().associateBy { it.deviceId }
         val selected = devices.firstOrNull { it.deviceId == selectedId }
         if (selected == null) {
             // Nothing picked: the vehicles as cards along the bottom; swipe through, tap one to pick it.
@@ -657,6 +668,9 @@ private const val MAX_TRAIL_POINTS = 400
 
 /** Fleet positions loaded longer ago than this (a saved snapshot) do not seed the trails. */
 private val SAVED_POSITIONS_OLD: java.time.Duration = java.time.Duration.ofMinutes(10)
+
+/** With the socket up, the server's positions are still read again once they are this old. */
+private val LIVE_RECHECK: java.time.Duration = java.time.Duration.ofMinutes(3)
 
 /** A vehicle has "moved" once its line spans at least this far from where it started. */
 private const val MOVED_METRES = 30.0

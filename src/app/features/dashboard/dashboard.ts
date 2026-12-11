@@ -7,13 +7,14 @@ import { AuthService } from '../../core/auth.service';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { Language } from '../../core/language.service';
-import { formatNumber, formatSpeed, formatTimestamp, istDayStart, statusOf, trackSummary } from '../../core/format';
+import { formatNumber, formatSpeed, formatTimestamp, statusOf } from '../../core/format';
 import { DeviceWithFix, FixBucket } from '../../core/models';
 import { createPoller } from '../../core/polling';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { environment } from '../../../environments/environment';
 import { MapView } from '../../shared/map/map';
-import { ExtraStats, toDeviceMarkers } from '../../shared/map/device-markers';
+import { toDeviceMarkers } from '../../shared/map/device-markers';
+import { TodayStatsStore } from '../../core/today-stats';
 import { MapMarker } from '../../shared/map/map.types';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
@@ -167,7 +168,7 @@ export class Dashboard {
       (id) => this.store.haltedMinutes(id),
       (id) => this.icons.iconFor(id),
       (key) => this.language.t(key),
-      (id) => this.extraStats()[id] ?? null,
+      (id) => this.todayStats.get(id),
       this.isAdmin(),
     ),
   );
@@ -178,7 +179,7 @@ export class Dashboard {
    * so getting these for all of them up front would mean one history
    * request per device, every poll, for a popup most will never open.
    */
-  private readonly extraStats = signal<Record<string, ExtraStats>>({});
+  private readonly todayStats = inject(TodayStatsStore);
 
   /** A marker click both selects the device and, the first time, kicks off
    * fetching the extra popup stats for it. */
@@ -188,19 +189,9 @@ export class Dashboard {
   }
 
   private loadExtraStats(deviceId: string): void {
-    if (this.extraStats()[deviceId]) {
-      return;
-    }
-    const since = istDayStart().toISOString();
-    this.api.history(deviceId, 500, since).subscribe({
-      next: (fixes) => {
-        this.extraStats.update((current) => ({ ...current, [deviceId]: trackSummary(fixes) }));
-      },
-      // Popup just keeps showing its base fields -- no error banner for a
-      // detail nobody asked to see fail.
-      error: () => {},
-    });
+    this.todayStats.load(deviceId);
   }
+
 
   protected readonly selected = signal<string | null>(null);
 

@@ -13,6 +13,7 @@ import com.gpstracking.core.Fix
 import com.gpstracking.core.SeenPosition
 import com.gpstracking.core.isLivePosition
 import com.gpstracking.core.placeFix
+import com.gpstracking.core.placeServerFix
 import com.gpstracking.core.rememberPosition
 import com.gpstracking.core.TripReport
 import com.gpstracking.core.byFixTime
@@ -27,7 +28,9 @@ import com.gpstracking.core.parseTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -51,6 +54,18 @@ private const val DAY_CACHE_ENTRIES = 6
 
 /** How many vehicles' today-history is prefetched at a time. */
 private const val PREFETCH_VEHICLES = 3
+
+/** Cached fixes this recent are read again on a reopen (a slow repeat is judged up to 10 minutes later). */
+private val RECHECK_RECENT: Duration = Duration.ofMinutes(15)
+
+/** A past day read this long after it ended needs no new request on the next open. */
+private val PAST_DAY_SETTLED: Duration = Duration.ofHours(1)
+
+/** Today's trip report is asked for again after this long (it grows while vehicles drive). */
+private val LAST24H_TTL: Duration = Duration.ofSeconds(50)
+
+/** True when this report covers [day] (IST): it starts at that day's midnight. */
+fun TripReport.isFor(day: LocalDate): Boolean = parseTime(since) == day.atStartOfDay(IST).toInstant()
 
 /**
  * The fleet every screen shows: the vehicles this account can see and each
@@ -81,8 +96,10 @@ class FleetRepository(
     private val loadedAtState = MutableStateFlow<Instant?>(saved?.let { Instant.ofEpochMilli(it.savedAtMillis) })
     private val unreachableState = MutableStateFlow(false)
     private val liveState = MutableStateFlow(false)
-    private val last24hState = MutableStateFlow<TripReport?>(null)
+    // Today's figures as last saved, if they are today's: shown at once while fresh ones load.
+    private val last24hState = MutableStateFlow(saved?.report?.takeIf { it.isFor(todayIst()) })
     private var last24hAt: Instant? = null
+    private var last24hJob: Deferred<Unit>? = null
 
     val devices: StateFlow<List<Device>> = devicesState.asStateFlow()
     val latest: StateFlow<Map<String, Fix>> = latestState.asStateFlow()
@@ -103,6 +120,9 @@ class FleetRepository(
      * live map's card all read it from here instead of each asking.
      */
     val last24h: StateFlow<TripReport?> = last24hState.asStateFlow()
+
+    /** [last24h] only while it is today's (IST): after midnight yesterday's figures are not today's. */
+    fun todayReport(): TripReport? = last24hState.value?.takeIf { it.isFor(todayIst()) }
 
     /** A status the Vehicles list is filtered to (set by tapping a status on the Dashboard); null = all. */
     val statusFilter = MutableStateFlow<com.gpstracking.core.DeviceStatus?>(null)
@@ -233,10 +253,15 @@ class FleetRepository(
             // shown fix just because its time is newer let a stale repeat that came over the socket
             // (fresh time, old halt coordinates) pin the vehicle to its previous halt until it
             // moved again -- for a parked vehicle, indefinitely.
-            for ((id, fix) in latest) {
-                seenPositions[id] = rememberPosition(seenPositions[id].orEmpty(), fix)
+            // One exception, judged by what this phone saw: a repeat of a spot the vehicle has left
+            // (parked at a new halt, the tracker resending the previous one) keeps the shown position.
+            val shown = latestState.value
+            val placed = latest.mapValues { (id, fix) ->
+                val seen = seenPositions[id].orEmpty()
+                seenPositions[id] = rememberPosition(seen, fix)
+                placeServerFix(shown[id], fix, seen)
             }
-            latestState.value = latest
+            latestState.value = placed
             loadedAtState.value = Instant.now()
             errorState.value = null
             unreachableState.value = false
@@ -255,28 +280,43 @@ class FleetRepository(
     private fun saveSnapshot() {
         val cache = cache ?: return
         val userId = session.user.value?.id ?: return
-        val snapshot = FleetCache.Snapshot(userId, System.currentTimeMillis(), devicesState.value, latestState.value)
+        val snapshot = FleetCache.Snapshot(userId, System.currentTimeMillis(), devicesState.value, latestState.value, todayReport())
         scope.launch(kotlinx.coroutines.Dispatchers.IO) { cache.save(snapshot) }
     }
 
     /**
-     * Re-reads [last24h], at most once a minute however many screens ask:
-     * a failure keeps the previous figures rather than blanking them.
+     * Re-reads [last24h], at most once in [LAST24H_TTL] however many screens ask, and right away
+     * after midnight (IST). The request runs in the repository's own scope and is shared: a screen
+     * that asked and then went away (a tap on another vehicle, a tab change) used to cancel it
+     * mid-flight with the once-a-minute mark already set, so every ask for the next minute was
+     * skipped and the card showed dashes until the next tap. A failure keeps the previous figures
+     * (if they are today's) and the next ask tries again.
      */
     suspend fun refreshLast24h() {
         // The trip report can be switched off for an account; the API would answer 403.
         if (session.user.value?.hasFeature("reports") == false) return
+        last24hJob?.takeIf { it.isActive }?.let { it.await(); return }
         val now = Instant.now()
-        if (last24hAt?.let { Duration.between(it, now) < Duration.ofSeconds(50) } == true) return
+        val current = last24hState.value
+        if (current != null && !current.isFor(todayIst(now))) last24hState.value = null
+        val fresh = last24hAt?.let { Duration.between(it, now) < LAST24H_TTL } == true
+        if (fresh && last24hState.value != null) return
         last24hAt = now
-        try {
-            // Today since midnight IST, not a rolling 24 hours.
-            last24hState.value = api.tripReport(todayIst(now).atStartOfDay(IST).toInstant(), now)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            last24hAt = null
+        val job = scope.async {
+            try {
+                // Today since midnight IST, not a rolling 24 hours.
+                val report = api.tripReport(todayIst(now).atStartOfDay(IST).toInstant(), now)
+                last24hState.value = report
+                saveSnapshot()
+            } catch (e: CancellationException) {
+                last24hAt = null
+                throw e
+            } catch (e: Exception) {
+                last24hAt = null
+            }
         }
+        last24hJob = job
+        job.await()
     }
 
     /**
@@ -288,6 +328,9 @@ class FleetRepository(
     private val dayCache = object : LinkedHashMap<String, List<Fix>>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Fix>>?) = size > DAY_CACHE_ENTRIES
     }
+
+    /** When each cached day was last read from the server (or saved on the phone). */
+    private val dayFetchedAt = java.util.concurrent.ConcurrentHashMap<String, Instant>()
 
     /** A vehicle's day if it is already in memory (no download): for small previews like a sparkline. */
     fun cachedDay(deviceId: String, day: LocalDate): List<Fix>? = synchronized(dayCache) { dayCache["$deviceId|$day"] }
@@ -315,26 +358,44 @@ class FleetRepository(
         var stored: Pair<Long, List<Fix>>? = null
         if (dayCache[key] == null && userId != null && days != null) {
             stored = withContext(Dispatchers.IO) { days.load(userId, deviceId, day) }
-            stored?.let { dayCache[key] = it.second }
+            stored?.let {
+                dayCache[key] = it.second
+                dayFetchedAt[key] = Instant.ofEpochMilli(it.first)
+            }
         }
         val cached = dayCache[key]
+        // A past day read well after it ended is settled: it is drawn from the copy, no request.
+        val fetchedAt = dayFetchedAt[key]
+        if (cached != null && day.isBefore(todayIst()) && fetchedAt != null &&
+            !fetchedAt.isBefore(day.plusDays(1).atStartOfDay(IST).toInstant().plus(PAST_DAY_SETTLED))
+        ) {
+            dayFromPhoneState.value = null
+            return cached
+        }
         return try {
+            val askedAt = Instant.now()
             val sorted = withContext(Dispatchers.Default) {
                 val newest = cached?.maxOfOrNull { parseTime(it.receivedAt)?.toEpochMilli() ?: 0L } ?: 0L
+                // Reopened: what arrived since the newest cached fix, by arrival -- from a little
+                // before it, and those recent fixes replaced by the server's answer: a slow repeat
+                // of a halt spot is only judged stale once the next position arrives (up to 10
+                // minutes later), so a copy taken before then kept the old halt in today's route.
+                val from = Instant.ofEpochMilli(newest).minus(RECHECK_RECENT)
                 val fresh = when {
                     // First open: the day by GPS time, so fixes the tracker buffered and
                     // uploaded late (even after midnight) are in the day they belong to.
                     newest == 0L -> api.history(deviceId, window.since, window.until, byFixTime = true)
-                    // Reopened: only what arrived since the newest cached fix, by arrival.
-                    Instant.ofEpochMilli(newest).isBefore(window.until) ->
-                        api.history(deviceId, Instant.ofEpochMilli(newest), window.until)
+                    Instant.ofEpochMilli(newest).isBefore(window.until) -> api.history(deviceId, from, window.until)
                     // A late upload already reached past the day's end: nothing newer to ask for.
-                    else -> emptyList()
+                    else -> null
                 }
+                val kept = if (fresh == null || newest == 0L) cached.orEmpty()
+                    else cached.orEmpty().filter { (parseTime(it.receivedAt) ?: Instant.EPOCH).isBefore(from) }
                 // Thousands of fixes on a busy day: merge and sort off the main thread.
-                (cached.orEmpty() + fresh).distinctBy { it.id }.byFixTime()
+                (kept + fresh.orEmpty()).distinctBy { it.id }.byFixTime()
             }
             dayCache[key] = sorted
+            dayFetchedAt[key] = askedAt
             dayFromPhoneState.value = null
             if (userId != null && days != null && fresh(cached, sorted)) {
                 scope.launch(Dispatchers.IO) { days.save(userId, deviceId, day, sorted) }
@@ -355,7 +416,8 @@ class FleetRepository(
 
     /** True when `sorted` holds anything `before` did not (worth saving again). */
     private fun fresh(before: List<Fix>?, sorted: List<Fix>) =
-        before == null || before.size != sorted.size || before.lastOrNull()?.id != sorted.lastOrNull()?.id
+        before == null || before.size != sorted.size || before.lastOrNull()?.id != sorted.lastOrNull()?.id ||
+            before.sumOf { it.id } != sorted.sumOf { it.id }
 
     /** A day ready to draw: its fixes, the cleaned route and the stops found in it. */
     class DayView(val fixes: List<Fix>, val route: List<Fix>, val stops: List<Stop>)
@@ -373,7 +435,8 @@ class FleetRepository(
     suspend fun dayView(deviceId: String, day: LocalDate): DayView {
         val fixes = day(deviceId, day)
         val key = "$deviceId|$day"
-        val last = fixes.lastOrNull()?.id ?: 0L
+        // Not only the newest: a reopen can replace recent fixes (a stale repeat dropped) too.
+        val last = fixes.sumOf { it.id } * 31 + (fixes.lastOrNull()?.id ?: 0L)
         viewCache[key]?.let { (count, lastId, view) -> if (count == fixes.size && lastId == last) return view }
         val view = withContext(Dispatchers.Default) {
             val window = dayWindow(day)
@@ -526,6 +589,8 @@ class FleetRepository(
         loadedAtState.value = null
         errorState.value = null
         unreachableState.value = false
+        last24hJob?.cancel()
+        last24hJob = null
         last24hState.value = null
         last24hAt = null
         dayCache.clear()

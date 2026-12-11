@@ -1,5 +1,7 @@
 package com.gpstracking.nativeapp.ui
 
+import com.gpstracking.core.todayIst
+import com.gpstracking.nativeapp.data.isFor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -77,7 +79,7 @@ fun DriverModeScreen(app: App, deviceId: String, onExit: () -> Unit) {
     val device = devices.firstOrNull { it.deviceId == deviceId }
     val status = statusOf(device?.lastSeen, now)
     val speed = if (status == DeviceStatus.LIVE) fix?.speedKmh ?: 0 else 0
-    val report = today?.devices?.firstOrNull { it.deviceId == deviceId }
+    val report = today?.takeIf { it.isFor(todayIst()) }?.devices?.firstOrNull { it.deviceId == deviceId }
     val place = placeName(app, fix?.latitude, fix?.longitude, fix?.gpsFixed)
 
     Column(
