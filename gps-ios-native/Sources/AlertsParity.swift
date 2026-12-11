@@ -42,6 +42,8 @@ struct NativeAlertsView: View {
     @State private var loadingMore = false
     @State private var error: String?
     @State private var selectedAlert: NativeAlert?
+    @State private var showSettings = false
+    @State private var picking = false
     @AppStorage("gps.ios.alertsEnabled") private var alertsEnabled = true
     @AppStorage("gps.ios.alert.motion") private var motionEnabled = true
     @AppStorage("gps.ios.alert.ignition") private var ignitionEnabled = true
@@ -58,42 +60,37 @@ struct NativeAlertsView: View {
 
     var body: some View {
         List {
-            Section("Alert preferences") {
-                Toggle("Vehicle alerts", isOn: $alertsEnabled)
-                Toggle("Start / stop", isOn: $motionEnabled).disabled(!alertsEnabled)
-                Toggle("Ignition and idling", isOn: $ignitionEnabled).disabled(!alertsEnabled)
-                Toggle("Overspeed", isOn: $overspeedEnabled).disabled(!alertsEnabled || store.user?.canUseDriving != true)
-                Toggle("Harsh driving", isOn: $harshEnabled).disabled(!alertsEnabled || store.user?.canUseDriving != true)
-                Toggle("Geofence crossings", isOn: $geofenceEnabled).disabled(!alertsEnabled || store.user?.canUseGeofences != true)
-                Toggle("Tracker alarms", isOn: $powerEnabled).disabled(!alertsEnabled)
-            }
             Section {
-                if let unread {
-                    HStack {
-                        Label("\(unread.unread) unread", systemImage: "bell.badge")
-                        Spacer()
-                        if store.canMutate {
-                            Button("Mark all read") { Task { await markSeen() } }
-                                .disabled(unread.unread == 0)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(kindOptions.filter { allowed($0.0) }, id: \.0) { option in
+                            chip(option.1, selected: selectedKind == option.0) { selectedKind = option.0 }
                         }
                     }
                 }
-                Picker("Kind", selection: $selectedKind) {
-                    ForEach(kindOptions.filter { allowed($0.0) }, id: \.0) { option in
-                        Text(option.1).tag(option.0)
+                HStack(spacing: 6) {
+                    chip("Today", selected: Calendar.current.isDateInToday(day)) { day = Calendar.current.startOfDay(for: .now) }
+                    chip(Calendar.current.isDateInToday(day) ? "Date" : day.formatted(.dateTime.day().month(.abbreviated)),
+                         selected: !Calendar.current.isDateInToday(day), icon: "calendar") { picking = true }
+                    if store.devices.count > 1 {
+                        Menu {
+                            Picker("Vehicle", selection: $selectedDevice) {
+                                Text("All vehicles").tag("all")
+                                ForEach(store.devices) { device in Text(device.label).tag(device.id) }
+                            }
+                        } label: {
+                            chipLabel(selectedDevice == "all" ? "All vehicles" : (store.devices.first { $0.id == selectedDevice }?.label ?? selectedDevice),
+                                      selected: selectedDevice != "all", icon: "car.side")
+                        }
+                    }
+                    Spacer()
+                    if store.canMutate, let unread, unread.unread > 0 {
+                        Button("Mark all read") { Task { await markSeen() } }.font(.caption.weight(.semibold))
                     }
                 }
-                Picker("Vehicle", selection: $selectedDevice) {
-                    Text("All vehicles").tag("all")
-                    ForEach(store.devices) { device in Text(device.label).tag(device.id) }
-                }
-                DatePicker("Alert date", selection: $day, displayedComponents: .date)
-                HStack {
-                    Button("Today") { day = Calendar.current.startOfDay(for: .now) }
-                    Spacer()
-                    Text("\(total) alerts").font(.caption).foregroundStyle(.secondary)
-                }
-            } header: { Text("Filters") }
+                Text("\(total) alerts · kept 3 months, same as on the web").font(.caption).foregroundStyle(.secondary)
+            }
+            .listRowSeparator(.hidden)
 
             if let error {
                 Section { Text(error).foregroundStyle(.red); Button("Retry") { Task { await load(reset: true) } } }
@@ -122,6 +119,7 @@ struct NativeAlertsView: View {
                         }
                     }.padding(.vertical, 4)
                 }.buttonStyle(.plain)
+                .listRowBackground(alert.id > (unread?.seenId ?? Int.max) ? Color.accentColor.opacity(0.12) : nil)
             }
             if page < pages {
                 Section {
@@ -130,7 +128,7 @@ struct NativeAlertsView: View {
                     } label: {
                         HStack {
                             Spacer()
-                            if loadingMore { ProgressView() } else { Text("Load more · page \(page + 1) of \(pages)") }
+                            if loadingMore { ProgressView() } else { Text("Load more (\(entries.count) of \(total))") }
                             Spacer()
                         }
                     }.disabled(loadingMore)
@@ -138,6 +136,34 @@ struct NativeAlertsView: View {
             }
         }
         .navigationTitle("Notifications")
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showSettings = true } label: { Image(systemName: "gearshape") } } }
+        .sheet(isPresented: $showSettings) {
+            NavigationStack {
+                List {
+            Section("Vehicle alerts") {
+                Toggle("Vehicle alerts", isOn: $alertsEnabled)
+                Toggle("Start / stop", isOn: $motionEnabled).disabled(!alertsEnabled)
+                Toggle("Ignition and idling", isOn: $ignitionEnabled).disabled(!alertsEnabled)
+                Toggle("Overspeed", isOn: $overspeedEnabled).disabled(!alertsEnabled || store.user?.canUseDriving != true)
+                Toggle("Harsh driving", isOn: $harshEnabled).disabled(!alertsEnabled || store.user?.canUseDriving != true)
+                Toggle("Geofence crossings", isOn: $geofenceEnabled).disabled(!alertsEnabled || store.user?.canUseGeofences != true)
+                Toggle("Tracker alarms", isOn: $powerEnabled).disabled(!alertsEnabled)
+            }
+                }
+                .navigationTitle("Alert settings")
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showSettings = false } } }
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $picking) {
+            NavigationStack {
+                DatePicker("Alert date", selection: $day, in: (Calendar.current.date(byAdding: .day, value: -90, to: .now) ?? .now)...Date.now, displayedComponents: .date)
+                    .datePickerStyle(.graphical).padding()
+                    .navigationTitle("Pick a day")
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { picking = false } } }
+            }
+            .presentationDetents([.medium])
+        }
         .task { await load(reset: true); await loadUnread() }
         .refreshable { await load(reset: true); await loadUnread() }
         .onChange(of: selectedKind) { _, _ in Task { await load(reset: true) } }
@@ -163,6 +189,21 @@ struct NativeAlertsView: View {
             }
             .presentationDetents([.medium, .large])
         }
+    }
+
+    private func chipLabel(_ text: String, selected: Bool, icon: String? = nil) -> some View {
+        HStack(spacing: 4) {
+            if let icon { Image(systemName: icon).font(.caption) }
+            Text(text).font(.subheadline).lineLimit(1)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .background(selected ? Color.accentColor.opacity(0.2) : Color(.secondarySystemBackground), in: Capsule())
+        .overlay(Capsule().stroke(selected ? Color.accentColor : Color.clear))
+        .foregroundStyle(selected ? Color.accentColor : Color.primary)
+    }
+
+    private func chip(_ text: String, selected: Bool, icon: String? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) { chipLabel(text, selected: selected, icon: icon) }.buttonStyle(.plain)
     }
 
     private func allowed(_ key: String) -> Bool {
