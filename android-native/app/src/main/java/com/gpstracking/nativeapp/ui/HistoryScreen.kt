@@ -1,6 +1,5 @@
 package com.gpstracking.nativeapp.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,16 +39,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import com.gpstracking.core.Stop
+import com.gpstracking.core.drawingRoute
+import com.gpstracking.nativeapp.ui.map.GoogleLayers
+import com.gpstracking.nativeapp.ui.map.GoogleMapView
+import com.gpstracking.nativeapp.ui.map.MapLayers
+import com.gpstracking.nativeapp.ui.map.MapLibreView
+import com.gpstracking.nativeapp.ui.map.useGoogleMap
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.Style
 import com.gpstracking.core.DeviceReport
 import com.gpstracking.core.Fix
 import com.gpstracking.core.dayWindow
@@ -157,14 +163,16 @@ fun HistoryScreen(app: App, onOpen: (deviceId: String, day: LocalDate) -> Unit) 
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             WeekStrip(today, day, week, chosen, onPick = { dayText = it.toString() }, onPickDate = { picking = true })
             val lastFix = chosen?.let { app.fleet.latest.collectAsStateWithLifecycle().value[it] }
-            RoutePreview(view?.route.orEmpty(), view == null && !viewFailed, app.fleet.labelFor(chosen ?: ""), day, lastFix)
-            DayFigures(picked)
-            DayTimeline(view, viewFailed)
+            val vehicleType = devices.firstOrNull { it.deviceId == chosen }?.icon ?: "car"
+            RoutePreview(view?.route.orEmpty(), view?.stops.orEmpty(), view == null && !viewFailed, app.fleet.labelFor(chosen ?: ""), vehicleType, day, lastFix)
+            // Replay sits right under the map it plays.
             Button(onClick = { chosen?.let { onOpen(it, day) } }, enabled = chosen != null, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(tr("native.history.replayDay", "Replay this day"))
             }
+            DayFigures(picked)
+            DayTimeline(view, viewFailed)
         }
     }
     if (picking) {
@@ -233,45 +241,74 @@ private fun WeekStrip(
     }
 }
 
-/** The day's route drawn to fit a small box: a glance at where it went, not a map. */
+/**
+ * The picked day on a small map: the route and its halts over the basemap, with the vehicle where it
+ * ended up. With no positions that day, the vehicle at its last reported place. Gestures are off so the
+ * page still scrolls over it; Replay below opens the full map.
+ */
 @Composable
-private fun RoutePreview(route: List<Fix>, loading: Boolean, vehicle: String, day: LocalDate, lastFix: Fix? = null) {
-    val line = MaterialTheme.colorScheme.primary
-    val start = com.gpstracking.nativeapp.ui.StatusColors.live
-    val end = MaterialTheme.colorScheme.error
-    Box(
-        Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        when {
-            loading -> SkeletonRows(1)
-            route.isEmpty() && lastFix != null -> Column(Modifier.align(Alignment.Center).padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Muted(tr("native.day.empty", "No positions on {date}.", "date" to formatDate(day)))
-                Text(
-                    tr("native.day.lastReported", "Last reported on {time}.", "time" to com.gpstracking.core.formatDateTime(lastFix.time())),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
+private fun RoutePreview(
+    route: List<Fix>,
+    stops: List<Stop>,
+    loading: Boolean,
+    vehicle: String,
+    vehicleType: String,
+    day: LocalDate,
+    lastFix: Fix? = null,
+) {
+    val context = LocalContext.current
+    val padding = with(LocalDensity.current) { 28.dp.roundToPx() }
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var style by remember { mutableStateOf<Style?>(null) }
+    var gMap by remember { mutableStateOf<com.google.android.gms.maps.GoogleMap?>(null) }
+    val here = if (route.isNotEmpty()) route.last() else lastFix?.takeIf { it.latitude != 0.0 || it.longitude != 0.0 }
+    LaunchedEffect(style, gMap, route, stops, here) {
+        if (style == null && gMap == null) return@LaunchedEffect
+        val line = drawingRoute(route)
+        style?.let { s ->
+            MapLayers.setRoute(s, line, stops)
+            MapLayers.setVehicles(s, emptyList())
+            here?.let { MapLayers.setVehicleHere(s, "", vehicleType, it.latitude, it.longitude, parked = route.isEmpty()) }
+        }
+        gMap?.let { g ->
+            GoogleLayers.setRoute(g, line, stops)
+            GoogleLayers.setVehicles(g, emptyList())
+            here?.let { GoogleLayers.setVehicleHere(g, "", vehicleType, it.latitude, it.longitude, parked = route.isEmpty()) }
+        }
+        val points = (if (route.size >= 2) route else listOfNotNull(here)).map { LatLng(it.latitude, it.longitude) }
+        if (points.isEmpty()) return@LaunchedEffect
+        map?.let { if (style != null) MapLayers.fit(it, points, padding) }
+        gMap?.let { GoogleLayers.fit(it, points, padding) }
+    }
+    Box(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+        if (useGoogleMap()) {
+            GoogleMapView(Modifier.fillMaxSize(), stylePicker = false, loading = loading) { g ->
+                g.uiSettings.setAllGesturesEnabled(false)
+                gMap = g
             }
-            route.size < 2 -> Muted(tr("native.history.noRoute", "No movement on this day"), Modifier.align(Alignment.Center))
-            else -> Canvas(Modifier.fillMaxSize().padding(16.dp)) {
-                val lats = route.map { it.latitude }
-                val lngs = route.map { it.longitude }
-                val minLat = lats.min()
-                val minLng = lngs.min()
-                val spanLat = (lats.max() - minLat).coerceAtLeast(1e-6)
-                val spanLng = (lngs.max() - minLng).coerceAtLeast(1e-6)
-                // Same scale both ways (a long east-west trip is not stretched tall), centred.
-                val scale = minOf(size.width / spanLng.toFloat(), size.height / spanLat.toFloat())
-                val offX = (size.width - spanLng.toFloat() * scale) / 2
-                val offY = (size.height - spanLat.toFloat() * scale) / 2
-                fun at(f: Fix) = Offset(offX + ((f.longitude - minLng).toFloat() * scale), size.height - offY - ((f.latitude - minLat).toFloat() * scale))
-                val path = Path()
-                route.forEachIndexed { i, f -> val p = at(f); if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
-                drawPath(path, line, style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                drawCircle(start, 6.dp.toPx(), at(route.first()))
-                drawCircle(end, 6.dp.toPx(), at(route.last()))
-            }
+        } else MapLibreView(Modifier.fillMaxSize(), stylePicker = false, loading = loading) { readyMap, readyStyle ->
+            readyMap.uiSettings.setAllGesturesEnabled(false)
+            MapLayers.addImages(context, readyStyle)
+            MapLayers.addDay(readyStyle)
+            MapLayers.addVehicles(readyStyle)
+            map = readyMap
+            style = readyStyle
+        }
+        val note = when {
+            loading -> null
+            route.isEmpty() && lastFix != null -> tr("native.day.empty", "No positions on {date}.", "date" to formatDate(day)) + " " +
+                tr("native.day.lastReported", "Last reported on {time}.", "time" to com.gpstracking.core.formatDateTime(lastFix.time()))
+            route.isEmpty() -> tr("native.history.noRoute", "No movement on this day")
+            else -> null
+        }
+        note?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp)
+                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+            )
         }
         Text(
             "${formatDate(day)} · $vehicle",
