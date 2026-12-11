@@ -1,4 +1,5 @@
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
@@ -145,6 +146,13 @@ export class AskAi {
   protected readonly error = signal<string | null>(null);
   private readonly log = viewChild<ElementRef<HTMLElement>>('log');
   private readonly box = viewChild<ElementRef<HTMLInputElement>>('box');
+
+  constructor() {
+    // The dashboard's GPS AI card opens the map with ?ai=1: open straight away.
+    if (inject(ActivatedRoute, { optional: true })?.snapshot.queryParamMap.get('ai') === '1') {
+      this.show();
+    }
+  }
 
   protected show(): void {
     this.open.set(true);

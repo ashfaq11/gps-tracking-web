@@ -47,6 +47,52 @@
     </div>
   </section>
 
+  <!-- Phones and tablets: the Android Dashboard. A greeting, then the fleet
+       now as a ring; the banner, tiles, map and charts are for wide screens. -->
+  <div class="m-only m-head">
+    <h1>
+      @if (displayName(); as name) {
+        Welcome, {{ name }}
+      } @else {
+        {{ (summary()?.scoped ? 'dash.title.scoped' : 'dash.title.fleet') | translate }}
+      }
+    </h1>
+    <app-refresh-bar
+      class="m-refresh"
+      [compact]="true"
+      [lastLoadedAt]="store.lastLoadedAt()"
+      [loading]="store.loading()"
+      [auto]="poller.enabled()"
+      [intervalMs]="refreshMs()"
+      (refresh)="poller.runNow()"
+      (toggleAuto)="poller.toggle()"
+    />
+  </div>
+
+  @if (store.devices().length) {
+    <section class="card m-only m-ring">
+      <div class="ring" role="img" [attr.aria-label]="'dash.fleetNow' | translate">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="track" cx="60" cy="60" r="44" />
+          @for (arc of ring().arcs; track arc.key) {
+            <circle class="arc status-{{ arc.key }}" cx="60" cy="60" r="44" [attr.stroke-dasharray]="arc.dash" [attr.stroke-dashoffset]="arc.offset" />
+          }
+        </svg>
+        <span class="ring-total"><b>{{ ring().total }}</b>{{ 'nav.devices' | translate }}</span>
+      </div>
+      <ul class="ring-legend">
+        <li class="ring-title">{{ 'dash.fleetNow' | translate }}</li>
+        @for (entry of statusRows(); track entry.key) {
+          <li>
+            <span class="dot status-{{ entry.key }}" aria-hidden="true"></span>
+            <span class="ring-label">{{ entry.label | translate }}</span>
+            <b>{{ entry.count }}</b>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
   @if (store.error(); as message) {
     <p class="alert" role="alert">{{ message }}</p>
   }
@@ -73,6 +119,23 @@
        figures to what this account can see. -->
   @if (canSeeReports()) {
     <app-driving-summary [refreshKey]="refreshKey()" />
+    @if (week(); as days) {
+      <section class="card m-only m-week">
+        <div class="card-head">
+          <h2>{{ 'dash.week.title' | translate }}</h2>
+          <span class="faint">{{ 'dash.week.unit' | translate }}</span>
+        </div>
+        <div class="bars">
+          @for (d of days; track d.day) {
+            <div class="bar-col" [class.today]="d.today">
+              <span class="bar-km">{{ d.km }}</span>
+              <span class="bar" [style.height.px]="d.height"></span>
+              <span class="bar-day">{{ d.name }}</span>
+            </div>
+          }
+        </div>
+      </section>
+    }
   }
 
   <section class="card map-card">
@@ -218,4 +281,37 @@
       </div>
     }
   </section>
+  @if (recentList().length) {
+    <section class="card m-only m-recent">
+      <div class="card-head">
+        <h2>{{ 'dash.recentlySeen' | translate }}</h2>
+        <a routerLink="/devices">{{ 'dash.allDevices' | translate }}</a>
+      </div>
+      <ul>
+        @for (row of recentList(); track row.id) {
+          <li>
+            <a [routerLink]="['/devices', row.id]">
+              <span class="m-dot-box status-{{ row.status }}"><span class="dot"></span></span>
+              <span class="m-who">
+                <app-device-name [deviceId]="row.id" />
+                <span class="muted">{{ row.line }}</span>
+              </span>
+              <span class="faint m-seen">{{ row.seen | relativeTime }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (ai.enabled()) {
+    <a class="card m-only m-ai" routerLink="/map" [queryParams]="{ ai: 1 }">
+      <span class="m-ai-icon" aria-hidden="true">AI</span>
+      <span class="m-who">
+        <strong>{{ 'native.ai.title' | translate }}</strong>
+        <span class="muted">{{ 'native.ai.dashboardHint' | translate }}</span>
+      </span>
+      <span class="m-ai-open">{{ 'native.ai.open' | translate }}</span>
+    </a>
+  }
 </div>

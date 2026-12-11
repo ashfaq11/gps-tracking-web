@@ -93,6 +93,35 @@
   }
 }
 
+/* Phones and tablets: the four figures that matter, as tiles; halted time,
+   short stops, no data and each vehicle's day stay on Reports. */
+@media (max-width: 860px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .kpi,
+  .kpi + .kpi,
+  .kpi:nth-child(even) {
+    border: 0;
+    border-radius: 10px;
+    background: var(--bg-raised-2);
+    padding: 10px 12px;
+  }
+
+  .kpi:last-child {
+    grid-column: auto;
+  }
+
+  .kpi.extra,
+  .kpi .hint,
+  .per-vehicle {
+    display: none;
+  }
+}
+
 /* --- each vehicle's day ---------------------------------------------------- */
 .per-vehicle {
   display: flex;
