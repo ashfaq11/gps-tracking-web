@@ -33,7 +33,7 @@
 }
 
 .brand-name {
-  font-weight: 650;
+  font-weight: 600;
   font-size: 0.95rem;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -201,7 +201,7 @@
 .hud-title h1 {
   margin: 0;
   font-size: 1.05rem;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -228,7 +228,7 @@
 
 .reading dt {
   margin: 0 0 3px;
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -238,7 +238,7 @@
 .reading dd {
   margin: 0;
   font-size: 1.02rem;
-  font-weight: 650;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;

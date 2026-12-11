@@ -1494,8 +1494,8 @@ body {
 
 .card-head h2,
 .card-head h3 {
-  font-weight: 650;
-  letter-spacing: -.02em;
+  font-weight: 600;
+  letter-spacing: -.01em;
 }
 
 .card-body {
@@ -1588,8 +1588,8 @@ tbody tr:last-child td {
 .badge,
 .status-badge,
 [class*='status-pill'] {
-  font-weight: 650;
-  letter-spacing: .005em;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .panel {
@@ -2263,7 +2263,8 @@ body {
   line-height: 1.55;
   letter-spacing: -.006em;
 }
-h1, h2, h3, h4, h5, h6 { color: var(--text); font-family: var(--font); font-weight: 650; line-height: 1.25; }
+h1, h2, h3, h4, h5, h6 { color: var(--text); font-family: var(--font); font-weight: 600; line-height: 1.25; }
+h1, h2 { font-weight: 650; }
 h1 { font-size: clamp(1.55rem, 2vw, 1.9rem); letter-spacing: -.04em; }
 h2 { font-size: 1.125rem; letter-spacing: -.025em; }
 h3 { font-size: .9375rem; letter-spacing: -.015em; }
@@ -2291,7 +2292,7 @@ small, .small { font-size: .8125rem; }
   background: color-mix(in srgb, var(--bg-raised) 96%, var(--accent));
   border-bottom: 1px solid var(--border);
 }
-.card-head h2, .card-head h3 { font-size: .95rem; font-weight: 650; }
+.card-head h2, .card-head h3 { font-size: .95rem; font-weight: 600; }
 .card-body { padding: 18px; }
 .page-head { gap: 14px 20px; margin-bottom: 4px; }
 .page-head h1 { margin: 0; }
@@ -2324,7 +2325,7 @@ button.primary, .btn.primary, button[type='submit'].primary {
   border-color: var(--accent-strong);
   background: var(--accent-strong);
   color: var(--on-accent);
-  font-weight: 650;
+  font-weight: 600;
 }
 button.primary:hover:not(:disabled), .btn.primary:hover:not(:disabled) {
   border-color: var(--accent);

@@ -626,7 +626,7 @@ tr.pinned td:first-child {
   text-align: left;
   cursor: pointer;
 }
-.replay-point strong { font-size: 0.75rem; font-weight: 650; }
+.replay-point strong { font-size: 0.75rem; font-weight: 600; }
 .replay-point span { color: var(--text-muted); font-size: 0.7rem; }
 .replay-point.selected {
   border-color: var(--accent);

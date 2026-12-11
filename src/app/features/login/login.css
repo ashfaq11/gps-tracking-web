@@ -99,7 +99,7 @@ button[type='submit'] {
 }
 
 .quick-login-label {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-faint);
@@ -260,7 +260,7 @@ mat-form-field {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-weight: 750;
+  font-weight: 700;
   font-size: 1.15rem;
   letter-spacing: -0.02em;
 }
@@ -293,8 +293,8 @@ mat-form-field {
   align-items: center;
   gap: 8px;
   color: var(--brand-glow);
-  font-size: 0.7rem;
-  font-weight: 750;
+  font-size: 0.75rem;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.15em;
 }
@@ -391,8 +391,8 @@ mat-form-field {
 
 .form-eyebrow {
   color: var(--accent);
-  font-size: 0.7rem;
-  font-weight: 750;
+  font-size: 0.75rem;
+  font-weight: 600;
   letter-spacing: 0.13em;
   text-transform: uppercase;
 }

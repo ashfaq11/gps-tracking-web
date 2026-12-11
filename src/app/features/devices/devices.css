@@ -319,7 +319,7 @@ td.actions {
   color: var(--text);
 }
 .addr.lead strong {
-  font-weight: 650;
+  font-weight: 600;
 }
 
 @media (max-width: 600px) {
