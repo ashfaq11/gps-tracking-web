@@ -6,42 +6,118 @@
     </div>
   </div>
 
-  <section class="card">
-    <div class="days">
-      <app-segmented [options]="periods()" [value]="day()" [label]="'history.day' | translate" (picked)="day.set($event)" />
-      <app-day-picker
-        [value]="day()"
-        [min]="earliest"
-        [max]="today"
-        [label]="'history.day' | translate"
-        (picked)="pick($event)"
-      />
+  @if (vehicles().length === 0) {
+    <section class="card empty muted">
+      @if (store.hasLoaded()) {
+        {{ 'dash.empty.title' | translate }}
+      } @else {
+        <app-loading>{{ 'map.loading' | translate }}</app-loading>
+      }
+    </section>
+  } @else {
+    <div class="chips" role="radiogroup" [attr.aria-label]="'report.col.vehicle' | translate">
+      @for (entry of vehicles(); track entry.device.device_id) {
+        <button
+          type="button"
+          class="chip"
+          role="radio"
+          [class.on]="entry.device.device_id === vehicle()"
+          [attr.aria-checked]="entry.device.device_id === vehicle()"
+          (click)="pickVehicle(entry.device.device_id)"
+        >
+          <span class="dot {{ statusFor(entry.device.last_seen) }}"></span>
+          <span class="chip-name">{{ names.labelFor(entry.device.device_id) }}</span>
+        </button>
+      }
     </div>
 
-    <ul class="vehicles">
-      @for (entry of vehicles(); track entry.device.device_id) {
-        <li>
-          <a [routerLink]="['/devices', entry.device.device_id]" [queryParams]="{ day: day() }">
-            <app-marker-preview [icon]="icons.iconFor(entry.device.device_id)" />
-            <span class="who">
-              <app-device-name [deviceId]="entry.device.device_id" />
-              <span class="seen faint">{{ entry.device.last_seen | relativeTime }}</span>
-            </span>
-            <span class="play">
+    <div class="layout">
+      <div class="col">
+        <section class="card week">
+          <div class="week-head">
+            <strong>{{ heading() }}</strong>
+            <app-day-picker
+              [value]="day()"
+              [min]="earliest"
+              [max]="today"
+              [label]="'native.report.pickDate' | translate"
+              (picked)="pick($event)"
+            />
+          </div>
+          <div class="cells" role="radiogroup" [attr.aria-label]="'history.day' | translate">
+            @for (cell of weekCells(); track cell.day) {
+              <button
+                type="button"
+                class="cell"
+                role="radio"
+                [class.on]="cell.day === day()"
+                [attr.aria-checked]="cell.day === day()"
+                (click)="day.set(cell.day)"
+              >
+                <span class="cell-name">{{ cell.name }}</span>
+                <span class="cell-date">{{ cell.date }}</span>
+                <span class="bar-slot"><span class="bar" [class.moved]="cell.moved" [style.height.px]="cell.height"></span></span>
+                <span class="cell-km">{{ cell.km }}</span>
+              </button>
+            }
+          </div>
+          <p class="hint faint">{{ 'native.history.weekHint' | translate }}</p>
+        </section>
+
+        <section class="card preview">
+          <div class="preview-map">
+            <app-map [track]="track()" [markers]="markers()" [tripEnds]="true" [autoFit]="true" [loading]="routeLoading()" />
+            @if (routeEmpty()) {
+              <p class="preview-note">{{ 'native.history.noRoute' | translate }}</p>
+            }
+          </div>
+          @if (vehicle(); as id) {
+            <a class="replay" [routerLink]="['/devices', id]" [queryParams]="{ day: day() }">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-              {{ 'history.replay' | translate }}
-            </span>
-          </a>
-        </li>
-      } @empty {
-        <li class="empty muted">
-          @if (store.hasLoaded()) {
-            {{ 'map.empty' | translate }}
-          } @else {
-            <app-loading>{{ 'map.loading' | translate }}</app-loading>
+              {{ 'native.history.replayDay' | translate }}
+            </a>
           }
-        </li>
-      }
-    </ul>
-  </section>
+        </section>
+      </div>
+
+      <div class="col">
+        <dl class="figures">
+          @for (fig of figures(); track fig.label) {
+            <div class="card fig">
+              <dt>{{ fig.label }}</dt>
+              <dd>{{ fig.value }}</dd>
+            </div>
+          }
+        </dl>
+
+        <section class="card timeline">
+          <h2>{{ 'native.history.timeline' | translate }}</h2>
+          @if (timeline() === undefined) {
+            <app-loading />
+          } @else if (timeline() === null) {
+            <p class="muted">{{ 'native.err.offline' | translate }}</p>
+          } @else {
+            <ol class="rows">
+              @for (row of rows(); track $index) {
+                <li [class.trip]="row.trip">
+                  <span class="mark" aria-hidden="true"></span>
+                  <span class="row-body">
+                    <span class="row-top">
+                      <strong>{{ row.title }}</strong>
+                      <span class="row-time faint">{{ row.time }}</span>
+                    </span>
+                    @if (row.detail) {
+                      <span class="row-detail faint">{{ row.detail }}</span>
+                    }
+                  </span>
+                </li>
+              } @empty {
+                <li class="none muted">{{ 'native.history.noRoute' | translate }}</li>
+              }
+            </ol>
+          }
+        </section>
+      </div>
+    </div>
+  }
 </div>

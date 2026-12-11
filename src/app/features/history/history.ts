@@ -1,61 +1,241 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { catchError, forkJoin, map, Observable, of, startWith, switchMap } from 'rxjs';
 
-import { DISPLAY_TIMEZONE } from '../../core/format';
-import { TrackingStore } from '../../core/tracking-store';
-import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
-import { Language } from '../../core/language.service';
-import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
-import { TranslatePipe } from '../../shared/pipes/translate.pipe';
-import { DeviceName } from '../../shared/ui/device-name';
-import { MarkerPreview } from '../../shared/ui/marker-preview';
+import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 import { DeviceIcons } from '../../core/device-icons.service';
+import { DeviceNames } from '../../core/device-names.service';
+import {
+  DISPLAY_TIMEZONE,
+  displayLocale,
+  fixTime,
+  formatDistanceKm,
+  formatDurationMin,
+  formatSpeed,
+  parseTime,
+  statusOf,
+} from '../../core/format';
+import { Language } from '../../core/language.service';
+import { DayTimeline, DeviceReport, Fix, TimelineEntry } from '../../core/models';
+import { TrackingStore } from '../../core/tracking-store';
 import { dayWindow, shiftDate, toDateInput } from '../geofence-report/day-window';
 import { MAX_DAYS_BACK } from '../reports/report-window';
-import { Loading } from '../../shared/ui/loading';
+import { toDeviceMarkers } from '../../shared/map/device-markers';
+import { MapView } from '../../shared/map/map';
+import { MapMarker, MapTrack } from '../../shared/map/map.types';
+import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DayPicker } from '../../shared/ui/day-picker';
+import { Loading } from '../../shared/ui/loading';
 
+/** Each day's trip report, per account, kept for the page's lifetime: past days do not change. */
+const reportCache = new Map<string, Record<string, DeviceReport>>();
+
+/** One row of the day timeline, ready to show. */
+export interface TimelineRow {
+  trip: boolean;
+  title: string;
+  time: string;
+  detail: string;
+}
+
+/** undefined while loading, null when it failed. */
+type Loaded<T> = T | null | undefined;
 
 /**
- * Vehicle history: pick a day, pick a vehicle, watch where it went.
- *
- * The replay itself lives on the vehicle's page (map, play/pause, speed,
- * stops, distance) and always has; what was missing is a way in. Every
- * tracking app puts "History" or "Playback" in its menu, and here it was
- * only reachable by opening a vehicle and knowing that a row of range
- * buttons was the door. This page is that door: it hands the day to the
- * vehicle page as `?day=`, which opens on that day's route ready to play.
+ * History: pick a vehicle (chips) and a day (the week strip, or any day up to
+ * 90 days back), see that day at a glance -- its route, figures and trips and
+ * halts in order -- and open the replay, which lives on the vehicle's page
+ * (`?day=`) and is unchanged. The Android app's History screen, on the web.
  */
 @Component({
   selector: 'app-history',
-  imports: [DayPicker, Segmented, Loading, RouterLink, TranslatePipe, RelativeTimePipe, DeviceName, MarkerPreview],
+  imports: [DayPicker, Loading, RouterLink, TranslatePipe, MapView],
   templateUrl: './history.html',
   styleUrl: './history.css',
 })
 export class History {
   protected readonly store = inject(TrackingStore);
-  protected readonly icons = inject(DeviceIcons);
+  protected readonly names = inject(DeviceNames);
+  private readonly icons = inject(DeviceIcons);
+  private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
+  private readonly language = inject(Language);
 
   /** Today in the display zone (IST) -- the newest day there is. */
   protected readonly today = toDateInput(new Date(), DISPLAY_TIMEZONE);
-  protected readonly yesterday = shiftDate(this.today, -1);
   protected readonly earliest = shiftDate(this.today, -MAX_DAYS_BACK);
   protected readonly day = signal(this.today);
-  private readonly language = inject(Language);
-  /** Today / Yesterday; a day picked in the calendar selects neither. */
-  protected readonly periods = computed<SegmentedOption[]>(() => [
-    { value: this.today, label: this.language.t('report.period.today') },
-    { value: this.yesterday, label: this.language.t('report.period.yesterday') },
-  ]);
+  /** The last 7 days, oldest first. */
+  protected readonly weekDays = [6, 5, 4, 3, 2, 1, 0].map((back) => shiftDate(this.today, -back));
 
+  /** Most recently seen first; the first one is picked until the user picks another. */
   protected readonly vehicles = computed(() =>
     [...this.store.fleet()].sort((a, b) =>
       (b.device.last_seen ?? '').localeCompare(a.device.last_seen ?? ''),
     ),
   );
+  private readonly pickedVehicle = signal<string | null>(readSaved());
+  protected readonly vehicle = computed(() => {
+    const list = this.vehicles();
+    const picked = this.pickedVehicle();
+    return (
+      list.find((e) => e.device.device_id === picked)?.device.device_id ??
+      list[0]?.device.device_id ??
+      null
+    );
+  });
+
+  /** The week strip's numbers: each day's trip report (all vehicles), fetched once. */
+  private readonly week = toSignal(
+    forkJoin(this.weekDays.map((d) => this.dayReports(d).pipe(catchError(() => of(null))))).pipe(
+      map((reports) => Object.fromEntries(this.weekDays.map((d, i) => [d, reports[i]]))),
+    ),
+    { initialValue: {} as Record<string, Record<string, DeviceReport> | null> },
+  );
+
+  protected readonly weekCells = computed(() => {
+    const id = this.vehicle();
+    const week = this.week();
+    const km = this.weekDays.map((d) => (id ? (week[d]?.[id]?.distance_km ?? null) : null));
+    const max = Math.max(1, ...km.map((k) => k ?? 0));
+    const name = new Intl.DateTimeFormat(displayLocale(), { weekday: 'short', timeZone: 'UTC' });
+    return this.weekDays.map((d, i) => {
+      const k = km[i] ?? 0;
+      return {
+        day: d,
+        name: name.format(new Date(`${d}T00:00:00Z`)),
+        date: Number(d.slice(8)),
+        km: k > 0 ? String(Math.round(k)) : '–',
+        height: Math.max(2, Math.round((30 * k) / max)),
+        moved: k > 0,
+      };
+    });
+  });
+
+  /** "December 2026", or the full date when the picked day is older than the strip. */
+  protected readonly heading = computed(() => {
+    const d = new Date(`${this.day()}T00:00:00Z`);
+    const options: Intl.DateTimeFormatOptions =
+      this.day() < this.weekDays[0]
+        ? { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }
+        : { month: 'long', year: 'numeric', timeZone: 'UTC' };
+    return new Intl.DateTimeFormat(displayLocale(), options).format(d);
+  });
+
+  private readonly key = computed(() => ({ id: this.vehicle(), day: this.day() }));
+
+  /** The picked day's trips, halts and totals: the server's one calculation. */
+  protected readonly timeline = toSignal(
+    toObservable(this.key).pipe(
+      switchMap(({ id, day }) => {
+        const w = dayWindow(day);
+        if (!id || !w) {
+          return of(null);
+        }
+        return this.api.dayTimeline(id, w.since.toISOString(), w.until.toISOString()).pipe(
+          map((t): Loaded<DayTimeline> => t),
+          catchError(() => of(null)),
+          startWith(undefined),
+        );
+      }),
+    ),
+    { initialValue: undefined as Loaded<DayTimeline> },
+  );
+
+  /** The picked day's positions, oldest first: the route preview. */
+  private readonly route = toSignal(
+    toObservable(this.key).pipe(
+      switchMap(({ id, day }) => {
+        const w = dayWindow(day);
+        if (!id || !w) {
+          return of([] as Fix[]);
+        }
+        return this.dayRoute(id, w.since.toISOString(), w.until.toISOString()).pipe(
+          map((fixes): Loaded<Fix[]> => fixes),
+          catchError(() => of(null)),
+          startWith(undefined),
+        );
+      }),
+    ),
+    { initialValue: undefined as Loaded<Fix[]> },
+  );
+
+  protected readonly routeLoading = computed(() => this.route() === undefined);
+  protected readonly routeEmpty = computed(
+    () => !this.routeLoading() && (this.route() ?? []).length === 0,
+  );
+
+  protected readonly track = computed<MapTrack | null>(() => {
+    const fixes = this.route() ?? [];
+    return fixes.length
+      ? { points: fixes.map((f) => [f.latitude, f.longitude] as const), gaps: [] }
+      : null;
+  });
+
+  /** With no route that day, the vehicle at its last reported place. */
+  protected readonly markers = computed<MapMarker[]>(() => {
+    const id = this.vehicle();
+    if (!id || !this.routeEmpty()) {
+      return [];
+    }
+    const latest = this.store.latestFor(id);
+    const device = this.store.fleet().find((e) => e.device.device_id === id)?.device;
+    if (!latest || !device) {
+      return [];
+    }
+    return toDeviceMarkers(
+      [{ device, latest }],
+      (d) => this.names.labelFor(d),
+      undefined,
+      (d) => this.icons.iconFor(d),
+      (k) => this.language.t(k),
+    );
+  });
+
+  /** Distance, running, halts and top speed for the picked day. */
+  protected readonly figures = computed(() => {
+    const t = this.timeline();
+    const dash = '–';
+    return [
+      { label: this.language.t('report.kpi.distance'), value: t ? formatDistanceKm(t.distance_km) : dash },
+      { label: this.language.t('native.history.running'), value: t ? formatDurationMin(t.running_minutes) : dash },
+      {
+        label: this.language.t(t?.halt_count === 1 ? 'native.history.halt1' : 'report.kpi.halts'),
+        value: t ? String(t.halt_count) : dash,
+      },
+      {
+        label: this.language.t('native.history.top'),
+        value: t?.max_speed_kmh ? formatSpeed(t.max_speed_kmh) : dash,
+      },
+    ];
+  });
+
+  protected readonly rows = computed<TimelineRow[]>(() => {
+    const t = this.timeline();
+    const w = dayWindow(this.day());
+    if (!t || !w) {
+      return [];
+    }
+    return t.entries.map((e) => timelineRow(e, w.until.getTime(), (k, p) => this.language.t(k, p)));
+  });
 
   constructor() {
     this.store.refreshIfStale();
+  }
+
+  protected statusFor(lastSeen: string | null | undefined): string {
+    return statusOf(lastSeen);
+  }
+
+  protected pickVehicle(id: string): void {
+    this.pickedVehicle.set(id);
+    try {
+      localStorage.setItem(SAVED_KEY, id);
+    } catch {
+      // Private mode: the pick just isn't remembered.
+    }
   }
 
   /** A typed date is only taken once it is a real day inside the range. */
@@ -64,4 +244,102 @@ export class History {
       this.day.set(value);
     }
   }
+
+  private dayReports(day: string): Observable<Record<string, DeviceReport>> {
+    const cacheKey = `${this.auth.userId() ?? 0}|${day}`;
+    const cached = day !== this.today ? reportCache.get(cacheKey) : undefined;
+    const w = dayWindow(day);
+    if (cached || !w) {
+      return of(cached ?? {});
+    }
+    return this.api.tripReport(w.since.toISOString(), w.until.toISOString()).pipe(
+      map((report) => {
+        const byId = Object.fromEntries(report.devices.map((d) => [d.device_id, d]));
+        reportCache.set(cacheKey, byId);
+        return byId;
+      }),
+    );
+  }
+
+  /** A day's fixes for the preview: one page per piece of the day, fetched together. */
+  private dayRoute(id: string, since: string, until: string): Observable<Fix[]> {
+    return forkJoin(
+      dayPieces(since, until).map(([from, to]) =>
+        this.api.history(id, PREVIEW_PAGE, from, to, true),
+      ),
+    ).pipe(
+      map((parts) => {
+        const seen = new Set<number>();
+        return parts
+          .flat()
+          .filter((fix) => !seen.has(fix.id) && !!seen.add(fix.id))
+          .sort((a, b) => (parseTime(fixTime(a)) ?? 0) - (parseTime(fixTime(b)) ?? 0));
+      }),
+    );
+  }
+}
+
+const SAVED_KEY = 'history.vehicle';
+/** A 2-hour piece at one fix every 10 s is 720 fixes. */
+const PREVIEW_PAGE = 1000;
+
+/** The day in 2-hour pieces (both ends inclusive), so each fits one page. */
+function dayPieces(since: string, until: string): [string, string][] {
+  const from = parseTime(since) ?? 0;
+  const to = parseTime(until) ?? from;
+  const pieces: [string, string][] = [];
+  for (let start = from; start < to; start += PIECE_MS) {
+    pieces.push([new Date(start).toISOString(), new Date(Math.min(start + PIECE_MS, to)).toISOString()]);
+  }
+  return pieces.length ? pieces : [[since, until]];
+}
+
+const PIECE_MS = 2 * 3_600_000;
+
+function readSaved(): string | null {
+  try {
+    return localStorage.getItem(SAVED_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function clock(ms: number): string {
+  return new Intl.DateTimeFormat(displayLocale(), {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: DISPLAY_TIMEZONE,
+  }).format(new Date(ms));
+}
+
+/** One trip (times, km, top speed) or halt (times, how long), as the Android app shows it. */
+export function timelineRow(
+  e: TimelineEntry,
+  dayEndMs: number,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): TimelineRow {
+  const from = parseTime(e.start) ?? 0;
+  const to = parseTime(e.end) ?? from;
+  // A halt to the end of a finished day ends at 11:59 pm, not the next 12:00 am.
+  const shownEnd = to === dayEndMs ? to - 1000 : to;
+  if (e.kind === 'trip') {
+    const detail = [
+      e.max_speed_kmh ? t('native.top', { speed: formatSpeed(e.max_speed_kmh) }) : null,
+      e.from_before ? t('native.history.fromPrevDay') : null,
+    ].filter((x): x is string => !!x);
+    return {
+      trip: true,
+      title: t('native.history.trip', { km: formatDistanceKm(e.distance_km ?? 0) }),
+      time: `${clock(from)} – ${clock(shownEnd)}`,
+      detail: detail.join(' · '),
+    };
+  }
+  // Minutes between the clock times shown, so "1:38 am – 9:59 pm" reads 20h 21m.
+  const minutes = Math.floor(shownEnd / 60_000) - Math.floor(from / 60_000);
+  return {
+    trip: false,
+    title: t('native.history.halt', { duration: formatDurationMin(minutes) }),
+    time: `${clock(from)} – ${e.ongoing ? t('native.halt.now') : clock(shownEnd)}`,
+    detail: e.ongoing ? t('native.history.ongoing') : '',
+  };
 }
