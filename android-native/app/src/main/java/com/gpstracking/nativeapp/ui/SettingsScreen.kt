@@ -8,7 +8,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -152,17 +158,39 @@ private fun UpdateCard(app: App) {
             UpdateChecker.Outcome.Failed -> ErrorText(tr("native.update.failed", "Could not check. Try again when you are online."))
             null -> Unit
         }
+        // Opening the page ("Check for updates" in More) starts a check at once, with the spinner on the button.
+        LaunchedEffect(Unit) {
+            if (!installBusy) {
+                checking = true
+                try {
+                    outcome = app.updates.checkNow()
+                } finally {
+                    checking = false
+                }
+            }
+        }
         ButtonRow {
             Button(
                 enabled = !checking,
                 onClick = {
                     checking = true
                     scope.launch {
-                        outcome = app.updates.checkNow()
-                        checking = false
+                        try {
+                            outcome = app.updates.checkNow()
+                        } finally {
+                            checking = false
+                        }
                     }
                 },
-            ) { Text(if (checking) tr("native.update.checking", "Checking...") else tr("native.update.check", "Check for updates")) }
+            ) {
+                if (checking) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr("native.update.checking", "Checking..."))
+                } else {
+                    Text(tr("native.update.check", "Check for updates"))
+                }
+            }
             if (outcome is UpdateChecker.Outcome.Newer && !installBusy) {
                 Button(onClick = { app.installer.start(app.updates.downloadUrl) }) { Text(tr("native.update.action", "Update")) }
             }
