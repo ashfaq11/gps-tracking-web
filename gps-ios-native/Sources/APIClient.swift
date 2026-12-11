@@ -114,8 +114,12 @@ struct Device: Decodable, Identifiable {
     let batteryLevel: Int?
     let gsmLevel: Int?
     let subscriptionStatus: String?
+    let subscriptionEndDate: String?
+    let simExpiryDate: String?
+    let ownerUsername: String?
     enum CodingKeys: String, CodingKey {
         case name, icon, ignition
+        case subscriptionEndDate = "subscription_end_date", simExpiryDate = "sim_expiry_date", ownerUsername = "owner_username"
         case deviceId = "device_id", lastSeen = "last_seen", fixCount = "fix_count"
         case batteryLevel = "battery_level", gsmLevel = "gsm_level", subscriptionStatus = "subscription_status"
     }

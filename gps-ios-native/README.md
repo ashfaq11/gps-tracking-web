@@ -42,7 +42,7 @@ Set `API_BASE_URL` to the deployed dashboard/Cloudflare Worker origin in the Xco
 Already native: alert filters/paging/mark-seen/preferences, map-tap geofence editor, shop checkout and order management, product and announcement authoring, signup, claim-device, view-as, account deletion, first-run tour, biometric lock, theme/battery preferences, widget and Live Activity.
 
 Still open versus Android:
-- Dedicated admin screens (renewals, tracker report rate, position storage, archive vehicles, crashes) -- iOS shows them through the generic `NativeFeatureDirectory`
+- Dedicated admin screens for position storage and engine log (renewals, archive, attention, crashes, system health, trackers and report rate are now native and linked from More)
 - Server-log and audit filtering/drill-down; PDF export
 - Localization/RTL (Android reads the exported web `assets/i18n/*.json`)
 - Real push delivery: needs APNs credentials and a server sender, which this repo does not have
