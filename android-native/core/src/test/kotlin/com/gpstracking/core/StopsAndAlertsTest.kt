@@ -237,4 +237,23 @@ class AlertFeedTest {
         assertEquals(AlertKind.HARSH, AlertKind.of("harsh_acceleration"))
         assertNull(AlertKind.of("something_new"))
     }
+
+    @Test
+    fun anOngoingHaltRunsOnToNow() {
+        // Arrived at 00:05, still parked: found at 00:21, it must not stay frozen there.
+        val fixes = listOf(fix(1, 0, 0.0), fix(2, 300, 100.0, speed = 0), fix(3, 900, 100.0, speed = 0))
+        val stop = findStops(fixes, now = Instant.parse("2026-10-11T00:21:00Z")).single()
+        kotlin.test.assertTrue(stop.ongoing)
+        val later = stop.upTo(Instant.parse("2026-10-11T18:00:00Z"))
+        assertEquals(Instant.parse("2026-10-11T18:00:00Z"), later.to)
+        assertEquals(1075.0, later.minutes)
+    }
+
+    @Test
+    fun aHaltTheVehicleLeftIsNotOngoing() {
+        val fixes = listOf(fix(1, 0, 0.0), fix(2, 300, 100.0, speed = 0), fix(3, 900, 100.0, speed = 0), fix(4, 960, 300.0))
+        val stop = findStops(fixes, now = Instant.parse("2026-10-11T00:21:00Z")).single()
+        kotlin.test.assertFalse(stop.ongoing)
+        assertEquals(stop, stop.upTo(Instant.parse("2026-10-11T18:00:00Z")))
+    }
 }

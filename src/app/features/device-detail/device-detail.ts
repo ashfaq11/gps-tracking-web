@@ -623,7 +623,8 @@ export class DeviceDetail {
         const departure =
           next && haversineMetres(run[run.length - 1], next) <= STOP_ENDS_WITHIN_M ? next : undefined;
         const first = parseTime(fixTime(run[0]));
-        const last = ongoing ? Date.now() : parseTime(fixTime(departure ?? run[run.length - 1]));
+        // An ongoing stop runs on to now, the half-minute clock: Date.now() here froze it at load.
+        const last = ongoing ? this.halfMinute() * 30_000 : parseTime(fixTime(departure ?? run[run.length - 1]));
         const minutes = first !== null && last !== null ? (last - first) / 60_000 : 0;
         // One stationary fix is a stop only if it was seen standing for a minute or more.
         if (run.length >= 2 || ongoing || (departure !== undefined && minutes >= HISTORY_HALT_MIN)) {
