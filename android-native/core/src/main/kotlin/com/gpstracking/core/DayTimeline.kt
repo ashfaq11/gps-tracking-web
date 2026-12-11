@@ -65,8 +65,8 @@ private fun overlapSeconds(aFrom: Instant, aTo: Instant, bFrom: Instant, bTo: In
  */
 fun daySummary(route: List<Fix>, stops: List<Stop>, since: Instant?, now: Instant = Instant.now()): DaySummary {
     val measured = stops.map { it.upTo(now) }
-    val halts = measured.filter { it.minutes >= TIMELINE_HALT_MIN }
-    val shortStops = measured.filter { it.minutes < TIMELINE_HALT_MIN }
+    val halts = measured.filter { it.isHalt }
+    val shortStops = measured.filterNot { it.isHalt }
     val entries = ArrayList<DayEntry>()
     if (route.size >= 2) {
         var start = route.first().time()

@@ -25,7 +25,7 @@ fun statusOf(lastSeen: String?, now: Instant = Instant.now()): DeviceStatus {
 /** A vehicle still reporting but stopped this many minutes is "Halted" (its live badge). */
 const val HALTED_THRESHOLD_MIN = 10
 
-/** On a day's history a stop of this many minutes or more is a halt: marked on the map, counted and listed. */
+/** A single stationary fix counts as a stop once seen standing this long (a halt needs [TIMELINE_HALT_MIN]). */
 const val HISTORY_HALT_MIN = 1
 
 /**

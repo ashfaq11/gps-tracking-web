@@ -19,7 +19,8 @@ data class Stop(
 ) {
     val minutes: Double get() = maxOf(0L, Duration.between(from, to).toMillis()) / 60_000.0
     val midpoint: Fix get() = fixes[fixes.size / 2]
-    val isHalt: Boolean get() = minutes >= HISTORY_HALT_MIN
+    /** A halt everywhere in the app (History, replay, reports): [TIMELINE_HALT_MIN], the API's threshold. */
+    val isHalt: Boolean get() = minutes >= TIMELINE_HALT_MIN
 
     /** When to say it ended: a stop to the end of the day ends at 11:59 pm, not at the next 12:00 am. */
     val shownEnd: Instant get() = if (atDayEnd) to.minusSeconds(1) else to
