@@ -220,6 +220,29 @@ describe('DeviceDetail — custom range', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.replay')).not.toBeNull();
   });
 
+  it('splits the page into tabs, with no History tab for the current position', async () => {
+    const { fixture } = await setup({ window: '' });
+    const page = fixture.nativeElement as HTMLElement;
+    const tabs = () => [...page.querySelectorAll('.pane-tabs [role="tab"]')];
+
+    expect(tabs().map((b) => b.textContent?.trim())).toEqual(['detail.tab.map', 'detail.tab.controls', 'detail.tab.info']);
+    expect(page.querySelector('#pane-controls')?.classList.contains('pane-hidden')).toBe(true);
+
+    (tabs()[1] as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(tabs()[1].getAttribute('aria-selected')).toBe('true');
+    expect(page.querySelector('#pane-controls')?.classList.contains('pane-hidden')).toBe(false);
+    expect(page.querySelector('#pane-map')?.classList.contains('pane-hidden')).toBe(true);
+  });
+
+  it('adds a History tab once a day is picked', async () => {
+    const { fixture } = await setup();
+    const labels = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.pane-tabs [role="tab"]')].map(
+      (b) => b.textContent?.trim(),
+    );
+    expect(labels).toContain('detail.tab.history');
+  });
+
   it('offers only the current position and a single day, to every account', async () => {
     for (const admin of [false, true]) {
       TestBed.resetTestingModule();

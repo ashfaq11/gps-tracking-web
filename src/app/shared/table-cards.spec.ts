@@ -23,7 +23,13 @@ function table(columns: string[], marked: string[] = []): HTMLElement {
 }
 
 describe('table cards', () => {
-  afterEach(() => (document.body.innerHTML = ''));
+  const original = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+  afterEach(() => {
+    document.body.innerHTML = '';
+    // Other spec files may share this window: put the real matchMedia back.
+    if (original) Object.defineProperty(window, 'matchMedia', original);
+    else delete (window as { matchMedia?: unknown }).matchMedia;
+  });
 
   it('turns every table into cards on a phone, labelling each cell', () => {
     screen(375);

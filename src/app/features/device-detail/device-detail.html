@@ -89,7 +89,7 @@
     <p class="alert" role="alert">{{ message }}</p>
   }
 
-  <div class="controls">
+  <div class="controls pane" [class.pane-hidden]="shownPane() === 'controls' || shownPane() === 'info'">
     <app-segmented [options]="windowOptions()" [value]="window().label" (picked)="pickWindow($event)" />
     @if (isCurrent()) {
       <span class="faint window-hint">{{ 'detail.window.currentHint' | translate }}</span>
@@ -116,7 +116,24 @@
     <p class="alert" role="alert">{{ message }}</p>
   }
 
-  <div class="split">
+  <!-- Phones and tablets only (hidden on wide screens, where every pane shows). -->
+  <nav class="pane-tabs" role="tablist" [attr.aria-label]="'detail.tabs' | translate">
+    @for (tab of panes(); track tab) {
+      <button
+        type="button"
+        role="tab"
+        [id]="'pane-tab-' + tab"
+        [attr.aria-selected]="shownPane() === tab"
+        [attr.aria-controls]="'pane-' + tab"
+        [class.active]="shownPane() === tab"
+        (click)="pickPane(tab)"
+      >
+        {{ 'detail.tab.' + tab | translate }}
+      </button>
+    }
+  </nav>
+
+  <div class="split pane" id="pane-map" role="tabpanel" aria-labelledby="pane-tab-map" [class.pane-hidden]="shownPane() !== 'map'">
     <section class="card map-card" [class.maximized]="maximized()">
       <!-- Nothing to replay until a window's history is loaded. -->
       @if (!isCurrent()) {
@@ -252,7 +269,7 @@
   </div>
 
   @if (!isCurrent()) {
-    <section class="card">
+    <section class="card pane" id="pane-history" role="tabpanel" aria-labelledby="pane-tab-history" [class.pane-hidden]="shownPane() !== 'history'">
       <div class="card-head">
         <h2>{{ 'detail.history' | translate }}</h2>
         <div class="row">
@@ -353,15 +370,19 @@
     </section>
   }
 
-  <!-- Engine cut-off: admins only, as the API itself requires. -->
-  @if (auth.isAdmin()) {
-    <app-engine-panel [deviceId]="deviceId()" [ignition]="deviceRow()?.ignition" [label]="vehicleLabel()" />
-    <!-- How often it reports: more positions inside corners is what makes
-         the route follow the road. -->
-    <app-tracker-panel [deviceId]="deviceId()" />
-  }
+  <div class="pane pane-group" id="pane-controls" role="tabpanel" aria-labelledby="pane-tab-controls" [class.pane-hidden]="shownPane() !== 'controls'">
+    <!-- Engine cut-off: admins only, as the API itself requires. -->
+    @if (auth.isAdmin()) {
+      <app-engine-panel [deviceId]="deviceId()" [ignition]="deviceRow()?.ignition" [label]="vehicleLabel()" />
+      <!-- How often it reports: more positions inside corners is what makes
+           the route follow the road. -->
+      <app-tracker-panel [deviceId]="deviceId()" />
+    }
+    <app-anti-theft [deviceId]="deviceId()" />
+  </div>
 
-  <app-device-subscription [deviceId]="deviceId()" />
-  <app-top-places [deviceId]="deviceId()" />
-  <app-anti-theft [deviceId]="deviceId()" />
+  <div class="pane pane-group" id="pane-info" role="tabpanel" aria-labelledby="pane-tab-info" [class.pane-hidden]="shownPane() !== 'info'">
+    <app-device-subscription [deviceId]="deviceId()" />
+    <app-top-places [deviceId]="deviceId()" />
+  </div>
 </div>

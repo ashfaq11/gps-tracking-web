@@ -124,8 +124,8 @@ const PAGE_SIZE = 5;
       margin-top: 14px;
     }
     .page-btn {
-      min-width: 34px;
-      height: 34px;
+      min-width: 40px;
+      height: 40px;
       padding: 0 10px;
       border: 1px solid var(--border);
       border-radius: 10px;
