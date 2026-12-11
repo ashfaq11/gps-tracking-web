@@ -1,4 +1,4 @@
-<div class="layout" [class.panel-collapsed]="panelCollapsed()" [class.has-selection]="!!selected()">
+<div class="layout" [class.panel-collapsed]="panelCollapsed()" [class.has-selection]="!!selected()" [class.is-admin]="isAdmin()">
   <aside class="panel">
     <div class="panel-head">
       <div>
@@ -98,6 +98,53 @@
   </aside>
 
   <div class="map">
+    <!-- Phones and tablets: search and status chips float over the map (the panel is hidden there). -->
+    <div class="m-top">
+      <div class="m-search-row">
+        <label class="m-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 4 4"></path></svg>
+          <input
+            type="search"
+            [value]="search()"
+            (input)="search.set($any($event.target).value)"
+            [placeholder]="'map.search' | translate"
+            [attr.aria-label]="'map.search' | translate"
+          />
+          @if (search()) {
+            <button type="button" class="search-clear" (click)="search.set('')" [attr.aria-label]="'map.search.clear' | translate">×</button>
+          }
+        </label>
+        <app-refresh-bar
+          class="m-refresh"
+          [compact]="true"
+          [lastLoadedAt]="store.lastLoadedAt()"
+          [loading]="store.loading()"
+          [auto]="poller.enabled()"
+          [intervalMs]="refreshMs()"
+          (refresh)="poller.runNow()"
+          (toggleAuto)="poller.toggle()"
+        />
+      </div>
+      @if (isAdmin()) {
+        <div class="m-chips" role="group" [attr.aria-label]="'map.filter.label' | translate">
+          @for (chip of statusChips(); track chip.id) {
+            <button
+              type="button"
+              class="m-chip"
+              [class.on]="statusFilter() === chip.id"
+              [attr.aria-pressed]="statusFilter() === chip.id"
+              (click)="statusFilter.set(chip.id)"
+            >
+              @if (chip.id !== 'all') {
+                <i class="dot" [class]="'dot ' + chip.id" aria-hidden="true"></i>
+              }
+              {{ chip.label }} <b>{{ chip.count }}</b>
+            </button>
+          }
+        </div>
+      }
+    </div>
+
     <app-map
       [markers]="markers()"
       [loading]="store.loading() && !markers().length"
@@ -164,6 +211,7 @@
 
     @if (selectedEntry(); as entry) {
       <section class="vehicle-card" aria-live="polite">
+        <span class="vc-handle" aria-hidden="true"></span>
         <div class="vc-head">
           <app-device-name class="vc-name" [deviceId]="entry.device.device_id" />
           @if (isAdmin()) {
@@ -179,13 +227,59 @@
             <span class="halted-pill">{{ 'native.halted.for' | translate: { duration: halted } }}</span>
           }
         </div>
-        @if (todayStats.get(entry.device.device_id); as stats) {
-          <p class="vc-stats faint">
-            {{ 'popup.topSpeed' | translate }}: {{ stats.topSpeed }} · {{ 'popup.distance' | translate }}: {{ stats.distance }}
+        @if (addressOf(entry.latest); as address) {
+          <p class="vc-address">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12Z"></path><circle cx="12" cy="9" r="2.5"></circle></svg>
+            <span>{{ address }}</span>
           </p>
         }
-        <a class="vc-history" [routerLink]="['/devices', entry.device.device_id]">{{ 'nav.history' | translate }}</a>
+        @if (todayStats.get(entry.device.device_id); as stats) {
+          <dl class="vc-figs">
+            <div><dt>{{ 'popup.distance' | translate }}</dt><dd>{{ stats.distance }}</dd></div>
+            <div><dt>{{ 'popup.topSpeed' | translate }}</dt><dd>{{ stats.topSpeed }}</dd></div>
+          </dl>
+        }
+        <div class="vc-actions">
+          <a class="vc-open" [routerLink]="['/devices', entry.device.device_id]">{{ 'map.open' | translate }}</a>
+          <a class="vc-history" [routerLink]="['/devices', entry.device.device_id]" [queryParams]="{ day: today }">{{ 'nav.history' | translate }}</a>
+          <a class="vc-directions" [href]="directionsUrl(entry.latest)" target="_blank" rel="noopener">{{ 'devices.directions' | translate }}</a>
+        </div>
       </section>
+    } @else {
+      <!-- Phones and tablets: one card per vehicle along the bottom, swiped sideways; a tap picks it. -->
+      <ul class="m-cards" [attr.aria-label]="'map.shown' | translate: { count: visibleEntries().length }">
+        @for (entry of visibleEntries(); track entry.device.device_id) {
+          <li>
+            <button type="button" class="m-card" (click)="select(entry.device.device_id)">
+              <span class="m-card-head">
+                @if (isAdmin()) {
+                  <i [class]="'dot ' + statusFor(entry.device.last_seen)" aria-hidden="true"></i>
+                }
+                <app-device-name class="m-card-name" [deviceId]="entry.device.device_id" />
+                @if (isAdmin()) {
+                  <app-status-badge [lastSeen]="entry.device.last_seen" />
+                }
+              </span>
+              <span class="m-card-meta">
+                {{ entry.device.last_seen | relativeTime }} · {{ entry.latest.speed_kmh ?? 0 }} km/h
+              </span>
+              @if (haltedFor(entry.device.device_id); as halted) {
+                <span class="halted-pill">{{ 'native.halted.for' | translate: { duration: halted } }}</span>
+              }
+            </button>
+          </li>
+        } @empty {
+          <li class="m-card m-card-empty">
+            @if (search().trim()) {
+              {{ 'map.search.noResults' | translate }}
+            } @else if (store.hasLoaded()) {
+              {{ 'map.empty' | translate }}
+            } @else {
+              <app-loading>{{ 'map.loading' | translate }}</app-loading>
+            }
+          </li>
+        }
+      </ul>
     }
   </div>
 </div>

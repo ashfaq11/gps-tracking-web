@@ -583,3 +583,404 @@
   font-size: .82rem;
   box-shadow: 0 2px 8px rgb(0 0 0 / .15);
 }
+
+/* --- the selected vehicle's extra lines (every width) ------------------- */
+.vc-handle {
+  display: none;
+}
+
+.vc-address {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.vc-address svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.vc-figs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 2px 0 0;
+}
+
+.vc-figs div {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--bg-raised-2);
+}
+
+.vc-figs dt {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.vc-figs dd {
+  margin: 2px 0 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.vc-actions {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.vc-actions a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.vc-actions .vc-open {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+}
+
+/* The History button is one of three now, not the card's only link. */
+.vc-actions .vc-history {
+  align-self: stretch;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+}
+
+.vc-actions a:hover {
+  border-color: var(--accent);
+}
+
+/* Phone-only parts, hidden on a wide screen. */
+.m-top,
+.m-cards {
+  display: none;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--offline);
+}
+
+.dot.live { background: var(--live); }
+.dot.idle { background: var(--idle); }
+.dot.stale { background: var(--stale); }
+.dot.offline { background: var(--offline); }
+
+/* --- phones and tablets: the map gets the whole screen ---------------------
+   Search and status chips float at the top, the vehicles are cards along the
+   bottom, and a picked vehicle opens a sheet (as in the Android app). */
+@media (max-width: 860px) {
+  .layout {
+    /* How far the map's own controls step down, past the search (and chips). */
+    --m-top: 72px;
+  }
+
+  .layout.is-admin {
+    --m-top: 118px;
+  }
+
+  .layout .panel {
+    display: none;
+  }
+
+  .m-top {
+    position: absolute;
+    z-index: 460;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .m-top > * {
+    pointer-events: auto;
+  }
+
+  .m-search-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .m-search {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 48px;
+    padding: 0 8px 0 14px;
+    box-sizing: border-box;
+    border-radius: 24px;
+    background: var(--bg-raised);
+    color: var(--text-muted);
+    box-shadow: 0 4px 16px color-mix(in srgb, #000 16%, transparent);
+  }
+
+  .m-search svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
+  .m-search input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    /* 16px: iOS zooms the page into a smaller field. */
+    font-size: 1rem;
+  }
+
+  .m-search .search-clear {
+    width: 36px;
+    height: 36px;
+  }
+
+  .m-refresh {
+    flex: none;
+    padding: 4px 6px;
+    border-radius: 24px;
+    background: var(--bg-raised);
+    box-shadow: 0 4px 16px color-mix(in srgb, #000 16%, transparent);
+  }
+
+  .m-chips {
+    display: flex;
+    gap: 6px;
+    margin: 0 -12px;
+    padding: 0 12px 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .m-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .m-chip {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 19px;
+    background: var(--bg-raised);
+    color: var(--text);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    box-shadow: 0 2px 8px color-mix(in srgb, #000 14%, transparent);
+    cursor: pointer;
+  }
+
+  .m-chip b {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .m-chip.on {
+    background: var(--accent);
+    color: var(--on-accent, #fff);
+  }
+
+  .m-chip.on b {
+    color: inherit;
+  }
+
+  /* The map's own controls (zoom, layers, full screen) step below the search. */
+  .map ::ng-deep .leaflet-top,
+  .map ::ng-deep .maplibregl-ctrl-top-left,
+  .map ::ng-deep .maplibregl-ctrl-top-right {
+    top: var(--m-top);
+  }
+
+  .admin-map-menu {
+    top: calc(var(--m-top) + 54px);
+  }
+
+  .layout .fabs {
+    top: calc(var(--m-top) + 112px);
+    right: 10px;
+  }
+
+  .layout .fab {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* With the cards showing, the scale and the map's credits sit above them. */
+  .layout:not(.has-selection) .map ::ng-deep .leaflet-bottom,
+  .layout:not(.has-selection) .map ::ng-deep .maplibregl-ctrl-bottom-left,
+  .layout:not(.has-selection) .map ::ng-deep .maplibregl-ctrl-bottom-right {
+    bottom: 132px;
+  }
+
+  .m-cards {
+    position: absolute;
+    z-index: 450;
+    left: 0;
+    right: 0;
+    bottom: 12px;
+    display: flex;
+    gap: 10px;
+    margin: 0;
+    padding: 4px 16px 8px;
+    list-style: none;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 16px;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .m-cards::-webkit-scrollbar {
+    display: none;
+  }
+
+  .m-cards > li {
+    flex: none;
+    width: min(300px, calc(100% - 56px));
+    scroll-snap-align: start;
+  }
+
+  .m-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    width: 100%;
+    min-height: 92px;
+    padding: 14px;
+    box-sizing: border-box;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--bg-raised);
+    color: var(--text);
+    text-align: left;
+    box-shadow: 0 8px 24px color-mix(in srgb, #000 18%, transparent);
+    cursor: pointer;
+  }
+
+  .m-card-empty {
+    width: calc(100% - 32px);
+    justify-content: center;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    cursor: default;
+  }
+
+  .m-card-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .m-card-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 1rem;
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .m-card-meta {
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+  }
+
+  .m-card .halted-pill,
+  .vehicle-card .halted-pill {
+    font-size: 0.75rem;
+  }
+
+  /* The picked vehicle: a sheet along the bottom of the map. */
+  .has-selection .vehicle-card {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    gap: 10px;
+    padding: 8px 16px 16px;
+    border-width: 1px 0 0;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .vc-handle {
+    display: block;
+    align-self: center;
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border-strong);
+  }
+
+  .vc-name {
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+
+  .vc-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .vc-meta {
+    font-size: 0.875rem;
+  }
+
+  .vc-actions a {
+    min-height: 44px;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 860px) {
+  /* Tablets: the sheet stays a readable width, centred. */
+  .has-selection .vehicle-card {
+    left: 50%;
+    right: auto;
+    width: min(560px, 100%);
+    transform: translateX(-50%);
+  }
+}
