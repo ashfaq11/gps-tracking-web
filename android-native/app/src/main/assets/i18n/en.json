@@ -659,6 +659,7 @@
  "native.dash.weekFailed": "Could not load the last 7 days.",
  "native.dash.weekTotal": "Week total",
  "native.day.empty": "No positions on {date}.",
+ "native.day.lastReported": "Last reported on {time}.",
  "native.details.lastSeen": "Last seen",
  "native.details.owner": "Owner",
  "native.devices.add": "+ Add vehicle",

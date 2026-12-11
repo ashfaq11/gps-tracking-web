@@ -156,7 +156,8 @@ fun HistoryScreen(app: App, onOpen: (deviceId: String, day: LocalDate) -> Unit) 
         }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             WeekStrip(today, day, week, chosen, onPick = { dayText = it.toString() }, onPickDate = { picking = true })
-            RoutePreview(view?.route.orEmpty(), view == null && !viewFailed, app.fleet.labelFor(chosen ?: ""), day)
+            val lastFix = chosen?.let { app.fleet.latest.collectAsStateWithLifecycle().value[it] }
+            RoutePreview(view?.route.orEmpty(), view == null && !viewFailed, app.fleet.labelFor(chosen ?: ""), day, lastFix)
             DayFigures(picked)
             DayTimeline(view, viewFailed)
             Button(onClick = { chosen?.let { onOpen(it, day) } }, enabled = chosen != null, modifier = Modifier.fillMaxWidth().height(48.dp)) {
@@ -234,7 +235,7 @@ private fun WeekStrip(
 
 /** The day's route drawn to fit a small box: a glance at where it went, not a map. */
 @Composable
-private fun RoutePreview(route: List<Fix>, loading: Boolean, vehicle: String, day: LocalDate) {
+private fun RoutePreview(route: List<Fix>, loading: Boolean, vehicle: String, day: LocalDate, lastFix: Fix? = null) {
     val line = MaterialTheme.colorScheme.primary
     val start = com.gpstracking.nativeapp.ui.StatusColors.live
     val end = MaterialTheme.colorScheme.error
@@ -244,6 +245,14 @@ private fun RoutePreview(route: List<Fix>, loading: Boolean, vehicle: String, da
     ) {
         when {
             loading -> SkeletonRows(1)
+            route.isEmpty() && lastFix != null -> Column(Modifier.align(Alignment.Center).padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Muted(tr("native.day.empty", "No positions on {date}.", "date" to formatDate(day)))
+                Text(
+                    tr("native.day.lastReported", "Last reported on {time}.", "time" to com.gpstracking.core.formatDateTime(lastFix.time())),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
             route.size < 2 -> Muted(tr("native.history.noRoute", "No movement on this day"), Modifier.align(Alignment.Center))
             else -> Canvas(Modifier.fillMaxSize().padding(16.dp)) {
                 val lats = route.map { it.latitude }

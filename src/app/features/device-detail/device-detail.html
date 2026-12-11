@@ -274,7 +274,11 @@
             <p><app-loading>{{ 'detail.loadingHistory' | translate }}</app-loading></p>
           } @else {
             <h3>{{ 'detail.empty.title' | translate }}</h3>
-            <p>{{ 'detail.empty.body' | translate }}</p>
+            @if (lastReported(); as when) {
+              <p>{{ 'native.day.lastReported' | translate: { time: when } }}</p>
+            } @else {
+              <p>{{ 'detail.empty.body' | translate }}</p>
+            }
           }
         </div>
       } @else {
