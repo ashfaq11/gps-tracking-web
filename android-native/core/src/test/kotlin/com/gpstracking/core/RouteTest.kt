@@ -57,4 +57,27 @@ class RouteTest {
         val km = trackDistanceKm(listOf(fix(1, 0, 0.0), fix(2, 10, 500.0), fix(3, 20, 1000.0)))
         assertTrue(km in 0.99..1.01, "was $km")
     }
+
+    @Test
+    fun drawingRouteDropsDriftAtAHalt() {
+        // Parked for 4 minutes, wandering a few metres, then off again.
+        val fixes = listOf(
+            fix(1, 0, 0.0), fix(2, 10, 110.0),
+            fix(3, 70, 115.0, speed = 0), fix(4, 130, 105.0, speed = 0), fix(5, 190, 118.0, speed = 1),
+            fix(6, 250, 200.0), fix(7, 260, 310.0),
+        )
+        assertEquals(listOf(1L, 2L, 6L, 7L), drawingRoute(fixes).map { it.id })
+    }
+
+    @Test
+    fun drawingRouteKeepsSlowFixesAtATurn() {
+        // North at 30 km/h, 2 km/h through a right turn, then east: not a halt.
+        fun Fix.east(metres: Double) = copy(longitude = longitude + metres / 108_500.0)
+        val fixes = listOf(
+            fix(1, 0, 0.0), fix(2, 10, 80.0),
+            fix(3, 20, 90.0, speed = 2), fix(4, 30, 92.0, speed = 2).east(8.0),
+            fix(5, 40, 92.0).east(60.0), fix(6, 50, 92.0).east(140.0),
+        )
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L, 6L), drawingRoute(fixes).map { it.id })
+    }
 }

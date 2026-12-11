@@ -4,6 +4,7 @@ import {
   isoFromIstInput,
   istInputFromIso,
   cleanRoute,
+  drawingRoute,
   fixTime,
   formatDurationMin,
   formatNumber,
@@ -419,5 +420,37 @@ describe('IST date/time pickers', () => {
     expect(istInputFromIso(isoFromIstInput('2026-12-31T23:59'))).toBe('2026-12-31T23:59');
     expect(istInputFromIso(null)).toBe('');
     expect(istInputFromIso('not a date')).toBe('');
+  });
+});
+
+describe('drawingRoute', () => {
+  // ~1 m is 0.000009 degree.
+  let id = 0;
+  const at = (seconds: number, north: number, speed = 30, east = 0): Fix => ({
+    id: ++id,
+    device_id: 'd',
+    latitude: 12.97 + north * 0.000009,
+    longitude: 77.59 + east * 0.0000092,
+    speed_kmh: speed,
+    course_deg: 0,
+    gps_fixed: true,
+    satellites: 8,
+    fixed_at: new Date(Date.UTC(2026, 8, 28, 10, 0, seconds)).toISOString(),
+    received_at: new Date(Date.UTC(2026, 8, 28, 10, 0, seconds)).toISOString(),
+  });
+  const kept = (route: Fix[]) => drawingRoute(route).map((f) => route.indexOf(f));
+
+  it('drops the drift around a halt', () => {
+    const route = [
+      at(0, 0), at(10, 110),
+      at(70, 115, 0), at(130, 105, 0), at(190, 118, 1),
+      at(250, 200), at(260, 310),
+    ];
+    expect(kept(route)).toEqual([0, 1, 5, 6]);
+  });
+
+  it('keeps slow fixes through a turn', () => {
+    const route = [at(0, 0), at(10, 80), at(20, 90, 2), at(30, 92, 2, 8), at(40, 92, 30, 60), at(50, 92, 30, 140)];
+    expect(kept(route)).toEqual([0, 1, 2, 3, 4, 5]);
   });
 });
