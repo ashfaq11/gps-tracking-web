@@ -152,7 +152,7 @@
 }
 
 .stat .label {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-faint);
@@ -253,8 +253,8 @@ tr.pinned td:first-child {
 
 /* Round and filled: the one control this bar is for. */
 .replay .play {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   flex: none;
   justify-content: center;
   padding: 0;
@@ -389,7 +389,7 @@ tr.pinned td:first-child {
    called "Truck 12". */
 .id-line {
   margin: 2px 0 0;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1.4;
 }
 
@@ -449,8 +449,8 @@ tr.pinned td:first-child {
   bottom: 72px;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: 1px solid var(--border-strong);
   border-radius: 50%;
@@ -591,7 +591,8 @@ tr.pinned td:first-child {
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 0.76rem;
+  min-height: 40px;
+  font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -625,7 +626,7 @@ tr.pinned td:first-child {
   text-align: left;
   cursor: pointer;
 }
-.replay-point strong { font-size: 0.72rem; font-weight: 650; }
+.replay-point strong { font-size: 0.75rem; font-weight: 650; }
 .replay-point span { color: var(--text-muted); font-size: 0.7rem; }
 .replay-point.selected {
   border-color: var(--accent);
@@ -639,11 +640,91 @@ tr.pinned td:first-child {
 }
 .replay-metrics > div { display: flex; min-width: 0; flex-direction: column; gap: 2px; text-align: center; }
 .replay-metrics strong { overflow: hidden; font-size: 0.82rem; text-overflow: ellipsis; white-space: nowrap; }
-.replay-metrics span,.replay-empty { color: var(--text-muted); font-size: 0.68rem; }
+.replay-metrics span,.replay-empty { color: var(--text-muted); font-size: 0.75rem; }
 @media (max-width: 520px) {
-  .replay-tabs button { padding: 7px 2px; font-size: 0.68rem; }
+  .replay-tabs button { padding: 7px 2px; font-size: 0.75rem; }
   .replay-metrics { gap: 4px; }
-  .replay-metrics strong { font-size: 0.72rem; }
+  .replay-metrics strong { font-size: 0.8125rem; }
 }
 
 .driver-link { font-size: .82rem; padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; text-decoration: none; color: inherit; white-space: nowrap; }
+
+
+/* --- Phones and tablets: the page in tabs ----------------------------------
+   Map, History, Controls, Plan and places: one at a time under a bar that
+   sticks below the top bar, instead of ten sections in one long scroll. Wide
+   screens show every pane and no bar. */
+.pane-tabs {
+  display: none;
+}
+
+.pane-group {
+  display: contents;
+}
+
+@media (max-width: 860px) {
+  .pane-tabs {
+    position: sticky;
+    top: var(--header-h);
+    z-index: 20;
+    display: flex;
+    gap: 6px;
+    margin: 0 -12px 12px;
+    padding: 8px 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    background: color-mix(in srgb, var(--bg) 94%, transparent);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .pane-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .pane-tabs button {
+    flex: 1 0 auto;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--bg-raised);
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .pane-tabs button.active {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent, #fff);
+  }
+
+  .pane-group {
+    display: block;
+  }
+
+  .pane.pane-hidden {
+    display: none !important;
+  }
+
+  /* A tab opened while the bar is stuck starts just under it. */
+  .pane {
+    scroll-margin-top: calc(var(--header-h) + 68px);
+  }
+
+  /* 44px tall tap areas on the replay controls. */
+  .replay-tabs button {
+    min-height: 44px;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 860px) {
+  .pane-tabs {
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+}

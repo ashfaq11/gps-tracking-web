@@ -586,7 +586,7 @@ main.with-panel.nav-collapsed {
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 860px) {
   .bottom-nav {
     padding-bottom: env(safe-area-inset-bottom, 0px);
     background: color-mix(in srgb, var(--bg-raised) 96%, transparent);

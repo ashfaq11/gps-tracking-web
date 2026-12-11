@@ -154,6 +154,9 @@ const AMBER = 'var(--idle)';
 const RED = 'var(--danger)';
 const DIM = 'var(--text-faint)';
 
+/** The phone and tablet tabs of the vehicle page. */
+export type DetailPane = 'map' | 'history' | 'controls' | 'info';
+
 @Component({
   selector: 'app-device-detail',
   imports: [
@@ -388,6 +391,28 @@ export class DeviceDetail {
   protected readonly selectedFixId = signal<number | null>(null);
 
   protected readonly replayTab = signal<'timeline' | 'halts' | 'summary' | 'route'>('summary');
+
+  /**
+   * Phones and tablets: the page is split into tabs (the bar sticks under the
+   * top bar) rather than ten sections in one long scroll. On a wide screen
+   * every pane shows, as before; the bar is hidden there.
+   */
+  protected readonly pane = signal<DetailPane>('map');
+  protected readonly panes = computed<DetailPane[]>(() =>
+    this.isCurrent() ? ['map', 'controls', 'info'] : ['map', 'history', 'controls', 'info'],
+  );
+  /** History has nothing to show for "current position", so its tab goes and Map takes over. */
+  protected readonly shownPane = computed<DetailPane>(() =>
+    this.panes().includes(this.pane()) ? this.pane() : 'map',
+  );
+  protected pickPane(pane: DetailPane): void {
+    const bar = document.querySelector<HTMLElement>('.pane-tabs');
+    // Only when the bar is stuck under the top bar (the page was scrolled down): start the
+    // new tab at its top rather than wherever the last one was scrolled to.
+    const stuck = !!bar && bar.getBoundingClientRect().top <= (parseFloat(getComputedStyle(bar).top) || 0) + 1;
+    this.pane.set(pane);
+    if (stuck) setTimeout(() => document.getElementById(`pane-${pane}`)?.scrollIntoView({ block: 'start' }));
+  }
   protected readonly replayHalts = computed(() =>
     this.stops().filter((stop) => stop.minutes >= HISTORY_HALT_MIN),
   );

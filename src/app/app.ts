@@ -401,6 +401,30 @@ export class App {
    * open and this does nothing.
    */
   protected readonly panelOpen = signal(false);
+  /** The More sheet over the bottom bar (phones and tablets): every screen not on the bar, grouped. */
+  protected readonly moreOpen = signal(false);
+  protected readonly moreQuery = signal('');
+  /** The sheet's groups: the side panel's, minus the bar's own screens, narrowed by the search box. */
+  protected readonly moreSections = computed(() => {
+    const onBar = new Set<string>(BOTTOM_NAV_PATHS);
+    const query = this.moreQuery().trim().toLowerCase();
+    return this.sections()
+      .map((section) => ({
+        ...section,
+        items: section.items.filter(
+          (item) =>
+            !onBar.has(item.path) &&
+            (!query ||
+              this.language.t(item.labelKey).toLowerCase().includes(query) ||
+              this.language.t(item.hintKey).toLowerCase().includes(query)),
+        ),
+      }))
+      .filter((section) => section.items.length > 0);
+  });
+  /** A search box is worth its space only in a long menu (an admin's). */
+  protected readonly moreSearchable = computed(
+    () => this.sections().reduce((count, section) => count + section.items.length, 0) - BOTTOM_NAV_PATHS.length > 8,
+  );
   protected readonly navCollapsed = signal(false);
   protected readonly expandedItemPath = signal<string | null>(null);
 
@@ -421,7 +445,9 @@ export class App {
     const mapEngine = inject(MapEngine);
     afterNextRender(() => mapEngine.warmUp());
     // Data tables turn into one card per row on phones (see styles.css).
-    afterNextRender(() => startTableCards());
+    afterNextRender(() =>
+      startTableCards(() => ({ more: this.language.t('table.card.more'), less: this.language.t('table.card.less') })),
+    );
     // Page headers keep clear of the floating top-right buttons on wide screens. The corner
     // exists only while signed in, hence the effect rather than a one-off measurement.
     effect((onCleanup) => {
@@ -444,6 +470,7 @@ export class App {
       if (event instanceof NavigationEnd) {
         this.navigating.set(false);
         this.panelOpen.set(false);
+        this.moreOpen.set(false);
         this.closeAlerts();
         this.url.set(event.urlAfterRedirects);
         this.navigations++;
@@ -465,6 +492,10 @@ export class App {
     this.androidBack.start(() => {
       if (this.alertsOpen()) {
         this.closeAlerts();
+        return true;
+      }
+      if (this.moreOpen()) {
+        this.moreOpen.set(false);
         return true;
       }
       if (!this.panelOpen()) {
@@ -580,8 +611,19 @@ export class App {
     }
   }
 
+  /** Opens or closes the More sheet, fresh each time (no search left over from last time). */
+  protected toggleMore(): void {
+    const open = !this.moreOpen();
+    this.panelOpen.set(false);
+    this.moreQuery.set('');
+    this.moreOpen.set(open);
+    // Focus moves into the sheet (not to the search box, which would pop up a phone's keyboard).
+    if (open) setTimeout(() => document.getElementById('more-sheet')?.focus());
+  }
+
   protected openAlerts(): void {
     this.panelOpen.set(false);
+    this.moreOpen.set(false);
     this.alertsOpen.set(true);
     this.alerts.refresh();
     void this.notifications.refreshPermission();

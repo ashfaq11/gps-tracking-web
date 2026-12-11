@@ -1694,129 +1694,180 @@ nav a.active {
   }
 }
 
-/* --- phones: data tables become cards -------------------------------------
-   The same approach as the StudioDesk app. shared/table-cards.ts marks every
-   `.table-wrap > table` as `cardable` and gives each cell its column name in
-   `data-label`; here each row becomes a card with the first cell as its title
+/* --- phones and tablets: data tables become cards ------------------------
+   The same approach as the StudioDesk app. shared/table-cards.ts marks a
+   `.table-wrap > table` as `card-mode` (every table on a phone, wide ones on
+   a tablet) and gives each cell its column name in `data-label`; here each
+   row becomes a card with the first cell as its title
    and "COLUMN  value" lines under it. Selectors start at `.table-wrap` so they
    outrank page-scoped table styles (and Material's) that would keep a table
    wide. The devices list keeps its own `phone-cards` layout. */
-@media (max-width: 600px) {
-  .table-wrap {
-    overflow-x: hidden;
+.table-wrap:has(> table.card-mode) {
+  overflow-x: hidden;
+}
+
+.table-wrap > table.card-mode {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: none;
+}
+
+.table-wrap > table.card-mode :is(thead, tbody, tfoot) {
+  display: block;
+  width: 100%;
+}
+
+.table-wrap > table.card-mode thead,
+.table-wrap > table.card-mode tr:has(> th):not(:has(> td)) {
+  display: none;
+}
+
+.table-wrap > table.card-mode tr {
+  display: block;
+  height: auto;
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  box-shadow: 0 1px 2px rgba(16, 32, 55, 0.04);
+}
+
+.table-wrap > table.card-mode tr.pinned {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.table-wrap > table.card-mode :is(td, th) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 5px 0;
+  border: 0;
+  text-align: right;
+  white-space: normal;
+  background: none;
+  position: static;
+}
+
+.table-wrap > table.card-mode td[data-label]:not([data-label=''])::before {
+  content: attr(data-label);
+  flex: 0 0 auto;
+  max-width: 45%;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* The first cell names the row: the card's title, full width. */
+.table-wrap > table.card-mode td:first-child {
+  display: block;
+  margin-bottom: 3px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.table-wrap > table.card-mode td:first-child::before {
+  display: none;
+}
+
+/* An expanded or "nothing here" row is a single wide cell. */
+.table-wrap > table.card-mode td:only-child {
+  display: block;
+  margin: 0;
+  padding-bottom: 5px;
+  border: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.table-wrap > table.card-mode td:empty {
+  display: none;
+}
+
+/* Action buttons sit together at the foot of the card. */
+.table-wrap > table.card-mode td:last-child:not(:first-child):has(button, a) {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+}
+
+.table-wrap > table.card-mode td:last-child:not(:first-child):has(button, a)::before {
+  margin-right: auto;
+}
+
+.table-wrap > table.card-mode td :is(select, input) {
+  max-width: 60%;
+}
+
+.table-wrap > table.card-mode td app-device-name {
+  max-width: 100%;
+}
+
+/* The rest of a long card waits behind its Details button (shared/table-cards.ts). */
+.card-more {
+  display: none;
+}
+
+.table-wrap > table.card-mode .card-more {
+  display: inline-flex;
+  align-items: center;
+  float: right;
+  min-height: 32px;
+  margin: -4px 0 0 10px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-raised-2);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  position: relative;
+}
+
+/* A bigger tap area than the chip looks: 44px tall. */
+.table-wrap > table.card-mode .card-more::after {
+  content: '';
+  position: absolute;
+  inset: -6px -4px;
+}
+
+.table-wrap > table.card-mode tr:not(.card-open) > td[data-extra] {
+  display: none;
+}
+
+/* Tablets: wide tables become cards two to a row, so a 768px screen is not one tall column. */
+@media (min-width: 601px) {
+  .table-wrap > table.card-mode tbody {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 10px;
   }
 
-  .table-wrap > table.cardable {
-    display: block;
-    width: 100%;
-    min-width: 0;
-    border: 0;
-    background: none;
-  }
-
-  .table-wrap > table.cardable :is(thead, tbody, tfoot) {
-    display: block;
-    width: 100%;
-  }
-
-  .table-wrap > table.cardable thead,
-  .table-wrap > table.cardable tr:has(> th):not(:has(> td)) {
-    display: none;
-  }
-
-  .table-wrap > table.cardable tr {
-    display: block;
-    height: auto;
-    margin: 0 0 10px;
-    padding: 8px 12px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--bg-raised);
-    box-shadow: 0 1px 2px rgba(16, 32, 55, 0.04);
-  }
-
-  .table-wrap > table.cardable tr.pinned {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
-  }
-
-  .table-wrap > table.cardable :is(td, th) {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    width: auto;
-    min-width: 0;
-    min-height: 0;
-    padding: 5px 0;
-    border: 0;
-    text-align: right;
-    white-space: normal;
-    background: none;
-    position: static;
-  }
-
-  .table-wrap > table.cardable td[data-label]:not([data-label=''])::before {
-    content: attr(data-label);
-    flex: 0 0 auto;
-    max-width: 45%;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-align: left;
-    text-transform: uppercase;
-    color: var(--text-muted);
-  }
-
-  /* The first cell names the row: the card's title, full width. */
-  .table-wrap > table.cardable td:first-child {
-    display: block;
-    margin-bottom: 3px;
-    padding-bottom: 7px;
-    border-bottom: 1px solid var(--border);
-    font-size: 0.9375rem;
-    font-weight: 600;
-    text-align: left;
-  }
-
-  .table-wrap > table.cardable td:first-child::before {
-    display: none;
-  }
-
-  /* An expanded or "nothing here" row is a single wide cell. */
-  .table-wrap > table.cardable td:only-child {
-    display: block;
+  .table-wrap > table.card-mode tbody tr {
     margin: 0;
-    padding-bottom: 5px;
-    border: 0;
-    font-size: inherit;
-    font-weight: inherit;
   }
 
-  .table-wrap > table.cardable td:empty {
-    display: none;
-  }
-
-  /* Action buttons sit together at the foot of the card. */
-  .table-wrap > table.cardable td:last-child:not(:first-child):has(button, a) {
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 4px;
-    padding-top: 9px;
-    border-top: 1px solid var(--border);
-  }
-
-  .table-wrap > table.cardable td:last-child:not(:first-child):has(button, a)::before {
-    margin-right: auto;
-  }
-
-  .table-wrap > table.cardable td :is(select, input) {
-    max-width: 60%;
-  }
-
-  .table-wrap > table.cardable td app-device-name {
-    max-width: 100%;
+  .table-wrap > table.card-mode tbody tr:has(> td:only-child) {
+    grid-column: 1 / -1;
   }
 }
 

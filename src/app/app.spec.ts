@@ -104,20 +104,41 @@ describe('App', () => {
     bar!.querySelectorAll('a, button').forEach((item) => expect(item.getAttribute('aria-label')).toBeTruthy());
   });
 
-  it('opens the full menu from the bottom bar\'s More button', async () => {
+  it('opens the More sheet from the bottom bar, without the bar\'s own screens', async () => {
     signIn();
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
     const more = root.querySelector('nav.bottom-nav button.bottom-more') as HTMLButtonElement;
-    expect(more.getAttribute('aria-controls')).toBe('side-panel');
+    expect(more.getAttribute('aria-controls')).toBe('more-sheet');
     expect(more.getAttribute('aria-expanded')).toBe('false');
-    expect(root.querySelector('.panel')?.classList.contains('open')).toBe(false);
+    expect(root.querySelector('#more-sheet')).toBeNull();
     more.click();
     fixture.detectChanges();
-    expect(root.querySelector('.panel')?.classList.contains('open')).toBe(true);
+    const sheet = root.querySelector('#more-sheet') as HTMLElement;
+    expect(sheet).toBeTruthy();
+    expect(sheet.getAttribute('role')).toBe('dialog');
     expect(more.getAttribute('aria-expanded')).toBe('true');
     expect(more.classList.contains('active')).toBe(true);
+    // The side panel stays shut: More is its own sheet now.
+    expect(root.querySelector('.panel')?.classList.contains('open')).toBe(false);
+    const links = Array.from(sheet.querySelectorAll('.more-grid a')).map((a) => a.getAttribute('href'));
+    expect(links).toContain('/settings');
+    expect(links).not.toContain('/dashboard');
+    expect(links).not.toContain('/map');
+    // An admin's long menu gets a search box that narrows the tiles.
+    const search = sheet.querySelector('input.more-search') as HTMLInputElement;
+    expect(search).toBeTruthy();
+    search.value = 'users';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const found = Array.from(root.querySelectorAll('#more-sheet .more-grid a')).map((a) => a.getAttribute('href'));
+    expect(found).toContain('/users');
+    expect(found).not.toContain('/settings');
+    // Closing it takes the sheet away.
+    (root.querySelector('#more-sheet .more-close') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(root.querySelector('#more-sheet')).toBeNull();
   });
 
   it('leaves out a bottom bar item the account may not reach', async () => {
