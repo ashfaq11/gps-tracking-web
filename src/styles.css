@@ -1687,8 +1687,10 @@ nav a.active {
     top: 52px;
   }
 
+  /* --top-corner-w is that corner's measured width (shared/top-corner-inset.ts): its theme picker
+     and account menu made it far wider than the old fixed 96px, and it covered Refresh. */
   .page > .page-head:first-child {
-    padding-right: 96px;
+    padding-right: calc(var(--top-corner-w, 84px) + 12px);
   }
 }
 

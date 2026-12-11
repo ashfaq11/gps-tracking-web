@@ -226,54 +226,59 @@
                   </td>
                 }
                 <td class="num actions">
-                  @if (isAdmin()) {
-                    <button
-                      type="button"
-                      (click)="editSubscription(entry.device.device_id)"
-                      [title]="'devices.editSubscription.title' | translate"
-                    >
-                      {{ 'devices.editSubscription' | translate }}
-                    </button>
-                  }
-                  @if (entry.latest; as fix) {
-                    <a
-                      class="btn icon-btn"
-                      [href]="mapsUrl(fix.latitude, fix.longitude)"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      [title]="'devices.openMaps' | translate"
-                      [attr.aria-label]="'devices.openMaps' | translate"
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>
-                      <span class="lbl">{{ 'devices.openMaps' | translate }}</span>
-                    </a>
-                    <a
-                      class="btn icon-btn"
-                      [href]="directionsUrl(fix.latitude, fix.longitude)"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      [title]="'devices.directions' | translate"
-                      [attr.aria-label]="'devices.directions' | translate"
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8-8-2z" /></svg>
-                      <span class="lbl">{{ 'devices.directions' | translate }}</span>
-                    </a>
-                    @if (auth.hasFeature('share')) {
+                  <!-- One fixed slot per action, so Edit / map / directions / share / Track line up
+                       down the column even on a row that has no position yet. -->
+                  <div class="row-actions" [class.with-edit]="isAdmin()" [class.with-share]="auth.hasFeature('share')">
+                    @if (isAdmin()) {
                       <button
                         type="button"
-                        class="btn icon-btn"
-                        (click)="shareLocation(entry.label, fix, entry.device.last_seen)"
-                        [title]="'devices.shareLocation' | translate"
-                        [attr.aria-label]="'devices.shareLocation' | translate"
+                        class="act-edit"
+                        (click)="editSubscription(entry.device.device_id)"
+                        [title]="'devices.editSubscription.title' | translate"
                       >
-                        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4" /></svg>
-                        <span class="lbl">{{ 'devices.shareLocation' | translate }}</span>
+                        {{ 'devices.editSubscription' | translate }}
                       </button>
                     }
-                  }
-                  <a class="btn" [routerLink]="['/devices', entry.device.device_id]">
-                    {{ 'devices.track' | translate }}
-                  </a>
+                    @if (entry.latest; as fix) {
+                      <a
+                        class="btn icon-btn act-maps"
+                        [href]="mapsUrl(fix.latitude, fix.longitude)"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        [title]="'devices.openMaps' | translate"
+                        [attr.aria-label]="'devices.openMaps' | translate"
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>
+                        <span class="lbl">{{ 'devices.openMaps' | translate }}</span>
+                      </a>
+                      <a
+                        class="btn icon-btn act-dir"
+                        [href]="directionsUrl(fix.latitude, fix.longitude)"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        [title]="'devices.directions' | translate"
+                        [attr.aria-label]="'devices.directions' | translate"
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8-8-2z" /></svg>
+                        <span class="lbl">{{ 'devices.directions' | translate }}</span>
+                      </a>
+                      @if (auth.hasFeature('share')) {
+                        <button
+                          type="button"
+                          class="btn icon-btn act-share"
+                          (click)="shareLocation(entry.label, fix, entry.device.last_seen)"
+                          [title]="'devices.shareLocation' | translate"
+                          [attr.aria-label]="'devices.shareLocation' | translate"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4" /></svg>
+                          <span class="lbl">{{ 'devices.shareLocation' | translate }}</span>
+                        </button>
+                      }
+                    }
+                    <a class="btn act-track" [routerLink]="['/devices', entry.device.device_id]">
+                      {{ 'devices.track' | translate }}
+                    </a>
+                  </div>
                 </td>
               </tr>
             }

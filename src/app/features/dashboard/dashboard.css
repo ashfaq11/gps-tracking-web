@@ -439,7 +439,7 @@ a.strip-item:hover {
    corner (app.html), over the band; the refresh controls step aside for them. */
 @media (min-width: 861px) {
   .hero-top {
-    padding-right: 96px;
+    padding-right: calc(var(--top-corner-w, 84px) + 12px);
   }
 }
 

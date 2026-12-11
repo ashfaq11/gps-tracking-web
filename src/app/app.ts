@@ -9,6 +9,8 @@ import {
   inject,
   signal,
   untracked,
+  viewChild,
+  ElementRef,
 } from '@angular/core';
 import {
   NavigationCancel,
@@ -45,6 +47,7 @@ import { TrackingStore } from './core/tracking-store';
 import { VehicleNotifications } from './core/vehicle-notifications.service';
 import { TranslatePipe } from './shared/pipes/translate.pipe';
 import { startTableCards } from './shared/table-cards';
+import { watchTopCornerInset } from './shared/top-corner-inset';
 import { AlertsBell } from './shared/ui/alerts-bell';
 import { AnnouncementBanner } from './shared/ui/announcement-banner';
 import { OfflineBanner } from './shared/ui/offline-banner';
@@ -250,6 +253,7 @@ export class App {
   protected readonly alerts = inject(AlertCenter);
   protected readonly support = inject(SupportUnread);
   private readonly nativeNotifications = inject(NativeNotifications);
+  private readonly topCorner = viewChild<ElementRef<HTMLElement>>('topCorner');
   private readonly alertSound = inject(AlertSound);
   protected readonly androidBack = inject(AndroidBack);
   private readonly nativeChrome = inject(NativeChrome);
@@ -418,6 +422,12 @@ export class App {
     afterNextRender(() => mapEngine.warmUp());
     // Data tables turn into one card per row on phones (see styles.css).
     afterNextRender(() => startTableCards());
+    // Page headers keep clear of the floating top-right buttons on wide screens. The corner
+    // exists only while signed in, hence the effect rather than a one-off measurement.
+    effect((onCleanup) => {
+      const corner = this.topCorner()?.nativeElement;
+      if (corner) onCleanup(watchTopCornerInset(corner));
+    });
 
     // "(3) Live map - GPS Tracking": new alerts show on a background tab.
     const pageTitle = inject(PageTitleStrategy);

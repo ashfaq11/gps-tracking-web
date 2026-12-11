@@ -49,27 +49,75 @@
   padding: 4px 10px;
 }
 
-/* Two actions per row: keep them on one line and right-aligned with the
-   numeric columns they sit beside. */
+/* Row actions: one horizontal line, right-aligned, with a fixed slot per action so the buttons
+   line up down the column even when a row has no position (no map / directions / share).
+   The cell itself stays a real table cell; making the <td> a flex box took it out of the row,
+   which drew its own border and sat it higher than the rest of the row. */
 td.actions {
-  display: flex;
-  gap: 6px;
-  justify-content: flex-end;
-  align-items: center;
-  white-space: nowrap;
+  width: 1%;
+  text-align: right;
+  vertical-align: middle;
 }
 
-/* Open in Maps / Directions / Share location: icons on a wide screen (five labelled buttons ran
-   off the edge of the table), labels again on a phone, where each row is a card. */
+.row-actions {
+  display: inline-grid;
+  grid-template-columns: 36px 36px auto;
+  grid-template-areas: 'maps dir track';
+  align-items: center;
+  gap: 6px;
+}
+.row-actions.with-share {
+  grid-template-columns: 36px 36px 36px auto;
+  grid-template-areas: 'maps dir share track';
+}
+.row-actions.with-edit {
+  grid-template-columns: auto 36px 36px auto;
+  grid-template-areas: 'edit maps dir track';
+}
+.row-actions.with-edit.with-share {
+  grid-template-columns: auto 36px 36px 36px auto;
+  grid-template-areas: 'edit maps dir share track';
+}
+.act-edit { grid-area: edit; }
+.act-maps { grid-area: maps; }
+.act-dir { grid-area: dir; }
+.act-share { grid-area: share; }
+.act-track { grid-area: track; }
+
+/* Edit (a button) and Track (a link) used different type sizes; every action now matches. */
+.row-actions > button,
+.row-actions > .btn {
+  justify-content: center;
+  min-height: 36px;
+  font-size: 0.75rem;
+}
+.row-actions > :not(.icon-btn) {
+  padding: 0 12px;
+}
+
+/* Open in Maps / Directions / Share location: square icon buttons on a wide screen (five labelled
+   buttons ran off the edge of the table), labels again on a phone, where each row is a card. */
 .icon-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
+/* The global `svg { max-width: 100% }` gives an icon no minimum width, so a squeezed button
+   collapsed to a sliver with the icon gone. Icons keep their size. */
+.icon-btn svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  max-width: none;
+}
+
 @media (min-width: 601px) {
   .icon-btn {
-    padding: 6px 8px;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
   }
   .icon-btn .lbl {
     display: none;
@@ -410,12 +458,17 @@ td.actions {
 
   .vehicle-row td.actions {
     width: 100%;
-    justify-content: flex-start;
-    flex-wrap: wrap;
-    gap: 6px;
     margin: 8px 0 0;
     padding-top: 8px;
     border-top: 1px solid var(--border);
+  }
+
+  /* Phone cards: labelled buttons flow left to right and wrap. */
+  .vehicle-row .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
   }
 
   .vehicle-row td.actions .btn,
@@ -434,7 +487,7 @@ td.actions {
     height: 34px;
   }
 
-  .vehicle-row td.actions {
+  .vehicle-row .row-actions {
     gap: 5px;
   }
 
