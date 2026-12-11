@@ -156,6 +156,9 @@ internal data class ReplayTimelineEvent(
     val tint: Color,
 )
 
+/** Events at the same minute: a halt ends before the drive that leaves it; a halt starts after the drive that reaches it. */
+internal val TIMELINE_ORDER = listOf("RESUME", "DRIVE", "SPEED", "PARK")
+
 @Composable
 internal fun ReplayEventRow(
     title: String,
@@ -331,7 +334,7 @@ internal fun HaltListCard(halts: List<Pair<Int, Stop>>, modifier: Modifier = Mod
                     Modifier.fillMaxWidth().clickable { onPick(index) }.padding(vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("${formatClock(stop.from)} – ${formatClock(stop.shownEnd)}", style = MaterialTheme.typography.bodyMedium)
+                    Text("${formatClock(stop.from)} – ${if (stop.ongoing) tr("native.halt.now", "now") else formatClock(stop.shownEnd)}", style = MaterialTheme.typography.bodyMedium)
                     Text(formatDurationMin(stop.minutes), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -350,7 +353,8 @@ internal fun HaltCard(vehicle: String, stop: Stop, modifier: Modifier = Modifier
     val coords = String.format(java.util.Locale.ENGLISH, "%.5f, %.5f", place.latitude, place.longitude)
     val link = mapsLink(place.latitude, place.longitude)
     val halted = tr("native.halt.title", "Halted {duration}", "duration" to formatDurationMin(stop.minutes))
-    val period = "${formatDateTime(from)} – ${formatClock(to)}"
+    // Still parked: it has not ended, so "now" (the duration counts to it).
+    val period = "${formatDateTime(from)} – ${if (stop.ongoing) tr("native.halt.now", "now") else formatClock(to)}"
     Card(
         modifier.fillMaxWidth().padding(8.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),

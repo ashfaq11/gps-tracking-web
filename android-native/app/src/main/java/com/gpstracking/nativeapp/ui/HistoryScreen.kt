@@ -378,7 +378,9 @@ private class TimelineEntry(val trip: Boolean, val title: String, val time: Stri
 
 /** Trips between the halts, and the halts, in order. */
 private fun timeline(view: FleetRepository.DayView): List<TimelineEntry> {
-    val halts = view.stops.filter { it.isHalt }
+    // A halt still going on counts to now, not to when the day was loaded.
+    val now = java.time.Instant.now()
+    val halts = view.stops.map { it.upTo(now) }.filter { it.isHalt }
     val route = view.route
     if (route.size < 2) return emptyList()
     val out = ArrayList<TimelineEntry>()
@@ -400,7 +402,7 @@ private fun timeline(view: FleetRepository.DayView): List<TimelineEntry> {
         out += TimelineEntry(
             false,
             UiText.t("native.history.halt", "Halt · {duration}", "duration" to formatDurationMin(h.minutes)),
-            formatClock(h.from) + " – " + formatClock(h.shownEnd),
+            formatClock(h.from) + " – " + if (h.ongoing) UiText.t("native.halt.now", "now") else formatClock(h.shownEnd),
             "",
         )
         from = h.to

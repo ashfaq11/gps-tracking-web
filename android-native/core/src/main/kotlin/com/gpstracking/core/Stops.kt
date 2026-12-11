@@ -9,13 +9,23 @@ import java.time.Instant
  * at 12:00 am (not at the day's first fix), and one that runs on past the end
  * of a finished day ends there ([atDayEnd]) -- shown as 11:59 pm.
  */
-data class Stop(val fixes: List<Fix>, val from: Instant, val to: Instant, val atDayEnd: Boolean = false) {
+data class Stop(
+    val fixes: List<Fix>,
+    val from: Instant,
+    val to: Instant,
+    val atDayEnd: Boolean = false,
+    /** Still going on today: the vehicle has not been seen leaving, so it runs on to now ([upTo]). */
+    val ongoing: Boolean = false,
+) {
     val minutes: Double get() = maxOf(0L, Duration.between(from, to).toMillis()) / 60_000.0
     val midpoint: Fix get() = fixes[fixes.size / 2]
     val isHalt: Boolean get() = minutes >= HISTORY_HALT_MIN
 
     /** When to say it ended: a stop to the end of the day ends at 11:59 pm, not at the next 12:00 am. */
     val shownEnd: Instant get() = if (atDayEnd) to.minusSeconds(1) else to
+
+    /** An ongoing stop measured to [now]: a stop found minutes ago must not stay frozen at that moment. */
+    fun upTo(now: Instant): Stop = if (ongoing && now.isAfter(to)) copy(to = now) else this
 }
 
 /**
@@ -84,7 +94,7 @@ fun findStops(
             val first = if (leading && since != null) since else run.first().time().let { if (since != null && it.isBefore(since)) since else it }
             val last = (if (ongoing) end else (departure ?: run.last()).time()).let { if (it.isAfter(end)) end else it }
             val atDayEnd = ongoing && until != null && until.isBefore(now)
-            val stop = Stop(run, first, maxOf(first, last), atDayEnd)
+            val stop = Stop(run, first, maxOf(first, last), atDayEnd, ongoing = ongoing && !atDayEnd)
             // One stationary fix is a stop only if it was seen standing for a minute or more.
             if (run.size >= 2 || ongoing || (departure != null && stop.minutes >= HISTORY_HALT_MIN)) stops += stop
         }
@@ -164,7 +174,7 @@ private fun addGapStops(
         Duration.between(last.time(), now).toMillis() / 60_000.0 >= QUIET_PARKED_MIN
     ) {
         val from = clip(last.time())
-        result += Stop(listOf(last), from, maxOf(from, now))
+        result += Stop(listOf(last), from, maxOf(from, now), ongoing = true)
     }
     return result.sortedBy { it.from }
 }

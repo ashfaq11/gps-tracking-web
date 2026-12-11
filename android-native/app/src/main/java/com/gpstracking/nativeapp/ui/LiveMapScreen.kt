@@ -557,6 +557,14 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             // Minimised: only the name row stays, so the map is almost full screen. Tap the handle or
             // the arrow, or swipe the sheet down / up, to switch. A new vehicle opens it again.
             var collapsed by remember(selected.deviceId) { mutableStateOf(false) }
+            // The server sends no halted_since for a tracker that goes quiet while parked: work it
+            // out from today's fixes (the halt still going on), so a parked vehicle still shows it.
+            var parkedSince by remember(selected.deviceId) { mutableStateOf<String?>(null) }
+            LaunchedEffect(selected.deviceId, selected.haltedSince, selected.lastSeen) {
+                if (selected.haltedSince != null || (fix?.speedKmh ?: 0) > 0) { parkedSince = null; return@LaunchedEffect }
+                parkedSince = runCatching { app.fleet.dayView(selected.deviceId, todayIst()) }.getOrNull()
+                    ?.stops?.lastOrNull { it.ongoing }?.from?.toString()
+            }
             var dragged by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
             Card(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -604,7 +612,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                         Spacer(Modifier.width(4.dp))
                         Muted("km/h")
                         Spacer(Modifier.weight(1f))
-                        HaltedPill(selected.haltedSince)
+                        HaltedPill(selected.haltedSince ?: parkedSince)
                         Spacer(Modifier.width(6.dp))
                         IgnitionPill(selected.ignition)
                     }

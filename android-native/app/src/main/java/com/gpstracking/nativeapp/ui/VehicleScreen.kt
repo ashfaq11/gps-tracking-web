@@ -170,7 +170,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
     // Mirrors `playing` (declared with the replay below) for the loader.
     var replayPlaying by remember { mutableStateOf(false) }
     var route by remember { mutableStateOf<List<Fix>>(emptyList()) }
-    var stops by remember { mutableStateOf<List<Stop>>(emptyList()) }
+    var dayStops by remember { mutableStateOf<List<Stop>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
@@ -198,7 +198,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
         selectedStop = null
         clusterStops = emptyList()
         route = emptyList()
-        stops = emptyList()
+        dayStops = emptyList()
         error = null
         try {
             // The fixes, the cleaned route and the stops, off the main thread (a busy
@@ -206,7 +206,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
             // the day was prefetched or opened before.
             val view = app.fleet.dayView(deviceId, date)
             route = view.route
-            stops = view.stops
+            dayStops = view.stops
             fixes = view.fixes
             // Today: keep following the vehicle. Each new fix from the live
             // socket joins the day, so the marker stays where the vehicle is
@@ -228,7 +228,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                         cleanRoute(ordered) to findStops(ordered, since = w.since, until = w.until)
                     }
                     route = c2
-                    stops = s2
+                    dayStops = s2
                     fixes = merged.byFixTime()
                 }
             }
@@ -241,6 +241,16 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
         }
     }
 
+    // A halt still going on runs on to now, every half minute, not to when the day was loaded.
+    var nowTick by remember { mutableStateOf(Instant.now()) }
+    val hasOngoing = dayStops.any { it.ongoing }
+    LaunchedEffect(hasOngoing) {
+        while (hasOngoing) {
+            nowTick = Instant.now()
+            kotlinx.coroutines.delay(30_000)
+        }
+    }
+    val stops = remember(dayStops, nowTick) { dayStops.map { it.upTo(nowTick) } }
     val all = fixes.orEmpty()
     var speed by rememberSaveable { mutableIntStateOf(60) }
     var replayTab by rememberSaveable { mutableStateOf("summary") }
@@ -340,21 +350,21 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
     // The halt the vehicle is standing in right now (index into `stops`, -1 for none): its map badge would sit
     // under the car and peek out from behind it, so it is left off the map while the car is there. The car's
     // own small P badge stands for it (set below, once the replay's position is known).
-    var hiddenHalt by remember(route, stops) { mutableIntStateOf(-1) }
-    LaunchedEffect(style, gMap, route, stops, lowZoom, hiddenHalt) {
+    var hiddenHalt by remember(route, dayStops) { mutableIntStateOf(-1) }
+    LaunchedEffect(style, gMap, route, dayStops, lowZoom, hiddenHalt) {
         if (style == null && gMap == null) return@LaunchedEffect
-        val shown = if (hiddenHalt in stops.indices) stops.filterIndexed { i, _ -> i != hiddenHalt } else stops
+        val shown = if (hiddenHalt in dayStops.indices) dayStops.filterIndexed { i, _ -> i != hiddenHalt } else dayStops
         // The line skips weak-satellite fixes, impossible jumps and the drift around a
         // halt (drawingRoute); replay, distance and stops keep the full cleaned route.
         val radius = haltClusterRadius(if (lowZoom) 0.0 else HALT_CLUSTER_ZOOM)
         style?.let { MapLayers.setRoute(it, drawingRoute(route), shown, radius) }
         // Google's badges keep their indexes into the full day, so a tap opens the right halt
         // even while the one under the car is left off.
-        gMap?.let { GoogleLayers.setRoute(it, drawingRoute(route), stops, radius, hidden = hiddenHalt) }
+        gMap?.let { GoogleLayers.setRoute(it, drawingRoute(route), dayStops, radius, hidden = hiddenHalt) }
     }
     // Fitting the route is separate from redrawing the halts: merging or splitting the halt badges
     // as the viewer crosses a zoom level must never move the camera (it used to re-fit and zoom out).
-    LaunchedEffect(style, gMap, route, stops) {
+    LaunchedEffect(style, gMap, route, dayStops) {
         // Opened from the Vehicles or the History tab, the camera goes to the vehicle itself at street
         // level: where it is now today, where it ended up on a past day. (The route stays drawn, and the
         // focus button / maximize give the wider view.)
@@ -380,6 +390,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
     val evParkStart = tr("native.replay.ev.parkStart", "Parking halt started")
     val evParkEnd = tr("native.replay.ev.parkEnd", "Parking halt ended")
     val evBegan = tr("native.replay.ev.began", " · began ")
+    val evStillParked = tr("native.replay.ev.stillParked", " · still parked")
     val replayEvents = remember(route, stops, overspeedLimit, evDrive) {
         buildList {
             var movingStart = -1
@@ -417,10 +428,16 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
             stops.filter { it.isHalt }.forEach { stop ->
                 val startIndex = route.indexOfFirst { !it.time().isBefore(stop.from) }.let { if (it < 0) 0 else it }
                 val endIndex = route.indexOfLast { !it.time().isAfter(stop.shownEnd) }.coerceAtLeast(startIndex)
-                add(ReplayTimelineEvent(stop.from, evParkStart, formatDurationMin(stop.minutes), startIndex, "PARK", Color(0xFF2563EB)))
-                add(ReplayTimelineEvent(stop.shownEnd, evParkEnd, formatDurationMin(stop.minutes), endIndex, "RESUME", Color(0xFF0D9488)))
+                if (stop.ongoing) {
+                    // Still parked: no end yet, the duration runs to now.
+                    add(ReplayTimelineEvent(stop.from, evParkStart, formatDurationMin(stop.minutes) + evStillParked, startIndex, "PARK", Color(0xFF2563EB)))
+                } else {
+                    add(ReplayTimelineEvent(stop.from, evParkStart, formatDurationMin(stop.minutes), startIndex, "PARK", Color(0xFF2563EB)))
+                    add(ReplayTimelineEvent(stop.shownEnd, evParkEnd, formatDurationMin(stop.minutes), endIndex, "RESUME", Color(0xFF0D9488)))
+                }
             }
-        }.distinctBy { Triple(it.time, it.tag, it.fixIndex) }.sortedBy { it.time }
+            // At the same minute a halt ends before the drive that leaves it starts.
+        }.distinctBy { Triple(it.time, it.tag, it.fixIndex) }.sortedWith(compareBy({ it.time }, { TIMELINE_ORDER.indexOf(it.tag) }))
     }
     val topLabel = topFix?.let { tr("native.topSpeed.mark", "Top {speed}", "speed" to formatSpeed(it.speedKmh)) }.orEmpty()
     LaunchedEffect(style, gMap, topFix, topLabel) {
@@ -785,7 +802,12 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                                 shareText(context, name + " · Trip replay", lines.joinToString("\n"))
                             }
                 val index = shownIndex
-                val halted = remember(route, index) { index?.let { haltedMinutesAt(route, it, dayWindow(date).since) } }
+                val halted = remember(route, index, stops) {
+                    // At the newest fix of a halt still going on: how long it has stood, to now.
+                    val ongoing = stops.lastOrNull { it.ongoing && it.isHalt }
+                    if (index != null && index == route.lastIndex && ongoing != null && (route[index].speedKmh ?: 0) == 0) ongoing.minutes
+                    else index?.let { haltedMinutesAt(route, it, dayWindow(date).since) }
+                }
                 // The replay, floating over the bottom of the map: play, title, speed, share and
                 // collapse with the slider; the moment shown (to the second) always; the tabs when expanded.
                 Card(
