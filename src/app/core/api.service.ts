@@ -23,6 +23,7 @@ import {
   AnnouncementCreate,
   Device,
   DailyPositionReport,
+  DayTimeline,
   DeviceClaimRequest,
   DeviceCommand,
   DeviceProfile,
@@ -315,6 +316,14 @@ export class ApiService {
     return this.http.get<Fix[]>(
       `${this.base}/devices/${encodeURIComponent(deviceId)}/locations`,
       { params },
+    );
+  }
+
+  /** A vehicle's trips and halts in [since, until], with their totals (the History page). */
+  dayTimeline(deviceId: string, since: string, until: string): Observable<DayTimeline> {
+    return this.http.get<DayTimeline>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/timeline`,
+      { params: new HttpParams().set('since', since).set('until', until) },
     );
   }
 

@@ -419,6 +419,31 @@ export interface DeviceReport {
   last_fix_at: string | null;
 }
 
+/** One trip or halt of a vehicle's day -- GET /devices/{id}/timeline. */
+export interface TimelineEntry {
+  kind: 'trip' | 'halt';
+  start: string;
+  end: string;
+  distance_km?: number;
+  running_minutes?: number;
+  max_speed_kmh?: number | null;
+  /** A trip or halt that began before the window. */
+  from_before?: boolean;
+  /** A halt still going on at the end of the window. */
+  ongoing?: boolean;
+}
+
+/** A vehicle's day: its trips and halts, and the trip report's totals, which they add up to. */
+export interface DayTimeline {
+  device_id: string;
+  distance_km: number;
+  running_minutes: number;
+  halt_count: number;
+  halt_minutes?: number;
+  max_speed_kmh?: number | null;
+  entries: TimelineEntry[];
+}
+
 /** A stretch of driving worth a second look -- api/driving.py. */
 export interface DrivingEvent {
   kind: 'overspeed' | 'night_drive' | 'long_idle' | 'long_halt';
