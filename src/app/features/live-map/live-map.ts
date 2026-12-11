@@ -8,10 +8,12 @@ import { TodayStatsStore } from '../../core/today-stats';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { Language } from '../../core/language.service';
-import { HALTED_THRESHOLD_MIN, cleanRoute, formatDurationMin, trackDistanceKm } from '../../core/format';
+import { DISPLAY_TIMEZONE, HALTED_THRESHOLD_MIN, cleanRoute, formatDurationMin, statusOf, trackDistanceKm } from '../../core/format';
+import { AddressService } from '../../core/address.service';
+import { toDateInput } from '../geofence-report/day-window';
 import { LiveSocket } from '../../core/live-socket.service';
 import { withLiveTrail } from '../../core/live-trail';
-import { Fix, Geofence } from '../../core/models';
+import { DeviceStatus, Fix, Geofence } from '../../core/models';
 import { TrackingStore } from '../../core/tracking-store';
 import { environment } from '../../../environments/environment';
 import { MapView } from '../../shared/map/map';
@@ -35,6 +37,10 @@ const MAX_TRAIL_FIXES = 600;
 const MIN_TRAIL_METRES = 30;
 /** Fleet positions loaded longer ago than this (a saved snapshot) do not seed the trails. */
 const SAVED_POSITIONS_OLD_MS = 10 * 60_000;
+/** The phone's status chips: every vehicle, or one status. */
+export type StatusFilter = 'all' | DeviceStatus;
+const STATUS_ORDER: DeviceStatus[] = ['live', 'idle', 'stale', 'offline'];
+
 const TRAIL_COLORS = ['#0ea5e9', '#f97316', '#10b981', '#e11d48', '#8b5cf6', '#eab308', '#14b8a6', '#ec4899'];
 
 /** One stable colour per vehicle. */
@@ -79,9 +85,43 @@ export class LiveMap {
   protected readonly selected = signal<string | null>(null);
   /** Client-side fleet search; it never triggers another API request. */
   protected readonly search = signal('');
+  /**
+   * Phones and tablets: the status chips over the map (admins, who see statuses). It narrows
+   * the cards and the markers alike; "all" is every vehicle.
+   */
+  protected readonly statusFilter = signal<StatusFilter>('all');
+  protected statusFor(lastSeen: string | null | undefined): DeviceStatus {
+    return statusOf(lastSeen);
+  }
+  /** The vehicles the status chips let through (every one for a non-admin). */
+  private readonly filtered = computed(() => {
+    const status = this.statusFilter();
+    const entries = this.store.positioned();
+    if (status === 'all' || !this.isAdmin()) return entries;
+    return entries.filter(({ device }) => statusOf(device.last_seen) === status);
+  });
+  protected readonly statusChips = computed(() => {
+    // Counted over the vehicles on the map, so a chip's number is how many cards it leaves.
+    const all = this.store.positioned();
+    const counts: Record<DeviceStatus, number> = { live: 0, idle: 0, stale: 0, offline: 0 };
+    for (const { device } of all) counts[statusOf(device.last_seen)]++;
+    return [
+      { id: 'all' as StatusFilter, label: this.language.t('map.filter.all'), count: all.length },
+      ...STATUS_ORDER.map((id) => ({ id: id as StatusFilter, label: this.language.t('status.' + id), count: counts[id] })),
+    ];
+  });
+  /** Today's date in IST, for the History button (the vehicle page opens on that day). */
+  protected readonly today = toDateInput(new Date(), DISPLAY_TIMEZONE);
+  private readonly addresses = inject(AddressService);
+  protected addressOf(fix: Fix): string | null {
+    return this.addresses.addressFor(fix.latitude, fix.longitude, fix.gps_fixed);
+  }
+  protected directionsUrl(fix: Fix): string {
+    return `https://www.google.com/maps/dir/?api=1&destination=${fix.latitude.toFixed(6)},${fix.longitude.toFixed(6)}`;
+  }
   protected readonly visibleEntries = computed(() => {
     const query = this.search();
-    const entries = this.store.positioned();
+    const entries = this.filtered();
     if (!query.trim()) return entries;
     // Same rule as the Devices list: name, id or owner, spaces and dashes ignored.
     return entries.filter(({ device }) => this.names.matches(device.device_id, query));
@@ -177,7 +217,7 @@ export class LiveMap {
 
   private readonly vehicleMarkers = computed<MapMarker[]>(() =>
     toDeviceMarkers(
-      this.store.positioned(),
+      this.filtered(),
       (id) => this.names.labelFor(id),
       (id) => this.store.haltedMinutes(id),
       (id) => this.icons.iconFor(id),
