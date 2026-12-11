@@ -34,7 +34,7 @@ describe('notReportingReasons', () => {
         battery_level: 1,
         gsm_level: 0,
       }),
-      fix({ gps_fixed: false }),
+      fix({ gps_fixed: false, satellites: 2 }),
       NOW,
     );
     expect(reasons).toEqual([
@@ -45,6 +45,10 @@ describe('notReportingReasons', () => {
       'notreporting.signal',
       'notreporting.power',
     ]);
+  });
+
+  it('a position with the lock flag cleared but 13 satellites in use is not a no-lock reason', () => {
+    expect(notReportingReasons(device({}), fix({ gps_fixed: false, satellites: 13 }), NOW)).not.toContain('notreporting.noLock');
   });
 
   it('a SIM ending in the future is not a reason', () => {

@@ -39,6 +39,19 @@ describe('placeLiveFix', () => {
     expect(placeLiveFix(shown, fix(12.5, 2, { satellites: 0 }), []).latitude).toBe(12.91);
   });
 
+  it('keeps the shown position lock with it, so one no-lock report does not mark it old', () => {
+    const shown = fix(12.91, 1);
+    const placed = placeLiveFix(shown, fix(12.5, 2, { gps_fixed: false, satellites: 0 }), []);
+    expect(placed.gps_fixed).toBe(true);
+    expect(placed.satellites).toBe(9);
+    expect(placed.received_at).toBe(fix(12.5, 2).received_at);
+  });
+
+  it('still says no lock when the shown position had none either', () => {
+    const shown = fix(12.91, 1, { gps_fixed: false, satellites: 0 });
+    expect(placeLiveFix(shown, fix(12.5, 2, { gps_fixed: false, satellites: 0 }), []).gps_fixed).toBe(false);
+  });
+
   it('takes a real new position, and a parked repeat with a new fix time', () => {
     const shown = fix(12.9, 0, { speed_kmh: 0 });
     const seen = rememberPosition([], shown);

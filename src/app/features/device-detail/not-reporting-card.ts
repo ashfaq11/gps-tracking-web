@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 
-import { batteryBars, hasGpsLock, istDayStart, statusOf } from '../../core/format';
+import { batteryBars, istDayStart, positionMayBeOld, statusOf } from '../../core/format';
 import { Device, Fix } from '../../core/models';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
@@ -25,7 +25,7 @@ export function notReportingReasons(device: Device, fix: Fix | null | undefined,
   if (device.last_seen == null) reasons.push('notreporting.never');
   if ((daysUntil(device.sim_expiry_date, new Date(now)) ?? 1) < 0) reasons.push('notreporting.sim');
   if (device.subscription_status === 'expired') reasons.push('notreporting.subscription');
-  if (fix && !hasGpsLock(fix)) reasons.push('notreporting.noLock');
+  if (fix && positionMayBeOld(fix)) reasons.push('notreporting.noLock');
   if ((batteryBars(device) ?? 6) <= 2) reasons.push('notreporting.battery');
   if ((device.gsm_level ?? 4) <= 1) reasons.push('notreporting.signal');
   if (device.last_seen != null) {

@@ -23,6 +23,23 @@ class LivePositionTest {
     }
 
     @Test
+    fun theShownPositionKeepsItsLockSoOneNoLockReportDoesNotMarkItOld() {
+        val shown = fix(1, 0, 500.0)
+        val next = fix(2, 60, gpsFixed = false, satellites = 0)
+        val placed = placeFix(shown, next, emptyList())
+        assertEquals(true, placed.gpsFixed)
+        assertEquals(8, placed.satellites)
+        assertEquals(next.receivedAt, placed.receivedAt)
+        assertEquals(false, placed.positionMayBeOld())
+    }
+
+    @Test
+    fun aShownPositionWithNoLockStillHasNoLock() {
+        val shown = fix(1, 0, gpsFixed = false, satellites = 0)
+        assertEquals(true, placeFix(shown, fix(2, 60, gpsFixed = false, satellites = 0), emptyList()).positionMayBeOld())
+    }
+
+    @Test
     fun aRealMoveAndAParkedReadingAreTaken() {
         val shown = fix(1, 0, speed = 0)
         val seen = rememberPosition(emptyList(), shown)

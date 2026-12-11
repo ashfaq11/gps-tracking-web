@@ -23,6 +23,7 @@ import {
   byFixTime,
   cleanRoute,
   hasGpsLock,
+  positionMayBeOld,
   fixTime,
   formatClock,
   formatCoords,
@@ -1065,6 +1066,7 @@ export class DeviceDetail {
   protected formatNumber = formatNumber;
   protected fixTime = fixTime;
   protected hasGpsLock = hasGpsLock;
+  protected positionMayBeOld = positionMayBeOld;
 
   /**
    * "Halted for 34 min" for a history row, only when that fix falls inside

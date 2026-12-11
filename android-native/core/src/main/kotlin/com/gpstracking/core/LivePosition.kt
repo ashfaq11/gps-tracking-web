@@ -49,7 +49,15 @@ fun Fix.isLivePosition(seen: List<SeenPosition>): Boolean = isRealPosition() && 
 /** [fix] as it should stand, given the position shown now ([known]) and the vehicle's recent positions. */
 fun placeFix(known: Fix?, fix: Fix, seen: List<SeenPosition>): Fix {
     if (known == null || (fix.isRealPosition() && !fix.isStaleRepeat(seen))) return fix
-    return fix.copy(latitude = known.latitude, longitude = known.longitude, courseDeg = known.courseDeg)
+    // The position stays the shown one, so its lock does too: one report without a lock must not
+    // mark a good position as "No GPS lock - may be old".
+    return fix.copy(
+        latitude = known.latitude,
+        longitude = known.longitude,
+        courseDeg = known.courseDeg,
+        gpsFixed = known.gpsFixed,
+        satellites = known.satellites,
+    )
 }
 
 /**

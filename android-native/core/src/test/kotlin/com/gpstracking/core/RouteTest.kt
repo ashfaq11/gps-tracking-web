@@ -6,6 +6,16 @@ import kotlin.test.assertTrue
 
 class RouteTest {
     @Test
+    fun positionMayBeOldOnlyWithoutARealFix() {
+        assertEquals(false, fix(1, 0).positionMayBeOld())
+        assertEquals(false, fix(2, 0, gpsFixed = false, satellites = 15).positionMayBeOld())
+        assertEquals(false, fix(3, 0, gpsFixed = false, satellites = 4).positionMayBeOld())
+        assertEquals(true, fix(4, 0, gpsFixed = false, satellites = 3).positionMayBeOld())
+        assertEquals(true, fix(5, 0, gpsFixed = false, satellites = null).positionMayBeOld())
+        assertEquals(true, fix(6, 0, gpsFixed = true, satellites = 0).positionMayBeOld())
+    }
+
+    @Test
     fun dropsNoLockAndZeroZeroFixes() {
         val fixes = listOf(
             fix(1, 0),

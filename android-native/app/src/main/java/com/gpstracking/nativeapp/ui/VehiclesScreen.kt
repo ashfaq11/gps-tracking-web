@@ -51,7 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.gpstracking.core.formatDateTime
-import com.gpstracking.core.hasGpsLock
+import com.gpstracking.core.positionMayBeOld
 import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.vehicleGlyph
 import com.gpstracking.core.formatSpeed
@@ -248,7 +248,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                         }
                         // Where it is, in words: one line, cut off with an ellipsis. A position with no GPS lock
                         // is an old one the tracker kept: say so instead of naming a place.
-                        if (fix != null && !fix.hasGpsLock()) {
+                        if (fix != null && fix.positionMayBeOld()) {
                             Text(
                                 tr("gps.noLock.note", "No GPS lock - this position may be old"),
                                 style = MaterialTheme.typography.bodySmall,
@@ -256,7 +256,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                                 fontWeight = FontWeight.Medium,
                             )
                         } else {
-                            placeName(app, fix?.latitude, fix?.longitude, fix?.gpsFixed)?.let { place ->
+                            placeName(app, fix?.latitude, fix?.longitude, fix?.positionMayBeOld() != true)?.let { place ->
                                 Text(
                                     place,
                                     style = MaterialTheme.typography.bodySmall,
@@ -377,7 +377,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                                     val lastKnown = tr("share.lastKnown", "Last known position - may not be where it is now")
                                     QuickAction(Icons.Default.Share, tr("native.quick.share", "Share"), Modifier.weight(1f)) {
                                         // An offline vehicle or one with no lock: say it is the last known position.
-                                        val old = status == DeviceStatus.OFFLINE || !fix.hasGpsLock()
+                                        val old = status == DeviceStatus.OFFLINE || fix.positionMayBeOld()
                                         shareText(
                                             context,
                                             device.label,

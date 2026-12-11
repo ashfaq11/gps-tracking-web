@@ -12,7 +12,7 @@ import { forkJoin, of } from 'rxjs';
 import { AddressService } from '../../core/address.service';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { batteryBars, digitsOnly, fixTime, formatNumber, formatSpeed, formatTimestamp, hasGpsLock, needsAttention, parseTime, signalIsFresh, statusOf } from '../../core/format';
+import { batteryBars, digitsOnly, fixTime, formatNumber, formatSpeed, formatTimestamp, hasGpsLock, needsAttention, positionMayBeOld, parseTime, signalIsFresh, statusOf } from '../../core/format';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceSubscriptionPanel } from '../device-detail/device-subscription';
 import { Language } from '../../core/language.service';
@@ -97,6 +97,7 @@ export class Devices {
   protected readonly formatSpeed = formatSpeed;
   /** A position with no GPS lock is an old one the tracker kept: the row says so instead of naming a place. */
   protected readonly hasGpsLock = hasGpsLock;
+  protected readonly positionMayBeOld = positionMayBeOld;
 
   private readonly api = inject(ApiService);
   protected readonly auth = inject(AuthService);
@@ -266,7 +267,7 @@ export class Devices {
    * position was taken and, for an offline vehicle or one with no GPS lock, that it is the last known one. */
   protected async shareLocation(name: string, fix: Fix, lastSeen: string | null | undefined): Promise<void> {
     const url = this.mapsUrl(fix.latitude, fix.longitude);
-    const old = !hasGpsLock(fix) || statusOf(lastSeen) === 'offline';
+    const old = positionMayBeOld(fix) || statusOf(lastSeen) === 'offline';
     const text = [name, formatTimestamp(fixTime(fix)), old ? this.language.t('share.lastKnown') : null]
       .filter((line): line is string => !!line)
       .join('\n');

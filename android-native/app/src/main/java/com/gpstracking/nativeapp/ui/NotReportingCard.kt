@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.gpstracking.core.batteryBars
 import com.gpstracking.core.Device
 import com.gpstracking.core.DeviceStatus
-import com.gpstracking.core.hasGpsLock
+import com.gpstracking.core.positionMayBeOld
 import com.gpstracking.core.statusOf
 import com.gpstracking.nativeapp.App
 
@@ -49,7 +49,7 @@ fun NotReportingCard(app: App, device: Device) {
         if (device.lastSeen == null) add(never)
         if ((daysUntil(device.simExpiryDate) ?: 1L) < 0) add(simEnded)
         if (device.subscriptionStatus == "expired") add(subEnded)
-        if (spot != null && !spot.hasGpsLock()) add(noLock)
+        if (spot != null && spot.positionMayBeOld()) add(noLock)
         if ((device.batteryBars ?: 6) <= 2) add(battery)
         if ((device.gsmLevel ?: 4) <= 1) add(signal)
         if (device.lastSeen != null) {
