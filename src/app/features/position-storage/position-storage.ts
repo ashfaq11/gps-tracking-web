@@ -230,7 +230,7 @@ import { Language } from '../../core/language.service';
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; min-width: 440px; }
     th, td { padding: 11px 16px; border-bottom: 1px solid var(--border); text-align: left; font-size: .84rem; }
-    th { color: var(--text-muted); font-size: .75rem; font-weight: 650; background: var(--surface-muted, transparent); }
+    th { color: var(--text-muted); font-size: .75rem; font-weight: 600; background: var(--surface-muted, transparent); }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
     .count { font-weight: 700; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }

@@ -115,7 +115,7 @@
 /* Notification inbox: make unread state, timestamp and tap targets easier to scan. */
 .entry { min-height: 54px; border-radius: 10px; transition: background-color 140ms ease, border-color 140ms ease; }
 .entry.unread { border-left-width: 4px; border-left-color: var(--accent); }
-.entry.unread .text { font-weight: 650; }
+.entry.unread .text { font-weight: 600; }
 .entry:hover { background: color-mix(in srgb, var(--accent-soft) 58%, var(--bg-raised)); }
 .text:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .when { color: var(--text-muted); font-variant-numeric: tabular-nums; }

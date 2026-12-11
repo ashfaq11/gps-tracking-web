@@ -49,8 +49,8 @@
   align-items: center;
   gap: 8px;
   color: var(--brand-glow);
-  font-size: 0.7rem;
-  font-weight: 750;
+  font-size: 0.75rem;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.15em;
 }
@@ -151,7 +151,7 @@ a.strip-item:hover {
 .strip-value {
   color: #fff;
   font-size: clamp(1.4rem, 2.2vw, 1.85rem);
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
@@ -375,7 +375,7 @@ a.strip-item:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .state-pill {
@@ -386,7 +386,7 @@ a.strip-item:hover {
   padding: 3px 9px;
   border-radius: 999px;
   font-size: 0.72rem;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--state);
   background: color-mix(in srgb, var(--state) 12%, transparent);
 }
@@ -412,13 +412,13 @@ a.strip-item:hover {
 .vehicle-stats .label {
   display: block;
   color: var(--text-faint);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
 
 .vehicle-stats .value {
-  font-weight: 650;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
