@@ -25,6 +25,9 @@ fun statusOf(lastSeen: String?, now: Instant = Instant.now()): DeviceStatus {
 /** A vehicle still reporting but stopped this many minutes is "Halted" (its live badge). */
 const val HALTED_THRESHOLD_MIN = 10
 
+/** A stop this long or longer is a halt, everywhere: the API's HALT_THRESHOLD (api/reports.py). */
+const val TIMELINE_HALT_MIN = 10.0
+
 /** A single stationary fix counts as a stop once seen standing this long (a halt needs [TIMELINE_HALT_MIN]). */
 const val HISTORY_HALT_MIN = 1
 

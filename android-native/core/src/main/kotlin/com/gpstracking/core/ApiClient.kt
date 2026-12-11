@@ -522,6 +522,10 @@ class ApiClient(
         send("PUT", "devices/$deviceId/archived", body(DeviceArchivedIn.serializer(), DeviceArchivedIn(archived)), DeviceArchived.serializer())
 
     /** Where a vehicle stood 10+ minutes over the last `days` (1..30), longest total first (404 on an older server). */
+    /** A vehicle's trips and halts in [since, until], adding up to the trip report (404 on an older server). */
+    suspend fun dayTimeline(deviceId: String, since: Instant, until: Instant): DayTimeline =
+        get(url("devices/$deviceId/timeline") { window(since, until) }, DayTimeline.serializer())
+
     suspend fun topPlaces(deviceId: String, days: Int): List<TopPlace> =
         get(url("devices/$deviceId/top-places") { addQueryParameter("days", days.toString()) }, ListSerializer(TopPlace.serializer()))
 

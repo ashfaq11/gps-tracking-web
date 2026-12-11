@@ -907,3 +907,30 @@ data class TrackerCount(@SerialName("device_id") val deviceId: String, val posit
 
 @Serializable
 data class TrackerDayCount(val day: String, @SerialName("device_id") val deviceId: String, val positions: Long = 0)
+
+/** One trip or halt of a vehicle's day (`GET /devices/{id}/timeline`): the server's one calculation. */
+@Serializable
+data class TimelineEntry(
+    val kind: String,
+    val start: String,
+    val end: String,
+    @SerialName("distance_km") val distanceKm: Double = 0.0,
+    @SerialName("running_minutes") val runningMinutes: Double = 0.0,
+    @SerialName("max_speed_kmh") val maxSpeedKmh: Int? = null,
+    @SerialName("from_before") val fromBefore: Boolean = false,
+    val ongoing: Boolean = false,
+) {
+    val isTrip: Boolean get() = kind == "trip"
+}
+
+/** A vehicle's day: its trips and halts, and the trip report's totals, which they add up to. */
+@Serializable
+data class DayTimeline(
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("distance_km") val distanceKm: Double,
+    @SerialName("running_minutes") val runningMinutes: Double,
+    @SerialName("halt_count") val haltCount: Int,
+    @SerialName("halt_minutes") val haltMinutes: Double = 0.0,
+    @SerialName("max_speed_kmh") val maxSpeedKmh: Int? = null,
+    val entries: List<TimelineEntry> = emptyList(),
+)

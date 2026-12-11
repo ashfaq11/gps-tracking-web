@@ -377,10 +377,10 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
     // replay there. Over the cleaned route, as the server's report is.
     val topIndex = remember(route) { topSpeedIndex(route) }
     // Once per day loaded, not on every replay frame.
-    // The same calculation as History's cards and timeline, so the two screens show the same day.
-    val daySum = remember(route, stops) { com.gpstracking.core.daySummary(route, stops, dayWindow(date).since) }
-    val distanceKm = daySum.distanceKm
-    val haltCount = daySum.haltCount
+    // The day's figures are the server's (the trip report History and the reports show too);
+    // counted from the positions only until it answers.
+    val localKm = remember(route) { com.gpstracking.core.trackDistanceKm(route) }
+    val localHalts = remember(stops) { stops.count { it.isHalt } }
     // A day spent parked has no top speed to mark.
     val topFix = topIndex?.let { route[it] }?.takeIf { (it.speedKmh ?: 0) > 0 }
 
@@ -573,7 +573,13 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
             drivingFigures = d.await()?.devices?.firstOrNull { it.deviceId == deviceId }
         }
     }
-    val movingMinutes = daySum.runningMinutes
+    val distanceKm = tripFigures?.distanceKm ?: localKm
+    val haltCount = tripFigures?.haltCount ?: localHalts
+    val movingMinutes = tripFigures?.runningMinutes ?: remember(route) {
+        route.zipWithNext().sumOf { (from, to) ->
+            if ((from.speedKmh ?: 0) > 0) Duration.between(from.time(), to.time()).toMillis().coerceAtLeast(0) / 60_000.0 else 0.0
+        }
+    }
     val idleMinutes = remember(stops) { stops.filter { it.isHalt }.sumOf { it.minutes } }
     val averageSpeed = if (movingMinutes > 0) distanceKm / (movingMinutes / 60.0) else 0.0
     val movingFixes = remember(route) { route.filter { (it.speedKmh ?: 0) > 0 } }
