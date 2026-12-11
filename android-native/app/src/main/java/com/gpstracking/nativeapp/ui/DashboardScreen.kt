@@ -1,5 +1,6 @@
 package com.gpstracking.nativeapp.ui
 
+import com.gpstracking.nativeapp.data.isFor
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
@@ -100,7 +101,7 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
         FleetRing(statuses, tr("native.dash.updated", "updated {ago}", "ago" to agoText(newest)), onStatus)
 
         SectionCard(tr("dash.drive.title", "Today, {date}", "date" to java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH).format(todayIst()))) {
-            val totals = report?.totals
+            val totals = report?.takeIf { it.isFor(todayIst()) }?.totals
             if (totals == null) {
                 Loading()
             } else {
@@ -114,7 +115,7 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
                                 tr("report.kpi.topSpeed", "Top speed"),
                                 formatSpeed(top),
                                 // Which vehicle it was: the question a fleet owner asks next.
-                                report?.devices?.filter { it.maxSpeedKmh != null }?.maxByOrNull { it.maxSpeedKmh!! }
+                                report?.takeIf { it.isFor(todayIst()) }?.devices?.filter { it.maxSpeedKmh != null }?.maxByOrNull { it.maxSpeedKmh!! }
                                     ?.let { app.fleet.labelFor(it.deviceId) },
                             )
                         },
@@ -137,7 +138,7 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text(device.label, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                        val top = report?.devices?.firstOrNull { it.deviceId == device.deviceId }?.maxSpeedKmh.shownSpeed()
+                        val top = report?.takeIf { it.isFor(todayIst()) }?.devices?.firstOrNull { it.deviceId == device.deviceId }?.maxSpeedKmh.shownSpeed()
                         Muted(
                             listOfNotNull(
                                 agoText(parseTime(device.lastSeen)),

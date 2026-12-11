@@ -4,17 +4,18 @@ import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { createPoller } from '../../core/polling';
+import { TodayStatsStore } from '../../core/today-stats';
 import { DeviceIcons } from '../../core/device-icons.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { Language } from '../../core/language.service';
-import { HALTED_THRESHOLD_MIN, cleanRoute, formatDurationMin, istDayStart, trackDistanceKm, trackSummary } from '../../core/format';
+import { HALTED_THRESHOLD_MIN, cleanRoute, formatDurationMin, trackDistanceKm } from '../../core/format';
 import { LiveSocket } from '../../core/live-socket.service';
 import { withLiveTrail } from '../../core/live-trail';
 import { Fix, Geofence } from '../../core/models';
 import { TrackingStore } from '../../core/tracking-store';
 import { environment } from '../../../environments/environment';
 import { MapView } from '../../shared/map/map';
-import { ExtraStats, toDeviceMarkers } from '../../shared/map/device-markers';
+import { toDeviceMarkers } from '../../shared/map/device-markers';
 import { MapMarker, MapPoint, MapTrack, MapTrail } from '../../shared/map/map.types';
 import { ClusterResult, clusterMarkers } from '../../shared/map/marker-clusters';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
@@ -101,9 +102,8 @@ export class LiveMap {
   protected readonly panelCollapsed = signal(false);
   protected readonly refreshMs = signal(environment.refreshMs);
 
-  /** See dashboard.ts's own copy of this -- fetched only for a clicked
-   * marker, not the whole fleet on every poll. */
-  protected readonly extraStats = signal<Record<string, ExtraStats>>({});
+  /** Today's figures for a clicked vehicle -- see TodayStatsStore. Read again on each poll while it stays selected. */
+  protected readonly todayStats = inject(TodayStatsStore);
 
   /** Every geofence this account can see -- the API scopes the list. */
   protected readonly geofences = signal<Geofence[]>([]);
@@ -182,7 +182,7 @@ export class LiveMap {
       (id) => this.store.haltedMinutes(id),
       (id) => this.icons.iconFor(id),
       (key) => this.language.t(key),
-      (id) => this.extraStats()[id] ?? null,
+      (id) => this.todayStats.get(id),
       this.isAdmin(),
       true,
     ),
@@ -196,7 +196,17 @@ export class LiveMap {
   // On by default: this is the live-tracking screen. Still one click away
   // to turn off via the Auto toggle in the refresh bar.
   protected readonly poller = createPoller(
-    (manual) => (manual ? this.store.refresh() : this.store.refreshIfStale()),
+    (manual) => {
+      if (manual) {
+        this.store.refresh();
+      } else {
+        this.store.refreshIfStale();
+      }
+      const selected = this.selected();
+      if (selected) {
+        this.todayStats.load(selected);
+      }
+    },
     this.refreshMs,
     true,
   );
@@ -273,15 +283,7 @@ export class LiveMap {
   }
 
   private loadExtraStats(deviceId: string): void {
-    if (this.extraStats()[deviceId]) {
-      return;
-    }
-    const since = istDayStart().toISOString();
-    this.api.history(deviceId, 500, since).subscribe({
-      next: (fixes) => {
-        this.extraStats.update((current) => ({ ...current, [deviceId]: trackSummary(fixes) }));
-      },
-      error: () => {},
-    });
+    this.todayStats.load(deviceId);
   }
+
 }

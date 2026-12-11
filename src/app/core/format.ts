@@ -317,7 +317,7 @@ export function formatNumber(value: number | null | undefined): string {
 }
 
 /** Metres between two fixes, on a sphere. Good to ~0.5% at any distance we plot. */
-export function haversineMetres(a: Fix, b: Fix): number {
+export function haversineMetres(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
   const R = 6371000;
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const dLat = toRad(b.latitude - a.latitude);

@@ -1,5 +1,5 @@
 import { Fix } from './models';
-import { SeenPosition, placeLiveFix, rememberPosition } from './live-position';
+import { SeenPosition, placeLiveFix, placeServerFix, rememberPosition } from './live-position';
 
 const T0 = Date.parse('2026-12-08T05:00:00Z');
 
@@ -49,5 +49,37 @@ describe('placeLiveFix', () => {
   it('forgets positions older than 30 minutes', () => {
     const seen = rememberPosition(rememberPosition([], fix(12.9, 0)), fix(12.95, 31));
     expect(seen.map((p) => p.latitude)).toEqual([12.95]);
+  });
+
+  it('keeps the new halt when the tracker resends the previous halt at 0 km/h', () => {
+    const p = fix(12.9, 0, { speed_kmh: 0 });
+    const q = fix(12.92, 10, { speed_kmh: 0 });
+    let seen = rememberPosition(rememberPosition([], p), q);
+    const repeat = fix(12.9, 15, { speed_kmh: 0 });
+    expect(placeLiveFix(q, repeat, seen).latitude).toBe(12.92);
+    seen = rememberPosition(seen, repeat);
+    expect(placeLiveFix(q, fix(12.9, 16, { speed_kmh: 0 }), seen).latitude).toBe(12.92);
+  });
+
+  it('takes back a spot after only parked drift', () => {
+    const a = fix(12.9, 0, { speed_kmh: 0 });
+    const drift = fix(12.90007, 1, { speed_kmh: 0 });
+    const seen = rememberPosition(rememberPosition([], a), drift);
+    expect(placeLiveFix(drift, fix(12.9, 2, { speed_kmh: 0 }), seen).latitude).toBe(12.9);
+  });
+});
+
+describe('placeServerFix', () => {
+  const p = fix(12.9, 0, { speed_kmh: 0 });
+  const q = fix(12.92, 10, { speed_kmh: 0 });
+  const seen = rememberPosition(rememberPosition([], p), q);
+
+  it('does not move the vehicle back to a spot it left', () => {
+    expect(placeServerFix(q, fix(12.9, 15, { speed_kmh: 0 }), seen).latitude).toBe(12.92);
+  });
+
+  it('takes the server answer otherwise', () => {
+    expect(placeServerFix(p, q, seen).latitude).toBe(12.92);
+    expect(placeServerFix(q, fix(12.9, 15, { speed_kmh: 0 }), []).latitude).toBe(12.9);
   });
 });

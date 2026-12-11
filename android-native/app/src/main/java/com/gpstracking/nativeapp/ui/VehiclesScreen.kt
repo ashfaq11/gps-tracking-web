@@ -1,5 +1,7 @@
 package com.gpstracking.nativeapp.ui
 
+import com.gpstracking.core.todayIst
+import com.gpstracking.nativeapp.data.isFor
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -85,7 +87,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
         app.antiTheft.load()
         app.ignitionHealth.load()
     }
-    val day = last24h?.devices.orEmpty().associateBy { it.deviceId }
+    val day = last24h?.takeIf { it.isFor(todayIst()) }?.devices.orEmpty().associateBy { it.deviceId }
 
     // Fresh on opening, then every minute while on screen; positions
     // arrive in between over the live socket.

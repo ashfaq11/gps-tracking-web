@@ -8,7 +8,7 @@ import { ApiFailure } from './api-error.interceptor';
 import { fixTime, parseTime, statusOf } from './format';
 import { loadFleetSnapshot, saveFleetSnapshot } from './fleet-snapshot';
 import { LiveSocket } from './live-socket.service';
-import { SeenPosition, placeLiveFix, rememberPosition, isLivePosition } from './live-position';
+import { SeenPosition, placeLiveFix, placeServerFix, rememberPosition, isLivePosition } from './live-position';
 import { Device, DeviceStatus, DeviceWithFix, Fix, Health, StatsSummary } from './models';
 
 /**
@@ -361,10 +361,14 @@ export class TrackingStore {
     this.api.latestAll().subscribe({
       next: (all) => {
         const next: Record<string, Fix> = {};
+        // The server's answer stands, except a repeat of a spot the vehicle has left (parked at
+        // a new halt, the tracker resending the previous one), judged by what this browser saw.
+        const shown = this.latestByDevice();
         for (const [deviceId, fix] of Object.entries(all)) {
           if (visibleIds.has(deviceId)) {
-            next[deviceId] = fix;
-            this.seenPositions.set(deviceId, rememberPosition(this.seenPositions.get(deviceId) ?? [], fix));
+            const seen = this.seenPositions.get(deviceId) ?? [];
+            next[deviceId] = placeServerFix(shown[deviceId], fix, seen);
+            this.seenPositions.set(deviceId, rememberPosition(seen, fix));
           }
         }
         this.latestByDevice.set(next);
@@ -381,6 +385,8 @@ export class TrackingStore {
         this.errorState.set(messageFor(error));
         this.offlineState.set(error instanceof ApiFailure && error.isOffline);
         this.loadingState.set(false);
+        // Nothing fresh came: the next poll or page tries again instead of waiting out the fresh window.
+        this.fetchedAt = 0;
       },
     });
   }

@@ -45,4 +45,38 @@ class LivePositionTest {
         assertEquals(true, fix(4, 30, 250.0).isLivePosition(seen))
         assertEquals(false, fix(5, 120, 800.0, gpsFixed = false).isLivePosition(seen))
     }
+
+    @Test
+    fun aParkedRepeatOfThePreviousHaltKeepsTheNewHalt() {
+        // Halted at P, drove to Q (2 km), parked; the tracker then sends P again at 0 km/h.
+        val p = fix(1, 0, speed = 0)
+        val q = fix(2, 600, 2_000.0, speed = 0)
+        val seen = rememberPosition(rememberPosition(emptyList(), p), q)
+        val repeat = fix(3, 900, speed = 0)
+        assertEquals(q.latitude, placeFix(q, repeat, seen).latitude)
+        assertEquals(false, repeat.isLivePosition(seen))
+        // And it stays a repeat while it keeps coming.
+        val seen2 = rememberPosition(seen, repeat)
+        assertEquals(q.latitude, placeFix(q, fix(4, 920, speed = 0), seen2).latitude)
+    }
+
+    @Test
+    fun driftWhileParkedIsNotLeavingTheSpot() {
+        val a = fix(1, 0, speed = 0)
+        val drift = fix(2, 60, 8.0, speed = 0)
+        val seen = rememberPosition(rememberPosition(emptyList(), a), drift)
+        assertEquals(a.latitude, placeFix(drift, fix(3, 120, speed = 0), seen).latitude)
+    }
+
+    @Test
+    fun theServersRepeatOfALeftSpotDoesNotMoveTheVehicleBack() {
+        val p = fix(1, 0, speed = 0)
+        val q = fix(2, 600, 2_000.0, speed = 0)
+        val seen = rememberPosition(rememberPosition(emptyList(), p), q)
+        assertEquals(q.latitude, placeServerFix(q, fix(3, 900, speed = 0), seen).latitude)
+        // The server returning the reading the socket already brought stands.
+        assertEquals(q.latitude, placeServerFix(p, q, seen).latitude)
+        // Nothing seen yet (a cold start): the server's answer stands.
+        assertEquals(p.latitude, placeServerFix(q, fix(3, 900, speed = 0), emptyList()).latitude)
+    }
 }
