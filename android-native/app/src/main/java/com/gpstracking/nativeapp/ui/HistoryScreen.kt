@@ -59,15 +59,16 @@ import org.maplibre.android.maps.Style
 import com.gpstracking.core.DeviceReport
 import com.gpstracking.core.Fix
 import com.gpstracking.core.dayWindow
+import com.gpstracking.core.DayEntry
+import com.gpstracking.core.DaySummary
+import com.gpstracking.core.daySummary
 import com.gpstracking.core.formatClock
 import com.gpstracking.core.formatDate
 import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.formatDurationMin
 import com.gpstracking.core.formatSpeed
-import com.gpstracking.core.plausibleTopSpeed
 import com.gpstracking.core.time
 import com.gpstracking.core.todayIst
-import com.gpstracking.core.trackDistanceKm
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.data.FleetRepository
 import kotlinx.coroutines.CancellationException
@@ -171,8 +172,10 @@ fun HistoryScreen(app: App, onOpen: (deviceId: String, day: LocalDate) -> Unit) 
                 Spacer(Modifier.width(8.dp))
                 Text(tr("native.history.replayDay", "Replay this day"))
             }
-            DayFigures(picked)
-            DayTimeline(view, viewFailed)
+            // The cards and the timeline come from one calculation, so they always agree.
+            val summary = view?.let { daySummary(it.route, it.stops, dayWindow(day).since) }
+            DayFigures(summary, picked)
+            DayTimeline(summary, viewFailed)
         }
     }
     if (picking) {
@@ -322,15 +325,22 @@ private fun RoutePreview(
     }
 }
 
-/** Distance, running time, halts and top speed for the picked vehicle and day (the server's report). */
+/**
+ * Distance, running time, halts and top speed for the picked vehicle and day: added up from the
+ * timeline below ([summary]); the server's report only while the day's positions are loading.
+ */
 @Composable
-private fun DayFigures(report: DeviceReport?) {
+private fun DayFigures(summary: DaySummary?, report: DeviceReport?) {
+    val distance = summary?.distanceKm ?: report?.distanceKm
+    val running = summary?.runningMinutes ?: report?.runningMinutes
+    val halts = summary?.haltCount ?: report?.haltCount
+    val top = if (summary != null) summary.topKmh else report?.maxSpeedKmh.shownSpeed()
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(
-            tr("report.kpi.distance", "Distance") to (report?.let { formatDistanceKm(it.distanceKm) } ?: "–"),
-            tr("native.history.running", "Running") to (report?.let { formatDurationMin(it.runningMinutes) } ?: "–"),
-            tr("report.kpi.halts", "Halts") to (report?.haltCount?.toString() ?: "–"),
-            tr("native.history.top", "Top") to (report?.maxSpeedKmh.shownSpeed()?.let { formatSpeed(it) } ?: "–"),
+            tr("report.kpi.distance", "Distance") to (distance?.let { formatDistanceKm(it) } ?: "–"),
+            tr("native.history.running", "Running") to (running?.let { formatDurationMin(it) } ?: "–"),
+            (if (halts == 1) tr("native.history.halt1", "Halt") else tr("report.kpi.halts", "Halts")) to (halts?.toString() ?: "–"),
+            tr("native.history.top", "Top") to (top?.let { formatSpeed(it) } ?: "–"),
         ).forEach { (label, value) ->
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(vertical = 8.dp, horizontal = 4.dp),
@@ -345,13 +355,13 @@ private fun DayFigures(report: DeviceReport?) {
 
 /** The day in order: each trip (times, km, top speed) and each halt (times, how long). */
 @Composable
-private fun DayTimeline(view: FleetRepository.DayView?, failed: Boolean) {
+private fun DayTimeline(summary: DaySummary?, failed: Boolean) {
     SectionCard(tr("native.history.timeline", "Day timeline")) {
         when {
             failed -> Muted(offlineMessage())
-            view == null -> SkeletonRows(2, shape = SkeletonShape.ALERT)
+            summary == null -> SkeletonRows(2, shape = SkeletonShape.ALERT)
             else -> {
-                val entries = timeline(view)
+                val entries = summary.entries.map { it.toRow() }
                 if (entries.isEmpty()) Muted(tr("native.history.noRoute", "No movement on this day"))
                 entries.forEachIndexed { i, e ->
                     Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
@@ -376,37 +386,20 @@ private fun DayTimeline(view: FleetRepository.DayView?, failed: Boolean) {
 
 private class TimelineEntry(val trip: Boolean, val title: String, val time: String, val detail: String)
 
-/** Trips between the halts, and the halts, in order. */
-private fun timeline(view: FleetRepository.DayView): List<TimelineEntry> {
-    // A halt still going on counts to now, not to when the day was loaded.
-    val now = java.time.Instant.now()
-    val halts = view.stops.map { it.upTo(now) }.filter { it.isHalt }
-    val route = view.route
-    if (route.size < 2) return emptyList()
-    val out = ArrayList<TimelineEntry>()
-    var from = route.first().time()
-    fun trip(until: java.time.Instant) {
-        val part = route.filter { !it.time().isBefore(from) && !it.time().isAfter(until) }
-        if (part.size < 2) return
-        val km = trackDistanceKm(part)
-        if (km < 0.2) return
-        out += TimelineEntry(
-            true,
-            UiText.t("native.history.trip", "Trip · {km}", "km" to formatDistanceKm(km)),
-            formatClock(part.first().time()) + " – " + formatClock(part.last().time()),
-            plausibleTopSpeed(part)?.let { UiText.t("native.top", "top {speed}", "speed" to formatSpeed(it)) } ?: "",
-        )
-    }
-    halts.forEach { h ->
-        trip(h.from)
-        out += TimelineEntry(
-            false,
-            UiText.t("native.history.halt", "Halt · {duration}", "duration" to formatDurationMin(h.minutes)),
-            formatClock(h.from) + " – " + if (h.ongoing) UiText.t("native.halt.now", "now") else formatClock(h.shownEnd),
-            "",
-        )
-        from = h.to
-    }
-    trip(route.last().time())
-    return out
+private fun DayEntry.toRow(): TimelineEntry = when (this) {
+    is DayEntry.Trip -> TimelineEntry(
+        true,
+        UiText.t("native.history.trip", "Trip · {km}", "km" to formatDistanceKm(km)),
+        formatClock(from) + " – " + formatClock(to),
+        listOfNotNull(
+            topKmh?.let { UiText.t("native.top", "top {speed}", "speed" to formatSpeed(it)) },
+            if (fromPreviousDay) UiText.t("native.history.fromPrevDay", "continued from previous day") else null,
+        ).joinToString(" · "),
+    )
+    is DayEntry.Halt -> TimelineEntry(
+        false,
+        UiText.t("native.history.halt", "Halt · {duration}", "duration" to formatDurationMin(shownMinutes.toDouble())),
+        formatClock(from) + " – " + if (ongoing) UiText.t("native.halt.now", "now") else formatClock(shownEnd),
+        if (ongoing) UiText.t("native.history.ongoing", "still parked") else "",
+    )
 }
