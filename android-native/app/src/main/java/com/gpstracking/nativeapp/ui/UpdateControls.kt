@@ -7,14 +7,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -35,7 +38,8 @@ fun UpdateStatus(app: App, status: UpdateInstaller.State, modifier: Modifier = M
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         when (status) {
             is UpdateInstaller.State.Downloading -> {
-                if (status.percent >= 0) {
+                // 0% is also "connecting": a moving bar there, so a tap on Update shows at once that it started.
+                if (status.percent > 0) {
                     LinearProgressIndicator(progress = { status.percent / 100f }, modifier = Modifier.fillMaxWidth())
                 } else {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -53,7 +57,10 @@ fun UpdateStatus(app: App, status: UpdateInstaller.State, modifier: Modifier = M
                 }
             }
             UpdateInstaller.State.Installing ->
-                Text(tr("native.update.installing", "Installing... confirm on the Android screen if it asks."), style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text(tr("native.update.installing", "Installing... confirm on the Android screen if it asks."), style = MaterialTheme.typography.bodySmall)
+                }
             is UpdateInstaller.State.Failed -> {
                 Text(
                     tr("native.update.error", "Update failed: {message}", "message" to status.message),
