@@ -1513,7 +1513,7 @@ textarea {
 button,
 .btn {
   min-height: 36px;
-  font-weight: 550;
+  font-weight: 400;
   transition: transform .16s ease, background .16s ease, border-color .16s ease, box-shadow .16s ease;
 }
 
@@ -1616,7 +1616,7 @@ nav a {
 }
 
 nav a.active {
-  font-weight: 650;
+  font-weight: 600;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 13%, transparent);
 }
 
@@ -2309,7 +2309,7 @@ button, .btn {
   color: var(--text);
   font-family: inherit;
   font-size: .875rem;
-  font-weight: 550;
+  font-weight: 400;
   line-height: 1.2;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 }
@@ -2352,19 +2352,19 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
-label.field, .field-label { color: var(--text-muted); font-size: .8125rem; font-weight: 550; }
+label.field, .field-label { color: var(--text-muted); font-size: .8125rem; font-weight: 600; }
 .help, .hint, .field-hint, .form-hint { color: var(--text-faint); font-size: .78rem; line-height: 1.45; }
 
 /* Tables: stable numeric alignment, quieter headers and generous scan rows. */
 .table-wrap { border: 1px solid var(--border); border-radius: 14px; background: var(--bg-raised); }
-table { border-collapse: separate; border-spacing: 0; font-size: .8125rem; }
+table { border-collapse: separate; border-spacing: 0; font-size: 14px; }
 th {
   padding: 11px 14px;
   background: var(--bg-raised-2);
   color: var(--text-muted);
-  font-size: .7rem;
-  font-weight: 700;
-  letter-spacing: .045em;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
   text-transform: uppercase;
   border-bottom: 1px solid var(--border-strong);
 }
@@ -2372,7 +2372,7 @@ td { padding: 12px 14px; color: var(--text); border-bottom: 1px solid var(--bord
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover { background: color-mix(in srgb, var(--accent) 4%, var(--bg-raised)); }
 td.num, th.num { font-variant-numeric: tabular-nums; }
-.badge, .chip, .status-badge, [class*='status-pill'] { font-size: .72rem; font-weight: 650; letter-spacing: .005em; }
+.badge, .chip, .status-badge, [class*='status-pill'] { font-size: 12px; font-weight: 600; letter-spacing: 0; }
 
 /* Dialogs, drawers, banners and toasts use the same surface language. */
 :where(.dialog, .drawer, .popover, .menu-panel, .mat-mdc-dialog-surface) {
