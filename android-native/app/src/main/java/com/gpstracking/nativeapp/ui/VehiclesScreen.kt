@@ -10,7 +10,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -26,10 +25,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -86,7 +86,6 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
         app.ignitionHealth.load()
     }
     val day = last24h?.devices.orEmpty().associateBy { it.deviceId }
-    var query by rememberSaveable { mutableStateOf("") }
 
     // Fresh on opening, then every minute while on screen; positions
     // arrive in between over the live socket.
@@ -112,19 +111,12 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
     // Pinned vehicles first (the star on a card), the existing order within each group.
     var pinned by remember(account?.id) { mutableStateOf(app.pins.load(account?.id)) }
     val shown = devices.filter {
-        (query.isBlank() || it.label.contains(query, ignoreCase = true) || it.deviceId.contains(query)) &&
-            (!onlyAttention || it.needsAttention()) &&
+        (!onlyAttention || it.needsAttention()) &&
             (statusFilter == null || statusOf(it.lastSeen, now) == statusFilter)
     }.sortedByDescending { it.deviceId in pinned }
 
     Column(Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            placeholder = { Text(tr("settings.deviceNames.placeholder", "Filter by name or device id…")) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        Spacer(Modifier.height(8.dp))
         // One row of filters: all, each status with its count, and the trackers that need a look.
         val counts = devices.groupingBy { statusOf(it.lastSeen, now) }.eachCount()
         androidx.compose.foundation.lazy.LazyRow(
@@ -173,7 +165,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
             return@Column
         }
         if (shown.isEmpty()) {
-            // The search (or the attention filter) matches nothing: say so, with a way back.
+            // The status or attention filter matches nothing: say so, with a way back.
             Column(
                 Modifier.fillMaxWidth().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -184,7 +176,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                     tr("devices.empty.noMatch.body", "Nothing matches that filter."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = { query = ""; onlyAttention = false; app.fleet.statusFilter.value = null }) {
+                TextButton(onClick = { onlyAttention = false; app.fleet.statusFilter.value = null }) {
                     Text(tr("native.clearFilter", "Clear filter"))
                 }
             }
@@ -198,9 +190,16 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                 val fix = latest[device.deviceId]
                 val status = statusOf(device.lastSeen, now)
                 Card(Modifier.fillMaxWidth().clickable { onOpen(device.deviceId) }) {
-                  // The status as a coloured strip down the left edge.
-                  Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
-                    Box(Modifier.width(5.dp).fillMaxHeight().background(statusColor(status)))
+                  // The status as a coloured strip down the left edge, painted behind the row so the
+                  // row takes its content's full height. (IntrinsicSize.Min under-measured the wrapped
+                  // FlowRow of figures and cut the Replay/Maps/Directions/Share buttons off.)
+                  val strip = statusColor(status)
+                  Row(
+                    Modifier.drawBehind {
+                        drawRect(strip, size = androidx.compose.ui.geometry.Size(5.dp.toPx(), size.height))
+                    },
+                  ) {
+                    Spacer(Modifier.width(5.dp))
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             StatusDot(status)
@@ -345,7 +344,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                         // Quick actions on the last known position: the Maps app, or a link to send.
                         if (fix != null) {
                             // One line whatever the phone's width: four equal buttons, icon over a short label.
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 QuickAction(Icons.Default.PlayArrow, tr("native.quick.replay", "Replay"), Modifier.weight(1f)) {
                                     onReplay(device.deviceId)
                                 }
@@ -399,20 +398,27 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
     }
 }
 
-/** One of the vehicle card's quick actions: a small pill, icon and short label, sharing the row equally. */
+/** One of the vehicle card's quick actions: icon over a short label in a rounded tile; the four share the row equally. */
 @Composable
 private fun QuickAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
-    Row(
-        modifier.height(36.dp)
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+    Column(
+        modifier.heightIn(min = 52.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(3.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
     }
 }
 

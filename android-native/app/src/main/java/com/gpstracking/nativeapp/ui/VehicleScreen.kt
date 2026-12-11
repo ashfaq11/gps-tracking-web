@@ -572,6 +572,27 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
     val rightInsetPx = with(density) { 56.dp.roundToPx() }
     var panelPx by remember { mutableIntStateOf(with(density) { 160.dp.roundToPx() }) }
     LaunchedEffect(gMap, panelPx) { gMap?.setPadding(0, topInsetPx, rightInsetPx, panelPx) }
+    // A day with no positions: show where the vehicle last reported instead of an empty map.
+    val latestFixes by app.fleet.latest.collectAsStateWithLifecycle()
+    val lastKnown = if (fixes != null && all.isEmpty() && error == null) {
+        latestFixes[deviceId]?.takeIf { !(it.latitude == 0.0 && it.longitude == 0.0) }
+    } else {
+        null
+    }
+    var lastKnownPos by remember { mutableStateOf<Offset?>(null) }
+    LaunchedEffect(map, gMap, lastKnown) {
+        lastKnownPos = null
+        val f = lastKnown ?: return@LaunchedEffect
+        map?.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(f.latitude, f.longitude), 15.0))
+        gMap?.let { GoogleLayers.goTo(it, f.latitude, f.longitude, minZoom = 15f, animate = false) }
+        snapshotFlow { cameraMoves }.collect {
+            lastKnownPos = map?.projection?.toScreenLocation(LatLng(f.latitude, f.longitude))?.let { xy -> Offset(xy.x, xy.y) }
+                ?: gMap?.let { g ->
+                    runCatching { g.projection.toScreenLocation(GLatLng(f.latitude, f.longitude)) }.getOrNull()
+                        ?.let { xy -> Offset(xy.x.toFloat(), xy.y.toFloat()) }
+                }
+        }
+    }
     LaunchedEffect(map, panelPx) {
         map?.uiSettings?.setLogoMargins(16, 16, 16, panelPx + 16)
         map?.uiSettings?.setAttributionMargins(200, 16, 16, panelPx + 16)
@@ -650,6 +671,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                 style = readyStyle
             }
             if (route.isNotEmpty()) ReplayMarker(vehicleType, { headPos }, { headTurn }, { speedLabel }, live = liveNow, parked = { parkedHere })
+            if (lastKnown != null) ReplayMarker(vehicleType, { lastKnownPos }, { 0f }, { "" }, parked = { true })
 
 
             // The map's buttons: focus on the vehicle (where the replay is, or where it is now), and maximize.
@@ -724,6 +746,16 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
             when {
                 error != null -> Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(16.dp))
                 fixes == null -> Unit // the map shows the loading mark
+                all.isEmpty() && lastKnown != null -> Card(Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(tr("native.day.empty", "No positions on {date}.", "date" to formatDate(date)), fontWeight = FontWeight.SemiBold)
+                        Text(
+                            tr("native.day.lastReported", "Last reported on {time}.", "time" to formatDateTime(lastKnown.time())),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 all.isEmpty() -> Card(Modifier.align(Alignment.Center)) {
                     Text(tr("native.day.empty", "No positions on {date}.", "date" to formatDate(date)), modifier = Modifier.padding(16.dp))
                 }

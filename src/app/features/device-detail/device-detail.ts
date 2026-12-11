@@ -411,6 +411,11 @@ export class DeviceDetail {
   protected readonly latest = computed(
     () => this.newestInWindow() ?? this.store.latestFor(this.deviceId()),
   );
+  /** When the vehicle last reported, for a window with no positions (date and time, IST). */
+  protected readonly lastReported = computed(() => {
+    const fix = this.latest();
+    return fix ? formatTimestamp(fixTime(fix)) : null;
+  });
   protected readonly addresses = inject(AddressService);
   protected readonly error = signal<string | null>(null);
   protected readonly loading = signal(false);

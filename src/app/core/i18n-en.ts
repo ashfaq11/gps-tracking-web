@@ -925,6 +925,7 @@ export const EN: Record<string, string> = {
   'native.crash.send': 'Send report',
   'native.crash.title': 'The app closed unexpectedly',
   'native.day.empty': 'No positions on {date}.',
+  'native.day.lastReported': 'Last reported on {time}.',
   'native.details.lastSeen': 'Last seen',
   'native.details.owner': 'Owner',
   'native.devices.add': '+ Add vehicle',

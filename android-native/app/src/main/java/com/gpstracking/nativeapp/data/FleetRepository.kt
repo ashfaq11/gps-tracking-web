@@ -228,7 +228,15 @@ class FleetRepository(
             val devices = api.devices()
             val latest = api.latestAll()
             devicesState.value = devices.sortedByDescending { it.lastSeen ?: "" }
-            latestState.update { known -> latest.mapValues { (id, fix) -> placed(known[id], fix) } }
+            // The server's answer stands as each vehicle's position: it picks the latest from the
+            // full history, skipping no-lock fixes and stale repeats of the halt spot. Keeping a
+            // shown fix just because its time is newer let a stale repeat that came over the socket
+            // (fresh time, old halt coordinates) pin the vehicle to its previous halt until it
+            // moved again -- for a parked vehicle, indefinitely.
+            for ((id, fix) in latest) {
+                seenPositions[id] = rememberPosition(seenPositions[id].orEmpty(), fix)
+            }
+            latestState.value = latest
             loadedAtState.value = Instant.now()
             errorState.value = null
             unreachableState.value = false
