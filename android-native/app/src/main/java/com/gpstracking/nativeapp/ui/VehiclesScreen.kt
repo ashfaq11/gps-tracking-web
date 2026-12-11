@@ -30,7 +30,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -87,7 +86,6 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
         app.ignitionHealth.load()
     }
     val day = last24h?.devices.orEmpty().associateBy { it.deviceId }
-    var query by rememberSaveable { mutableStateOf("") }
 
     // Fresh on opening, then every minute while on screen; positions
     // arrive in between over the live socket.
@@ -113,19 +111,12 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
     // Pinned vehicles first (the star on a card), the existing order within each group.
     var pinned by remember(account?.id) { mutableStateOf(app.pins.load(account?.id)) }
     val shown = devices.filter {
-        (query.isBlank() || it.label.contains(query, ignoreCase = true) || it.deviceId.contains(query)) &&
-            (!onlyAttention || it.needsAttention()) &&
+        (!onlyAttention || it.needsAttention()) &&
             (statusFilter == null || statusOf(it.lastSeen, now) == statusFilter)
     }.sortedByDescending { it.deviceId in pinned }
 
     Column(Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            placeholder = { Text(tr("settings.deviceNames.placeholder", "Filter by name or device id…")) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        Spacer(Modifier.height(8.dp))
         // One row of filters: all, each status with its count, and the trackers that need a look.
         val counts = devices.groupingBy { statusOf(it.lastSeen, now) }.eachCount()
         androidx.compose.foundation.lazy.LazyRow(
@@ -174,7 +165,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
             return@Column
         }
         if (shown.isEmpty()) {
-            // The search (or the attention filter) matches nothing: say so, with a way back.
+            // The status or attention filter matches nothing: say so, with a way back.
             Column(
                 Modifier.fillMaxWidth().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -185,7 +176,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                     tr("devices.empty.noMatch.body", "Nothing matches that filter."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = { query = ""; onlyAttention = false; app.fleet.statusFilter.value = null }) {
+                TextButton(onClick = { onlyAttention = false; app.fleet.statusFilter.value = null }) {
                     Text(tr("native.clearFilter", "Clear filter"))
                 }
             }
