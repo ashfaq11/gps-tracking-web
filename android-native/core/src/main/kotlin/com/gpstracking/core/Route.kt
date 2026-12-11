@@ -91,6 +91,8 @@ const val DRAW_MAX_KMH = 150.0
 /** A fix this slow, this close to the last one drawn, is GPS wander at a stop. */
 const val DRIFT_MAX_KMH = 3
 const val DRIFT_RADIUS_M = 30.0
+/** ...but only at a halt: the vehicle stays within [DRIFT_RADIUS_M] this long (the History halt, [HISTORY_HALT_MIN]). */
+const val DRIFT_HALT_S = HISTORY_HALT_MIN * 60.0
 private const val DRAW_RESYNC_AFTER = 5
 
 /**
@@ -100,6 +102,9 @@ private const val DRAW_RESYNC_AFTER = 5
  * drawn (after [DRAW_RESYNC_AFTER] such rejections in a row the next fix is
  * taken), and drift -- a fix at walking pace or less within [DRIFT_RADIUS_M]
  * of the last one drawn, the tangle a parked tracker draws around a halt.
+ * Drift counts only at a halt: if the vehicle is more than [DRIFT_RADIUS_M]
+ * from that last fix within [DRIFT_HALT_S], it was slowing for a turn, so
+ * the slow fix stays on the line.
  *
  * Only the line uses this: distance, replay, stops and the report keep
  * [cleanRoute], the rule the server's trip report shares. The first and last
@@ -119,12 +124,24 @@ fun drawingRoute(route: List<Fix>): List<Fix> {
                 rejected++
                 return@forEachIndexed
             }
-            if ((fix.speedKmh ?: 0) <= DRIFT_MAX_KMH && metres <= DRIFT_RADIUS_M) return@forEachIndexed
+            if ((fix.speedKmh ?: 0) <= DRIFT_MAX_KMH && metres <= DRIFT_RADIUS_M && staysPut(route, index, last)) return@forEachIndexed
         }
         kept += fix
         rejected = 0
     }
     return kept
+}
+
+/** Whether the vehicle is still within [DRIFT_RADIUS_M] of `anchor` [DRIFT_HALT_S] after it (or for the rest of the day). */
+private fun staysPut(route: List<Fix>, from: Int, anchor: Fix): Boolean {
+    for (j in from + 1 until route.size) {
+        val next = route[j]
+        if (secondsBetween(anchor, next) > DRIFT_HALT_S) return true
+        val satellites = next.satellites
+        if (satellites != null && satellites < DRAW_MIN_SATELLITES) continue
+        if (haversineMetres(anchor, next) > DRIFT_RADIUS_M) return false
+    }
+    return true
 }
 
 private fun isRouteSpike(before: Fix, fix: Fix, after: Fix): Boolean {

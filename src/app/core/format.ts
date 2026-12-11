@@ -394,6 +394,17 @@ export function cleanRoute(fixes: readonly Fix[]): Fix[] {
   return kept;
 }
 
+/** Whether the vehicle is still within DRIFT_RADIUS_M of `anchor` DRIFT_HALT_S after it (or for the rest of the day). */
+function staysPut(route: readonly Fix[], from: number, anchor: Fix): boolean {
+  for (let j = from + 1; j < route.length; j++) {
+    const next = route[j];
+    if (secondsBetween(anchor, next) > DRIFT_HALT_S) return true;
+    if (next.satellites != null && next.satellites < DRAW_MIN_SATELLITES) continue;
+    if (haversineMetres(anchor, next) > DRIFT_RADIUS_M) return false;
+  }
+  return true;
+}
+
 /** Drawing-only limits (see drawingRoute). The server's `?clean=true`
  * (api/route_clean.py) uses the same satellite and speed numbers. */
 export const DRAW_MIN_SATELLITES = 5;
@@ -401,6 +412,8 @@ export const DRAW_MAX_KMH = 150;
 /** A fix this slow, this close to the last one drawn, is GPS wander at a stop. */
 export const DRIFT_MAX_KMH = 3;
 export const DRIFT_RADIUS_M = 30;
+/** ...but only at a halt: the vehicle stays within DRIFT_RADIUS_M this long (the History halt). */
+export const DRIFT_HALT_S = HISTORY_HALT_MIN * 60;
 const DRAW_RESYNC_AFTER = 5;
 
 /**
@@ -413,7 +426,9 @@ const DRAW_RESYNC_AFTER = 5;
  *   last one drawn. After DRAW_RESYNC_AFTER such rejections in a row the
  *   next fix is taken, so one bad anchor cannot erase the rest of the day.
  * - Drift: a fix at walking pace or less within DRIFT_RADIUS_M of the last
- *   one drawn -- the tangle a parked tracker draws around a halt.
+ *   one drawn -- the tangle a parked tracker draws around a halt. Only at a
+ *   halt: if the vehicle is more than DRIFT_RADIUS_M from that last fix
+ *   within DRIFT_HALT_S, it was slowing for a turn, so the fix stays.
  *
  * Only the line uses this. Distance, replay, stops and the report keep
  * `cleanRoute`, which is the rule the server's trip report shares. The
@@ -439,7 +454,11 @@ export function drawingRoute(route: readonly Fix[]): Fix[] {
         rejected++;
         return;
       }
-      if ((fix.speed_kmh ?? 0) <= DRIFT_MAX_KMH && metres <= DRIFT_RADIUS_M) {
+      if (
+        (fix.speed_kmh ?? 0) <= DRIFT_MAX_KMH &&
+        metres <= DRIFT_RADIUS_M &&
+        staysPut(route, index, last)
+      ) {
         return;
       }
     }
