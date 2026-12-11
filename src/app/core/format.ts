@@ -349,6 +349,20 @@ export function hasGpsLock(fix: Fix): boolean {
   return fix.gps_fixed !== false && fix.satellites !== 0;
 }
 
+/** Fewest satellites a GPS receiver needs for a 3D position. */
+export const MIN_FIX_SATELLITES = 4;
+
+/**
+ * Whether to warn that the position shown may be old ("No GPS lock"). Only
+ * when it really had no lock: a report that counts MIN_FIX_SATELLITES or more
+ * satellites in use came from a working fix, whatever the tracker's flag says
+ * (some trackers clear the flag on a report with 13-15 satellites). An
+ * unreported count with the flag cleared, or 0 satellites, still warns.
+ */
+export function positionMayBeOld(fix: Fix): boolean {
+  return !hasGpsLock(fix) && !(fix.satellites != null && fix.satellites >= MIN_FIX_SATELLITES);
+}
+
 /** GPS wander a parked or crawling tracker shows without moving at all. */
 export const ROUTE_JITTER_M = 40;
 /** Headroom on the reported speed: it is a snapshot, and a vehicle speeds

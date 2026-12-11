@@ -156,9 +156,9 @@
                   }
                   <app-ignition-chip [deviceId]="entry.device.device_id" />
                   @if (entry.latest; as fix) {
-                    @if (!hasGpsLock(fix)) {
+                    @if (positionMayBeOld(fix)) {
                       <div class="nolock">{{ 'gps.noLock.note' | translate }}</div>
-                    } @else if (addresses.addressFor(fix.latitude, fix.longitude, fix.gps_fixed); as place) {
+                    } @else if (addresses.addressFor(fix.latitude, fix.longitude, !positionMayBeOld(fix)); as place) {
                       <!-- The first thing to read on a card: how fast, and where. -->
                       <div class="addr lead" [title]="place"><strong>{{ formatSpeed(fix.speed_kmh) }}</strong> · {{ place }}</div>
                     } @else {

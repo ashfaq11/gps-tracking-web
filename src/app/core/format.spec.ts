@@ -11,6 +11,7 @@ import {
   formatTimestamp,
   parseTime,
   plausibleTopSpeed,
+  positionMayBeOld,
   relativeTime,
   setFormatLocale,
   statusOf,
@@ -452,5 +453,29 @@ describe('drawingRoute', () => {
   it('keeps slow fixes through a turn', () => {
     const route = [at(0, 0), at(10, 80), at(20, 90, 2), at(30, 92, 2, 8), at(40, 92, 30, 60), at(50, 92, 30, 140)];
     expect(kept(route)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+});
+
+describe('positionMayBeOld', () => {
+  const at = '2026-12-11T18:00:00Z';
+  const f = (extra: Partial<Fix>): Fix =>
+    ({ id: 1, device_id: 'd1', latitude: 16.2, longitude: 77.35, speed_kmh: 0, course_deg: 0, gps_fixed: true, satellites: 9, fixed_at: at, received_at: at, ...extra }) as Fix;
+
+  it('is false for a fix with a lock', () => {
+    expect(positionMayBeOld(f({}))).toBe(false);
+  });
+
+  it('is false when the flag is cleared but 4 or more satellites were in use', () => {
+    expect(positionMayBeOld(f({ gps_fixed: false, satellites: 15 }))).toBe(false);
+    expect(positionMayBeOld(f({ gps_fixed: false, satellites: 4 }))).toBe(false);
+  });
+
+  it('is true with no lock and too few or unknown satellites', () => {
+    expect(positionMayBeOld(f({ gps_fixed: false, satellites: 3 }))).toBe(true);
+    expect(positionMayBeOld(f({ gps_fixed: false, satellites: null }))).toBe(true);
+  });
+
+  it('is true for 0 satellites, whatever the flag says', () => {
+    expect(positionMayBeOld(f({ gps_fixed: true, satellites: 0 }))).toBe(true);
   });
 });

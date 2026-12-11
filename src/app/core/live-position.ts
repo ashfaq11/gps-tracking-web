@@ -61,7 +61,16 @@ export function placeLiveFix(current: Fix | undefined, fix: Fix, seen: readonly 
   if (!current || (hasLock(fix) && !isStaleRepeat(fix, seen))) {
     return fix;
   }
-  return { ...fix, latitude: current.latitude, longitude: current.longitude, course_deg: current.course_deg };
+  // The position stays the shown one, so its lock does too: one report without a lock
+  // must not mark a good position as "No GPS lock - may be old".
+  return {
+    ...fix,
+    latitude: current.latitude,
+    longitude: current.longitude,
+    course_deg: current.course_deg,
+    gps_fixed: current.gps_fixed,
+    satellites: current.satellites,
+  };
 }
 
 /**

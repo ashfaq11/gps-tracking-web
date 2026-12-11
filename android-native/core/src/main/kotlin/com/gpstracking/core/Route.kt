@@ -32,6 +32,17 @@ fun bearing(aLat: Double, aLng: Double, bLat: Double, bLng: Double): Double {
 /** The tracker's own lock flag, and never a position from 0 satellites. */
 fun Fix.hasGpsLock(): Boolean = gpsFixed != false && satellites != 0
 
+/** Fewest satellites a GPS receiver needs for a 3D position. */
+const val MIN_FIX_SATELLITES = 4
+
+/**
+ * Whether to warn that the position shown may be old ("No GPS lock"). Only when it really had no
+ * lock: a report that counts [MIN_FIX_SATELLITES] or more satellites in use came from a working fix,
+ * whatever the tracker's flag says (some trackers clear the flag on a report with 13-15 satellites).
+ * An unreported count with the flag cleared, or 0 satellites, still warns. Twin of the web's format.ts.
+ */
+fun Fix.positionMayBeOld(): Boolean = !hasGpsLock() && !(satellites != null && satellites >= MIN_FIX_SATELLITES)
+
 /** GPS wander a parked or crawling tracker shows without moving at all. */
 const val ROUTE_JITTER_M = 40.0
 private const val ROUTE_SPEED_SLACK = 1.5
