@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.gpstracking.core.DeviceStatus
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.statusOf
@@ -60,10 +61,14 @@ fun DriverModeScreen(app: App, deviceId: String, onExit: () -> Unit) {
         }
     }
     DisposableEffect(deviceId) { onDispose { app.fleet.setFocus(null) } }
-    LaunchedEffect(Unit) {
-        while (true) {
-            app.fleet.refreshLast24h()
-            delay(60_000)
+    // Only while the app is in front, so a backgrounded driver screen asks the server nothing.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                app.fleet.refreshLast24h()
+                delay(60_000)
+            }
         }
     }
     // "Updated 12 s ago" keeps counting.

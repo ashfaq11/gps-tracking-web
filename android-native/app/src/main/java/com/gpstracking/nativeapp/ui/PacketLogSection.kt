@@ -34,6 +34,7 @@ import com.gpstracking.core.PacketEntry
 import com.gpstracking.core.parseTime
 import com.gpstracking.nativeapp.App
 import kotlinx.coroutines.CancellationException
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.ZoneId
@@ -83,37 +84,41 @@ fun PacketLogSection(app: App, deviceId: String) {
     // Bumped to look again right away (after a start or a stop).
     var refresh by remember(deviceId) { mutableStateOf(0) }
 
-    LaunchedEffect(deviceId, refresh) {
-        while (true) {
-            var again = false
-            try {
-                val newest = packets.maxOfOrNull { it.id } ?: 0L
-                val answer = app.api.trackerPackets(deviceId, newest)
-                supported = true
-                capturing = answer.capturing
-                until = answer.until
-                error = null
-                val known = packets.map { it.id }.toSet()
-                val fresh = answer.packets.filter { it.id !in known }
-                if (fresh.isNotEmpty()) packets = (fresh + packets).sortedByDescending { it.id }.take(PACKET_KEEP)
-                again = answer.capturing
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: ApiException) {
-                if (e.status == 404 || e.status == 405) {
-                    supported = false
-                } else {
+    // Polls only while the app is in front.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(deviceId, refresh, lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                var again = false
+                try {
+                    val newest = packets.maxOfOrNull { it.id } ?: 0L
+                    val answer = app.api.trackerPackets(deviceId, newest)
+                    supported = true
+                    capturing = answer.capturing
+                    until = answer.until
+                    error = null
+                    val known = packets.map { it.id }.toSet()
+                    val fresh = answer.packets.filter { it.id !in known }
+                    if (fresh.isNotEmpty()) packets = (fresh + packets).sortedByDescending { it.id }.take(PACKET_KEEP)
+                    again = answer.capturing
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: ApiException) {
+                    if (e.status == 404 || e.status == 405) {
+                        supported = false
+                    } else {
+                        if (supported == null) supported = true
+                        error = messageFor(e)
+                        again = capturing
+                    }
+                } catch (e: Exception) {
                     if (supported == null) supported = true
                     error = messageFor(e)
                     again = capturing
                 }
-            } catch (e: Exception) {
-                if (supported == null) supported = true
-                error = messageFor(e)
-                again = capturing
+                if (!again) break
+                delay(PACKET_POLL_MS)
             }
-            if (!again) break
-            delay(PACKET_POLL_MS)
         }
     }
     LaunchedEffect(copied) {

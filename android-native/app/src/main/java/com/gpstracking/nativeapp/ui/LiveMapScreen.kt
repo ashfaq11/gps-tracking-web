@@ -156,13 +156,17 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     // A tapped vehicle's card shows its last 24 hours; make sure they are recent.
     // Kept current while the card is open (today's distance grows as it drives), and tried again
     // after a failed load instead of showing dashes until the next tap.
-    LaunchedEffect(selectedId) {
+    // Only while the app is in front: in the background the screen stays composed, and this
+    // loop would otherwise keep asking the server every minute.
+    LaunchedEffect(selectedId, lifecycle) {
         val id = selectedId ?: return@LaunchedEffect
         // The vehicle just tapped: its History for today, ready before the button is.
         app.fleet.prefetchTodayOf(id)
-        while (true) {
-            app.fleet.refreshLast24h()
-            delay(if (app.fleet.todayReport() == null) 10_000L else 60_000L)
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                app.fleet.refreshLast24h()
+                delay(if (app.fleet.todayReport() == null) 10_000L else 60_000L)
+            }
         }
     }
     VehiclePulse(style, active = latest.values.any { (it.speedKmh ?: 0) > 0 })
