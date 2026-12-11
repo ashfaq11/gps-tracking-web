@@ -497,3 +497,11 @@ td.actions {
     font-size: 0.7rem;
   }
 }
+
+/* Tablets: coordinates, satellites and stored points are admin diagnostics (the vehicle page
+   still has them). Leaving them out lets the rest of the row fit without scrolling sideways. */
+@media (min-width: 601px) and (max-width: 1024px) {
+  .col-diag {
+    display: none;
+  }
+}

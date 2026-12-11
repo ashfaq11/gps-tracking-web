@@ -289,10 +289,11 @@
       matRipple
       type="button"
       class="bottom-more"
-      [class.active]="panelOpen()"
-      (click)="panelOpen.set(!panelOpen())"
-      [attr.aria-expanded]="panelOpen()"
-      aria-controls="side-panel"
+      [class.active]="moreOpen()"
+      (click)="toggleMore()"
+      [attr.aria-expanded]="moreOpen()"
+      aria-haspopup="dialog"
+      aria-controls="more-sheet"
       [attr.aria-label]="'nav.more' | translate"
     >
       <span class="icon" aria-hidden="true">
@@ -301,6 +302,81 @@
       <span class="label">{{ 'nav.more' | translate }}</span>
     </button>
   </nav>
+
+  <!-- More: the screens that are not on the bar, as a sheet of tiles in the side panel's groups. -->
+  @if (moreOpen()) {
+    <button
+      type="button"
+      class="scrim more-scrim"
+      (click)="moreOpen.set(false)"
+      [attr.aria-label]="'nav.more.close' | translate"
+    ></button>
+    <section
+      id="more-sheet"
+      class="more-sheet"
+      role="dialog"
+      aria-modal="true"
+      tabindex="-1"
+      [attr.aria-label]="'nav.more' | translate"
+      (keydown.escape)="moreOpen.set(false)"
+    >
+      <div class="more-head">
+        <span class="more-handle" aria-hidden="true"></span>
+        <h2>{{ 'nav.more' | translate }}</h2>
+        <button
+          type="button"
+          class="more-close"
+          (click)="moreOpen.set(false)"
+          [attr.aria-label]="'nav.more.close' | translate"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+      @if (moreSearchable()) {
+        <input
+          class="more-search"
+          type="search"
+          [value]="moreQuery()"
+          (input)="moreQuery.set($any($event.target).value)"
+          [placeholder]="'nav.more.search' | translate"
+          [attr.aria-label]="'nav.more.search' | translate"
+        />
+      }
+      <div class="more-body">
+        @for (section of moreSections(); track $index) {
+          @if (section.titleKey) {
+            <p class="more-section-title">{{ section.titleKey | translate }}</p>
+          }
+          <ul class="more-grid">
+            @for (item of section.items; track item.path) {
+              <li>
+                <a
+                  matRipple
+                  [routerLink]="item.path"
+                  routerLinkActive="active"
+                  [attr.aria-label]="(item.labelKey | translate) + ' — ' + (item.hintKey | translate)"
+                  (click)="moreOpen.set(false)"
+                >
+                  <ng-container *ngTemplateOutlet="itemBody; context: { $implicit: item }" />
+                </a>
+              </li>
+            }
+          </ul>
+        } @empty {
+          <p class="more-empty">{{ 'nav.more.none' | translate }}</p>
+        }
+      </div>
+      <div class="more-foot">
+        <span class="more-who">
+          <strong>{{ displayName() }}</strong>
+          <small>{{ role() }}</small>
+        </span>
+        <button mat-stroked-button type="button" (click)="moreOpen.set(false); signOut()">
+          {{ 'nav.signOut' | translate }}
+        </button>
+      </div>
+    </section>
+  }
 }
 
 <main [class.with-panel]="signedIn()" [class.nav-collapsed]="navCollapsed()">

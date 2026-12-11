@@ -109,18 +109,18 @@
               <!-- Coordinates, satellites and stored-position counts are
                    diagnostics for whoever runs the trackers (admin). -->
               @if (isAdmin()) {
-                <th>{{ 'devices.col.position' | translate }}</th>
+                <th class="col-diag">{{ 'devices.col.position' | translate }}</th>
               }
               <th class="num sortable" (click)="sortBy('speed')">
                 {{ 'devices.col.speed' | translate }} {{ indicator('speed') }}
               </th>
               <th>{{ 'devices.col.ignition' | translate }}</th>
               @if (isAdmin()) {
-                <th class="num" [title]="'devices.col.satellites.title' | translate">
+                <th class="num col-diag" [title]="'devices.col.satellites.title' | translate">
                   {{ 'devices.col.satellites' | translate }}
                 </th>
                 <th
-                  class="num sortable"
+                  class="num sortable col-diag"
                   (click)="sortBy('fixes')"
                   [title]="'devices.col.points.title' | translate"
                 >
@@ -183,7 +183,7 @@
                   {{ entry.device.last_seen | relativeTime }}
                 </td>
                 @if (isAdmin()) {
-                  <td class="mono faint">
+                  <td class="mono faint col-diag">
                     @if (entry.latest; as fix) {
                       {{ fix.latitude.toFixed(5) }}, {{ fix.longitude.toFixed(5) }}
                     } @else {
@@ -206,8 +206,8 @@
                   }
                 </td>
                 @if (isAdmin()) {
-                  <td class="num">{{ entry.latest?.satellites ?? '--' }}</td>
-                  <td class="num">{{ formatNumber(entry.device.fix_count) }}</td>
+                  <td class="num col-diag">{{ entry.latest?.satellites ?? '--' }}</td>
+                  <td class="num col-diag">{{ formatNumber(entry.device.fix_count) }}</td>
                 }
                 @if (isAdmin()) {
                   <td>
