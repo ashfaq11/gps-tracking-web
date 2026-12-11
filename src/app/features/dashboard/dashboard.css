@@ -502,3 +502,243 @@ a.strip-item:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* --- Phones and tablets: the Android Dashboard ------------------------------- */
+.m-only {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .hero,
+  .tiles,
+  .map-card,
+  .split,
+  .vehicles-card {
+    display: none;
+  }
+
+  .m-only {
+    display: block;
+  }
+
+  .m-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .m-head h1 {
+    margin: 0;
+    font-size: 1.3rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .m-only.card {
+    border-radius: 12px;
+  }
+
+  /* Fleet now */
+  .m-ring {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px;
+  }
+
+  .ring {
+    position: relative;
+    flex: none;
+    width: 120px;
+    height: 120px;
+  }
+
+  .ring svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .ring circle {
+    fill: none;
+    stroke-width: 14;
+  }
+
+  .ring .track {
+    stroke: var(--bg-raised-2);
+  }
+
+  .ring .status-live { stroke: var(--live); }
+  .ring .status-idle { stroke: var(--idle); }
+  .ring .status-stale { stroke: var(--stale); }
+  .ring .status-offline { stroke: var(--offline); }
+
+  .ring-total {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .ring-total b {
+    font-size: 26px;
+    line-height: 1;
+    color: var(--text);
+  }
+
+  .ring-legend {
+    flex: 1;
+    min-width: 0;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .ring-legend li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    font-size: 14px;
+  }
+
+  .ring-legend li + li:not(:nth-child(2)) {
+    border-top: 1px solid var(--border);
+  }
+
+  .ring-legend .ring-title {
+    padding: 0 0 2px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .ring-label {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* Distance, last 7 days */
+  .m-week .card-head span {
+    font-size: 12px;
+  }
+
+  .bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 140px;
+    padding: 12px 14px;
+  }
+
+  .bar-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .bar-col .bar {
+    width: 22px;
+    border-radius: 5px 5px 2px 2px;
+    background: var(--chart-bar-dim);
+  }
+
+  .bar-col.today {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .bar-col.today .bar {
+    background: var(--accent);
+  }
+
+  /* Recently seen */
+  .m-recent ul {
+    list-style: none;
+    margin: 0;
+    padding: 0 14px;
+  }
+
+  .m-recent li + li {
+    border-top: 1px solid var(--border);
+  }
+
+  .m-recent li a,
+  .m-ai {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 56px;
+    padding: 10px 0;
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .m-dot-box {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .m-who {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+  }
+
+  .m-who app-device-name,
+  .m-who strong {
+    font-weight: 600;
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .m-seen {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  /* GPS AI */
+  .m-ai.m-only {
+    display: flex;
+    padding: 12px 14px;
+  }
+
+  .m-ai-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .m-ai-open {
+    color: var(--accent);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}
