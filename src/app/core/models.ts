@@ -825,7 +825,9 @@ export type ServerAlertKind =
   | 'tamper'
   | 'low_battery'
   | 'anti_theft'
-  | 'idle';
+  | 'idle'
+  | 'subscription_expiring'
+  | 'sim_expiring';
 
 export interface ServerAlert {
   id: number;

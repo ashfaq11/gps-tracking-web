@@ -9,7 +9,7 @@ enum class AlertKind(val serverKinds: List<String>) {
     OVERSPEED(listOf("overspeed")),
     HARSH(listOf("harsh_braking", "harsh_acceleration")),
     GEOFENCE(listOf("geofence_enter", "geofence_exit")),
-    POWER(listOf("power_cut", "sos", "tamper", "low_battery", "anti_theft")),
+    POWER(listOf("power_cut", "sos", "tamper", "low_battery", "anti_theft", "subscription_expiring", "sim_expiring")),
     ;
 
     companion object {
@@ -61,6 +61,11 @@ sealed class VehicleEvent {
         override val kind get() = AlertKind.POWER
     }
 
+    /** A subscription ([sim] false) or SIM plan ending within 30 days: the server's renewal reminder. */
+    data class Renewal(override val deviceId: String, val sim: Boolean, override val at: Instant) : VehicleEvent() {
+        override val kind get() = AlertKind.POWER
+    }
+
     data class Geofence(
         override val deviceId: String,
         val entered: Boolean,
@@ -90,6 +95,7 @@ fun ServerAlert.toEvent(): VehicleEvent? {
         "harsh_braking" -> VehicleEvent.Harsh(deviceId, true, fromKmh ?: 0, speedKmh ?: 0, at)
         "harsh_acceleration" -> VehicleEvent.Harsh(deviceId, false, fromKmh ?: 0, speedKmh ?: 0, at)
         "power_cut", "sos", "tamper", "low_battery", "anti_theft" -> VehicleEvent.TrackerAlarm(deviceId, kind, at)
+        "subscription_expiring", "sim_expiring" -> VehicleEvent.Renewal(deviceId, kind == "sim_expiring", at)
         "geofence_enter", "geofence_exit" ->
             VehicleEvent.Geofence(deviceId, kind == "geofence_enter", geofenceId ?: 0, geofenceName.orEmpty(), at)
         else -> null

@@ -226,6 +226,8 @@ class AlertFeedTest {
         assertEquals(false, (alert(1, "harsh_acceleration").toEvent() as VehicleEvent.Harsh).braking)
         val fence = alert(1, "geofence_exit").toEvent() as VehicleEvent.Geofence
         assertEquals(Triple(false, 7L, "Depot"), Triple(fence.entered, fence.geofenceId, fence.geofenceName))
+        assertEquals(true, (alert(1, "sim_expiring").toEvent() as VehicleEvent.Renewal).sim)
+        assertEquals(AlertKind.POWER, alert(1, "subscription_expiring").toEvent()?.kind)
         assertNull(alert(1, "something_new").toEvent())
     }
 
