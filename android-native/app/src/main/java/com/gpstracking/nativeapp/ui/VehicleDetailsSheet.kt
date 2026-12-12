@@ -55,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.batteryVoltsState
 import com.gpstracking.core.DeviceProfileUpdate
 import com.gpstracking.core.DeviceSubscription
+import com.gpstracking.core.statusOf
 import com.gpstracking.core.positionMayBeOld
 import com.gpstracking.core.DeviceSubscriptionUpdate
 import com.gpstracking.core.RelayState
@@ -141,6 +142,10 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                         listOf(
                             Triple(tr("native.details.lastSeen", "Last seen"), agoText(parseTime(d.lastSeen)), parseTime(d.lastSeen)?.let { formatDateTime(it) }),
                             Triple(tr("native.details.owner", "Owner"), d.ownerUsername ?: "--", null),
+                            Triple(tr("native.details.status", "Status"), statusName(statusOf(d.lastSeen)), null),
+                            Triple(tr("native.details.type", "Vehicle type"), d.icon?.let { tr("marker.icon.$it", it.replaceFirstChar(Char::uppercase)) } ?: "--", null),
+                            Triple(tr("native.details.positions", "Positions recorded"), d.fixCount.toString(), null),
+                            Triple(tr("native.details.ignition", "Ignition"), when (d.ignition) { true -> tr("native.details.on", "On"); false -> tr("native.details.off", "Off"); null -> "--" }, d.ignitionChangedAt?.let(::parseTime)?.let { agoText(it) }),
                         ),
                     )
                     // What the tracker itself reports: mobile signal and battery from its heartbeat, GPS from its newest position.
@@ -298,7 +303,11 @@ private fun SubscriptionSection(app: App, deviceId: String, sub: DeviceSubscript
     val simDays = daysUntil(sub.simExpiryDate)
     KpiGrid(
         listOf(
-            Triple(tr("native.subscription.expires", "Expires"), if (sub.subscriptionEndDate == null) tr("native.subscription.neverShort", "Never") else apiDay(sub.subscriptionEndDate), null),
+            Triple(
+                tr("native.subscription.expires", "Expires"),
+                if (sub.subscriptionEndDate == null) tr("native.subscription.neverShort", "Never") else apiDay(sub.subscriptionEndDate),
+                daysUntil(sub.subscriptionEndDate)?.let { if (it < 0) tr("native.subscription.simExpired", "expired") else tr("native.subscription.daysLeft", "{days} days left", "days" to it) },
+            ),
             Triple(tr("native.subscription.installed", "Installed"), apiDay(sub.installedAt), null),
             Triple(
                 tr("native.subscription.sim", "SIM expiry"),
