@@ -53,6 +53,7 @@ import { MapMarker, MapPin, MapPoint, MapTrack, MapTrail } from './map.types';
 import { DEFAULT_VEHICLE_ICON, vehicleSvg } from './vehicle-icons';
 import { Loading } from '../ui/loading';
 import { widenRoads } from './road-width';
+import { joinRuns, speedRuns, trackSegments } from './speed-bands';
 
 
 /** How long to wait for the style before re-requesting it, and before
@@ -1209,6 +1210,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
 
     if (!track || track.points.length < 2) {
       this.setGeoJson('trail-line', empty);
+      this.setGeoJson('trail-speed', empty);
       this.setGeoJson('trail-gap', empty);
       this.setGeoJson('trail-ends', empty);
       return;
@@ -1237,31 +1239,35 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     // one line through everything it ever sent. Where the data breaks --
     // signal lost, battery flat -- a solid line would assert a journey
     // nobody saw, and a road-snapped one would assert a specific route.
-    const breaks = new Set(track.gaps ?? []);
-    const segments: [number, number][][] = [];
-    let current: [number, number][] = [];
-    points.forEach((point, index) => {
-      if (breaks.has(index) && current.length) {
-        segments.push(current);
-        current = [];
-      }
-      current.push(point);
-    });
-    if (current.length) {
-      segments.push(current);
-    }
+    // Each stretch is split into speed-coloured runs (when the track carries
+    // speeds) and thinned, so a 500 km day stays smooth.
+    const runsPerRoute = trackSegments(track.points.length, track.gaps)
+      .map((range) =>
+        speedRuns(points.slice(range[0], range[1]), track.speeds?.slice(range[0], range[1]), track.speedLimitKmh),
+      )
+      // A single ping isn't a route -- it has no shape to assert one way or
+      // the other, and left in it would still anchor a dashed connector on
+      // either side as if it were a real stretch of trail.
+      .filter((runs) => runs.length);
+    const routes = runsPerRoute.map(joinRuns);
 
-    // A single ping isn't a route -- it has no shape to assert one way or
-    // the other, and left in it would still anchor a dashed connector on
-    // either side as if it were a real stretch of trail.
-    const routes = segments.filter((segment) => segment.length >= 2);
-
+    // The whole stretch carries the casing and the direction arrows, so the
+    // arrows keep their spacing across colour changes; the runs on top carry
+    // the colour.
     this.setGeoJson('trail-line', {
       type: 'FeatureCollection',
       features: routes.map((segment) => ({
         type: 'Feature',
         properties: {},
         geometry: { type: 'LineString', coordinates: segment.map(([la, ln]) => [ln, la]) },
+      })),
+    });
+    this.setGeoJson('trail-speed', {
+      type: 'FeatureCollection',
+      features: runsPerRoute.flat().map((run) => ({
+        type: 'Feature',
+        properties: run.color ? { color: run.color } : {},
+        geometry: { type: 'LineString', coordinates: run.points.map(([la, ln]) => [ln, la]) },
       })),
     });
 
@@ -1332,7 +1338,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
 
     this.ensureTrailImages(map);
-    for (const id of ['live-trails', 'trail-line', 'trail-gap', 'trail-points', 'trail-ends', 'viewer-accuracy']) {
+    for (const id of ['live-trails', 'trail-line', 'trail-speed', 'trail-gap', 'trail-points', 'trail-ends', 'viewer-accuracy']) {
       if (!map.getSource(id)) {
         map.addSource(id, { type: 'geojson', data: empty });
       }
@@ -1383,15 +1389,15 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       map.addLayer({
         id: 'trail-line',
         type: 'line',
-        source: 'trail-line',
+        source: 'trail-speed',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: {
-          'line-color': this.track()?.color ?? palette.line,
+          'line-color': ['coalesce', ['get', 'color'], this.track()?.color ?? palette.line],
           'line-width': ROUTE_WIDTH,
         },
       });
     } else {
-      map.setPaintProperty('trail-line', 'line-color', this.track()?.color ?? palette.line);
+      map.setPaintProperty('trail-line', 'line-color', ['coalesce', ['get', 'color'], this.track()?.color ?? palette.line]);
     }
     if (!map.getLayer('trail-points')) {
       map.addLayer({

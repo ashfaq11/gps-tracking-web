@@ -194,6 +194,8 @@ struct NativeHistoryView: View {
     @State private var until = Date.now
     @State private var fixes: [Fix] = []
     @State private var error: String?
+    /// Set when the shown history is the copy saved on the phone (no connection).
+    @State private var savedCopy = false
     @State private var loading = false
     @State private var selectedIndex = 0
     @State private var isPlaying = false
@@ -212,6 +214,7 @@ struct NativeHistoryView: View {
                     .disabled(selectedID.isEmpty || loading)
             }
             if let error { Section { Text(error).foregroundStyle(.red) } }
+            if savedCopy { Section { Text("No connection. Showing history saved on this phone.").foregroundStyle(.secondary) } }
             if !fixes.isEmpty {
                 Section("Route playback · \(fixes.count) positions") {
                     Map(position: $mapPosition) {
@@ -253,7 +256,10 @@ struct NativeHistoryView: View {
             }
         }
         .navigationTitle("History")
-        .onAppear { if selectedID.isEmpty { selectedID = store.devices.first?.id ?? "" } }
+        .onAppear {
+            if selectedID.isEmpty { selectedID = store.devices.first?.id ?? "" }
+            Task.detached(priority: .utility) { OfflineHistory.prune() }
+        }
         .onDisappear { playbackTask?.cancel(); playbackTask = nil; isPlaying = false }
     }
 
@@ -279,14 +285,33 @@ struct NativeHistoryView: View {
         guard let token = store.vault.read() else { return }
         loading = true; error = nil
         defer { loading = false }
+        let userID = store.user?.id
+        let deviceID = selectedID
         do {
-            fixes = try await store.api.locations(token: token, deviceID: selectedID, since: since, until: until)
-            selectedIndex = 0
-            isPlaying = false
-            if let first = fixes.first {
-                mapPosition = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: first.latitude, longitude: first.longitude), span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)))
+            let loaded = try await store.api.locations(token: token, deviceID: deviceID, since: since, until: until)
+            show(loaded)
+            savedCopy = false
+            // Kept on the phone for 7 days, so this period still opens with no network.
+            if let userID { Task.detached(priority: .utility) { OfflineHistory.save(loaded, user: userID, device: deviceID) } }
+        } catch {
+            let saved = userID.map { OfflineHistory.load(user: $0, device: deviceID, since: since, until: until) } ?? []
+            if saved.isEmpty {
+                self.error = error.localizedDescription
+                savedCopy = false
+            } else {
+                show(saved)
+                savedCopy = true
             }
-        } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private func show(_ loaded: [Fix]) {
+        fixes = loaded
+        selectedIndex = 0
+        isPlaying = false
+        if let first = fixes.first {
+            mapPosition = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: first.latitude, longitude: first.longitude), span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)))
+        }
     }
 }
 

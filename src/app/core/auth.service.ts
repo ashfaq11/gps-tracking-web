@@ -4,6 +4,7 @@ import { Observable, catchError, map, of, tap } from 'rxjs';
 import { ApiCache } from './api-cache';
 import { ApiService } from './api.service';
 import { clearFleetSnapshots } from './fleet-snapshot';
+import { clearDays } from './offline-days';
 import {
   DeviceScope,
   Role,
@@ -153,8 +154,9 @@ export class AuthService {
     this.session.set(null);
     safeRemove();
     // Whatever this account left on the device goes with it: the saved
-    // fleet (positions) and the map tiles viewed.
+    // fleet (positions), the history days and the map tiles viewed.
     clearFleetSnapshots();
+    void clearDays();
     void clearTileCache().catch(() => undefined);
     return hadToken ? this.api.logout().pipe(catchError(() => of(void 0))) : of(void 0);
   }
@@ -228,6 +230,7 @@ export class AuthService {
         this.session.set(null);
         safeRemove();
         clearFleetSnapshots();
+        void clearDays();
         void clearTileCache().catch(() => undefined);
         return of(false);
       }),
