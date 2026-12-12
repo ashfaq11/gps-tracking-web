@@ -51,21 +51,44 @@ fun placeFix(known: Fix?, fix: Fix, seen: List<SeenPosition>): Fix {
     if (known == null || (fix.isRealPosition() && !fix.isStaleRepeat(seen))) return fix
     // The position stays the shown one, so its lock does too: one report without a lock must not
     // mark a good position as "No GPS lock - may be old".
-    return fix.copy(
-        latitude = known.latitude,
-        longitude = known.longitude,
-        courseDeg = known.courseDeg,
-        gpsFixed = known.gpsFixed,
-        satellites = known.satellites,
-    )
+    return fix.withPositionOf(known)
+}
+
+/** This fix (its time, speed, ignition) at [from]'s position, with [from]'s lock. */
+private fun Fix.withPositionOf(from: Fix): Fix = copy(
+    latitude = from.latitude,
+    longitude = from.longitude,
+    courseDeg = from.courseDeg,
+    gpsFixed = from.gpsFixed,
+    satellites = from.satellites,
+)
+
+/** How long a shown position stays the vehicle's position through reports with no lock. */
+val LOCK_CARRY: Duration = Duration.ofMinutes(60)
+
+/**
+ * Whether a no-lock [fix] from the server should keep the locked position shown now ([known]). A
+ * vehicle parked indoors or under cover keeps reporting with no lock; the server's latest is then a
+ * no-lock report (it only looks at the last 15 minutes of arrivals), and showing it put "No GPS lock -
+ * may be old" on a good position at every refresh. Kept when the shown position is the same spot
+ * (within [LEFT_SPOT_M]), or when it is current -- this phone followed the vehicle up to [LOCK_CARRY]
+ * before the report. Otherwise (the app opened hours later, the vehicle elsewhere) the server's
+ * answer stands. Twin of the web app's keepsShownPosition.
+ */
+private fun keepsShownPosition(known: Fix, fix: Fix): Boolean {
+    if (!known.isRealPosition() || fix.isRealPosition()) return false
+    val shownAt = parseTime(known.receivedAt) ?: Instant.EPOCH
+    val at = parseTime(fix.receivedAt) ?: Instant.EPOCH
+    return !at.isAfter(shownAt.plus(LOCK_CARRY)) || haversineMetres(known, fix) <= LEFT_SPOT_M
 }
 
 /**
  * Where the server's latest puts a vehicle already shown at [known]. The server's answer stands,
- * except a stale repeat by what this phone saw (a repeat of a spot the vehicle has left): the
+ * except a no-lock report while a good position is shown (see keepsShownPosition) and a stale repeat by what this phone saw (a repeat of a spot the vehicle has left): the
  * server only looks back 15 minutes, so a long halt's repeats of the previous halt can win there.
  */
 fun placeServerFix(known: Fix?, fix: Fix, seen: List<SeenPosition>): Fix {
+    if (known != null && keepsShownPosition(known, fix)) return fix.withPositionOf(known)
     if (known == null || !known.isRealPosition() || !fix.isRealPosition()) return fix
     // The same reading may already have come over the socket: it is not a repeat of itself.
     val at = parseTime(fix.receivedAt)

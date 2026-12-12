@@ -80,6 +80,7 @@ import { EnginePanel } from './engine-panel';
 import { TrackerPanel } from './tracker-panel';
 import { dayWindow, shiftDate, toDateInput } from '../geofence-report/day-window';
 import { Loading } from '../../shared/ui/loading';
+import { newestPosition } from '../../core/live-position';
 
 /**
  * The default: the vehicle's current position and nothing else. Opening a
@@ -1242,8 +1243,9 @@ export class DeviceDetail {
         //
         // Newest by fix time, not arrival: the first row can be a buffered
         // fix from minutes ago that only just uploaded, and the marker would
-        // sit back down the route instead of at its end.
-        this.newestInWindow.set(byFixTime(fixes).at(-1) ?? null);
+        // sit back down the route instead of at its end. A newest row with no lock
+        // (parked under cover) stands at the window's last locked position.
+        this.newestInWindow.set(newestPosition(byFixTime(fixes)));
         this.finish();
       },
       error: (error: unknown) => {

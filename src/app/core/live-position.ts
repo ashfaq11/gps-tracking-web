@@ -63,23 +63,72 @@ export function placeLiveFix(current: Fix | undefined, fix: Fix, seen: readonly 
   }
   // The position stays the shown one, so its lock does too: one report without a lock
   // must not mark a good position as "No GPS lock - may be old".
+  return withPositionOf(current, fix);
+}
+
+/** `fix` (its time, speed, ignition) at `from`'s position, with `from`'s lock. */
+function withPositionOf(from: Fix, fix: Fix): Fix {
   return {
     ...fix,
-    latitude: current.latitude,
-    longitude: current.longitude,
-    course_deg: current.course_deg,
-    gps_fixed: current.gps_fixed,
-    satellites: current.satellites,
+    latitude: from.latitude,
+    longitude: from.longitude,
+    course_deg: from.course_deg,
+    gps_fixed: from.gps_fixed,
+    satellites: from.satellites,
   };
+}
+
+/** How long a shown position stays the vehicle's position through reports with no lock. */
+export const LOCK_CARRY_MS = 60 * 60_000;
+
+/**
+ * Whether a no-lock `fix` from the server should keep the locked position shown now. A
+ * vehicle parked indoors or under cover keeps reporting with no lock; the server's
+ * latest is then a no-lock report (it only looks at the last 15 minutes of arrivals),
+ * and showing it put "No GPS lock - may be old" on a good position at every refresh.
+ * Kept when the shown position is the same spot (within LEFT_SPOT_M), or when it is
+ * current -- this browser followed the vehicle up to LOCK_CARRY_MS before the report.
+ * A shown position that is neither (a laptop woken hours later, the vehicle elsewhere)
+ * gives way to the server's answer.
+ */
+function keepsShownPosition(current: Fix, fix: Fix): boolean {
+  if (!hasLock(current) || hasLock(fix)) {
+    return false;
+  }
+  const shownAt = parseTime(current.received_at) ?? 0;
+  const at = parseTime(fix.received_at) ?? 0;
+  return at - shownAt <= LOCK_CARRY_MS || haversineMetres(current, fix) <= LEFT_SPOT_M;
+}
+
+/**
+ * The vehicle's position in a window of history: its newest fix, at the newest locked
+ * position in the window when the newest fix itself has no lock (a parked vehicle under
+ * cover reports with no lock for hours). `fixes` oldest first.
+ */
+export function newestPosition(fixes: readonly Fix[]): Fix | null {
+  const newest = fixes.at(-1);
+  if (!newest || hasLock(newest)) {
+    return newest ?? null;
+  }
+  for (let i = fixes.length - 2; i >= 0; i--) {
+    if (hasLock(fixes[i])) {
+      return withPositionOf(fixes[i], newest);
+    }
+  }
+  return newest;
 }
 
 /**
  * Where the server's latest puts a vehicle already shown at `current`. The server's
- * answer stands, except a stale repeat by what this browser saw (a repeat of a spot the
+ * answer stands, except a no-lock report while a good position is shown (see
+ * keepsShownPosition) and a stale repeat by what this browser saw (a repeat of a spot the
  * vehicle has left): the server only looks back 15 minutes, so during a long halt the
  * previous halt's repeats can win there. Twin of android-native placeServerFix.
  */
 export function placeServerFix(current: Fix | undefined, fix: Fix, seen: readonly SeenPosition[]): Fix {
+  if (current && keepsShownPosition(current, fix)) {
+    return withPositionOf(current, fix);
+  }
   if (!current || !hasLock(current) || !hasLock(fix)) {
     return fix;
   }

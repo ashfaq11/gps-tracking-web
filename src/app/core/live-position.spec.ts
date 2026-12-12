@@ -1,5 +1,5 @@
 import { Fix } from './models';
-import { SeenPosition, placeLiveFix, placeServerFix, rememberPosition } from './live-position';
+import { LOCK_CARRY_MS, SeenPosition, newestPosition, placeLiveFix, placeServerFix, rememberPosition } from './live-position';
 
 const T0 = Date.parse('2026-12-08T05:00:00Z');
 
@@ -94,5 +94,44 @@ describe('placeServerFix', () => {
   it('takes the server answer otherwise', () => {
     expect(placeServerFix(p, q, seen).latitude).toBe(12.92);
     expect(placeServerFix(q, fix(12.9, 15, { speed_kmh: 0 }), []).latitude).toBe(12.9);
+  });
+
+  it('keeps a good shown position, and its lock, when the server has only a no-lock report', () => {
+    const noLock = fix(12.9001, 20, { gps_fixed: false, satellites: null, speed_kmh: 0 });
+    const placed = placeServerFix(q, noLock, seen);
+    expect(placed.latitude).toBe(12.92);
+    expect(placed.gps_fixed).toBe(true);
+    expect(placed.satellites).toBe(9);
+    expect(placed.received_at).toBe(noLock.received_at);
+  });
+
+  it('keeps it hours later at the same spot (parked under cover)', () => {
+    const later = fix(12.92, 10 + 5 * 60, { gps_fixed: false, satellites: 0, speed_kmh: 0 });
+    expect(placeServerFix(q, later, []).gps_fixed).toBe(true);
+  });
+
+  it('takes the server answer when the shown position is old and somewhere else', () => {
+    const minutes = 10 + LOCK_CARRY_MS / 60_000 + 1;
+    const elsewhere = fix(13.5, minutes, { gps_fixed: false, speed_kmh: 0 });
+    expect(placeServerFix(q, elsewhere, []).latitude).toBe(13.5);
+  });
+});
+
+describe('newestPosition', () => {
+  it('is the newest fix when it has a lock', () => {
+    expect(newestPosition([fix(12.9, 0), fix(12.91, 1)])?.latitude).toBe(12.91);
+  });
+
+  it('puts a newest fix with no lock at the last locked position', () => {
+    const newest = fix(12.5, 2, { gps_fixed: false, satellites: 0 });
+    const placed = newestPosition([fix(12.9, 0), fix(12.91, 1), newest]);
+    expect(placed?.latitude).toBe(12.91);
+    expect(placed?.gps_fixed).toBe(true);
+    expect(placed?.id).toBe(newest.id);
+  });
+
+  it('keeps a no-lock fix when the window has no lock at all, and is null for none', () => {
+    expect(newestPosition([fix(12.5, 2, { gps_fixed: false })])?.gps_fixed).toBe(false);
+    expect(newestPosition([])).toBeNull();
   });
 });
