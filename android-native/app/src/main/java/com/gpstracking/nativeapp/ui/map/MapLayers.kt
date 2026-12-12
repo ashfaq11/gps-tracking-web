@@ -14,6 +14,7 @@ import com.gpstracking.core.clusterHalts
 import com.gpstracking.core.gapIndices
 import com.gpstracking.core.formatDurationMin
 import com.gpstracking.core.haltBadgeText
+import com.gpstracking.core.haltPinCaption
 import com.gpstracking.nativeapp.R
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -77,8 +78,6 @@ object MapLayers {
     /** The layer of long halts' capsules; tapped like [STOPS]. */
     const val STOPS_LONG = "stops-long"
 
-    /** A halt this long is drawn as a "P · 45m" capsule instead of a pin with a label. */
-    private const val LONG_HALT_MIN = 30.0
     private val FONT = arrayOf("Noto Sans Regular")
 
     // A style owns its own cached GeoJSON. Weak keys let MapLibre style reloads
@@ -371,7 +370,7 @@ object MapLayers {
                 PropertyFactory.iconSize(
                     Expression.interpolate(
                         Expression.linear(), Expression.zoom(),
-                        Expression.stop(10, 0.4f), Expression.stop(14, 0.55f), Expression.stop(17, 0.75f),
+                        Expression.stop(10, 0.25f), Expression.stop(14, 0.32f), Expression.stop(17, 0.42f),
                     ),
                 ),
                 PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
@@ -411,9 +410,9 @@ object MapLayers {
                 PropertyFactory.textOffset(
                     Expression.interpolate(
                         Expression.linear(), Expression.zoom(),
-                        Expression.stop(10, Expression.literal(arrayOf<Any>(0f, -1.9f))),
-                        Expression.stop(14, Expression.literal(arrayOf<Any>(0f, -2.5f))),
-                        Expression.stop(17, Expression.literal(arrayOf<Any>(0f, -3.3f))),
+                        Expression.stop(10, Expression.literal(arrayOf<Any>(0f, -1.3f))),
+                        Expression.stop(14, Expression.literal(arrayOf<Any>(0f, -1.6f))),
+                        Expression.stop(17, Expression.literal(arrayOf<Any>(0f, -2.0f))),
                     ),
                 ),
                 PropertyFactory.textAnchor(Property.TEXT_ANCHOR_BOTTOM),
@@ -627,9 +626,10 @@ object MapLayers {
         val halts = clusterHalts(stops, haltRadiusM).map { cluster ->
             Feature.fromGeometry(Point.fromLngLat(cluster.lng, cluster.lat)).apply {
                 val total = formatDurationMin(cluster.totalMinutes)
-                addStringProperty("label", total)
+                // Every halt is the same small P pin, long and merged ones too, captioned above.
+                addStringProperty("label", haltPinCaption(total, cluster.count))
                 addStringProperty("capsule", haltBadgeText(total, cluster.count))
-                addBooleanProperty("long", cluster.count > 1 || cluster.totalMinutes >= LONG_HALT_MIN)
+                addBooleanProperty("long", false)
                 addNumberProperty("stop", cluster.longest)
                 addStringProperty("members", cluster.members.joinToString(","))
             }

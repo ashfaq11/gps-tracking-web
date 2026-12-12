@@ -1881,11 +1881,11 @@ nav a.active {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 .halt-mark-caption {
   color: #3730a3;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   line-height: 1;
   text-shadow:
@@ -1894,20 +1894,9 @@ nav a.active {
 }
 .halt-mark-icon {
   display: block;
-  width: calc(36px * var(--park-pin-scale, 0.55));
-  height: calc(46px * var(--park-pin-scale, 0.55));
+  width: calc(36px * var(--park-pin-scale, 0.32));
+  height: calc(46px * var(--park-pin-scale, 0.32));
   max-width: none;
-}
-.halt-mark-capsule {
-  background: #0a5cff;
-  border: 1.5px solid #fff;
-  border-radius: 999px;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-  padding: 3px 8px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 
@@ -2410,7 +2399,6 @@ td.num, th.num { font-variant-numeric: tabular-nums; }
 .device.selected .id { color: var(--accent); }
 .device.selected { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); box-shadow: inset 3px 0 0 var(--accent); }
 .halt-mark-caption { color: var(--idle); }
-.halt-mark-capsule { background: var(--idle); color: var(--bg-raised); }
 .vehicle-row[data-state='halted'] { --edge: var(--accent); }
 
 /* Maps retain their visual priority; controls remain legible above tiles. */

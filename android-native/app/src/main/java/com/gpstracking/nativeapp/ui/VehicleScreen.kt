@@ -350,16 +350,18 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
     // under the car and peek out from behind it, so it is left off the map while the car is there. The car's
     // own small P badge stands for it (set below, once the replay's position is known).
     var hiddenHalt by remember(route, dayStops) { mutableIntStateOf(-1) }
-    LaunchedEffect(style, gMap, route, dayStops, lowZoom, hiddenHalt) {
+    // `stops`, not `dayStops`: a halt still going on is measured to now, so one that began minutes
+    // before the day loaded gets its P badge once it passes ten minutes instead of never.
+    LaunchedEffect(style, gMap, route, stops, lowZoom, hiddenHalt) {
         if (style == null && gMap == null) return@LaunchedEffect
-        val shown = if (hiddenHalt in dayStops.indices) dayStops.filterIndexed { i, _ -> i != hiddenHalt } else dayStops
+        val shown = if (hiddenHalt in stops.indices) stops.filterIndexed { i, _ -> i != hiddenHalt } else stops
         // The line skips weak-satellite fixes, impossible jumps and the drift around a
         // halt (drawingRoute); replay, distance and stops keep the full cleaned route.
         val radius = haltClusterRadius(if (lowZoom) 0.0 else HALT_CLUSTER_ZOOM)
         style?.let { MapLayers.setRoute(it, drawingRoute(route), shown, radius) }
         // Google's badges keep their indexes into the full day, so a tap opens the right halt
         // even while the one under the car is left off.
-        gMap?.let { GoogleLayers.setRoute(it, drawingRoute(route), dayStops, radius, hidden = hiddenHalt) }
+        gMap?.let { GoogleLayers.setRoute(it, drawingRoute(route), stops, radius, hidden = hiddenHalt) }
     }
     // Fitting the route is separate from redrawing the halts: merging or splitting the halt badges
     // as the viewer crosses a zoom level must never move the camera (it used to re-fit and zoom out).

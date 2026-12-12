@@ -1,9 +1,9 @@
 /**
  * The History map's marks, drawn the way the Android app draws them
  * (android-native ui/map/MapLayers.kt), so both web map engines and the
- * phone show the same route: chevrons along the line, a blue P pin on a
- * short halt, a blue "P · 45m" capsule on a long or merged one, and green
- * and red teardrops on the trip's two ends.
+ * phone show the same route: chevrons along the line, a small blue P pin on
+ * every halt (long and merged ones too), and green and red teardrops on the
+ * trip's two ends.
  */
 
 export type HistoryMarkName = 'chevron' | 'start' | 'end' | 'park';
@@ -18,9 +18,6 @@ export const HISTORY_MARK_SIZE: Record<HistoryMarkName, readonly [number, number
 
 export const HISTORY_MARK_RATIO = 2;
 
-/** A single halt this long, or several merged into one, is a capsule rather than a pin (Android's LONG_HALT_MIN). */
-export const LONG_HALT_MIN = 30;
-
 /** The route as the app draws it: a white casing under a solid line. */
 export const ROUTE_WIDTH = 4;
 export const ROUTE_CASING_WIDTH = 7;
@@ -33,13 +30,14 @@ export const ARROW_MIN_ZOOM = 11;
 
 /**
  * The P pin's scale at a MapLibre zoom (512px tiles; Leaflet's zoom is one
- * higher for the same view): small zoomed out, growing as the map zooms in.
+ * higher for the same view): kept small so it marks the spot without covering
+ * the road, growing a little as the map zooms in.
  */
 export function parkPinScale(maplibreZoom: number): number {
   const stops: [number, number][] = [
-    [10, 0.4],
-    [14, 0.55],
-    [17, 0.75],
+    [10, 0.25],
+    [14, 0.32],
+    [17, 0.42],
   ];
   if (maplibreZoom <= stops[0][0]) {
     return stops[0][1];
@@ -94,32 +92,30 @@ export function historyMarkUrl(name: HistoryMarkName): string {
 }
 
 /**
- * One halt's mark as DOM: a P pin with its duration above it, clear of the
- * pin, or a capsule reading "P · 45m" / "P × 3 · 6h 20m". The element's
- * anchor is the bottom centre for a pin (its tip is on the spot) and the
- * centre for a capsule.
+ * One halt's mark as DOM: the P pin with its duration above it, clear of the
+ * pin -- "45m", or "× 3 · 6h 20m" for several merged halts. Every halt gets
+ * the same pin, however long; the anchor is the pin's tip, on the spot.
  */
-export function haltMarkElement(duration: string, count: number | null | undefined, minutes: number): {
+export function haltMarkElement(duration: string, count: number | null | undefined): {
   element: HTMLElement;
-  anchor: 'bottom' | 'center';
+  anchor: 'bottom';
 } {
   const element = document.createElement('div');
-  const merged = (count ?? 1) > 1;
-  if (merged || minutes >= LONG_HALT_MIN) {
-    element.className = 'halt-mark halt-mark-capsule';
-    element.textContent = merged ? `P × ${count} · ${duration}` : `P · ${duration}`;
-    return { element, anchor: 'center' };
-  }
   element.className = 'halt-mark halt-mark-pin';
   const caption = document.createElement('span');
   caption.className = 'halt-mark-caption';
-  caption.textContent = duration;
+  caption.textContent = haltPinCaption(duration, count);
   const pin = document.createElement('img');
   pin.className = 'halt-mark-icon';
   pin.alt = '';
   pin.src = historyMarkUrl('park');
   element.append(caption, pin);
   return { element, anchor: 'bottom' };
+}
+
+/** The caption over a halt's pin: its duration, or "× 3 · 6h 20m" for a merged group (the pin says P). */
+export function haltPinCaption(duration: string, count: number | null | undefined): string {
+  return count != null && count > 1 ? `× ${count} · ${duration}` : duration;
 }
 
 function chevron(c: CanvasRenderingContext2D): void {

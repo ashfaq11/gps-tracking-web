@@ -181,7 +181,10 @@ fun HistoryScreen(app: App, onOpen: (deviceId: String, day: LocalDate) -> Unit) 
             WeekStrip(today, day, week, chosen, onPick = { dayText = it.toString() }, onPickDate = { picking = true })
             val lastFix = chosen?.let { app.fleet.latest.collectAsStateWithLifecycle().value[it] }
             val vehicleType = devices.firstOrNull { it.deviceId == chosen }?.icon ?: "car"
-            RoutePreview(view?.route.orEmpty(), view?.stops.orEmpty(), view == null && !viewFailed, app.fleet.labelFor(chosen ?: ""), vehicleType, day, lastFix)
+            // A day's view is kept while its fixes are unchanged, and a parked tracker sends none, so its halt
+            // still going on is measured again to now here: else one under ten minutes when first seen never got its P.
+            val stops = remember(view) { view?.stops.orEmpty().map { it.upTo(Instant.now()) } }
+            RoutePreview(view?.route.orEmpty(), stops, view == null && !viewFailed, app.fleet.labelFor(chosen ?: ""), vehicleType, day, lastFix)
             // Replay sits right under the map it plays.
             Button(onClick = { chosen?.let { onOpen(it, day) } }, enabled = chosen != null, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
