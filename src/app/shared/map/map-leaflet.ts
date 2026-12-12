@@ -42,6 +42,7 @@ import {
   parkPinScale,
 } from './history-marks';
 import { DEFAULT_VEHICLE_ICON, vehicleSvg } from './vehicle-icons';
+import { joinRuns, speedRuns, trackSegments } from './speed-bands';
 import { Loading } from '../ui/loading';
 
 const GEOFENCE_PANE = 'geofences';
@@ -1088,26 +1089,19 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     // than one line through everything it ever sent. Where the data breaks
     // -- signal lost, battery flat -- a solid line would assert a journey
     // nobody saw, and a road-snapped one would assert a specific route.
-    const breaks = new Set(track.gaps ?? []);
-    const segments: [number, number][][] = [];
-    let current: [number, number][] = [];
-    points.forEach((point, index) => {
-      if (breaks.has(index) && current.length) {
-        segments.push(current);
-        current = [];
-      }
-      current.push(point);
-    });
-    if (current.length) {
-      segments.push(current);
-    }
-
-    // A single ping isn't a route -- there's no second point to draw a line
-    // to, so it has no shape to assert one way or the other. Drop it before
-    // both passes below: left in, it would still anchor a dashed "gap"
-    // connector on either side, bridging into a lone point as if it were a
-    // real stretch of trail rather than one reading with nothing to join it.
-    const routes = segments.filter((segment) => segment.length >= 2);
+    // Each stretch is then split into speed-coloured runs (when the track
+    // carries speeds) and thinned, so a 500 km day stays smooth.
+    const runsPerRoute = trackSegments(track.points.length, track.gaps)
+      .map((range) =>
+        speedRuns(points.slice(range[0], range[1]), track.speeds?.slice(range[0], range[1]), track.speedLimitKmh),
+      )
+      // A single ping isn't a route -- there's no second point to draw a line
+      // to, so it has no shape to assert one way or the other. Drop it before
+      // both passes below: left in, it would still anchor a dashed "gap"
+      // connector on either side, bridging into a lone point as if it were a
+      // real stretch of trail rather than one reading with nothing to join it.
+      .filter((runs) => runs.length);
+    const routes = runsPerRoute.map(joinRuns);
 
     // As the app draws it: a white casing under a solid line.
     for (const segment of routes) {
@@ -1120,10 +1114,10 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
         interactive: false,
       }).addTo(this.trackLayer);
     }
-    for (const segment of routes) {
+    for (const run of runsPerRoute.flat()) {
       this.lines.push(
-        L.polyline(segment, {
-          color: track.color ?? palette.line,
+        L.polyline(run.points, {
+          color: run.color ?? track.color ?? palette.line,
           weight: ROUTE_WIDTH,
           opacity: 1,
           lineJoin: 'round',

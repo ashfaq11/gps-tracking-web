@@ -604,6 +604,7 @@
  "map.search.clear": "Clear vehicle search",
  "map.search.noResults": "No vehicles match your search.",
  "map.shown": "{count} vehicles",
+ "map.speedLegend": "km/h",
  "map.title": "Live map",
  "map.unplotted": "{count} device(s) have no known position and are not on the map.",
  "marker.icon.auto": "Auto",

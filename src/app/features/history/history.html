@@ -69,6 +69,8 @@
             <app-map [track]="track()" [markers]="markers()" [points]="points()" [tripEnds]="true" [autoFit]="true" [loading]="routeLoading()" />
             @if (routeEmpty()) {
               <p class="preview-note">{{ 'native.history.noRoute' | translate }}</p>
+            } @else if (track()) {
+              <app-speed-legend [limitKmh]="speedLimit()" />
             }
           </div>
           @if (vehicle(); as id) {

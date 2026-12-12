@@ -9,7 +9,8 @@ import {
   untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { EMPTY, Observable, Subscription, expand, forkJoin, map, reduce } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { EMPTY, Observable, Subscription, catchError, expand, forkJoin, map, of, reduce } from 'rxjs';
 
 import { RouterLink } from '@angular/router';
 import { AddressService } from '../../core/address.service';
@@ -46,7 +47,7 @@ import {
 } from '../../core/format';
 import { Clock } from '../../core/clock';
 import { PARKED_RADIUS_M, TripReplay } from './trip-replay';
-import { Fix } from '../../core/models';
+import { Fix, SpeedLimit } from '../../core/models';
 import { createPoller } from '../../core/polling';
 import { DeviceNames } from '../../core/device-names.service';
 import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
@@ -55,6 +56,7 @@ import { LiveSocket } from '../../core/live-socket.service';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { environment } from '../../../environments/environment';
 import { MapView } from '../../shared/map/map';
+import { SpeedLegend } from '../../shared/map/speed-legend';
 import {
   HALT_CLUSTER_FAR_M,
   HALT_CLUSTER_NEAR_M,
@@ -166,6 +168,7 @@ export type DetailPane = 'map' | 'history' | 'controls' | 'info';
     Loading,
     FormsModule,
     MapView,
+    SpeedLegend,
     RefreshBar,
     RelativeTimePipe,
     DeviceName,
@@ -501,9 +504,20 @@ export class DeviceDetail {
     this.chronological().map((fix) => [fix.latitude, fix.longitude] as const),
   );
 
+  /** This vehicle's overspeed limit, km/h: where red starts on the speed-coloured track. */
+  private readonly speedLimits = toSignal(
+    this.api.speedLimits().pipe(catchError(() => of([] as SpeedLimit[]))),
+    { initialValue: [] as SpeedLimit[] },
+  );
+  protected readonly speedLimit = computed(
+    () => this.speedLimits().find((l) => l.device_id === this.deviceId())?.limit_kmh ?? null,
+  );
+
   protected readonly track = computed<MapTrack>(() => ({
     points: this.rawTrackPoints(),
     gaps: [],
+    speeds: this.chronological().map((fix) => fix.speed_kmh),
+    speedLimitKmh: this.speedLimit(),
   }));
 
   /** The fix the replay head is on -- what the popup and telemetry describe. */

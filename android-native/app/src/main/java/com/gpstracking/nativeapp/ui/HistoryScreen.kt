@@ -52,6 +52,7 @@ import com.gpstracking.nativeapp.ui.map.GoogleLayers
 import com.gpstracking.nativeapp.ui.map.GoogleMapView
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
+import com.gpstracking.nativeapp.ui.map.SpeedLegend
 import com.gpstracking.nativeapp.ui.map.useGoogleMap
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -103,6 +104,7 @@ private suspend fun dayReports(app: App, day: LocalDate): Map<String, DeviceRepo
 @Composable
 fun HistoryScreen(app: App, refreshTick: Int = 0, onOpen: (deviceId: String, day: LocalDate) -> Unit) {
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
+    val speedLimit by app.alerts.speedLimitKmh.collectAsStateWithLifecycle()
     val today = remember { todayIst() }
     // The vehicle picked last time, kept on the phone so History opens on it.
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -186,7 +188,7 @@ fun HistoryScreen(app: App, refreshTick: Int = 0, onOpen: (deviceId: String, day
             // A day's view is kept while its fixes are unchanged, and a parked tracker sends none, so its halt
             // still going on is measured again to now here: else one under ten minutes when first seen never got its P.
             val stops = remember(view) { view?.stops.orEmpty().map { it.upTo(Instant.now()) } }
-            RoutePreview(view?.route.orEmpty(), stops, view == null && !viewFailed, app.fleet.labelFor(chosen ?: ""), vehicleType, day, lastFix)
+            RoutePreview(view?.route.orEmpty(), stops, view == null && !viewFailed, app.fleet.labelFor(chosen ?: ""), vehicleType, day, lastFix, speedLimit)
             // Replay sits right under the map it plays.
             Button(onClick = { chosen?.let { onOpen(it, day) } }, enabled = chosen != null, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -278,6 +280,7 @@ private fun RoutePreview(
     vehicleType: String,
     day: LocalDate,
     lastFix: Fix? = null,
+    speedLimitKmh: Int? = null,
 ) {
     val context = LocalContext.current
     val padding = with(LocalDensity.current) { 28.dp.roundToPx() }
@@ -285,16 +288,16 @@ private fun RoutePreview(
     var style by remember { mutableStateOf<Style?>(null) }
     var gMap by remember { mutableStateOf<com.google.android.gms.maps.GoogleMap?>(null) }
     val here = if (route.isNotEmpty()) route.last() else lastFix?.takeIf { it.latitude != 0.0 || it.longitude != 0.0 }
-    LaunchedEffect(style, gMap, route, stops, here) {
+    LaunchedEffect(style, gMap, route, stops, here, speedLimitKmh) {
         if (style == null && gMap == null) return@LaunchedEffect
         val line = drawingRoute(route)
         style?.let { s ->
-            MapLayers.setRoute(s, line, stops)
+            MapLayers.setRoute(s, line, stops, speedLimitKmh = speedLimitKmh)
             MapLayers.setVehicles(s, emptyList())
             here?.let { MapLayers.setVehicleHere(s, "", vehicleType, it.latitude, it.longitude, parked = route.isEmpty()) }
         }
         gMap?.let { g ->
-            GoogleLayers.setRoute(g, line, stops)
+            GoogleLayers.setRoute(g, line, stops, speedLimitKmh = speedLimitKmh)
             GoogleLayers.setVehicles(g, emptyList())
             here?.let { GoogleLayers.setVehicleHere(g, "", vehicleType, it.latitude, it.longitude, parked = route.isEmpty()) }
         }
@@ -333,6 +336,7 @@ private fun RoutePreview(
                     .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
             )
         }
+        if (route.size >= 2) SpeedLegend(speedLimitKmh, Modifier.align(Alignment.BottomStart).padding(8.dp))
         Text(
             "${formatDate(day)} · $vehicle",
             style = MaterialTheme.typography.labelMedium,

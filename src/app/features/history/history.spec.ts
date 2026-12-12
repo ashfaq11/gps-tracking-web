@@ -74,6 +74,7 @@ async function setup() {
             return of(timeline(id));
           },
           history: () => of([]),
+          speedLimits: () => of([]),
         },
       },
     ],
