@@ -121,6 +121,7 @@ import com.gpstracking.core.topSpeedIndex
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
+import com.gpstracking.nativeapp.ui.map.SpeedLegend
 import com.gpstracking.nativeapp.ui.map.MapLayersButton
 import com.gpstracking.nativeapp.ui.map.GoogleLayers
 import com.gpstracking.nativeapp.ui.map.GoogleMapView
@@ -352,16 +353,18 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
     var hiddenHalt by remember(route, dayStops) { mutableIntStateOf(-1) }
     // `stops`, not `dayStops`: a halt still going on is measured to now, so one that began minutes
     // before the day loaded gets its P badge once it passes ten minutes instead of never.
-    LaunchedEffect(style, gMap, route, stops, lowZoom, hiddenHalt) {
+    // The overspeed limit: where red starts on the speed-coloured route (and the replay's overspeed events).
+    val overspeedLimit by app.alerts.speedLimitKmh.collectAsStateWithLifecycle()
+    LaunchedEffect(style, gMap, route, stops, lowZoom, hiddenHalt, overspeedLimit) {
         if (style == null && gMap == null) return@LaunchedEffect
         val shown = if (hiddenHalt in stops.indices) stops.filterIndexed { i, _ -> i != hiddenHalt } else stops
         // The line skips weak-satellite fixes, impossible jumps and the drift around a
         // halt (drawingRoute); replay, distance and stops keep the full cleaned route.
         val radius = haltClusterRadius(if (lowZoom) 0.0 else HALT_CLUSTER_ZOOM)
-        style?.let { MapLayers.setRoute(it, drawingRoute(route), shown, radius) }
+        style?.let { MapLayers.setRoute(it, drawingRoute(route), shown, radius, speedLimitKmh = overspeedLimit) }
         // Google's badges keep their indexes into the full day, so a tap opens the right halt
         // even while the one under the car is left off.
-        gMap?.let { GoogleLayers.setRoute(it, drawingRoute(route), stops, radius, hidden = hiddenHalt) }
+        gMap?.let { GoogleLayers.setRoute(it, drawingRoute(route), stops, radius, hidden = hiddenHalt, speedLimitKmh = overspeedLimit) }
     }
     // Fitting the route is separate from redrawing the halts: merging or splitting the halt badges
     // as the viewer crosses a zoom level must never move the camera (it used to re-fit and zoom out).
@@ -386,7 +389,6 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
     // A day spent parked has no top speed to mark.
     val topFix = topIndex?.let { route[it] }?.takeIf { (it.speedKmh ?: 0) > 0 }
 
-    val overspeedLimit by app.alerts.speedLimitKmh.collectAsStateWithLifecycle()
     // Timeline titles, translated here (the list is built outside composition).
     val evDrive = tr("native.replay.ev.drive", "Driving segment")
     val evOver = tr("native.replay.ev.overspeed", "Overspeed event")
@@ -691,6 +693,13 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                 readyMap.uiSettings.setAttributionMargins(200, 16, 16, panelPx + 16)
                 map = readyMap
                 style = readyStyle
+            }
+            // The speed colours' key, bottom left above the map's logo and the replay panel.
+            if (route.size >= 2) {
+                SpeedLegend(
+                    overspeedLimit,
+                    Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = with(density) { panelPx.toDp() } + 40.dp),
+                )
             }
             if (route.isNotEmpty()) ReplayMarker(vehicleType, { headPos }, { headTurn }, { speedLabel }, live = liveNow, parked = { parkedHere })
             if (lastKnown != null) ReplayMarker(vehicleType, { lastKnownPos }, { 0f }, { "" }, parked = { true })

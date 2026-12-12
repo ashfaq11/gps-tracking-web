@@ -9,6 +9,7 @@ import android.graphics.Path
 import com.gpstracking.core.DeviceStatus
 import com.gpstracking.core.Fix
 import com.gpstracking.core.HALT_CLUSTER_NEAR_M
+import com.gpstracking.core.SpeedBands
 import com.gpstracking.core.Stop
 import com.gpstracking.core.clusterHalts
 import com.gpstracking.core.gapIndices
@@ -53,6 +54,8 @@ object MapLayers {
     const val TOP = "top-speed"
     const val POINTS = "all-points"
     private const val GAPS = "route-gaps"
+    /** The route again, split into speed-coloured runs (SpeedBands); ROUTE itself carries the casing and arrows. */
+    private const val SPEED = "route-speed"
     const val ENDS = "trip-ends"
     private const val OTHER_ROUTES = "other-routes"
     private const val PULSE = "vehicles-pulse"
@@ -83,7 +86,7 @@ object MapLayers {
     // A style owns its own cached GeoJSON. Weak keys let MapLibre style reloads
     // release the old feature snapshots instead of retaining them for the app lifetime.
     private val vehicleFeatures = java.util.WeakHashMap<Style, Map<String, Pair<VehicleMarker, Feature>>>()
-    private val routeSnapshots = java.util.WeakHashMap<Style, Pair<List<Fix>, List<Stop>>>()
+    private val routeSnapshots = java.util.WeakHashMap<Style, Triple<List<Fix>, List<Stop>, Int?>>()
     private val otherRouteSnapshots = java.util.WeakHashMap<Style, List<Pair<String, List<LatLng>>>>()
 
     /**
@@ -309,6 +312,7 @@ object MapLayers {
         style.addSource(GeoJsonSource(TOP, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(POINTS, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(GAPS, FeatureCollection.fromFeatures(emptyList())))
+        style.addSource(GeoJsonSource(SPEED, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(ENDS, FeatureCollection.fromFeatures(emptyList())))
         add(
             LineLayer("$ROUTE-casing", ROUTE).withProperties(
@@ -319,8 +323,9 @@ object MapLayers {
             ),
         )
         add(
-            LineLayer(ROUTE, ROUTE).withProperties(
-                PropertyFactory.lineColor("#0369A1"),
+            LineLayer(ROUTE, SPEED).withProperties(
+                // Each run's band colour (SpeedBands); route blue where the route is drawn plain.
+                PropertyFactory.lineColor(Expression.toColor(Expression.coalesce(Expression.get("color"), Expression.literal("#0369A1")))),
                 PropertyFactory.lineWidth(6f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
@@ -598,19 +603,34 @@ object MapLayers {
         )
     }
 
-    fun setRoute(style: Style, route: List<Fix>, stops: List<Stop>, haltRadiusM: Double = HALT_CLUSTER_NEAR_M) {
-        if (routeSnapshots[style] == (route to stops)) return
+    /**
+     * [speedLimitKmh] set draws the route speed-coloured, red above that limit (SpeedBands); null
+     * draws it plain blue. Either way each stretch is thinned, so a 500 km day stays smooth.
+     */
+    fun setRoute(style: Style, route: List<Fix>, stops: List<Stop>, haltRadiusM: Double = HALT_CLUSTER_NEAR_M, speedLimitKmh: Int? = null) {
+        if (routeSnapshots[style] == Triple(route, stops, speedLimitKmh)) return
         // One solid line per stretch the tracker reported through; the breaks between
         // them are the dashed gap connectors.
         val breaks = gapIndices(route)
-        val segments = ArrayList<List<Point>>()
+        val stretches = ArrayList<List<SpeedBands.Run>>()
         var from = 0
         (breaks + route.size).forEach { end ->
-            if (end - from >= 2) segments += route.subList(from, end).map { Point.fromLngLat(it.longitude, it.latitude) }
+            if (end - from >= 2) {
+                val stretch = route.subList(from, end)
+                stretches += if (speedLimitKmh != null) SpeedBands.runs(stretch, speedLimitKmh) else listOf(SpeedBands.Run(SpeedBands.simplify(stretch), -1))
+            }
             from = end
         }
+        fun points(fixes: List<Fix>) = fixes.map { Point.fromLngLat(it.longitude, it.latitude) }
+        val segments = stretches.map { points(SpeedBands.join(it)) }
         val line = if (segments.isEmpty()) emptyList() else listOf(Feature.fromGeometry(MultiLineString.fromLngLats(segments)))
         source(style, ROUTE)?.setGeoJson(FeatureCollection.fromFeatures(line))
+        val runs = stretches.flatten().map { run ->
+            Feature.fromGeometry(LineString.fromLngLats(points(run.fixes))).apply {
+                if (run.band >= 0) addStringProperty("color", SpeedBands.HEX[run.band])
+            }
+        }
+        source(style, SPEED)?.setGeoJson(FeatureCollection.fromFeatures(runs))
         val connectors = breaks.map { i ->
             Feature.fromGeometry(
                 LineString.fromLngLats(
@@ -643,7 +663,7 @@ object MapLayers {
             emptyList()
         }
         source(style, ENDS)?.setGeoJson(FeatureCollection.fromFeatures(ends))
-        routeSnapshots[style] = route to stops
+        routeSnapshots[style] = Triple(route, stops, speedLimitKmh)
     }
 
     /** The top-speed mark, or none when `fix` is null. */

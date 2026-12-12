@@ -923,14 +923,16 @@ export class ApiService {
 
   /** The overspeed limits that were set; a vehicle not listed has 80. */
   speedLimits(): Observable<SpeedLimit[]> {
-    return this.http.get<SpeedLimit[]>(`${this.base}/alerts/speed-limits`);
+    // Cached a while: the History map and the replay colour their tracks by it.
+    return this.cache.get('speed-limits', 10 * 60_000, () =>
+      this.http.get<SpeedLimit[]>(`${this.base}/alerts/speed-limits`),
+    );
   }
 
   setSpeedLimit(deviceId: string, limitKmh: number): Observable<SpeedLimit> {
-    return this.http.put<SpeedLimit>(
-      `${this.base}/alerts/speed-limits/${encodeURIComponent(deviceId)}`,
-      { limit_kmh: limitKmh },
-    );
+    return this.http
+      .put<SpeedLimit>(`${this.base}/alerts/speed-limits/${encodeURIComponent(deviceId)}`, { limit_kmh: limitKmh })
+      .pipe(tap(() => this.cache.invalidate('speed-limits')));
   }
 
   // --- Device shop (cash on delivery) ---

@@ -1075,6 +1075,7 @@ export const EN: Record<string, string> = {
   'native.history.fromPrevDay': 'continued from previous day',
   'native.history.ongoing': 'still parked',
   'native.history.top': 'Top',
+  'map.speedLegend': 'km/h',
   'native.history.timeline': 'Day timeline',
   'native.history.trip': 'Trip · {km}',
   'native.history.halt': 'Halt · {duration}',
