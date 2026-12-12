@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.gpstracking.nativeapp.ui
 
 import com.gpstracking.core.todayIst
@@ -11,6 +13,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
@@ -77,6 +80,9 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
     // Ticks every 30 s so times and status dots age on screen.
     val now = rememberNow()
     val account by app.session.user.collectAsStateWithLifecycle()
+    // A long press on a vehicle: Share location, History, Reports, Vehicle details.
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    menuFor?.let { id -> VehicleActionsMenu(app, id, onHistory = onOpen) { menuFor = null } }
     val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
     val error by app.fleet.error.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -191,7 +197,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
             items(shown, key = { it.deviceId }) { device ->
                 val fix = latest[device.deviceId]
                 val status = statusOf(device.lastSeen, now)
-                Card(Modifier.fillMaxWidth().clickable { onOpen(device.deviceId) }) {
+                Card(Modifier.fillMaxWidth().combinedClickable(onLongClick = { menuFor = device.deviceId }) { onOpen(device.deviceId) }) {
                   // The status as a coloured strip down the left edge, painted behind the row so the
                   // row takes its content's full height. (IntrinsicSize.Min under-measured the wrapped
                   // FlowRow of figures and cut the Replay/Maps/Directions/Share buttons off.)

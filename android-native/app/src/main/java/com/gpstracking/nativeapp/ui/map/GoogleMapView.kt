@@ -67,6 +67,7 @@ fun GoogleMapView(
     stylePicker: Boolean = true,
     loading: Boolean = false,
     onMapClick: ((LatLng) -> Unit)? = null,
+    onMapLongClick: ((LatLng) -> Unit)? = null,
     onMarkerClick: (Any?) -> Unit = {},
     onCameraMoveStarted: (byGesture: Boolean) -> Unit = {},
     onCameraMove: () -> Unit = {},
@@ -98,6 +99,7 @@ fun GoogleMapView(
     var loaded by remember { mutableStateOf(false) }
     val ready by rememberUpdatedState(onReady)
     val click by rememberUpdatedState(onMapClick)
+    val longClick by rememberUpdatedState(onMapLongClick)
     val markerClick by rememberUpdatedState(onMarkerClick)
     val moveStarted by rememberUpdatedState(onCameraMoveStarted)
     val move by rememberUpdatedState(onCameraMove)
@@ -152,6 +154,7 @@ fun GoogleMapView(
                 true
             }
             m.setOnMapClickListener { point -> click?.invoke(LatLng(point.latitude, point.longitude)) }
+            m.setOnMapLongClickListener { point -> longClick?.invoke(LatLng(point.latitude, point.longitude)) }
             m.setOnCameraMoveStartedListener { reason ->
                 moveStarted(reason == GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE)
             }

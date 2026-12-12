@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.gpstracking.nativeapp.ui
 
 import androidx.compose.foundation.layout.size
@@ -6,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.animation.animateContentSize
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -86,6 +89,7 @@ import org.maplibre.android.maps.Style
 fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     val context = LocalContext.current
     val padding = with(LocalDensity.current) { 64.dp.roundToPx() }
+    val reach = with(LocalDensity.current) { 32.dp.toPx().toDouble() }
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
     val latest by app.fleet.latest.collectAsStateWithLifecycle()
     val saving by app.saver.active.collectAsStateWithLifecycle()
@@ -96,6 +100,9 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     var style by remember { mutableStateOf<Style?>(null) }
     // Not saved: coming back to the map shows every vehicle again.
     var selectedId by remember { mutableStateOf<String?>(null) }
+    // A long press on a vehicle (its marker or its card): Share location, History, Reports, Vehicle details.
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    menuFor?.let { id -> VehicleActionsMenu(app, id, onHistory = onOpen) { menuFor = null } }
     // The status chips over the map: only the matching vehicles are drawn and framed.
     var statusChip by remember { mutableStateOf<com.gpstracking.core.DeviceStatus?>(null) }
     var framed by remember { mutableStateOf(false) }
@@ -406,6 +413,17 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                         focusTaps++
                     }
                 },
+                // Google has no long press on a marker: the vehicle drawn nearest the pressed spot, within a finger's width.
+                onMapLongClick = { point ->
+                    val m = gMap
+                    if (m != null) {
+                        val at = m.projection.toScreenLocation(com.google.android.gms.maps.model.LatLng(point.latitude, point.longitude))
+                        markers.map { v ->
+                            val p = m.projection.toScreenLocation(com.google.android.gms.maps.model.LatLng(v.lat, v.lng))
+                            v.id to kotlin.math.hypot((p.x - at.x).toDouble(), (p.y - at.y).toDouble())
+                        }.filter { it.second <= reach }.minByOrNull { it.second }?.let { menuFor = it.first }
+                    }
+                },
                 // Dragging the map ends following a vehicle, and stops re-framing the fleet.
                 onCameraMoveStarted = { byGesture ->
                     if (byGesture) {
@@ -433,6 +451,12 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                     following = null
                     userMoved = true
                 }
+            }
+            readyMap.addOnMapLongClickListener { point ->
+                val screen: PointF = readyMap.projection.toScreenLocation(point)
+                val id = readyMap.queryRenderedFeatures(screen, MapLayers.VEHICLES).firstOrNull()?.getStringProperty("id")
+                if (id != null) menuFor = id
+                id != null
             }
             readyMap.addOnMapClickListener { point ->
                 val screen: PointF = readyMap.projection.toScreenLocation(point)
@@ -563,6 +587,12 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             Card(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .animateContentSize()
+                    .combinedClickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                        onLongClick = { menuFor = selected.deviceId },
+                        onClick = {},
+                    )
                     .draggable(
                         orientation = androidx.compose.foundation.gestures.Orientation.Vertical,
                         state = androidx.compose.foundation.gestures.rememberDraggableState { dragged += it },
