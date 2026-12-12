@@ -231,6 +231,8 @@ struct NativeAlertsView: View {
         case "tamper": return "Tracker tamper alarm"
         case "low_battery": return "Tracker battery low"
         case "anti_theft": return "Anti-theft alert"
+        case "subscription_expiring": return "Subscription expires within 30 days"
+        case "sim_expiring": return "SIM plan expires within 30 days"
         default: return alert.kind.replacingOccurrences(of: "_", with: " ").capitalized
         }
     }
@@ -266,7 +268,7 @@ struct NativeAlertsView: View {
         case "ignition": kinds = ["ignition_on", "ignition_off", "idle"]
         case "geofence": kinds = ["geofence_enter", "geofence_exit"]
         case "harsh": kinds = ["harsh_braking", "harsh_acceleration"]
-        case "power": kinds = ["power_cut", "sos", "tamper", "low_battery", "anti_theft"]
+        case "power": kinds = ["power_cut", "sos", "tamper", "low_battery", "anti_theft", "subscription_expiring", "sim_expiring"]
         case "overspeed": kinds = ["overspeed"]
         default: kinds = []
         }

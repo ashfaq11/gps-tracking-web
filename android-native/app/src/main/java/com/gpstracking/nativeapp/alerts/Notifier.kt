@@ -126,6 +126,13 @@ object Notifier {
                     else -> i18n.t("alert.power.title", "Tracker power cut") + ": $label" to
                         i18n.t("native.alert.powerCut", "Power was disconnected. Check the vehicle.")
                 }.let { (title, text) -> title to "$text · ${formatClock(event.at)}" }
+            is VehicleEvent.Renewal ->
+                i18n.t("alert.renewal.title", "Renewal due") + ": $label" to
+                    if (event.sim) {
+                        i18n.t("alert.renewal.sim", "{vehicle}: SIM plan expires within 30 days. Recharge it so the tracker keeps reporting.", "vehicle" to label)
+                    } else {
+                        i18n.t("alert.renewal.subscription", "{vehicle}: subscription expires within 30 days. Renew it to keep tracking.", "vehicle" to label)
+                    }
             // The web dashboard's own words, so they come translated.
             is VehicleEvent.Geofence ->
                 (

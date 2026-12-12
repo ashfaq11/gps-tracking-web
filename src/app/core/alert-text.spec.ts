@@ -25,6 +25,7 @@ describe('alerts', () => {
       'moving', 'stopped', 'ignition_on', 'ignition_off', 'geofence_enter', 'geofence_exit',
       'overspeed', 'harsh_braking', 'harsh_acceleration',
       'power_cut', 'sos', 'tamper', 'low_battery', 'anti_theft', 'idle',
+      'subscription_expiring', 'sim_expiring',
     ];
     for (const kind of all) {
       expect(GROUP_KINDS[alertGroup(kind)]).toContain(kind);
@@ -43,6 +44,12 @@ describe('alerts', () => {
     expect(describeAlert(alert('geofence_exit'), 'v', t).tone).toBe('off');
     expect(describeAlert(alert('overspeed'), 'v', t).tone).toBe('warn');
     expect(describeAlert(alert('harsh_braking'), 'v', t).tone).toBe('warn');
+  });
+
+  it('words the 30-day renewal reminders', () => {
+    expect(describeAlert(alert('subscription_expiring'), 'Car', t).text).toContain('alert.renewal.subscription');
+    expect(describeAlert(alert('sim_expiring'), 'Car', t).text).toContain('alert.renewal.sim');
+    expect(describeAlert(alert('sim_expiring'), 'Car', t).tone).toBe('warn');
   });
 
   it('carries the figures: limit, speeds, geofence name', () => {

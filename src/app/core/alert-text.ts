@@ -35,6 +35,8 @@ export function alertGroup(kind: ServerAlert['kind']): AlertKind {
     case 'tamper':
     case 'low_battery':
     case 'anti_theft':
+    case 'subscription_expiring':
+    case 'sim_expiring':
       return 'power';
     default:
       return 'harsh';
@@ -116,6 +118,10 @@ export function describeAlert(alert: ServerAlert, vehicle: string, t: Translate)
       return { group, tone: 'warn', title: t('alert.lowBattery.title'), text: t('alert.lowBattery.text', { vehicle }) };
     case 'idle':
       return { group, tone: 'warn', title: t('alert.idle.title'), text: t('alert.idle.text', { vehicle }) };
+    case 'subscription_expiring':
+      return { group, tone: 'warn', title: t('alert.renewal.title'), text: t('alert.renewal.subscription', { vehicle }) };
+    case 'sim_expiring':
+      return { group, tone: 'warn', title: t('alert.renewal.title'), text: t('alert.renewal.sim', { vehicle }) };
     default: {
       const braking = alert.kind === 'harsh_braking';
       return {
@@ -139,5 +145,5 @@ export const GROUP_KINDS: Record<AlertKind, readonly ServerAlert['kind'][]> = {
   geofence: ['geofence_enter', 'geofence_exit'],
   overspeed: ['overspeed'],
   harsh: ['harsh_braking', 'harsh_acceleration'],
-  power: ['power_cut', 'sos', 'tamper', 'low_battery', 'anti_theft'],
+  power: ['power_cut', 'sos', 'tamper', 'low_battery', 'anti_theft', 'subscription_expiring', 'sim_expiring'],
 };
