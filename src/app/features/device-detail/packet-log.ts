@@ -99,7 +99,17 @@ export class PacketLog {
   private copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    // A hidden tab asks nothing: the capture's polling pauses and picks up again on return.
+    const onVisibility = () => {
+      if (document.hidden) {
+        this.stopPolling();
+      } else if (this.capturing() && this.pollTimer === undefined) {
+        this.load(this.deviceId());
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     inject(DestroyRef).onDestroy(() => {
+      document.removeEventListener('visibilitychange', onVisibility);
       this.stopPolling();
       clearTimeout(this.copiedTimer);
     });
@@ -200,7 +210,7 @@ export class PacketLog {
           return;
         }
         this.apply(answer);
-        if (answer.capturing) {
+        if (answer.capturing && !document.hidden) {
           this.pollTimer = setTimeout(() => this.load(id), PACKET_POLL_MS);
         }
       },
@@ -214,7 +224,7 @@ export class PacketLog {
           this.supported.set(this.supported() ?? true);
           this.error.set(messageFor(error));
           // A hiccup should not end a running capture's refresh.
-          if (this.capturing()) {
+          if (this.capturing() && !document.hidden) {
             this.pollTimer = setTimeout(() => this.load(id), PACKET_POLL_MS);
           }
         }

@@ -158,9 +158,16 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
     // Tapping the tab already open reloads that page: a fresh screen (new
     // state, data fetched again) rather than nothing happening.
     val reloads = remember { mutableStateMapOf<String, Int>() }
+    var historyTick by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    // Refresh (the button, a pull, or tapping the open tab again) reloads that screen's own data and
+    // nothing else: the vehicle screens their fleet and today's figures, History the day on screen,
+    // any other page its own content (by drawing it afresh).
     suspend fun reload(tab: String) {
-        reloads[tab] = (reloads[tab] ?: 0) + 1
-        app.fleet.refresh()
+        when (tab) {
+            "dashboard", "vehicles", "map" -> app.fleet.refresh(force = true)
+            "history" -> historyTick++
+            else -> reloads[tab] = (reloads[tab] ?: 0) + 1
+        }
     }
     // The server's unread count, so reading on the web clears the badge here too.
     val unread by app.fleet.unreadAlerts.collectAsStateWithLifecycle()
@@ -304,7 +311,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
                     }
                     if (route in setOf("dashboard", "vehicles", "map")) {
                         IconButton(
-                            onClick = { scope.launch { app.fleet.refresh() } },
+                            onClick = { scope.launch { reload(route ?: "dashboard") } },
                             enabled = !refreshing,
                         ) {
                             if (refreshing) {
@@ -374,20 +381,20 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
         val twoPane = widthDp >= 840
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         NavHost(nav, startDestination = "dashboard", modifier = if (fullWidth) Modifier.fillMaxSize() else Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-            composable("dashboard") { PullRefresh({ reload("dashboard") }) { key(reloads["dashboard"]) { DashboardScreen(app, open, onAllReports = { nav.navigate("reports") { launchSingleTop = true } }, onOrder = { nav.navigate("shop") }, onAskAi = { nav.navigate("ask-ai") { launchSingleTop = true } }, onStatus = { app.fleet.statusFilter.value = it; nav.openTab("vehicles") }) } } }
+            composable("dashboard") { PullRefresh({ reload("dashboard") }) { DashboardScreen(app, open, onAllReports = { nav.navigate("reports") { launchSingleTop = true } }, onOrder = { nav.navigate("shop") }, onAskAi = { nav.navigate("ask-ai") { launchSingleTop = true } }, onStatus = { app.fleet.statusFilter.value = it; nav.openTab("vehicles") }) } }
             composable("vehicles") {
                 if (twoPane) {
                     // Wide screens: the list beside the live map.
                     Row(Modifier.fillMaxSize()) {
-                        Box(Modifier.width(380.dp).fillMaxHeight()) { key(reloads["vehicles"]) { VehiclesScreen(app, open, onReplay = { nav.navigate("vehicle/$it?play=true") }) } }
+                        Box(Modifier.width(380.dp).fillMaxHeight()) { VehiclesScreen(app, open, onReplay = { nav.navigate("vehicle/$it?play=true") }) }
                         Box(Modifier.weight(1f).fillMaxHeight()) { LiveMapScreen(app, open) }
                     }
                 } else {
-                    PullRefresh({ reload("vehicles") }) { key(reloads["vehicles"]) { VehiclesScreen(app, open, onReplay = { nav.navigate("vehicle/$it?play=true") }) } }
+                    PullRefresh({ reload("vehicles") }) { VehiclesScreen(app, open, onReplay = { nav.navigate("vehicle/$it?play=true") }) }
                 }
             }
-            composable("map") { key(reloads["map"]) { LiveMapScreen(app, open) } }
-            composable("history") { PullRefresh({ app.fleet.refresh() }) { HistoryScreen(app) { id, day -> nav.navigate("vehicle/$id?day=$day") } } }
+            composable("map") { LiveMapScreen(app, open) }
+            composable("history") { PullRefresh({ reload("history") }) { HistoryScreen(app, refreshTick = historyTick) { id, day -> nav.navigate("vehicle/$id?day=$day") } } }
             composable("reports") { PullRefresh({ reload("reports") }) { key(reloads["reports"]) { ReportsScreen(app) } } }
             composable("ask-ai") { AskAiScreen(app) }
             composable("more") { key(reloads["more"]) { MoreScreen(app) { nav.navigate(it) } } }
@@ -397,9 +404,9 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
                 GeofenceEditScreen(app, entry.arguments?.getLong("id")) { nav.popBackStack() }
             }
             composable("alerts") {
-                // Pulling re-reads the list (keeping the chosen day, kind and vehicle) and the fleet.
+                // Pulling re-reads the list, keeping the chosen day, kind and vehicle.
                 var tick by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
-                PullRefresh({ tick++; app.fleet.refresh() }) { AlertsScreen(app, open, refreshTick = tick) }
+                PullRefresh({ tick++ }) { AlertsScreen(app, open, refreshTick = tick) }
             }
             composable("shop") { ShopScreen(app) }
             composable("logs") { LogsScreen(app) }

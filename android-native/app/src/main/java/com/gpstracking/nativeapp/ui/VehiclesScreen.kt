@@ -63,7 +63,6 @@ import com.gpstracking.core.signalIsFresh
 import com.gpstracking.core.statusOf
 import com.gpstracking.core.time
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** A subscription or SIM expiry is shown on the vehicle card once it is this many days away or past. */
@@ -89,18 +88,19 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
     }
     val day = last24h?.takeIf { it.isFor(todayIst()) }?.devices.orEmpty().associateBy { it.deviceId }
 
-    // Fresh on opening, then every minute while on screen; positions
-    // arrive in between over the live socket.
-    // Only while the app is in front: it stops in the background and refreshes at
-    // once on return. Every 30 s while a vehicle moves, every 3 minutes when all are parked.
+    // The live map's rule (see FleetRepository.keepFresh): positions come over the live socket,
+    // so the server is asked only when that is down or the last load is old, and only while the
+    // app is in front. Today's History for the vehicles seen most recently, so it opens ready:
+    // once per visit, not on every refresh.
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
+        var prefetched = false
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
-            while (true) {
-                app.fleet.refresh()
-                // Today's History for the vehicles seen most recently, so it opens ready.
-                app.fleet.prefetchToday(devices.map { it.deviceId })
-                delay(app.fleet.refreshDelayMs())
+            app.fleet.keepFresh {
+                if (!prefetched) {
+                    prefetched = true
+                    app.fleet.prefetchToday(devices.map { it.deviceId })
+                }
             }
         }
     }

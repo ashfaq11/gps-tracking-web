@@ -131,7 +131,6 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
 
     // Fresh positions every time the map comes to the front (opened, or back from another app),
     // unless the last load is under half a minute old; until they arrive the saved ones show.
-    fun stale() = app.fleet.loadedAt.value?.let { java.time.Duration.between(it, java.time.Instant.now()).seconds >= 30 } ?: true
     // Positions come over the live socket. While it is down (a network change, a
     // reconnect backing off), look the way the vehicle list does, so the markers
     // never freeze: every 30 s while a vehicle moves, every 3 minutes when all are
@@ -139,15 +138,10 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
-            if (stale()) app.fleet.refresh()
-            while (true) {
-                delay(app.fleet.refreshDelayMs())
-                // With the socket up, still check the server now and then: a refresh that failed
-                // (a network change on resume) used to leave last session's saved positions -- an
-                // old halt -- and no figures on screen for as long as the socket stayed connected.
-                val old = app.fleet.loadedAt.value?.let { java.time.Duration.between(it, java.time.Instant.now()) > LIVE_RECHECK } ?: true
-                if (!app.fleet.live.value || old) app.fleet.refresh()
-            }
+            // With the socket up, still check the server now and then: a refresh that failed
+            // (a network change on resume) used to leave last session's saved positions -- an
+            // old halt -- and no figures on screen for as long as the socket stayed connected.
+            app.fleet.keepFresh()
         }
     }
     // The server sends the tapped vehicle in real time and the rest every 30 s.
@@ -682,7 +676,6 @@ private const val MAX_TRAIL_POINTS = 400
 private val SAVED_POSITIONS_OLD: java.time.Duration = java.time.Duration.ofMinutes(10)
 
 /** With the socket up, the server's positions are still read again once they are this old. */
-private val LIVE_RECHECK: java.time.Duration = java.time.Duration.ofMinutes(3)
 
 /** A vehicle has "moved" once its line spans at least this far from where it started. */
 private const val MOVED_METRES = 30.0
