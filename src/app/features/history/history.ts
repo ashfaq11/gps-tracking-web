@@ -14,6 +14,7 @@ import {
   formatDistanceKm,
   formatDurationMin,
   formatSpeed,
+  HISTORY_HALT_MIN,
   parseTime,
   statusOf,
 } from '../../core/format';
@@ -21,10 +22,12 @@ import { Language } from '../../core/language.service';
 import { DayTimeline, DeviceReport, Fix, TimelineEntry } from '../../core/models';
 import { TrackingStore } from '../../core/tracking-store';
 import { dayWindow, shiftDate, toDateInput } from '../geofence-report/day-window';
+import { findHalts } from '../reports/halts-report';
 import { MAX_DAYS_BACK } from '../reports/report-window';
 import { toDeviceMarkers } from '../../shared/map/device-markers';
 import { MapView } from '../../shared/map/map';
-import { MapMarker, MapTrack } from '../../shared/map/map.types';
+import { HALT_CLUSTER_NEAR_M, clusterHalts, HaltInput } from '../../shared/map/halt-clusters';
+import { MapMarker, MapPoint, MapTrack } from '../../shared/map/map.types';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DayPicker } from '../../shared/ui/day-picker';
 import { Loading } from '../../shared/ui/loading';
@@ -174,6 +177,15 @@ export class History {
       : null;
   });
 
+  /**
+   * A P pin for every stop of a minute or more on the day's route, as the app's History map draws
+   * them. Stops a few metres apart are one pin.
+   */
+  protected readonly points = computed<MapPoint[]>(() => {
+    const w = dayWindow(this.day());
+    return w ? haltPoints(this.route() ?? [], w.since.getTime(), Math.min(w.until.getTime(), Date.now())) : [];
+  });
+
   /** With no route that day, the vehicle at its last reported place. */
   protected readonly markers = computed<MapMarker[]>(() => {
     const id = this.vehicle();
@@ -310,6 +322,39 @@ function clock(ms: number): string {
     minute: '2-digit',
     timeZone: DISPLAY_TIMEZONE,
   }).format(new Date(ms));
+}
+
+/**
+ * Every stop of a minute or more in the day's positions (oldest first), as map points: a P pin at
+ * where the vehicle stood, with how long. Stops a few metres apart are one pin ("× 3 · 6h 20m").
+ * A halt still going on runs to `end` (now, today).
+ */
+export function haltPoints(
+  fixes: readonly Fix[],
+  since: number,
+  end: number,
+  radiusM = HALT_CLUSTER_NEAR_M,
+): MapPoint[] {
+  if (!fixes.length) {
+    return [];
+  }
+  const halts: HaltInput[] = findHalts(fixes, since, end, HISTORY_HALT_MIN).map((h, i) => ({
+    id: -(i + 1),
+    lat: h.lat,
+    lng: h.lng,
+    // The same minutes as the halt's row in the list (see timelineRow).
+    minutes: Math.floor(h.shownTo / 60_000) - Math.floor(h.from / 60_000),
+    from: h.from,
+    to: h.to,
+  }));
+  return clusterHalts(halts, radiusM).map((c) => ({
+    id: c.id,
+    lat: c.lat,
+    lng: c.lng,
+    halted: true,
+    haltedMinutes: c.totalMinutes,
+    haltedCount: c.count > 1 ? c.count : null,
+  }));
 }
 
 /** One trip (times, km, top speed) or halt (times, how long), as the Android app shows it. */

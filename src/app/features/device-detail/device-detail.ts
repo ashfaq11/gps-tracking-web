@@ -350,6 +350,15 @@ export class DeviceDetail {
   /** Showing the current position only -- no history fetched or drawn. */
   protected readonly isCurrent = computed(() => this.window().hours === CURRENT_ONLY);
 
+  /** The window runs up to now (a rolling preset, or today), not a finished past day. */
+  private readonly windowReachesNow = computed(() => {
+    if (!this.isCustom()) {
+      return true;
+    }
+    const until = dayWindow(this.dayLocal())?.until.getTime();
+    return until === undefined || until > Date.now();
+  });
+
   /** The bounds actually sent to the API. A preset is a rolling lower
    * bound; the Date option is the picked day (today when the field is
    * empty or not a real date -- never an unbounded "everything"). */
@@ -566,10 +575,14 @@ export class DeviceDetail {
     // driving -- which also silently kills the direction arrow, since
     // `iconFor` never rotates a halted marker. haltedMinutesAt looks at the
     // fix actually being shown instead.
+    // On a past day the marker stands where that day ended, so the store's live halt (wherever the
+    // vehicle is parked now) does not describe it: that day's own last fix does.
     const replayIndex = this.replayIndex();
     const haltedMinutes =
       replayIndex === null
-        ? this.store.haltedMinutes(fix.device_id)
+        ? this.windowReachesNow()
+          ? this.store.haltedMinutes(fix.device_id)
+          : haltedMinutesAt(this.chronological(), this.chronological().length - 1)
         : haltedMinutesAt(this.chronological(), replayIndex);
     const halted = haltedMinutes !== null && haltedMinutes >= HALTED_THRESHOLD_MIN;
     const status = statusOf(fix.received_at);
@@ -651,7 +664,12 @@ export class DeviceDetail {
           next && haversineMetres(run[run.length - 1], next) <= STOP_ENDS_WITHIN_M ? next : undefined;
         const first = parseTime(fixTime(run[0]));
         // An ongoing stop runs on to now, the half-minute clock: Date.now() here froze it at load.
-        const last = ongoing ? this.halfMinute() * 30_000 : parseTime(fixTime(departure ?? run[run.length - 1]));
+        // On a past day it runs to the end of that day, not on to today.
+        const last = ongoing
+          ? this.windowReachesNow()
+            ? this.halfMinute() * 30_000
+            : (parseTime(this.range().until ?? null) ?? parseTime(fixTime(run[run.length - 1])))
+          : parseTime(fixTime(departure ?? run[run.length - 1]));
         const minutes = first !== null && last !== null ? (last - first) / 60_000 : 0;
         // One stationary fix is a stop only if it was seen standing for a minute or more.
         if (run.length >= 2 || ongoing || (departure !== undefined && minutes >= HISTORY_HALT_MIN)) {
@@ -762,7 +780,12 @@ export class DeviceDetail {
    */
   private readonly haltClusters = computed<HaltCluster[]>(() => {
     const latestId = this.latest()?.id;
+    // Only while the marker really stands on that halt with its live "Halted" label: not mid-replay
+    // (the marker is somewhere back along the route) and not on a past day (the store's halt is
+    // today's). Otherwise the halt had no mark anywhere.
     const markerShowsHalt =
+      this.replayIndex() === null &&
+      this.windowReachesNow() &&
       (this.store.haltedMinutes(this.deviceId()) ?? -1) >= HALTED_THRESHOLD_MIN;
     const halts: HaltInput[] = [];
     for (const stop of this.stops()) {

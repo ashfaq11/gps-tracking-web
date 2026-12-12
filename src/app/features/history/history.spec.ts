@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
-import { History, timelineRow } from './history';
+import { History, haltPoints, timelineRow } from './history';
 import { MapView } from '../../shared/map/map';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -18,6 +18,7 @@ class StubMap {
   readonly markers = input<unknown>([]);
   readonly loading = input(false);
   readonly track = input<unknown>(null);
+  readonly points = input<unknown>([]);
   readonly tripEnds = input(false);
   readonly autoFit = input(true);
 }
@@ -142,5 +143,43 @@ describe('History', () => {
     );
     expect(row.trip).toBe(false);
     expect(row.title).toBe('native.history.halt:29m');
+  });
+
+  describe('haltPoints', () => {
+    const at = (iso: string, lat: number, speed: number, id: number) =>
+      ({ id, device_id: 'car', latitude: lat, longitude: 77.35, speed_kmh: speed, received_at: iso }) as unknown as Fix;
+    const since = Date.parse('2026-12-10T18:30:00Z');
+    const end = Date.parse('2026-12-11T18:30:00Z');
+
+    it('puts a P on every stop of a minute or more, each in its own place', () => {
+      const fixes = [
+        at('2026-12-11T03:00:00Z', 16.2, 40, 1),
+        at('2026-12-11T03:10:00Z', 16.21, 0, 2), // parked 2 minutes
+        at('2026-12-11T03:12:00Z', 16.21, 30, 3),
+        at('2026-12-11T04:00:00Z', 16.25, 0, 4), // parked 45 minutes
+        at('2026-12-11T04:45:00Z', 16.25, 35, 5),
+        at('2026-12-11T05:00:00Z', 16.3, 0, 6), // stood 30 seconds: no P
+        at('2026-12-11T05:00:30Z', 16.3, 30, 7),
+        at('2026-12-11T06:00:00Z', 16.4, 40, 8),
+      ];
+      const points = haltPoints(fixes, since, end);
+      expect(points.map((p) => p.haltedMinutes)).toEqual([2, 45]);
+      expect(points.every((p) => p.halted && p.haltedCount == null)).toBe(true);
+    });
+
+    it('draws stops at the same spot as one P with their count and total', () => {
+      const fixes = [
+        at('2026-12-11T03:00:00Z', 16.2, 0, 1),
+        at('2026-12-11T03:05:00Z', 16.2, 0, 2),
+        at('2026-12-11T03:06:00Z', 16.2, 20, 3),
+        at('2026-12-11T04:00:00Z', 16.2, 0, 4),
+        at('2026-12-11T04:10:00Z', 16.2, 0, 5),
+        at('2026-12-11T04:11:00Z', 16.2, 20, 6),
+        at('2026-12-11T05:00:00Z', 16.5, 40, 7),
+      ];
+      const points = haltPoints(fixes, since, end);
+      expect(points).toHaveLength(1);
+      expect(points[0].haltedCount).toBe(2);
+    });
   });
 });

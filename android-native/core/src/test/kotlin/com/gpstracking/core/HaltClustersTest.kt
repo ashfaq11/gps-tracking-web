@@ -51,6 +51,19 @@ class HaltClustersTest {
     }
 
     @Test
+    fun aStopOfAMinuteGetsAMarkShorterOnesDoNot() {
+        val minute = Stop(listOf(fix(0, 0, 0.0, speed = 0)), base, base.plusSeconds(60))
+        val half = Stop(listOf(fix(5, 300, 500.0, speed = 0)), base.plusSeconds(300), base.plusSeconds(330))
+        assertEquals(1, clusterHalts(listOf(minute, half)).size)
+    }
+
+    @Test
+    fun pinCaption() {
+        assertEquals("2h 31m", haltPinCaption("2h 31m", 1))
+        assertEquals("× 3 · 6h 20m", haltPinCaption("6h 20m", 3))
+    }
+
+    @Test
     fun badgeText() {
         assertEquals("P · 2h 31m", haltBadgeText("2h 31m", 1))
         assertEquals("P × 3 · 6h 20m", haltBadgeText("6h 20m", 3))

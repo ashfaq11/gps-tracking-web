@@ -545,6 +545,34 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
     expect(labeled[0].haltedMinutes).toBeGreaterThanOrEqual(10);
   });
 
+  const parkedNow = () =>
+    [
+      fix({ id: 1, received_at: '2026-09-10T09:50:00Z', speed_kmh: 40 }),
+      fix({ id: 2, received_at: '2026-09-10T10:00:00Z', speed_kmh: 0 }),
+      fix({ id: 3, received_at: '2026-09-10T10:15:00Z', speed_kmh: 0 }),
+      fix({ id: 4, received_at: '2026-09-10T10:30:00Z', speed_kmh: 0 }),
+    ].reverse();
+
+  it('marks the halt going on now with a P while the replay has taken the vehicle elsewhere', async () => {
+    const component = (await setupWithHistory(parkedNow(), 45)) as unknown as {
+      points: () => MapPoint[];
+      replay: { at: { set: (v: number | null) => void } };
+    };
+    // On its current position the vehicle's own marker carries the halt.
+    expect(component.points().some((p) => p.haltedMinutes != null)).toBe(false);
+    component.replay.at.set(0);
+    expect(component.points().filter((p) => p.haltedMinutes != null)).toHaveLength(1);
+  });
+
+  it('marks the last halt of a past day with a P although the vehicle is parked now', async () => {
+    const component = (await setupWithHistory(parkedNow(), 45)) as unknown as {
+      points: () => MapPoint[];
+      dayLocal: { set: (v: string) => void };
+    };
+    component.dayLocal.set('2026-09-10');
+    expect(component.points().filter((p) => p.haltedMinutes != null)).toHaveLength(1);
+  });
+
   // Stale since the halt-badge and connected-trail redesigns (#261, #265): rewrite for the current rules.
   it.skip('keeps only the newest halt label at a repeated parking spot', async () => {
     const history = [

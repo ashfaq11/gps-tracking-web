@@ -14,6 +14,7 @@ import com.gpstracking.core.clusterHalts
 import com.gpstracking.core.gapIndices
 import com.gpstracking.core.formatDurationMin
 import com.gpstracking.core.haltBadgeText
+import com.gpstracking.core.haltPinCaption
 import com.gpstracking.nativeapp.R
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -77,8 +78,6 @@ object MapLayers {
     /** The layer of long halts' capsules; tapped like [STOPS]. */
     const val STOPS_LONG = "stops-long"
 
-    /** A halt this long is drawn as a "P · 45m" capsule instead of a pin with a label. */
-    private const val LONG_HALT_MIN = 30.0
     private val FONT = arrayOf("Noto Sans Regular")
 
     // A style owns its own cached GeoJSON. Weak keys let MapLibre style reloads
@@ -371,7 +370,7 @@ object MapLayers {
                 PropertyFactory.iconSize(
                     Expression.interpolate(
                         Expression.linear(), Expression.zoom(),
-                        Expression.stop(10, 0.4f), Expression.stop(14, 0.55f), Expression.stop(17, 0.75f),
+                        Expression.stop(10, 0.25f), Expression.stop(14, 0.32f), Expression.stop(17, 0.42f),
                     ),
                 ),
                 PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
@@ -411,9 +410,9 @@ object MapLayers {
                 PropertyFactory.textOffset(
                     Expression.interpolate(
                         Expression.linear(), Expression.zoom(),
-                        Expression.stop(10, Expression.literal(arrayOf<Any>(0f, -1.9f))),
-                        Expression.stop(14, Expression.literal(arrayOf<Any>(0f, -2.5f))),
-                        Expression.stop(17, Expression.literal(arrayOf<Any>(0f, -3.3f))),
+                        Expression.stop(10, Expression.literal(arrayOf<Any>(0f, -1.3f))),
+                        Expression.stop(14, Expression.literal(arrayOf<Any>(0f, -1.6f))),
+                        Expression.stop(17, Expression.literal(arrayOf<Any>(0f, -2.0f))),
                     ),
                 ),
                 PropertyFactory.textAnchor(Property.TEXT_ANCHOR_BOTTOM),
@@ -627,9 +626,10 @@ object MapLayers {
         val halts = clusterHalts(stops, haltRadiusM).map { cluster ->
             Feature.fromGeometry(Point.fromLngLat(cluster.lng, cluster.lat)).apply {
                 val total = formatDurationMin(cluster.totalMinutes)
-                addStringProperty("label", total)
+                // Every halt is the same small P pin, long and merged ones too, captioned above.
+                addStringProperty("label", haltPinCaption(total, cluster.count))
                 addStringProperty("capsule", haltBadgeText(total, cluster.count))
-                addBooleanProperty("long", cluster.count > 1 || cluster.totalMinutes >= LONG_HALT_MIN)
+                addBooleanProperty("long", false)
                 addNumberProperty("stop", cluster.longest)
                 addStringProperty("members", cluster.members.joinToString(","))
             }
@@ -726,30 +726,29 @@ object MapLayers {
      * with the heading).
      */
     /**
-     * The route's direction chevron, pointing along the line (to the right,
-     * as line-placed symbols are drawn): route blue on a white edge, so it
-     * reads on the line and off it.
+     * The route's direction mark, pointing along the line (to the right, as line-placed symbols are
+     * drawn): a small filled white arrowhead with a dark blue edge. White on the blue route reads at
+     * a glance; the old blue outline chevron vanished into the line.
      */
     internal fun arrow(density: Float): Bitmap {
         val size = (12 * density).toInt()
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val chevron = Path().apply {
-            moveTo(3.5f * density, 2.5f * density)
-            lineTo(8.5f * density, 6f * density)
-            lineTo(3.5f * density, 9.5f * density)
+        val head = Path().apply {
+            moveTo(3f * density, 2.5f * density)
+            lineTo(9.5f * density, 6f * density)
+            lineTo(3f * density, 9.5f * density)
+            lineTo(4.8f * density, 6f * density)
+            close()
         }
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeJoin = Paint.Join.ROUND }
+        paint.style = Paint.Style.FILL
         paint.color = 0xFFFFFFFF.toInt()
-        paint.strokeWidth = 3.6f * density
-        canvas.drawPath(chevron, paint)
-        paint.color = 0xFF0369A1.toInt()
-        paint.strokeWidth = 1.8f * density
-        canvas.drawPath(chevron, paint)
+        canvas.drawPath(head, paint)
+        paint.style = Paint.Style.STROKE
+        paint.color = 0xFF0C4A6E.toInt()
+        paint.strokeWidth = 1f * density
+        canvas.drawPath(head, paint)
         return bitmap
     }
 

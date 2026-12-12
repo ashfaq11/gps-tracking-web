@@ -1265,14 +1265,13 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       }).on('click', () => this.pointClick.emit(point.id));
 
       // As on the MapLibre map and in the app: a halt is a blue P pin with
-      // its duration above it (a capsule when long or merged), and the other
+      // its duration above it (long and merged halts alike), and the other
       // fixes are only hover and click targets -- the line and its chevrons
       // already show the way.
       if (point.haltedMinutes != null) {
         const { element, anchor } = haltMarkElement(
           formatDurationMin(point.haltedMinutes),
           point.haltedCount,
-          point.haltedMinutes,
         );
         // A zero-size icon whose content is shifted onto the spot, so the
         // anchor holds whatever the caption's width.

@@ -34,6 +34,7 @@ import com.gpstracking.core.clusterHalts
 import com.gpstracking.core.formatDurationMin
 import com.gpstracking.core.gapIndices
 import com.gpstracking.core.haltBadgeText
+import com.gpstracking.core.haltPinCaption
 import java.util.WeakHashMap
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -69,7 +70,6 @@ object GoogleLayers {
     private const val GAP_GREY = 0xFF64748B.toInt()
     private const val RING_BLUE = 0xFF4285F4.toInt()
     private const val WHITE = 0xFFFFFFFF.toInt()
-    private const val LONG_HALT_MIN = 30.0
 
     /** Below this zoom the route's chevrons are left out, as on the MapLibre maps. */
     private const val ARROWS_MIN_ZOOM = 11f
@@ -366,9 +366,10 @@ object GoogleLayers {
             c.copy(members = c.members.map { keptStops[it] }, longest = keptStops[c.longest])
         }
         d.halts = clusters.mapNotNull { cluster ->
-            val total = formatDurationMin(cluster.totalMinutes)
-            val capsule = haltBadgeText(total, cluster.count)
-            val long = cluster.count > 1 || cluster.totalMinutes >= LONG_HALT_MIN
+            // Every halt is the same small P pin, long and merged ones too, captioned above.
+            val total = haltPinCaption(formatDurationMin(cluster.totalMinutes), cluster.count)
+            val capsule = haltBadgeText(formatDurationMin(cluster.totalMinutes), cluster.count)
+            val long = false
             val marker = map.addMarker(
                 MarkerOptions()
                     .position(GLatLng(cluster.lat, cluster.lng))
@@ -479,9 +480,9 @@ object GoogleLayers {
 
     /** The P pin is small zoomed out and grows as the map zooms in, as on the MapLibre maps. */
     private fun haltScaleFor(zoom: Float): Float = when {
-        zoom < 12f -> 0.45f
-        zoom < 15f -> 0.55f
-        else -> 0.7f
+        zoom < 12f -> 0.25f
+        zoom < 15f -> 0.32f
+        else -> 0.42f
     }
 
     private fun refreshHaltScale(map: GoogleMap, d: Drawn) {

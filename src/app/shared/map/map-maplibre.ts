@@ -1574,7 +1574,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     this.clearOverlays('points');
 
     // Each recent stop, as in the app: a blue P pin with its duration above
-    // it, or a capsule when long or merged. Older halted dots remain on the
+    // it, long and merged halts alike. Older halted dots remain on the
     // trail unmarked and are still clickable.
     map.getContainer().style.setProperty('--park-pin-scale', String(parkPinScale(map.getZoom())));
     for (const point of points) {
@@ -1584,7 +1584,6 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       const { element, anchor } = haltMarkElement(
         formatDurationMin(point.haltedMinutes),
         point.haltedCount,
-        point.haltedMinutes,
       );
       element.addEventListener('click', (event) => {
         event.stopPropagation();

@@ -36,7 +36,7 @@ fun haltClusterRadius(zoom: Double): Double = if (zoom < HALT_CLUSTER_ZOOM) HALT
 /** Greedy grouping in time order: a halt joins the first group whose FIRST halt is within [radiusM]. */
 fun clusterHalts(stops: List<Stop>, radiusM: Double = HALT_CLUSTER_NEAR_M): List<HaltCluster> {
     val groups = ArrayList<MutableList<Int>>()
-    stops.withIndex().filter { it.value.isHalt }.sortedBy { it.value.from }.forEach { (index, stop) ->
+    stops.withIndex().filter { it.value.minutes >= HISTORY_HALT_MIN }.sortedBy { it.value.from }.forEach { (index, stop) ->
         val spot = stop.midpoint
         val group = groups.firstOrNull { g ->
             val first = stops[g[0]].midpoint
@@ -58,6 +58,9 @@ fun clusterHalts(stops: List<Stop>, radiusM: Double = HALT_CLUSTER_NEAR_M): List
         )
     }
 }
+
+/** The caption over a halt's P pin: its duration, or "× 3 · 6h 20m" for a merged group (the pin says P). */
+fun haltPinCaption(duration: String, count: Int): String = if (count > 1) "× $count · $duration" else duration
 
 /** The text on a halt's badge: "P · 2h 31m", or "P × 3 · 6h 20m" for a merged group. */
 fun haltBadgeText(duration: String, count: Int): String = if (count > 1) "P × $count · $duration" else "P · $duration"
