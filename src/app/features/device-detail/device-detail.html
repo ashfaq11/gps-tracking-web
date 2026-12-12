@@ -239,6 +239,9 @@
         (pointClick)="selectFix($event)"
         (zoomChange)="onMapZoom($event)"
       />
+      @if (chronological().length > 1) {
+        <app-speed-legend [limitKmh]="speedLimit()" />
+      }
 
       <!-- Over the map, above its re-centre button, rather than in a strip of
            its own above it. -->

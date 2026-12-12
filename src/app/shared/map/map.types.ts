@@ -108,4 +108,9 @@ export interface MapTrack {
    * the route.
    */
   gaps?: readonly number[];
+  /** Speed at each point, km/h, lined up with `points`. Set, the track is
+   * drawn speed-coloured (see speed-bands.ts) instead of in `color`. */
+  speeds?: readonly (number | null)[];
+  /** The vehicle's overspeed limit, km/h: red starts above it. */
+  speedLimitKmh?: number | null;
 }

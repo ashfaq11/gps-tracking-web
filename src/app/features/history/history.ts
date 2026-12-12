@@ -48,6 +48,7 @@ import { toDeviceMarkers } from '../../shared/map/device-markers';
 import { MapView } from '../../shared/map/map';
 import { HALT_CLUSTER_NEAR_M, clusterHalts, HaltInput } from '../../shared/map/halt-clusters';
 import { MapMarker, MapPoint, MapTrack } from '../../shared/map/map.types';
+import { SpeedLegend } from '../../shared/map/speed-legend';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DayPicker } from '../../shared/ui/day-picker';
 import { Loading } from '../../shared/ui/loading';
@@ -74,7 +75,7 @@ type Loaded<T> = T | null | undefined;
  */
 @Component({
   selector: 'app-history',
-  imports: [DayPicker, Loading, RouterLink, TranslatePipe, MapView],
+  imports: [DayPicker, Loading, RouterLink, TranslatePipe, MapView, SpeedLegend],
   templateUrl: './history.html',
   styleUrl: './history.css',
 })
@@ -186,10 +187,25 @@ export class History {
     () => !this.routeLoading() && (this.route() ?? []).length === 0,
   );
 
+  /** Overspeed limits by vehicle: where red starts on the speed-coloured track. */
+  private readonly speedLimits = toSignal(
+    this.api.speedLimits().pipe(
+      map((list) => Object.fromEntries(list.map((l) => [l.device_id, l.limit_kmh] as const))),
+      catchError(() => of({} as Record<string, number>)),
+    ),
+    { initialValue: {} as Record<string, number> },
+  );
+  protected readonly speedLimit = computed(() => this.speedLimits()[this.vehicle() ?? ''] ?? null);
+
   protected readonly track = computed<MapTrack | null>(() => {
     const fixes = this.route() ?? [];
     return fixes.length
-      ? { points: fixes.map((f) => [f.latitude, f.longitude] as const), gaps: [] }
+      ? {
+          points: fixes.map((f) => [f.latitude, f.longitude] as const),
+          gaps: [],
+          speeds: fixes.map((f) => f.speed_kmh),
+          speedLimitKmh: this.speedLimit(),
+        }
       : null;
   });
 
