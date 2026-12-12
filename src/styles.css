@@ -3167,19 +3167,23 @@ main.with-panel {
 }
 
 /* Headings, last so they win over the earlier layers: StudioDesk's sizes and weights, with
-   Inter's tracking. Page titles 21-27px bold, section titles 17px, card titles 15px semibold. */
+   Inter's tracking. Page titles 22px (20px on a phone), section titles 17px, card titles 15px
+   semibold, on a 14px body. The page title used to grow with the window to 27px, nearly twice
+   the body text, and sat 4px above the search row; it is one size now, with room below it. */
 h1, h2, h3, h4 { line-height: 1.25; overflow-wrap: break-word; }
 h2 { font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
 h3 { font-size: 14px; font-weight: 600; letter-spacing: 0; }
+.page-head { margin-bottom: 16px; }
 .page-head h1 {
-  font-size: clamp(21px, 2vw, 27px);
-  font-weight: 700;
-  letter-spacing: -.025em;
-  line-height: 1.2;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -.02em;
+  line-height: 1.25;
 }
-.page-head .sub { margin-top: 4px; color: var(--text-muted); font-size: 14px; line-height: 1.5; }
+.page-head .sub { margin-top: 3px; color: var(--text-muted); font-size: 13.5px; line-height: 1.5; }
 .card-head h2,
 .card-head h3 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; line-height: 1.3; }
 @media (max-width: 600px) {
-  .page-head h1 { font-size: 21px; }
+  .page-head { margin-bottom: 12px; }
+  .page-head h1 { font-size: 20px; }
 }
