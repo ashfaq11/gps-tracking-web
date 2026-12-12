@@ -1,7 +1,19 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { catchError, forkJoin, map, Observable, of, startWith, switchMap } from 'rxjs';
+import {
+  catchError,
+  concat,
+  forkJoin,
+  from,
+  map,
+  Observable,
+  of,
+  startWith,
+  switchMap,
+  tap,
+  throwError,
+} from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -20,6 +32,14 @@ import {
 } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { DayTimeline, DeviceReport, Fix, TimelineEntry } from '../../core/models';
+import {
+  isSettled,
+  loadDay,
+  offlineAvailable,
+  offlineKey,
+  pruneDays,
+  saveDay,
+} from '../../core/offline-days';
 import { TrackingStore } from '../../core/tracking-store';
 import { dayWindow, shiftDate, toDateInput } from '../geofence-report/day-window';
 import { findHalts } from '../reports/halts-report';
@@ -137,10 +157,8 @@ export class History {
         if (!id || !w) {
           return of(null);
         }
-        return this.api.dayTimeline(id, w.since.toISOString(), w.until.toISOString()).pipe(
-          map((t): Loaded<DayTimeline> => t),
-          catchError(() => of(null)),
-          startWith(undefined),
+        return this.offline('timeline', id, day, () =>
+          this.api.dayTimeline(id, w.since.toISOString(), w.until.toISOString()),
         );
       }),
     ),
@@ -155,10 +173,8 @@ export class History {
         if (!id || !w) {
           return of([] as Fix[]);
         }
-        return this.dayRoute(id, w.since.toISOString(), w.until.toISOString()).pipe(
-          map((fixes): Loaded<Fix[]> => fixes),
-          catchError(() => of(null)),
-          startWith(undefined),
+        return this.offline('route', id, day, () =>
+          this.dayRoute(id, w.since.toISOString(), w.until.toISOString()),
         );
       }),
     ),
@@ -183,7 +199,9 @@ export class History {
    */
   protected readonly points = computed<MapPoint[]>(() => {
     const w = dayWindow(this.day());
-    return w ? haltPoints(this.route() ?? [], w.since.getTime(), Math.min(w.until.getTime(), Date.now())) : [];
+    return w
+      ? haltPoints(this.route() ?? [], w.since.getTime(), Math.min(w.until.getTime(), Date.now()))
+      : [];
   });
 
   /** With no route that day, the vehicle at its last reported place. */
@@ -211,8 +229,14 @@ export class History {
     const t = this.timeline();
     const dash = '–';
     return [
-      { label: this.language.t('report.kpi.distance'), value: t ? formatDistanceKm(t.distance_km) : dash },
-      { label: this.language.t('native.history.running'), value: t ? formatDurationMin(t.running_minutes) : dash },
+      {
+        label: this.language.t('report.kpi.distance'),
+        value: t ? formatDistanceKm(t.distance_km) : dash,
+      },
+      {
+        label: this.language.t('native.history.running'),
+        value: t ? formatDurationMin(t.running_minutes) : dash,
+      },
       {
         label: this.language.t(t?.halt_count === 1 ? 'native.history.halt1' : 'report.kpi.halts'),
         value: t ? String(t.halt_count) : dash,
@@ -235,6 +259,44 @@ export class History {
 
   constructor() {
     this.store.refreshIfStale();
+    // Days older than the offline window go each time History opens.
+    void pruneDays(this.today);
+  }
+
+  /**
+   * A day's data with the copy saved in this browser (offline-days.ts) shown first: a past day
+   * saved after it ended needs no request, a failed request keeps the copy, and each answer is
+   * saved for next time. Only what History loads anyway is saved -- nothing extra is fetched.
+   */
+  private offline<T>(
+    kind: string,
+    id: string,
+    day: string,
+    live: () => Observable<T>,
+  ): Observable<Loaded<T>> {
+    const userId = this.auth.userId();
+    if (userId === null || !offlineAvailable()) {
+      const fresh = live().pipe(
+        map((v): Loaded<T> => v),
+        catchError(() => of<Loaded<T>>(null)),
+      );
+      return concat(of<Loaded<T>>(undefined), fresh);
+    }
+    const key = offlineKey(userId, kind, id, day);
+    return from(loadDay<T>(key)).pipe(
+      switchMap((stored): Observable<Loaded<T>> => {
+        if (stored && isSettled(day, this.today, stored.savedAt)) {
+          return of(stored.value);
+        }
+        const fresh = live().pipe(
+          tap((v) => void saveDay(key, day, this.today, v)),
+          map((v): Loaded<T> => v),
+          catchError(() => of<Loaded<T>>(stored ? stored.value : null)),
+        );
+        return concat(of<Loaded<T>>(stored ? stored.value : undefined), fresh);
+      }),
+      startWith(undefined as Loaded<T>),
+    );
   }
 
   protected statusFor(lastSeen: string | null | undefined): string {
@@ -264,11 +326,29 @@ export class History {
     if (cached || !w) {
       return of(cached ?? {});
     }
-    return this.api.tripReport(w.since.toISOString(), w.until.toISOString()).pipe(
+    const live = this.api.tripReport(w.since.toISOString(), w.until.toISOString()).pipe(
       map((report) => {
         const byId = Object.fromEntries(report.devices.map((d) => [d.device_id, d]));
         reportCache.set(cacheKey, byId);
         return byId;
+      }),
+    );
+    const userId = this.auth.userId();
+    if (userId === null || !offlineAvailable()) {
+      return live;
+    }
+    // The week strip offline too: the fleet's report per day, saved like the route.
+    const key = offlineKey(userId, 'report', '*', day);
+    return from(loadDay<Record<string, DeviceReport>>(key)).pipe(
+      switchMap((stored) => {
+        if (stored && isSettled(day, this.today, stored.savedAt)) {
+          reportCache.set(cacheKey, stored.value);
+          return of(stored.value);
+        }
+        return live.pipe(
+          tap((byId) => void saveDay(key, day, this.today, byId)),
+          catchError((e: unknown) => (stored ? of(stored.value) : throwError(() => e))),
+        );
       }),
     );
   }
@@ -301,7 +381,10 @@ function dayPieces(since: string, until: string): [string, string][] {
   const to = parseTime(until) ?? from;
   const pieces: [string, string][] = [];
   for (let start = from; start < to; start += PIECE_MS) {
-    pieces.push([new Date(start).toISOString(), new Date(Math.min(start + PIECE_MS, to)).toISOString()]);
+    pieces.push([
+      new Date(start).toISOString(),
+      new Date(Math.min(start + PIECE_MS, to)).toISOString(),
+    ]);
   }
   return pieces.length ? pieces : [[since, until]];
 }
