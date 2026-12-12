@@ -96,4 +96,24 @@ class LivePositionTest {
         // Nothing seen yet (a cold start): the server's answer stands.
         assertEquals(p.latitude, placeServerFix(q, fix(3, 900, speed = 0), emptyList()).latitude)
     }
+
+    @Test
+    fun aNoLockServerReportKeepsTheGoodShownPositionAndItsLock() {
+        val shown = fix(1, 0, 500.0, speed = 0)
+        val noLock = fix(2, 1_200, 510.0, speed = 0, gpsFixed = false, satellites = null)
+        val placed = placeServerFix(shown, noLock, emptyList())
+        assertEquals(shown.latitude, placed.latitude)
+        assertEquals(true, placed.gpsFixed)
+        assertEquals(noLock.receivedAt, placed.receivedAt)
+        assertEquals(false, placed.positionMayBeOld())
+        // Hours later at the same spot: parked under cover.
+        assertEquals(true, placeServerFix(shown, fix(3, 18_000, 500.0, speed = 0, satellites = 0), emptyList()).gpsFixed)
+    }
+
+    @Test
+    fun anOldShownPositionSomewhereElseGivesWayToTheServer() {
+        val shown = fix(1, 0, 500.0, speed = 0)
+        val elsewhere = fix(2, LOCK_CARRY.seconds + 60, 5_000.0, speed = 0, gpsFixed = false)
+        assertEquals(elsewhere.latitude, placeServerFix(shown, elsewhere, emptyList()).latitude)
+    }
 }
