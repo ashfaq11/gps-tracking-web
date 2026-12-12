@@ -1,7 +1,7 @@
 /**
  * The History map's marks, drawn the way the Android app draws them
  * (android-native ui/map/MapLayers.kt), so both web map engines and the
- * phone show the same route: chevrons along the line, a small blue P pin on
+ * phone show the same route: white arrowheads along the line, a small blue P pin on
  * every halt (long and merged ones too), and green and red teardrops on the
  * trip's two ends.
  */
@@ -118,22 +118,22 @@ export function haltPinCaption(duration: string, count: number | null | undefine
   return count != null && count > 1 ? `× ${count} · ${duration}` : duration;
 }
 
+/**
+ * The direction mark: a small filled white arrowhead with a dark blue edge, pointing along the
+ * line. White on the blue route reads at a glance; the old blue outline chevron vanished into it.
+ */
 function chevron(c: CanvasRenderingContext2D): void {
-  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(3, 2.5);
+  c.lineTo(9.5, 6);
+  c.lineTo(3, 9.5);
+  c.lineTo(4.8, 6);
+  c.closePath();
   c.lineJoin = 'round';
-  const path = () => {
-    c.beginPath();
-    c.moveTo(3.5, 2.5);
-    c.lineTo(8.5, 6);
-    c.lineTo(3.5, 9.5);
-  };
-  path();
-  c.strokeStyle = '#ffffff';
-  c.lineWidth = 3.6;
-  c.stroke();
-  path();
-  c.strokeStyle = '#0369a1';
-  c.lineWidth = 1.8;
+  c.fillStyle = '#ffffff';
+  c.fill();
+  c.strokeStyle = '#0c4a6e';
+  c.lineWidth = 1;
   c.stroke();
 }
 

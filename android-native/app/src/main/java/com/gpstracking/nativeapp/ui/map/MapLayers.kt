@@ -726,30 +726,29 @@ object MapLayers {
      * with the heading).
      */
     /**
-     * The route's direction chevron, pointing along the line (to the right,
-     * as line-placed symbols are drawn): route blue on a white edge, so it
-     * reads on the line and off it.
+     * The route's direction mark, pointing along the line (to the right, as line-placed symbols are
+     * drawn): a small filled white arrowhead with a dark blue edge. White on the blue route reads at
+     * a glance; the old blue outline chevron vanished into the line.
      */
     internal fun arrow(density: Float): Bitmap {
         val size = (12 * density).toInt()
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val chevron = Path().apply {
-            moveTo(3.5f * density, 2.5f * density)
-            lineTo(8.5f * density, 6f * density)
-            lineTo(3.5f * density, 9.5f * density)
+        val head = Path().apply {
+            moveTo(3f * density, 2.5f * density)
+            lineTo(9.5f * density, 6f * density)
+            lineTo(3f * density, 9.5f * density)
+            lineTo(4.8f * density, 6f * density)
+            close()
         }
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeJoin = Paint.Join.ROUND }
+        paint.style = Paint.Style.FILL
         paint.color = 0xFFFFFFFF.toInt()
-        paint.strokeWidth = 3.6f * density
-        canvas.drawPath(chevron, paint)
-        paint.color = 0xFF0369A1.toInt()
-        paint.strokeWidth = 1.8f * density
-        canvas.drawPath(chevron, paint)
+        canvas.drawPath(head, paint)
+        paint.style = Paint.Style.STROKE
+        paint.color = 0xFF0C4A6E.toInt()
+        paint.strokeWidth = 1f * density
+        canvas.drawPath(head, paint)
         return bitmap
     }
 
