@@ -104,6 +104,7 @@ final class AppStore {
         liveActivity = nil; liveActivityVehicleID = nil
         vault.clear(); originalAdminToken = nil; user = nil; devices = []; selectedFixes = [:]; report = nil
         UserDefaults(suiteName: "group.com.gpstracking.ios")?.removeObject(forKey: "fleet.snapshot")
+        OfflineHistory.clear()
         WidgetCenter.shared.reloadAllTimelines()
     }
 

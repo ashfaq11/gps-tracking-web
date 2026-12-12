@@ -36,6 +36,7 @@ Set `API_BASE_URL` to the deployed dashboard/Cloudflare Worker origin in the Xco
 - Admin data views for system health/usage/latency, audit, engine audit, crashes, logs, products, orders and announcements
 - Web map-provider availability controls; iOS maps use Apple MapKit
 
+- History keeps each loaded period on the phone for 7 days (per account, cleared on sign-out) and shows it when the server can't be reached
 - Android-style navigation: Home / Vehicles / Live / History / More tabs; Home status tiles (Online, Recently seen, Not updating, Offline) that open a filtered Vehicles list, today's distance and halts, recently seen; Vehicles search, status filter and pinning; More menu grouped as on Android
 
 ## Remaining parity work
@@ -46,6 +47,6 @@ Still open versus Android:
 - Server-log and audit filtering/drill-down; PDF export
 - Localization/RTL (Android reads the exported web `assets/i18n/*.json`)
 - Real push delivery: needs APNs credentials and a server sender, which this repo does not have
-- Offline history cache, marker clustering, in-app update prompt, automated API/UI tests
+- Marker clustering, in-app update prompt, automated API/UI tests
 
 The GitHub Actions workflow generates the Xcode project and builds an iOS Simulator target on macOS. A green simulator build does not establish production API integration, background delivery, or full parity.

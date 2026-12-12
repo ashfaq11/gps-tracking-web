@@ -126,7 +126,7 @@ struct Device: Decodable, Identifiable {
     var id: String { deviceId }
     var label: String { name?.isEmpty == false ? name! : deviceId }
 }
-struct Fix: Decodable, Identifiable {
+struct Fix: Codable, Identifiable {
     let id: Int
     let deviceId: String
     let latitude: Double
