@@ -10,12 +10,12 @@ import { AuditEvent, FailedLogin, LoginAttempt } from '../../core/models';
   standalone: true,
   imports: [CommonModule],
   template: `
-    <main class="security-page">
-      <header class="page-header">
-        <div><p class="eyebrow">ADMIN · SECURITY</p><h1>Security overview</h1>
-          <p class="muted">Authentication activity and tracker admission attempts.</p></div>
+    <div class="page security-page">
+      <div class="page-head">
+        <div><h1 class="tab-title">Security overview</h1>
+          <p class="sub">Authentication activity and tracker admission attempts.</p></div>
         <button type="button" (click)="refresh()" [disabled]="loading">Refresh</button>
-      </header>
+      </div>
       <p class="error" *ngIf="error">{{ error }}</p>
       <section class="metrics">
         <article><span>Failed logins · 24h</span><strong>{{ failedCount }}</strong></article>
@@ -39,16 +39,16 @@ import { AuditEvent, FailedLogin, LoginAttempt } from '../../core/models';
         <div class="table-wrap" *ngIf="events.length"><table><thead><tr><th>Time</th><th>Actor</th><th>Event</th><th>Source IP</th><th>Details</th></tr></thead>
           <tbody><tr *ngFor="let row of events"><td>{{ row.at | date:'medium' }}</td><td>{{ row.actor }}</td><td>{{ row.action }}</td><td>{{ row.ip || '—' }}</td><td>{{ row.detail || row.target || '—' }}</td></tr></tbody></table></div>
       </section>
-    </main>
+    </div>
   `,
   styles: [`
-    .security-page{display:grid;gap:1.25rem;padding:clamp(1rem,2vw,1.75rem);max-width:1440px;margin:auto;color:var(--text)}
-    .page-header{display:flex;align-items:center;justify-content:space-between;gap:1rem}.eyebrow{font-size:.72rem;letter-spacing:.12em;font-weight:700;color:var(--muted);margin:0 0 .35rem}
-    h1{font-size:clamp(1.5rem,3vw,2rem);margin:0}.muted{color:var(--muted)}.page-header button{border:1px solid var(--border);border-radius:.65rem;padding:.65rem 1rem;background:var(--surface);color:inherit}
+    /* The title, subtitle and Refresh are the shared .page-head, so this page's header matches the others. */
+    .security-page{display:grid;gap:1.25rem;color:var(--text)}.security-page>.page-head{margin-bottom:0}
+    .muted{color:var(--muted)}
     .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.85rem}.metrics article,.panel{background:var(--surface);border:1px solid var(--border);border-radius:1rem;padding:1rem}
     .metrics span{display:block;color:var(--muted);font-size:.85rem}.metrics strong{display:block;font-size:1.8rem;margin-top:.35rem}.panel h2{font-size:1.05rem;margin:0 0 .9rem}
     .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:.88rem}th,td{text-align:left;padding:.7rem .65rem;border-bottom:1px solid var(--border);white-space:nowrap}th{color:var(--muted);font-weight:600}
-    .error{color:var(--danger,#b42318)}@media(max-width:600px){.page-header{align-items:flex-start;flex-direction:column}}
+    .error{color:var(--danger,#b42318)}
   `],
 })
 export class SecurityDashboard implements OnInit {
