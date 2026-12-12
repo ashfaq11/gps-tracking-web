@@ -40,7 +40,6 @@ import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.statusOf
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The first screen: the fleet at a glance and the last 24 hours. */
@@ -56,17 +55,19 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
     var askAiEnabled by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     LaunchedEffect(Unit) { askAiEnabled = runCatching { app.api.aiStatus().enabled }.getOrDefault(false) }
 
-    // The fleet and its last-24-hours figures, fresh on opening and then
-    // every minute while on screen.
-    // Only while the app is in front: it stops in the background and refreshes at
-    // once on return. Every 30 s while a vehicle moves, every 3 minutes when all are parked.
+    // The fleet and its today figures: the live map's rule (see FleetRepository.keepFresh) --
+    // positions come over the live socket, so the server is asked only when that is down or
+    // the last load is old. Only while the app is in front. Today's History for the vehicles
+    // seen most recently is prefetched once per visit, not on every refresh.
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
+        var prefetched = false
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
-            while (true) {
-                app.fleet.refresh()
-                app.fleet.prefetchToday(devices.map { it.deviceId })
-                delay(app.fleet.refreshDelayMs())
+            app.fleet.keepFresh {
+                if (!prefetched) {
+                    prefetched = true
+                    app.fleet.prefetchToday(devices.map { it.deviceId })
+                }
             }
         }
     }

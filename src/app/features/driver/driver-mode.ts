@@ -6,6 +6,7 @@ import { ApiService } from '../../core/api.service';
 import { DeviceNames } from '../../core/device-names.service';
 import { istDayStart, statusOf } from '../../core/format';
 import { LiveSocket } from '../../core/live-socket.service';
+import { createPoller } from '../../core/polling';
 import { DeviceReport } from '../../core/models';
 import { TrackingStore } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
@@ -111,8 +112,9 @@ export class DriverMode {
         error: () => {},
       });
     loadReport();
-    const reports = setInterval(loadReport, 60_000);
-    const refresh = setInterval(() => this.store.refreshIfStale(), 30_000);
+    // Both pause while the tab is hidden and run once on the way back (createPoller).
+    createPoller(loadReport, signal(60_000));
+    createPoller(() => this.store.refreshIfStale(), signal(30_000));
 
     // Keep the screen awake; the browser drops the lock when the tab is hidden, so take it again on return.
     const lock = () => void this.requestWakeLock();
@@ -121,8 +123,6 @@ export class DriverMode {
 
     destroy.onDestroy(() => {
       clearInterval(tick);
-      clearInterval(reports);
-      clearInterval(refresh);
       document.removeEventListener('visibilitychange', lock);
       live.setFocus(null);
       void this.wakeLock?.release().catch(() => {});

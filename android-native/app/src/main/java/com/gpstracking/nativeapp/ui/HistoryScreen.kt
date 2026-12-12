@@ -101,7 +101,7 @@ private suspend fun dayReports(app: App, day: LocalDate): Map<String, DeviceRepo
  * that day at a glance -- its route, figures and trips and halts in order -- and open the replay.
  */
 @Composable
-fun HistoryScreen(app: App, onOpen: (deviceId: String, day: LocalDate) -> Unit) {
+fun HistoryScreen(app: App, refreshTick: Int = 0, onOpen: (deviceId: String, day: LocalDate) -> Unit) {
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
     val today = remember { todayIst() }
     // The vehicle picked last time, kept on the phone so History opens on it.
@@ -122,14 +122,16 @@ fun HistoryScreen(app: App, onOpen: (deviceId: String, day: LocalDate) -> Unit) 
         }.getOrDefault(emptyMap())
     }
     var picked by remember { mutableStateOf<DeviceReport?>(null) }
-    LaunchedEffect(day, chosen, week) {
+    // Refresh re-reads today's figures (a past day never changes; see dayReports).
+    LaunchedEffect(day, chosen, week, refreshTick) {
         val id = chosen ?: return@LaunchedEffect
-        picked = week[day]?.get(id) ?: runCatching { dayReports(app, day)[id] }.getOrNull()
+        val cached = week[day].takeUnless { refreshTick > 0 && day == todayIst() }
+        picked = cached?.get(id) ?: runCatching { dayReports(app, day)[id] }.getOrNull()
     }
     // The picked day's trips, halts and figures: the server's one calculation (the reports' too).
     var timeline by remember { mutableStateOf<DayTimeline?>(null) }
     var timelineFailed by remember { mutableStateOf(false) }
-    LaunchedEffect(day, chosen) {
+    LaunchedEffect(day, chosen, refreshTick) {
         timeline = null
         timelineFailed = false
         val id = chosen ?: return@LaunchedEffect
@@ -145,7 +147,7 @@ fun HistoryScreen(app: App, onOpen: (deviceId: String, day: LocalDate) -> Unit) 
     // The picked day's positions: the route preview.
     var view by remember { mutableStateOf<FleetRepository.DayView?>(null) }
     var viewFailed by remember { mutableStateOf(false) }
-    LaunchedEffect(day, chosen) {
+    LaunchedEffect(day, chosen, refreshTick) {
         view = null
         viewFailed = false
         val id = chosen ?: return@LaunchedEffect

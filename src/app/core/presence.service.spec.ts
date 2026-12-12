@@ -57,6 +57,10 @@ describe('Presence (tells the server the dashboard is open)', () => {
     visibility = 'visible';
     document.dispatchEvent(new Event('visibilitychange'));
     expect(markActive).toHaveBeenCalledTimes(1);
+    // Focus fires along with it on the way back: one ping covers both.
+    window.dispatchEvent(new Event('focus'));
+    expect(markActive).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(60 * 1000);
     window.dispatchEvent(new Event('focus'));
     expect(markActive).toHaveBeenCalledTimes(2);
   });

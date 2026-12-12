@@ -12,7 +12,7 @@ import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { StatusBadge } from '../../shared/ui/status-badge';
 
-const REFRESH_MS = 10_000;
+const REFRESH_MS = 30_000;
 
 /**
  * Public, no-login vehicle tracker -- the page a shared secret-code link

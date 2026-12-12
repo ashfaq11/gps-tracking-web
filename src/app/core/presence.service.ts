@@ -5,6 +5,8 @@ import { AuthService } from './auth.service';
 
 /** How often an open, visible dashboard says so. */
 export const PRESENCE_EVERY_MS = 5 * 60 * 1000;
+/** Coming back fires both visibilitychange and focus: one ping is enough for both. */
+const PRESENCE_GAP_MS = 60 * 1000;
 
 /**
  * Tells the server this dashboard is really open, so the Users page's "last active" means a person using it.
@@ -19,13 +21,14 @@ export class Presence {
   private readonly auth = inject(AuthService);
   private timer: ReturnType<typeof setInterval> | null = null;
   private listening = false;
+  private pingedAt = 0;
 
   private readonly onVisible = () => {
     if (document.visibilityState === 'visible') {
-      this.ping();
+      this.pingSoon();
     }
   };
-  private readonly onFocus = () => this.ping();
+  private readonly onFocus = () => this.pingSoon();
 
   constructor() {
     effect(() => {
@@ -59,10 +62,18 @@ export class Presence {
     }
   }
 
+  /** A ping for coming back: skipped when one went out under a minute ago. */
+  private pingSoon(): void {
+    if (Date.now() - this.pingedAt >= PRESENCE_GAP_MS) {
+      this.ping();
+    }
+  }
+
   private ping(): void {
     if (document.visibilityState !== 'visible' || !this.auth.isAuthenticated() || this.auth.viewing()) {
       return;
     }
+    this.pingedAt = Date.now();
     this.api.markActive().subscribe({ error: () => undefined });
   }
 }

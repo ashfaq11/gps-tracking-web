@@ -11,9 +11,14 @@ const CURSOR_KEY = 'gps.alerts.cursor';
 const POLL_MS = 30_000;
 /** A check follows a live position (at most one per this). The timer is the
  * rest: a stop is announced by the server's clock three minutes after the
- * vehicle last moved, with no position to follow, so it must look on its own. */
-const LIVE_GAP_MS = 15_000;
-const LIVE_FALLBACK_MS = 25_000;
+ * vehicle last moved, with no position to follow, so it must look on its own --
+ * every POLL_MS while the live socket is down, and only after LIVE_FALLBACK_MS
+ * without a check while it is up. */
+const LIVE_GAP_MS = 30_000;
+const LIVE_FALLBACK_MS = 90_000;
+/** A check that finds nothing leaves the unread count as it was, unless it was
+ * read on another device: re-read it then at most this often. */
+const UNREAD_EVERY_MS = 5 * 60_000;
 /** Catching up after the app was closed: announce at most this many, the
  * newest -- the rest are in the history. */
 const MAX_CATCH_UP = 3;
@@ -42,6 +47,7 @@ export class AlertFeed {
   private timer: ReturnType<typeof setInterval> | null = null;
   private busy = false;
   private checkedAt = 0;
+  private unreadAt = 0;
   private cursor: number | null = restore();
 
   constructor() {
@@ -101,17 +107,22 @@ export class AlertFeed {
         if (after === null) {
           this.cursor = newest;
           write(newest);
+          this.unreadAt = Date.now();
           this.center.refresh();
           return;
         }
         if (!page.entries.length) {
-          this.center.refreshUnread();
+          if (Date.now() - this.unreadAt >= UNREAD_EVERY_MS) {
+            this.unreadAt = Date.now();
+            this.center.refreshUnread();
+          }
           return;
         }
         this.cursor = newest;
         write(newest);
         // Newest first from the API; announced oldest first.
         this.batch.set(page.entries.filter((a) => a.id > after).slice(0, MAX_CATCH_UP).reverse());
+        this.unreadAt = Date.now();
         this.center.refresh();
       },
       error: () => {
