@@ -64,6 +64,12 @@ private val PAST_DAY_SETTLED: Duration = Duration.ofHours(1)
 /** Today's trip report is asked for again after this long (it grows while vehicles drive). */
 private val LAST24H_TTL: Duration = Duration.ofSeconds(50)
 
+/** With the live socket up, the vehicle screens still re-read the fleet this often (see staleOnTick). */
+private val LIVE_RECHECK: Duration = Duration.ofMinutes(3)
+
+/** The unread count is re-read after every look that found an alert, and otherwise at most this often. */
+private const val UNREAD_EVERY_MS = 5 * 60_000L
+
 /** True when this report covers [day] (IST): it starts at that day's midnight. */
 fun TripReport.isFor(day: LocalDate): Boolean = parseTime(since) == day.atStartOfDay(IST).toInstant()
 
@@ -197,6 +203,27 @@ class FleetRepository(
         return (if (moving) 30_000L else 180_000L) * slowFactor().coerceAtLeast(1)
     }
 
+    /**
+     * The vehicle screens' one rule for their own timed refresh (Dashboard, Vehicles, the live map):
+     * on opening, only when the last load is half a minute old; after that, only when the live socket
+     * is down or the last load is over three minutes old -- the socket already brings every position.
+     */
+    fun staleOnOpen(): Boolean =
+        loadedAtState.value?.let { Duration.between(it, Instant.now()).seconds >= 30 } ?: true
+
+    fun staleOnTick(): Boolean =
+        !liveState.value || (loadedAtState.value?.let { Duration.between(it, Instant.now()) > LIVE_RECHECK } ?: true)
+
+    /** Opening a vehicle screen and its timer after that, while the app is in front (see [staleOnTick]). */
+    suspend fun keepFresh(onFirstLoad: () -> Unit = {}) {
+        if (staleOnOpen()) refresh()
+        onFirstLoad()
+        while (true) {
+            delay(refreshDelayMs())
+            if (staleOnTick()) refresh()
+        }
+    }
+
     private val liveFixesFlow = MutableSharedFlow<Fix>(extraBufferCapacity = 64)
 
     /** Every fix as the live socket delivers it -- the vehicle page keeps today's route current with it. */
@@ -234,7 +261,8 @@ class FleetRepository(
     fun labelFor(deviceId: String): String =
         devicesState.value.firstOrNull { it.deviceId == deviceId }?.label ?: deviceId
 
-    suspend fun refresh() {
+    /** [force]: Refresh was asked for, so today's figures are re-read even when under a minute old. */
+    suspend fun refresh(force: Boolean = false) {
         if (session.token == null) return
         // If a screen already started a refresh, wait for it rather than
         // returning early: pull-to-refresh must keep its spinner visible
@@ -266,7 +294,7 @@ class FleetRepository(
             errorState.value = null
             unreachableState.value = false
             saveSnapshot()
-            refreshLast24h()
+            refreshLast24h(force)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -292,7 +320,7 @@ class FleetRepository(
      * skipped and the card showed dashes until the next tap. A failure keeps the previous figures
      * (if they are today's) and the next ask tries again.
      */
-    suspend fun refreshLast24h() {
+    suspend fun refreshLast24h(force: Boolean = false) {
         // The trip report can be switched off for an account; the API would answer 403.
         if (session.user.value?.hasFeature("reports") == false) return
         last24hJob?.takeIf { it.isActive }?.let { it.await(); return }
@@ -300,7 +328,7 @@ class FleetRepository(
         val current = last24hState.value
         if (current != null && !current.isFor(todayIst(now))) last24hState.value = null
         val fresh = last24hAt?.let { Duration.between(it, now) < LAST24H_TTL } == true
-        if (fresh && last24hState.value != null) return
+        if (fresh && !force && last24hState.value != null) return
         last24hAt = now
         val job = scope.async {
             try {
@@ -551,6 +579,7 @@ class FleetRepository(
     private suspend fun watchAlerts() {
         val feed = AlertFeed { after, limit -> api.alerts(afterId = after, size = limit).entries }
         var quiet = 0
+        var unreadAt = 0L
         while (true) {
             var found = false
             try {
@@ -562,7 +591,13 @@ class FleetRepository(
             } catch (_: Exception) {
                 // Offline: the next look tells.
             }
-            refreshUnread()
+            // A look that found nothing leaves the count as it was, unless it was read elsewhere:
+            // re-read it then only every few minutes (and at once with a read mark still to send).
+            val now = System.currentTimeMillis()
+            if (found || session.pendingSeenId != null || now - unreadAt >= UNREAD_EVERY_MS) {
+                unreadAt = now
+                refreshUnread()
+            }
             delay(ALERT_GAP_MS)
             val nudged = withTimeoutOrNull(alertPollMs(quiet)) { alertNudge.receive() } != null
             quiet = if (nudged || found) 0 else quiet + 1
