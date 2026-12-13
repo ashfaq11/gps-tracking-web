@@ -298,7 +298,7 @@
   background: color-mix(in srgb, var(--bg-raised-2) 70%, transparent);
   color: var(--text);
   font: inherit;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   cursor: pointer;
   text-align: center;
   text-decoration: none;

@@ -30,7 +30,7 @@ import { speedLegend } from './speed-bands';
       border-radius: 8px;
       background: var(--bg-raised);
       box-shadow: var(--shadow);
-      font-size: 11px;
+      font-size: 12px;
       line-height: 1.3;
       pointer-events: none;
     }

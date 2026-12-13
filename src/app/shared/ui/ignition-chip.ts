@@ -19,7 +19,7 @@ import { Language } from '../../core/language.service';
       display: inline-block;
       padding: 1px 8px;
       border-radius: 999px;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 600;
       color: var(--idle);
       background: color-mix(in srgb, var(--idle) 14%, transparent);
