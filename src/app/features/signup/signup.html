@@ -1,5 +1,5 @@
 <div class="shell">
-  <form class="card panel" (ngSubmit)="submit()">
+  <form appFormFocus class="card panel" (ngSubmit)="submit()">
     <div class="head">
       <span class="mark" aria-hidden="true"></span>
       <h1>GPS Tracking</h1>
@@ -22,6 +22,7 @@
         [ngModel]="username()"
         (ngModelChange)="username.set($event)"
       />
+      <mat-error>{{ 'form.minLength' | translate: { min: 3 } }}</mat-error>
     </mat-form-field>
 
     <mat-form-field appearance="outline">
@@ -37,6 +38,7 @@
         (ngModelChange)="password.set($event)"
       />
       <mat-hint>{{ 'signup.password.hint' | translate }}</mat-hint>
+      <mat-error>{{ 'form.minLength' | translate: { min: 8 } }}</mat-error>
     </mat-form-field>
 
     <mat-form-field appearance="outline">
@@ -55,6 +57,7 @@
       @if (confirmPassword() && password() !== confirmPassword()) {
         <mat-hint class="mismatch-hint">{{ 'signup.passwordMismatch' | translate }}</mat-hint>
       }
+      <mat-error>{{ 'form.minLength' | translate: { min: 8 } }}</mat-error>
     </mat-form-field>
 
     <mat-form-field appearance="outline">

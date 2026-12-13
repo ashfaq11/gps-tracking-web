@@ -9,6 +9,8 @@ import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { Language } from '../../core/language.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
+import { ErrorAlert } from '../../shared/ui/error-alert';
+import { FormFocus } from '../../shared/ui/form-focus';
 
 const PAGE_SIZE = 50;
 
@@ -29,7 +31,7 @@ function dayLabel(iso: string): string {
  */
 @Component({
   selector: 'app-logs',
-  imports: [Segmented, FormsModule, Loading, TranslatePipe],
+  imports: [FormFocus, ErrorAlert, Segmented, FormsModule, Loading, TranslatePipe],
   templateUrl: './logs.html',
   styleUrl: './logs.css',
 })

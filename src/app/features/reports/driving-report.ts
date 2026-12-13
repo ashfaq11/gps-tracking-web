@@ -25,6 +25,7 @@ import { ReportPeriod, pickableDays, pickedDayWindow, reportWindow } from './rep
 import { CsvExportButton } from '../../shared/ui/csv-export-button';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { DayPicker } from '../../shared/ui/day-picker';
+import { ErrorAlert } from '../../shared/ui/error-alert';
 
 const LIMIT_KEY = 'gps.driving.speedLimit';
 const IDLE_RATE_KEY = 'gps.driving.idleRate';
@@ -60,7 +61,7 @@ interface Factor {
  */
 @Component({
   selector: 'app-driving-report',
-  imports: [Segmented, DayPicker, Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
+  imports: [ErrorAlert, Segmented, DayPicker, Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
   templateUrl: './driving-report.html',
   styleUrl: './driving-report.css',
   host: { '[class.absent]': 'absent()' },
@@ -221,7 +222,7 @@ export class DrivingReportCard {
     }
   }
 
-  private load(): void {
+  protected load(): void {
     const period = this.period();
     const limit = this.limit();
     const rate = this.idleRate();

@@ -13,12 +13,14 @@ import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { MAT_TABLE } from '../../shared/ui/mat-table';
 import { MatDialog, MatDialogActions, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
-import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
+import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { Pagination } from '../../shared/ui/pagination';
+import { ErrorAlert } from '../../shared/ui/error-alert';
+import { FormFocus } from '../../shared/ui/form-focus';
 
 type Filter = 'all' | 'active' | 'inactive';
 
@@ -70,7 +72,7 @@ const APP_NAMES: Record<string, string> = { android: 'Android', ios: 'iOS', web:
 
 @Component({
   selector: 'app-users',
-  imports: [...MAT_TABLE, MatDialogTitle, MatDialogContent, MatDialogActions, MatFormField, MatLabel, MatHint, MatInput, MatSlideToggle, Skeleton, Segmented, FormsModule, Pagination, RelativeTimePipe, TranslatePipe],
+  imports: [FormFocus, ErrorAlert, ...MAT_TABLE, MatDialogTitle, MatDialogContent, MatDialogActions, MatError, MatFormField, MatLabel, MatHint, MatInput, MatSlideToggle, Skeleton, Segmented, FormsModule, Pagination, RelativeTimePipe, TranslatePipe],
   templateUrl: './users.html',
   styleUrl: './users.css',
 })

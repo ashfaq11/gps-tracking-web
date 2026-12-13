@@ -223,6 +223,11 @@ private fun WeekStrip(
             Text(
                 if (day.isBefore(days.first())) formatDate(day) else DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH).format(day),
                 fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                " · " + tr("native.history.kmPerDay", "km per day"),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onPickDate) {
@@ -261,7 +266,7 @@ private fun WeekStrip(
                 }
             }
         }
-        Muted(tr("native.history.weekHint", "km per day · any day up to 90 days back from Date"))
+        Muted(tr("native.history.weekHint", "Any day up to 90 days back from Date"))
     }
 }
 

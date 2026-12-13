@@ -12,6 +12,7 @@ import { messageFor } from '../../core/tracking-store';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
 import { Loading } from '../../shared/ui/loading';
+import { ErrorAlert } from '../../shared/ui/error-alert';
 
 /** Same throttle the full report uses: a fast dashboard poll must not
  * re-run a day of fixes every few seconds. */
@@ -28,7 +29,7 @@ const MIN_RELOAD_MS = 60_000;
  */
 @Component({
   selector: 'app-driving-summary',
-  imports: [DeviceName, Loading, RouterLink, TranslatePipe],
+  imports: [ErrorAlert, DeviceName, Loading, RouterLink, TranslatePipe],
   templateUrl: './driving-summary.html',
   styleUrl: './driving-summary.css',
 })
@@ -76,7 +77,7 @@ export class DrivingSummary {
     });
   }
 
-  private load(): void {
+  protected load(): void {
     const until = new Date();
     // Today since midnight IST, not a rolling 24 hours.
     const since = istDayStart(until);
