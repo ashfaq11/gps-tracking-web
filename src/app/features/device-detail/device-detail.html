@@ -272,10 +272,14 @@
   </div>
 
   @if (!isCurrent()) {
-    <section class="card pane" id="pane-history" role="tabpanel" aria-labelledby="pane-tab-history" [class.pane-hidden]="shownPane() !== 'history'">
+    <section class="card pane lower" id="pane-history" role="tabpanel" aria-labelledby="pane-tab-history" [class.pane-hidden]="shownPane() !== 'history'" [class.folded]="!historyOpen()">
       <div class="card-head">
-        <h2>{{ 'detail.history' | translate }}</h2>
-        <div class="row">
+        <h2>
+          <button type="button" class="fold" [attr.aria-expanded]="historyOpen()" (click)="historyOpen.set(!historyOpen())">
+            {{ 'detail.history' | translate }}
+          </button>
+        </h2>
+        <div class="row" [hidden]="!historyOpen()">
           @if (selectedFix(); as fix) {
             <span class="badge pinned">
               <span class="pin-swatch"></span>{{ 'detail.pinned' | translate }}
@@ -288,6 +292,7 @@
           <span class="faint">{{ 'detail.newestFirst' | translate: { count: historyRows().length } }}</span>
         </div>
       </div>
+      <div class="fold-body" [hidden]="!historyOpen()">
       @if (!history().length) {
         <div class="empty">
           @if (loading()) {
@@ -370,6 +375,7 @@
           </table>
         </div>
       }
+      </div>
     </section>
   }
 

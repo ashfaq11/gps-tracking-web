@@ -83,6 +83,8 @@ export class PacketLog {
 
   /** null until the first answer; false on an API server without packet capture. */
   protected readonly supported = signal<boolean | null>(null);
+  /** Closed until asked for (it sits at the bottom of Tracker reporting). */
+  protected readonly open = signal(false);
   protected readonly capturing = signal(false);
   protected readonly until = signal<string | null>(null);
   /** Newest first. */

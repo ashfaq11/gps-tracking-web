@@ -19,16 +19,27 @@ import { Confirm } from '../../shared/ui/confirm-dialog';
   selector: 'app-anti-theft',
   imports: [TranslatePipe],
   styles: `
+    /* Inset like the card's title; no .card-body wrapper here. */
+    .card > p {
+      margin: 0;
+      padding: 12px var(--card-inset) 0;
+    }
+    .card > p:last-child {
+      padding-bottom: 14px;
+    }
     .warn {
       color: var(--warning, #b45309);
-      margin: 6px 0 0;
     }
   `,
   template: `
     @if (store.available()) {
-      <section class="card">
+      <section class="card" [class.folded]="!open() && health() === 'ok' && !failed()">
         <div class="card-head">
-          <h2>{{ 'antitheft.title' | translate }}</h2>
+          <h2>
+            <button type="button" class="fold" [attr.aria-expanded]="open()" (click)="open.set(!open())">
+              {{ 'antitheft.title' | translate }}
+            </button>
+          </h2>
           <label class="switch">
             <input
               type="checkbox"
@@ -42,7 +53,9 @@ import { Confirm } from '../../shared/ui/confirm-dialog';
             }}</span>
           </label>
         </div>
-        <p class="faint">{{ 'antitheft.hint' | translate }}</p>
+        <!-- Closed by default; the switch stays in the head, and a warning
+             or a failed change shows whether it is open or not. -->
+        <p class="faint" [hidden]="!open()">{{ 'antitheft.hint' | translate }}</p>
         @if (health() !== 'ok') {
           <p class="warn" data-testid="ignition-note">
             {{ 'antitheft.warn.' + health() | translate }}
@@ -61,6 +74,7 @@ export class AntiTheftCard implements OnInit {
   private readonly api = inject(ApiService);
   readonly deviceId = input.required<string>();
   protected readonly busy = signal(false);
+  protected readonly open = signal(false);
   protected readonly failed = signal(false);
   /** Whether the ignition wire looks connected; anything but "ok" warns. An older server counts as ok. */
   protected readonly health = signal<IgnitionHealthStatus>('ok');

@@ -3204,3 +3204,87 @@ h3 { font-size: 14px; font-weight: 600; letter-spacing: 0; }
   --mat-snack-bar-supporting-text-color: #fff;
   --mat-snack-bar-button-color: #fff;
 }
+
+/* --- Sections that open and close (Vehicle Details) ---------------------
+   The section's title is the button: a chevron, then the title, in the
+   card head where the title always was. The part under the head carries
+   the hidden attribute while the section is closed. */
+[hidden] {
+  display: none !important;
+}
+
+/* How far a card's content sits in from its left and right edges: the
+   card head's own inset (18px; 14px on phones), so text under a title
+   starts where the title does. */
+:root {
+  --card-inset: 18px;
+}
+
+@media (max-width: 600px) {
+  :root {
+    --card-inset: 14px;
+  }
+}
+
+button.fold,
+button.fold:hover,
+button.fold:active {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  box-shadow: none;
+  filter: none;
+  transform: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.fold::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 2px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  opacity: 0.55;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+
+button.fold[aria-expanded='true']::before {
+  transform: translateY(-2px) rotate(45deg);
+}
+
+button.fold:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Closed: the head alone, with no rule under it. */
+.card.folded > .card-head {
+  border-bottom-color: transparent;
+}
+
+@media (max-width: 860px) {
+  button.fold {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.fold::before {
+    transition: none;
+  }
+}

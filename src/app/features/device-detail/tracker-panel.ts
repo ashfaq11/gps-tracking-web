@@ -71,6 +71,11 @@ export class TrackerPanel {
   protected readonly commands = signal<DeviceCommand[]>([]);
   protected readonly movingS = signal(10);
   protected readonly parkedS = signal(3600);
+  /** The section below the head, and its recent commands: closed until asked for. */
+  protected readonly open = signal(false);
+  protected readonly historyOpen = signal(false);
+  /** Tracker security (the centre number): closed until asked for. */
+  protected readonly securityOpen = signal(false);
   protected readonly sending = signal(false);
   protected readonly error = signal<string | null>(null);
   /** An API server from before tracker settings existed. */

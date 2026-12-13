@@ -169,7 +169,22 @@ describe('EnginePanel', () => {
     loadResult = () => throwError(() => new ApiFailure('Not Found', 404));
     const fixture = await setup(false);
     expect(fixture.nativeElement.textContent).toContain('engine.unavailable');
-    expect(fixture.nativeElement.querySelectorAll('button').length).toBe(0);
+    // Only the title, which opens and closes the section.
+    expect(fixture.nativeElement.querySelectorAll('button:not(.fold)').length).toBe(0);
+  });
+
+  it('starts closed, opens from its title, and keeps recent commands closed', async () => {
+    const fixture = await setup(false);
+    const el = fixture.nativeElement as HTMLElement;
+    const title = el.querySelector<HTMLButtonElement>('h2 button.fold')!;
+    const body = el.querySelector<HTMLElement>('.fold-body')!;
+    expect(title.getAttribute('aria-expanded')).toBe('false');
+    expect(body.hidden).toBe(true);
+    title.click();
+    fixture.detectChanges();
+    expect(title.getAttribute('aria-expanded')).toBe('true');
+    expect(body.hidden).toBe(false);
+    expect(el.querySelector<HTMLElement>('.history .sub-body')!.hidden).toBe(true);
   });
 
   it('with cut-off switched off, offers restore but not a cut', async () => {

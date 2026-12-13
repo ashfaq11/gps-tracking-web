@@ -28,18 +28,10 @@
   overflow-wrap: anywhere;
 }
 
-.security {
+.security .sub-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border, rgba(127, 127, 127, 0.25));
-}
-
-.security h3 {
-  margin: 0;
-  font-size: 0.9375rem;
 }
 
 .security .warn {

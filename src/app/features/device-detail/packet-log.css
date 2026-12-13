@@ -2,18 +2,24 @@
   display: block;
 }
 
+/* One of the full-width parts of the Tracker reporting card, inset like the
+   card's head , with a rule above it from edge to edge. */
 .packets {
+  padding: 12px var(--card-inset) 14px;
+  border-top: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+}
+
+.sub-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+  margin-top: 10px;
 }
 
 h3 {
   margin: 0;
   font-size: 0.9375rem;
+  font-weight: 600;
 }
 
 .hint,

@@ -69,6 +69,8 @@ export class DeviceSubscriptionPanel {
 
   protected readonly details = signal<DeviceSubscription | null>(null);
   protected readonly history = signal<DeviceSubscriptionHistoryEntry[]>([]);
+  /** The whole section: closed until asked for. */
+  protected readonly open = signal(false);
   protected readonly historyOpen = signal(false);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);

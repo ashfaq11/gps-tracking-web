@@ -46,6 +46,10 @@ import { Loading } from '../../shared/ui/loading';
     </section>
   `,
   styles: `
+    /* The card has no .card-body: inset the rows like the card's title. */
+    .report > :not(.card-head) {
+      margin: 14px var(--card-inset) 16px;
+    }
     .weeks { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
     .row { display: flex; justify-content: space-between; }
     .bar { height: 8px; border-radius: 4px; background: var(--border, #e2e8f0); margin: 4px 0; overflow: hidden; }
@@ -65,7 +69,7 @@ export class TrendReportCard {
     const next = !this.open();
     this.open.set(next);
     if (next && this.weeks() === null) {
-      this.api.trend(8).subscribe({
+      this.api.trend(4).subscribe({
         next: (report) => this.weeks.set([...report.weeks].reverse()),
         error: (error: unknown) => this.error.set(messageFor(error)),
       });

@@ -244,6 +244,24 @@ describe('DeviceDetail — custom range', () => {
     expect(labels).toContain('detail.tab.history');
   });
 
+  it('keeps History closed under the map until its title or its tab opens it', async () => {
+    const { fixture } = await setup();
+    const page = fixture.nativeElement as HTMLElement;
+    const title = page.querySelector<HTMLButtonElement>('#pane-history h2 button.fold')!;
+    const body = page.querySelector<HTMLElement>('#pane-history .fold-body')!;
+    expect(title.getAttribute('aria-expanded')).toBe('false');
+    expect(body.hidden).toBe(true);
+    title.click();
+    fixture.detectChanges();
+    expect(body.hidden).toBe(false);
+    title.click();
+    fixture.detectChanges();
+    expect(body.hidden).toBe(true);
+    page.querySelector<HTMLButtonElement>('#pane-tab-history')!.click();
+    fixture.detectChanges();
+    expect(body.hidden).toBe(false);
+  });
+
   it('offers only the current position and a single day, to every account', async () => {
     for (const admin of [false, true]) {
       TestBed.resetTestingModule();

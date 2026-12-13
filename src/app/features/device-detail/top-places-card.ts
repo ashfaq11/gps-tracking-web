@@ -21,10 +21,14 @@ const PAGE_SIZE = 5;
   imports: [TranslatePipe],
   template: `
     @if (available()) {
-      <section class="card">
+      <section class="card" [class.folded]="!open()">
         <div class="card-head">
-          <h2>{{ 'places.title' | translate }}</h2>
-          <div class="row" role="group">
+          <h2>
+            <button type="button" class="fold" [attr.aria-expanded]="open()" (click)="open.set(!open())">
+              {{ 'places.title' | translate }}
+            </button>
+          </h2>
+          <div class="row" role="group" [hidden]="!open()">
             @for (d of periods; track d) {
               <button
                 type="button"
@@ -38,6 +42,7 @@ const PAGE_SIZE = 5;
             }
           </div>
         </div>
+        <div class="fold-body" [hidden]="!open()">
         @if (loading()) {
           <p class="faint">{{ 'places.loading' | translate }}</p>
         } @else if (places().length === 0) {
@@ -83,10 +88,18 @@ const PAGE_SIZE = 5;
             </nav>
           }
         }
+        </div>
       </section>
     }
   `,
   styles: `
+    /* Inset like the card's title; it had no inset at all. */
+    .fold-body {
+      padding: 14px var(--card-inset) 16px;
+    }
+    .fold-body > p {
+      margin: 0;
+    }
     .places {
       list-style: none;
       margin: 0;
@@ -162,6 +175,8 @@ export class TopPlaces {
   protected readonly places = signal<readonly TopPlace[]>([]);
   protected readonly loading = signal(true);
   protected readonly available = signal(true);
+  /** Closed until asked for. */
+  protected readonly open = signal(false);
   /** The page of places on show, from 0. */
   protected readonly page = signal(0);
   protected readonly pages = computed(() =>

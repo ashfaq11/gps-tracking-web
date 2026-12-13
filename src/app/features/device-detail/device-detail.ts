@@ -418,7 +418,13 @@ export class DeviceDetail {
   protected readonly shownPane = computed<DetailPane>(() =>
     this.panes().includes(this.pane()) ? this.pane() : 'map',
   );
+  /**
+   * The History section below the map, closed until asked for. Picking the
+   * History tab on a phone opens it: that tab holds nothing else.
+   */
+  protected readonly historyOpen = signal(false);
   protected pickPane(pane: DetailPane): void {
+    if (pane === 'history') this.historyOpen.set(true);
     const bar = document.querySelector<HTMLElement>('.pane-tabs');
     // Only when the bar is stuck under the top bar (the page was scrolled down): start the
     // new tab at its top rather than wherever the last one was scrolled to.

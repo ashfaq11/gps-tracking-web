@@ -80,6 +80,11 @@ const PAGE_SIZE = 50;
     </div>
   `,
   styles: `
+    /* "No entries" is a card of its own with no .card-body. */
+    p.card {
+      margin: 0;
+      padding: 18px var(--card-inset);
+    }
     .controls {
       margin-bottom: 12px;
     }

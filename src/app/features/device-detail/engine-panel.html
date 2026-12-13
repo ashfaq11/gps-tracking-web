@@ -1,6 +1,10 @@
-<section class="card engine">
+<section class="card engine" [class.folded]="!open()">
   <div class="card-head">
-    <h2>{{ 'engine.title' | translate }}</h2>
+    <h2>
+      <button type="button" class="fold" [attr.aria-expanded]="open()" (click)="open.set(!open())">
+        {{ 'engine.title' | translate }}
+      </button>
+    </h2>
     @if (relayState(); as state) {
       <span
         class="badge"
@@ -13,6 +17,7 @@
     }
   </div>
 
+  <div class="fold-body" [hidden]="!open()">
   @if (unavailable()) {
     <p class="body faint">{{ 'engine.unavailable' | translate }}</p>
   } @else {
@@ -114,8 +119,13 @@
       }
     </div>
 
-    <div class="history">
-      <h3>{{ 'engine.history' | translate }}</h3>
+    <div class="history sub">
+      <h3>
+        <button type="button" class="fold" [attr.aria-expanded]="historyOpen()" (click)="historyOpen.set(!historyOpen())">
+          {{ 'engine.history' | translate }}
+        </button>
+      </h3>
+      <div class="sub-body" [hidden]="!historyOpen()">
       @if (commands().length) {
         <ul>
           @for (command of commands(); track command.id) {
@@ -149,6 +159,8 @@
       } @else {
         <p class="faint none">{{ 'engine.none' | translate }}</p>
       }
+      </div>
     </div>
   }
+  </div>
 </section>

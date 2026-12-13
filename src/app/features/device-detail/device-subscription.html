@@ -1,10 +1,14 @@
 <!-- Everyone sees the dates; only an admin can change them, and only an
      admin sees the share code and who renewed when. -->
 @if (showCard()) {
-  <section class="card subscription-card">
+  <section class="card subscription-card" [class.folded]="!open()">
     <div class="card-head">
-      <h2>{{ 'sub.title' | translate }}</h2>
-      @if (auth.isAdmin() && details() && !editing()) {
+      <h2>
+        <button type="button" class="fold" [attr.aria-expanded]="open()" (click)="open.set(!open())">
+          {{ 'sub.title' | translate }}
+        </button>
+      </h2>
+      @if (open() && auth.isAdmin() && details() && !editing()) {
         <div class="row">
           <button type="button" class="ghost" (click)="renew()" [disabled]="saving()">
             {{ 'sub.renew' | translate }}
@@ -14,6 +18,7 @@
       }
     </div>
 
+    <div class="fold-body" [hidden]="!open()">
     @if (error(); as message) {
       <app-error-alert [message]="message" (retry)="load()" />
     }
@@ -176,6 +181,7 @@
         }
       }
     }
+    </div>
   </section>
 }
 

@@ -3,6 +3,8 @@
   flex-direction: column;
   gap: 8px;
   margin-bottom: 14px;
+  /* No .card-body here: its own inset, or the text touched the border. */
+  padding: 14px var(--card-inset);
 }
 
 .level h2,
