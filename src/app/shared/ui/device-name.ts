@@ -106,7 +106,7 @@ import { DeviceNames } from '../../core/device-names.service';
        "the id can be shown as secondary". */
     .id-sub {
       font-family: var(--font-mono);
-      font-size: 0.6875rem;
+      font-size: 0.75rem;
       color: var(--text-faint);
       overflow: hidden;
       text-overflow: ellipsis;
