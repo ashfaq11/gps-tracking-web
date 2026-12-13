@@ -71,6 +71,7 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.background
@@ -85,7 +86,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -123,7 +123,7 @@ import com.gpstracking.core.topSpeedIndex
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
-import com.gpstracking.nativeapp.ui.map.SpeedLegend
+import com.gpstracking.core.SpeedBands
 import com.gpstracking.nativeapp.ui.map.MapLayersButton
 import com.gpstracking.nativeapp.ui.map.GoogleLayers
 import com.gpstracking.nativeapp.ui.map.GoogleMapView
@@ -490,17 +490,9 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
             fix?.speedKmh?.takeIf { it > 0 }?.let { formatSpeed(it) }.orEmpty()
         }
     }
-    // Over 80 km/h only: the small red speed in the replay panel, above the play button (the map shows none).
-    val overSpeedLabel by remember(replay, liveNow) {
-        derivedStateOf {
-            val fix = if (playing || at < replay.end - 1e-6) {
-                replay.point(at)?.let { route.getOrNull(it.fixIndex) }
-            } else {
-                route.lastOrNull()?.takeIf { liveNow }
-            }
-            fix?.speedKmh?.takeIf { it > 80 }?.let { formatSpeed(it) }.orEmpty()
-        }
-    }
+    // The route has a stretch in a red speed band (80 km/h and over): only then the red rows of the
+    // speed key show, in the replay panel above the play button (no key on the map).
+    val fastRoute = remember(route) { route.any { SpeedBands.band((it.speedKmh ?: 0).toDouble()) > 0 } }
     // The vehicle reads 0 km/h here: it is at a halt, whose P pin lies under the car.
     val parkedHere by remember(replay) {
         derivedStateOf { replay.point(at)?.let { route.getOrNull(it.fixIndex) }?.let { (it.speedKmh ?: 0) == 0 } == true }
@@ -707,14 +699,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                 map = readyMap
                 style = readyStyle
             }
-            // The speed colours' key, bottom left above the map's logo and the replay panel.
-            if (route.size >= 2) {
-                SpeedLegend(
-                    null,
-                    Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = with(density) { panelPx.toDp() } + 40.dp),
-                )
-            }
-            if (route.isNotEmpty()) ReplayMarker(vehicleType, { headPos }, { headTurn }, { speedLabel }, live = liveNow, parked = { parkedHere }, label = { if (playing) speedLabel else "" })
+            if (route.isNotEmpty()) ReplayMarker(vehicleType, { headPos }, { headTurn }, { speedLabel }, live = liveNow, parked = { parkedHere }, label = { speedLabel })
             if (lastKnown != null) ReplayMarker(vehicleType, { lastKnownPos }, { 0f }, { "" }, parked = { true })
 
 
@@ -867,19 +852,20 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                             contentAlignment = Alignment.Center,
                         ) {
                             Box(Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)))
-                            // Over 80 km/h: the speed, small and see-through red, centred over the play
-                            // button inside this strip, so the panel keeps its size.
-                            if (overSpeedLabel.isNotEmpty()) {
-                                Text(
-                                    overSpeedLabel,
-                                    modifier = Modifier.align(Alignment.BottomStart).width(mapButtonSize() + 6.dp),
-                                    textAlign = TextAlign.Center,
-                                    color = Color(0xFFDC2626).copy(alpha = 0.7f),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
+                            // The speed key, red rows only and see-through, when the route has a red
+                            // stretch: over the play button inside this strip, so the panel keeps its size.
+                            if (fastRoute) {
+                                Row(
+                                    Modifier.align(Alignment.BottomStart).alpha(0.75f),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(tr("map.speedLegend", "km/h"), color = Color(0xFFD93025), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                    SpeedBands.legend(null).filter { it.first > 0 }.forEach { (band, label) ->
+                                        Box(Modifier.padding(start = 2.dp).size(width = 10.dp, height = 3.dp).background(Color(SpeedBands.COLORS[band]), RoundedCornerShape(2.dp)))
+                                        Text(label, color = Color(0xFFD93025), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                                    }
+                                }
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
