@@ -201,17 +201,39 @@ struct NativeHistoryView: View {
     @State private var isPlaying = false
     @State private var playbackTask: Task<Void, Never>?
     @State private var mapPosition: MapCameraPosition = .automatic
+    @State private var day = Date.now
+    @State private var picking = false
+    @State private var daySummary: APIValue?
 
     var body: some View {
         Form {
-            Section("Vehicle and period") {
-                Picker("Vehicle", selection: $selectedID) {
-                    ForEach(store.devices) { device in Text(device.label).tag(device.id) }
+            Section {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        Button { day = .now } label: { FilterChip(text: "Today", selected: IST.isToday(day)) }.buttonStyle(.plain)
+                        Button { day = IST.calendar.date(byAdding: .day, value: -1, to: .now) ?? .now } label: { FilterChip(text: "Yesterday", selected: IST.isYesterday(day)) }.buttonStyle(.plain)
+                        Button { picking = true } label: {
+                            FilterChip(text: (IST.isToday(day) || IST.isYesterday(day)) ? "Date" : day.formatted(.dateTime.day().month(.abbreviated)),
+                                       selected: !(IST.isToday(day) || IST.isYesterday(day)), icon: "calendar")
+                        }.buttonStyle(.plain)
+                        if store.devices.count > 1 {
+                            Menu {
+                                Picker("Vehicle", selection: $selectedID) { ForEach(store.devices) { Text($0.label).tag($0.id) } }
+                            } label: { FilterChip(text: store.devices.first { $0.id == selectedID }?.label ?? "Vehicle", selected: true, icon: "car.side") }
+                        }
+                    }
                 }
-                DatePicker("From", selection: $since, displayedComponents: [.date, .hourAndMinute])
-                DatePicker("To", selection: $until, in: since..., displayedComponents: [.date, .hourAndMinute])
-                Button { Task { await load() } } label: { if loading { ProgressView() } else { Text("Load history") } }
-                    .disabled(selectedID.isEmpty || loading)
+                if loading { ProgressView() }
+                if let summary = daySummary {
+                    Grid(horizontalSpacing: 8) {
+                        GridRow {
+                            KpiTile(title: "Distance", value: formatDistance(summary["distance_km"]?.double))
+                            KpiTile(title: "Running", value: formatMinutes(summary["running_minutes"]?.double))
+                            KpiTile(title: "Halts", value: summary["halt_count"]?.int.map(String.init) ?? "–")
+                            KpiTile(title: "Top", value: summary["max_speed_kmh"]?.int.map { "\($0)" } ?? "–")
+                        }
+                    }
+                }
             }
             if let error { Section { Text(error).foregroundStyle(.red) } }
             if savedCopy { Section { Text("No connection. Showing history saved on this phone.").foregroundStyle(.secondary) } }
@@ -256,11 +278,36 @@ struct NativeHistoryView: View {
             }
         }
         .navigationTitle("History")
+        .sheet(isPresented: $picking) {
+            NavigationStack {
+                DatePicker("Day", selection: $day, in: (Calendar.current.date(byAdding: .day, value: -90, to: .now) ?? .now)...Date.now, displayedComponents: .date)
+                    .datePickerStyle(.graphical).padding()
+                    .navigationTitle("Pick a day")
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { picking = false } } }
+            }.presentationDetents([.medium])
+        }
+        .onChange(of: day) { _, _ in Task { await reloadDay() } }
+        .onChange(of: selectedID) { _, _ in Task { await reloadDay() } }
+        .task { if selectedID.isEmpty { selectedID = store.devices.first?.id ?? "" }; await reloadDay() }
         .onAppear {
             if selectedID.isEmpty { selectedID = store.devices.first?.id ?? "" }
             Task.detached(priority: .utility) { OfflineHistory.prune() }
         }
         .onDisappear { playbackTask?.cancel(); playbackTask = nil; isPlaying = false }
+    }
+
+    private func reloadDay() async {
+        guard !selectedID.isEmpty else { return }
+        let window = IST.dayWindow(day)
+        since = window.since; until = window.until
+        await load()
+        guard let token = store.vault.read() else { return }
+        let iso = ISO8601DateFormatter()
+        let report: APIValue? = try? await store.api.request("stats/report", token: token, query: [
+            .init(name: "since", value: iso.string(from: window.since)), .init(name: "until", value: iso.string(from: window.until))])
+        if case .array(let rows)? = report?["devices"] {
+            daySummary = rows.first { $0["device_id"]?.display == selectedID }
+        } else { daySummary = nil }
     }
 
     private func togglePlayback() {
@@ -328,10 +375,29 @@ struct NativeReportsView: View {
     @State private var pdfURL: URL?
     @State private var exportError: String?
     private let kinds = ["trip", "driving", "engine-hours", "trend", "geofence"]
+    @State private var period: Int? = 0
+
+    private func setPeriod(_ days: Int) {
+        period = days
+        let today = IST.dayWindow(.now)
+        switch days {
+        case 0: since = today.since; until = .now
+        case 1: since = IST.calendar.date(byAdding: .day, value: -1, to: today.since) ?? today.since; until = today.since
+        default: since = IST.calendar.date(byAdding: .day, value: -days, to: today.since) ?? today.since; until = .now
+        }
+        Task { await load() }
+    }
 
     var body: some View {
         Form {
             Section("Report") {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach([("Today", 0), ("Yesterday", 1), ("7 days", 7), ("30 days", 30)], id: \.0) { title, days in
+                            Button { setPeriod(days) } label: { FilterChip(text: title, selected: period == days) }.buttonStyle(.plain)
+                        }
+                    }
+                }
                 Picker("Type", selection: $reportKind) {
                     Text("Trips and halts").tag("trip")
                     Text("Driving score").tag("driving")
@@ -346,7 +412,9 @@ struct NativeReportsView: View {
             }
             if let error { Section { Text(error).foregroundStyle(.red) } }
             if let exportError { Section { Text(exportError).foregroundStyle(.red) } }
-            if let result {
+            if let result, reportKind == "trip" {
+                TripReportSummary(result: result)
+            } else if let result {
                 Section("Results") {
                     ForEach(result.rows.indices, id: \.self) { index in
                         APIValueRow(value: result.rows[index], title: "Record \(index + 1)")
