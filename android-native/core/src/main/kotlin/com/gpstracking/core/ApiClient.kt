@@ -169,6 +169,13 @@ class ApiClient(
     suspend fun setTrackerInterval(deviceId: String, movingS: Int, parkedS: Int): DeviceCommand =
         send("POST", "devices/$deviceId/tracker/interval", body(TrackerIntervalIn.serializer(), TrackerIntervalIn(movingS, parkedS)), DeviceCommand.serializer())
 
+    /** Admin: WHERE# -- the tracker answers with its position, which the server saves as a new fix. */
+    suspend fun locate(deviceId: String): DeviceCommand =
+        send("POST", "devices/$deviceId/locate", "{}", DeviceCommand.serializer())
+
+    /** Admin: the newest WHERE# and the position it answered with (404 on an older server). */
+    suspend fun locateResult(deviceId: String): LocateResult = get(url("devices/$deviceId/locate"), LocateResult.serializer())
+
     suspend fun readTrackerParams(deviceId: String): DeviceCommand =
         send("POST", "devices/$deviceId/tracker/params", "{}", DeviceCommand.serializer())
 

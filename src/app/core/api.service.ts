@@ -71,6 +71,7 @@ import {
   TrackerIntervalRow,
   TrackerIntervalsResult,
   TrackerState,
+  LocateResult,
   TripReport,
   User,
   UserCreate,
@@ -701,6 +702,19 @@ export class ApiService {
       moving_s: movingS,
       ...(parkedS === undefined ? {} : { parked_s: parkedS }),
     });
+  }
+
+  /** Admin: queues WHERE#; the tracker's answer is saved as a new position. */
+  locateDevice(deviceId: string): Observable<DeviceCommand> {
+    return this.http.post<DeviceCommand>(
+      `${this.base}/devices/${encodeURIComponent(deviceId)}/locate`,
+      {},
+    );
+  }
+
+  /** Admin: the newest WHERE# and the position the tracker answered with. */
+  locateResult(deviceId: string): Observable<LocateResult> {
+    return this.http.get<LocateResult>(`${this.base}/devices/${encodeURIComponent(deviceId)}/locate`);
   }
 
   /** Queues PARAM#; the tracker's answer arrives as the command's reply. */

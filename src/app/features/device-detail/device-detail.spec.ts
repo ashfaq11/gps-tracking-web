@@ -90,6 +90,7 @@ describe('DeviceDetail — custom range', () => {
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
       ignitionHealthList: () => of([]),
+      locateResult: () => of({ device_id: 'x', command: null, position: null }),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]),

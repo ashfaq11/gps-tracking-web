@@ -80,6 +80,7 @@ import { NotReportingCard } from './not-reporting-card';
 import { TopPlaces } from './top-places-card';
 import { EnginePanel } from './engine-panel';
 import { TrackerPanel } from './tracker-panel';
+import { LocateCard } from './locate-card';
 import { dayWindow, shiftDate, toDateInput } from '../geofence-report/day-window';
 import { Loading } from '../../shared/ui/loading';
 import { newestPosition } from '../../core/live-position';
@@ -178,6 +179,7 @@ export type DetailPane = 'map' | 'history' | 'controls' | 'info';
     TopPlaces,
     EnginePanel,
     TrackerPanel,
+    LocateCard,
     IgnitionBadge,
     IgnitionChip,
     TranslatePipe,
@@ -1079,6 +1081,14 @@ export class DeviceDetail {
   }
 
   /** Refresh pressed: always fetch. Otherwise only if the store is old. */
+  /** WHERE# answered with a position, already saved: show it. */
+  protected onLocated(): void {
+    this.load(true);
+    if (!this.isCurrent()) {
+      this.refreshStore(true);
+    }
+  }
+
   private refreshStore(manual: boolean): void {
     if (manual) {
       this.store.refresh();

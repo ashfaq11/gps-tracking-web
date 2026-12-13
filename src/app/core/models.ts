@@ -573,6 +573,8 @@ export interface GeofenceReport {
 export type RelayAction = 'cut' | 'restore';
 /** Tracker settings: 'timer' sets the upload interval, 'param' reads settings back. */
 export type TrackerAction = 'timer' | 'param' | 'center';
+/** WHERE#: the tracker answers with its position, which the server also saves as a new fix. */
+export type LocateAction = 'locate';
 export type CommandStatus = 'queued' | 'sent' | 'confirmed' | 'failed' | 'expired' | 'superseded';
 
 /** A command to a tracker -- engine cut-off or settings -- GET /devices/{id}/commands.
@@ -580,7 +582,7 @@ export type CommandStatus = 'queued' | 'sent' | 'confirmed' | 'failed' | 'expire
 export interface DeviceCommand {
   id: number;
   device_id: string;
-  action: RelayAction | TrackerAction;
+  action: RelayAction | TrackerAction | LocateAction;
   /** The exact text sent, e.g. "RELAY,1#". */
   command: string;
   status: CommandStatus;
@@ -593,6 +595,25 @@ export interface DeviceCommand {
   reply: string | null;
   /** 'ignition_on', 'no_reply', 'connection_lost', 'tracker_reported_failure'. */
   error: string | null;
+}
+
+/** The position a tracker gave in its answer to WHERE#. */
+export interface LocatedPosition {
+  latitude: number;
+  longitude: number;
+  speed_kmh: number | null;
+  course_deg: number | null;
+  /** When the tracker says it is from; null when its answer had no usable time. */
+  fixed_at: string | null;
+  /** False: no GPS fix, its last known position. */
+  gps_fixed: boolean;
+}
+
+/** GET /devices/{id}/locate (admin): the newest WHERE# and what it found. */
+export interface LocateResult {
+  device_id: string;
+  command: DeviceCommand | null;
+  position: LocatedPosition | null;
 }
 
 /** One page of the engine cut-off log -- GET /audit/engine (admin). */
