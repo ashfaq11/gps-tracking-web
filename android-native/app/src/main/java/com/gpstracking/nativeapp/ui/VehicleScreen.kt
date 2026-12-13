@@ -361,10 +361,10 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
         // The line skips weak-satellite fixes, impossible jumps and the drift around a
         // halt (drawingRoute); replay, distance and stops keep the full cleaned route.
         val radius = haltClusterRadius(if (lowZoom) 0.0 else HALT_CLUSTER_ZOOM)
-        style?.let { MapLayers.setRoute(it, drawingRoute(route), shown, radius, speedLimitKmh = overspeedLimit) }
+        style?.let { MapLayers.setRoute(it, drawingRoute(route), shown, radius) }
         // Google's badges keep their indexes into the full day, so a tap opens the right halt
         // even while the one under the car is left off.
-        gMap?.let { GoogleLayers.setRoute(it, drawingRoute(route), stops, radius, hidden = hiddenHalt, speedLimitKmh = overspeedLimit) }
+        gMap?.let { GoogleLayers.setRoute(it, drawingRoute(route), stops, radius, hidden = hiddenHalt) }
     }
     // Fitting the route is separate from redrawing the halts: merging or splitting the halt badges
     // as the viewer crosses a zoom level must never move the camera (it used to re-fit and zoom out).
@@ -697,7 +697,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
             // The speed colours' key, bottom left above the map's logo and the replay panel.
             if (route.size >= 2) {
                 SpeedLegend(
-                    overspeedLimit,
+                    null,
                     Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = with(density) { panelPx.toDp() } + 40.dp),
                 )
             }

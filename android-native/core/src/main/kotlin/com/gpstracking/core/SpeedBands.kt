@@ -4,39 +4,38 @@ import kotlin.math.PI
 import kotlin.math.cos
 
 /**
- * Speed-coloured history tracks, as the web draws them (speed-bands.ts): green under 40 km/h, amber
- * 40-60, orange 60-80, red above 80 -- or above the vehicle's overspeed limit when it is known.
+ * Speed-coloured history tracks, as the web draws them (speed-bands.ts): blue under 80 km/h, light red
+ * 80-100, full red above 100 -- or above the vehicle's overspeed limit when it is known.
  * Consecutive edges in the same band are one run, and each run is thinned with Douglas-Peucker so
  * a 500 km day stays smooth to pan.
  */
 object SpeedBands {
-    /** green, amber, orange, red (ARGB). */
-    val COLORS = intArrayOf(0xFF16A34A.toInt(), 0xFFEAB308.toInt(), 0xFFF97316.toInt(), 0xFFDC2626.toInt())
-    val HEX = listOf("#16A34A", "#EAB308", "#F97316", "#DC2626")
-    private val LIMITS = intArrayOf(40, 60, 80)
+    /** blue, light red, full red (ARGB). */
+    val COLORS = intArrayOf(0xFF1A73E8.toInt(), 0xFFF28B82.toInt(), 0xFFD93025.toInt())
+    val HEX = listOf("#1A73E8", "#F28B82", "#D93025")
+    /** Light red from the first, full red above the second. */
+    private val LIMITS = intArrayOf(80, 100)
 
     /** Douglas-Peucker tolerance, metres: well under a lane's width. */
     const val SIMPLIFY_M = 4.0
 
     fun band(kmh: Double, limitKmh: Int? = null): Int {
-        val redAbove = if (limitKmh != null && limitKmh > 0) limitKmh else LIMITS[2]
+        val redAbove = if (limitKmh != null && limitKmh > 0) limitKmh else LIMITS[1]
         return when {
-            kmh > redAbove -> 3
-            kmh >= LIMITS[1] -> 2
+            kmh > redAbove -> 2
             kmh >= LIMITS[0] -> 1
             else -> 0
         }
     }
 
-    /** Legend rows: band index and its range in km/h; a low limit drops the bands it empties. */
+    /** Legend rows: band index and its range in km/h; a low limit drops the light-red band it empties. */
     fun legend(limitKmh: Int? = null): List<Pair<Int, String>> {
-        val red = if (limitKmh != null && limitKmh > 0) limitKmh else LIMITS[2]
-        val (a, b) = LIMITS[0] to LIMITS[1]
+        val red = if (limitKmh != null && limitKmh > 0) limitKmh else LIMITS[1]
+        val a = LIMITS[0]
         return listOfNotNull(
             0 to "< ${minOf(a, red)}",
-            if (red > a) 1 to "$a–${minOf(b, red)}" else null,
-            if (red > b) 2 to "$b–$red" else null,
-            3 to "> $red",
+            if (red > a) 1 to "$a–$red" else null,
+            2 to "> $red",
         )
     }
 

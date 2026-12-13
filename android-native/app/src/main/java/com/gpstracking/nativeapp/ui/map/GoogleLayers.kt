@@ -67,7 +67,9 @@ object GoogleLayers {
     /** A halt badge: `stop` is the longest halt it stands for, `members` all of them (indexes into the stops). */
     data class HaltTag(val stop: Int, val members: List<Int>)
 
-    private const val ROUTE_BLUE = 0xFF0369A1.toInt()
+    private const val ROUTE_BLUE = 0xFF1A73E8.toInt()
+    /** The route's thin dark outline (slate, 60%), so it reads on light maps and satellite. */
+    private const val ROUTE_OUTLINE = 0x990F172A.toInt()
     private const val GAP_GREY = 0xFF64748B.toInt()
     private const val RING_BLUE = 0xFF4285F4.toInt()
     private const val WHITE = 0xFFFFFFFF.toInt()
@@ -324,7 +326,7 @@ object GoogleLayers {
      * stretch. Halts a few metres apart are one badge, as on the MapLibre map. `hidden` (an index into
      * `stops`) is left off -- the halt the replayed vehicle stands in; the badges' tags still index `stops`.
      */
-    /** [speedLimitKmh] set draws the route speed-coloured (SpeedBands), red above it; null draws it plain blue. */
+    /** Draws the route speed-coloured (SpeedBands); [speedLimitKmh] set starts full red above it. */
     fun setRoute(map: GoogleMap, route: List<Fix>, stops: List<Stop>, haltRadiusM: Double = HALT_CLUSTER_NEAR_M, hidden: Int = -1, speedLimitKmh: Int? = null) {
         val d = drawn[map] ?: return
         val snapshot = RouteSnapshot(route, stops, haltRadiusM, hidden, speedLimitKmh)
@@ -335,21 +337,21 @@ object GoogleLayers {
         val density = d.density
         // One solid line per stretch the tracker reported through; the breaks are the dashed connectors.
         val breaks = gapIndices(route)
-        // Each stretch as speed-coloured runs, thinned so a 500 km day stays smooth: one white
-        // casing under the whole stretch, then a line per run in its band's colour.
+        // Each stretch as speed-coloured runs, thinned so a 500 km day stays smooth: one thin dark
+        // outline under the whole stretch, then a line per run in its band's colour.
         val runsPerStretch = ArrayList<List<SpeedBands.Run>>()
         var from = 0
         (breaks + route.size).forEach { end ->
             if (end - from >= 2) {
                 val stretch = route.subList(from, end)
-                runsPerStretch += if (speedLimitKmh != null) SpeedBands.runs(stretch, speedLimitKmh) else listOf(SpeedBands.Run(SpeedBands.simplify(stretch), -1))
+                runsPerStretch += SpeedBands.runs(stretch, speedLimitKmh)
             }
             from = end
         }
         fun gl(fixes: List<Fix>) = fixes.map { GLatLng(it.latitude, it.longitude) }
         val stretches = runsPerStretch.map { gl(SpeedBands.join(it)) }
         val lines = ArrayList<Polyline>()
-        stretches.forEach { points -> lines += map.addPolyline(roundLine(points, WHITE, 10.5f * density, 2f)) }
+        stretches.forEach { points -> lines += map.addPolyline(roundLine(points, ROUTE_OUTLINE, 8f * density, 2f)) }
         runsPerStretch.flatten().forEach { run ->
             val color = if (run.band >= 0) SpeedBands.COLORS[run.band] else ROUTE_BLUE
             lines += map.addPolyline(roundLine(gl(run.fixes), color, 6f * density, 3f))

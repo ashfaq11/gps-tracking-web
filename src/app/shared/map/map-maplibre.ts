@@ -1375,7 +1375,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
         },
       });
     }
-    // As the app draws it: a white casing under a solid line.
+    // As the app draws it: a thin dark outline under a solid line.
     if (!map.getLayer('trail-line-casing')) {
       map.addLayer({
         id: 'trail-line-casing',

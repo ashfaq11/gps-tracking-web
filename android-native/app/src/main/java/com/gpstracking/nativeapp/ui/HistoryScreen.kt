@@ -104,7 +104,6 @@ private suspend fun dayReports(app: App, day: LocalDate): Map<String, DeviceRepo
 @Composable
 fun HistoryScreen(app: App, refreshTick: Int = 0, onOpen: (deviceId: String, day: LocalDate) -> Unit) {
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
-    val speedLimit by app.alerts.speedLimitKmh.collectAsStateWithLifecycle()
     val today = remember { todayIst() }
     // The vehicle picked last time, kept on the phone so History opens on it.
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -188,7 +187,7 @@ fun HistoryScreen(app: App, refreshTick: Int = 0, onOpen: (deviceId: String, day
             // A day's view is kept while its fixes are unchanged, and a parked tracker sends none, so its halt
             // still going on is measured again to now here: else one under ten minutes when first seen never got its P.
             val stops = remember(view) { view?.stops.orEmpty().map { it.upTo(Instant.now()) } }
-            RoutePreview(view?.route.orEmpty(), stops, view == null && !viewFailed, app.fleet.labelFor(chosen ?: ""), vehicleType, day, lastFix, speedLimit)
+            RoutePreview(view?.route.orEmpty(), stops, view == null && !viewFailed, app.fleet.labelFor(chosen ?: ""), vehicleType, day, lastFix)
             // Replay sits right under the map it plays.
             Button(onClick = { chosen?.let { onOpen(it, day) } }, enabled = chosen != null, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))

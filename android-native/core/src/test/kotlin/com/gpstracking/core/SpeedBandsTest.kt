@@ -9,22 +9,23 @@ class SpeedBandsTest {
 
     @Test
     fun bands() {
-        assertEquals(listOf(0, 0, 1, 1, 2, 2, 3), listOf(0, 39, 40, 59, 60, 80, 81).map { SpeedBands.band(it.toDouble()) })
-        assertEquals(3, SpeedBands.band(55.0, 50))
-        assertEquals(2, SpeedBands.band(90.0, 100))
+        assertEquals(listOf(0, 0, 1, 1, 2), listOf(0, 79, 80, 100, 101).map { SpeedBands.band(it.toDouble()) })
+        assertEquals(2, SpeedBands.band(55.0, 50))
+        assertEquals(1, SpeedBands.band(85.0, 90))
     }
 
     @Test
     fun legendDropsEmptyBands() {
-        assertEquals(listOf("< 40", "40–50", "> 50"), SpeedBands.legend(50).map { it.second })
+        assertEquals(listOf("< 80", "80–100", "> 100"), SpeedBands.legend().map { it.second })
+        assertEquals(listOf("< 50", "> 50"), SpeedBands.legend(50).map { it.second })
     }
 
     @Test
     fun groupsRunsAndThins() {
-        val speeds = listOf(10, 10, 10, 90, 90, 90)
+        val speeds = listOf(70, 70, 70, 120, 120, 120)
         val line = speeds.mapIndexed { i, s -> fix(i, 17.0, 78.0 + i * 0.001, s) }
         val runs = SpeedBands.runs(line)
-        assertEquals(listOf(0, 1, 3), runs.map { it.band })
+        assertEquals(listOf(0, 1, 2), runs.map { it.band })
         assertEquals(listOf(0L, 2L, 3L, 5L), SpeedBands.join(runs).map { it.id })
     }
 

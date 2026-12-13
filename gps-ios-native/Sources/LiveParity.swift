@@ -34,7 +34,7 @@ struct LiveMapView: View {
                         }
                     }
                     if let id = selectedDeviceID, let trail = store.selectedFixes[id], trail.count > 1 {
-                        MapPolyline(coordinates: trail.map(coordinate)).stroke(.blue, lineWidth: 4)
+                        MapPolyline(coordinates: trail.map(coordinate)).stroke(SpeedBands.colors[0], lineWidth: 4)
                     }
                 }
                 .mapStyle(style)
