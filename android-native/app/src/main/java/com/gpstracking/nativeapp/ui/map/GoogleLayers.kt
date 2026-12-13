@@ -72,8 +72,6 @@ object GoogleLayers {
     /** The route's thin dark outline (slate, 60%), so it reads on light maps and satellite. */
     private const val ROUTE_OUTLINE = 0x990F172A.toInt()
     private const val GAP_GREY = 0xFF64748B.toInt()
-    /** A gap drawn along the likely road: route blue at 45%, so it reads as a guess beside the recorded route. */
-    private const val ROAD_GAP_BLUE = 0x731A73E8
     private const val RING_BLUE = 0xFF4285F4.toInt()
     private const val WHITE = 0xFFFFFFFF.toInt()
 
@@ -331,7 +329,7 @@ object GoogleLayers {
      */
     /**
      * Draws the route speed-coloured (SpeedBands); [speedLimitKmh] set starts full red above it.
-     * [roadPaths] (by [gapKey], from `GET /road-paths`): gaps drawn faintly along the likely road
+     * [roadPaths] (by [gapKey], from `GET /road-paths`): gaps drawn as a thin blue line along the likely road
      * instead of as a straight dashed connector.
      */
     fun setRoute(
@@ -375,7 +373,7 @@ object GoogleLayers {
         breaks.forEach { i ->
             val road = roadPaths[gapKey(route[i - 1], route[i])]
             if (road != null) {
-                lines += map.addPolyline(roundLine(road.map { GLatLng(it[0], it[1]) }, ROAD_GAP_BLUE, 5f * density, 2.5f))
+                lines += map.addPolyline(roundLine(road.map { GLatLng(it[0], it[1]) }, ROUTE_BLUE, 3f * density, 2.5f))
                 return@forEach
             }
             lines += map.addPolyline(

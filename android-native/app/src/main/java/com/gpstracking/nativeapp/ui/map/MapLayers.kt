@@ -345,13 +345,12 @@ object MapLayers {
                 PropertyFactory.lineDasharray(arrayOf(2f, 2f)),
             ),
         )
-        // The same gap where the server found the likely road: along that road, route blue but
-        // faint, so it reads as a guess beside the recorded route (dasharray can't vary per feature).
+        // The same gap where the server found the likely road: along that road, in solid route
+        // blue but thin, so it reads as a guess beside the recorded route (dasharray can't vary per feature).
         add(
             LineLayer(ROAD_GAPS, ROAD_GAPS).withProperties(
                 PropertyFactory.lineColor("#1A73E8"),
-                PropertyFactory.lineOpacity(0.45f),
-                PropertyFactory.lineWidth(5f),
+                PropertyFactory.lineWidth(3f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             ),
@@ -654,7 +653,7 @@ object MapLayers {
             }
         }
         source(style, SPEED)?.setGeoJson(FeatureCollection.fromFeatures(runs))
-        // Where `GET /road-paths` found the likely road, the gap is drawn faintly along it
+        // Where `GET /road-paths` found the likely road, the gap is drawn as a thin blue line along it
         // (ROAD_GAPS) instead of as a straight dashed connector.
         val (alongRoad, straight) = breaks.partition { roadPaths.containsKey(gapKey(route[it - 1], route[it])) }
         val roads = alongRoad.map { i ->
