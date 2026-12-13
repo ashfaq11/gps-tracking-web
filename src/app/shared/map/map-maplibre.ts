@@ -33,6 +33,9 @@ import {
   ARROW_SPACING_PX,
   GAP_COLOR,
   GAP_WIDTH,
+  ROAD_GAP_COLOR,
+  ROAD_GAP_OPACITY,
+  ROAD_GAP_WIDTH,
   HISTORY_MARK_RATIO,
   ROUTE_CASING_COLOR,
   ROUTE_CASING_WIDTH,
@@ -42,6 +45,7 @@ import {
   parkPinScale,
 } from './history-marks';
 import { haltLabelFontSize } from './halt-label-size';
+import { gapKey } from './road-gaps';
 import { Geofence } from '../../core/models';
 import { ENGINE_CHAIN, TileFallback } from './tile-fallback';
 import { geofenceFeatures } from './geofence-shapes';
@@ -1212,6 +1216,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       this.setGeoJson('trail-line', empty);
       this.setGeoJson('trail-speed', empty);
       this.setGeoJson('trail-gap', empty);
+      this.setGeoJson('trail-road-gap', empty);
       this.setGeoJson('trail-ends', empty);
       return;
     }
@@ -1271,13 +1276,25 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       })),
     });
 
-    // The unknown stretches: dashed, dimmer, and deliberately straight.
-    // Straight is the honest shape -- the one line that claims nothing about
-    // which roads were used.
+    // The unknown stretches. Where the server found the likely road
+    // (road-gaps.ts) it is drawn along that road, in the route's blue but
+    // faint, so it reads as a guess beside what was recorded. Otherwise
+    // dashed, dimmer, and deliberately straight: the one line that claims
+    // nothing about which roads were used.
     const gapFeatures: Feature[] = [];
+    const roadFeatures: Feature[] = [];
     for (let i = 1; i < routes.length; i++) {
       const from = routes[i - 1][routes[i - 1].length - 1];
       const to = routes[i][0];
+      const road = track.gapPaths?.get(gapKey(from, to));
+      if (road) {
+        roadFeatures.push({
+          type: 'Feature',
+          properties: {},
+          geometry: { type: 'LineString', coordinates: road.map(([la, ln]) => [ln, la]) },
+        });
+        continue;
+      }
       gapFeatures.push({
         type: 'Feature',
         properties: {},
@@ -1291,6 +1308,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       });
     }
     this.setGeoJson('trail-gap', { type: 'FeatureCollection', features: gapFeatures });
+    this.setGeoJson('trail-road-gap', { type: 'FeatureCollection', features: roadFeatures });
 
     // Direction arrows are the 'trail-arrows' layer (ensureTrailLayers): small
     // chevrons repeated along the line and turned with it, as the Android app
@@ -1338,7 +1356,7 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
     const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
 
     this.ensureTrailImages(map);
-    for (const id of ['live-trails', 'trail-line', 'trail-speed', 'trail-gap', 'trail-points', 'trail-ends', 'viewer-accuracy']) {
+    for (const id of ['live-trails', 'trail-line', 'trail-speed', 'trail-gap', 'trail-road-gap', 'trail-points', 'trail-ends', 'viewer-accuracy']) {
       if (!map.getSource(id)) {
         map.addSource(id, { type: 'geojson', data: empty });
       }
@@ -1360,6 +1378,19 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
         type: 'fill',
         source: 'viewer-accuracy',
         paint: { 'fill-color': CURRENT_BLUE, 'fill-opacity': 0.12 },
+      });
+    }
+    if (!map.getLayer('trail-road-gap')) {
+      map.addLayer({
+        id: 'trail-road-gap',
+        type: 'line',
+        source: 'trail-road-gap',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+          'line-color': ROAD_GAP_COLOR,
+          'line-width': ROAD_GAP_WIDTH,
+          'line-opacity': ROAD_GAP_OPACITY,
+        },
       });
     }
     if (!map.getLayer('trail-gap')) {

@@ -24,6 +24,10 @@ export const ROUTE_CASING_WIDTH = 8;
 export const ROUTE_CASING_COLOR = 'rgba(15, 23, 42, 0.6)';
 export const GAP_COLOR = '#64748b';
 export const GAP_WIDTH = 3;
+/** A gap drawn along the likely road (road-gaps.ts): the route's blue, faint, so it reads as a guess. */
+export const ROAD_GAP_COLOR = '#1a73e8';
+export const ROAD_GAP_OPACITY = 0.45;
+export const ROAD_GAP_WIDTH = 5;
 /** Chevrons this far apart along the line, in screen pixels, and only from this (MapLibre) zoom in. */
 export const ARROW_SPACING_PX = 110;
 export const ARROW_MIN_ZOOM = 11;

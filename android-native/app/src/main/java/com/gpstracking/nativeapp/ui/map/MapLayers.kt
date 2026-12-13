@@ -13,6 +13,7 @@ import com.gpstracking.core.SpeedBands
 import com.gpstracking.core.Stop
 import com.gpstracking.core.clusterHalts
 import com.gpstracking.core.gapIndices
+import com.gpstracking.core.gapKey
 import com.gpstracking.core.formatDurationMin
 import com.gpstracking.core.haltBadgeText
 import com.gpstracking.core.haltPinCaption
@@ -54,6 +55,7 @@ object MapLayers {
     const val TOP = "top-speed"
     const val POINTS = "all-points"
     private const val GAPS = "route-gaps"
+    private const val ROAD_GAPS = "route-road-gaps"
     /** The route again, split into speed-coloured runs (SpeedBands); ROUTE itself carries the casing and arrows. */
     private const val SPEED = "route-speed"
     const val ENDS = "trip-ends"
@@ -86,7 +88,7 @@ object MapLayers {
     // A style owns its own cached GeoJSON. Weak keys let MapLibre style reloads
     // release the old feature snapshots instead of retaining them for the app lifetime.
     private val vehicleFeatures = java.util.WeakHashMap<Style, Map<String, Pair<VehicleMarker, Feature>>>()
-    private val routeSnapshots = java.util.WeakHashMap<Style, Triple<List<Fix>, List<Stop>, Int?>>()
+    private val routeSnapshots = java.util.WeakHashMap<Style, Pair<Triple<List<Fix>, List<Stop>, Int?>, Map<String, List<List<Double>>>>>()
     private val otherRouteSnapshots = java.util.WeakHashMap<Style, List<Pair<String, List<LatLng>>>>()
 
     /**
@@ -312,6 +314,7 @@ object MapLayers {
         style.addSource(GeoJsonSource(TOP, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(POINTS, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(GAPS, FeatureCollection.fromFeatures(emptyList())))
+        style.addSource(GeoJsonSource(ROAD_GAPS, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(SPEED, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(ENDS, FeatureCollection.fromFeatures(emptyList())))
         add(
@@ -340,6 +343,17 @@ object MapLayers {
                 PropertyFactory.lineColor("#64748B"),
                 PropertyFactory.lineWidth(4.5f),
                 PropertyFactory.lineDasharray(arrayOf(2f, 2f)),
+            ),
+        )
+        // The same gap where the server found the likely road: along that road, route blue but
+        // faint, so it reads as a guess beside the recorded route (dasharray can't vary per feature).
+        add(
+            LineLayer(ROAD_GAPS, ROAD_GAPS).withProperties(
+                PropertyFactory.lineColor("#1A73E8"),
+                PropertyFactory.lineOpacity(0.45f),
+                PropertyFactory.lineWidth(5f),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             ),
         )
         // Which way the route went: a small chevron every so often along the
@@ -609,8 +623,15 @@ object MapLayers {
      * Draws the route speed-coloured (SpeedBands: blue, light red, full red); [speedLimitKmh] set
      * starts full red above that limit. Each stretch is thinned, so a 500 km day stays smooth.
      */
-    fun setRoute(style: Style, route: List<Fix>, stops: List<Stop>, haltRadiusM: Double = HALT_CLUSTER_NEAR_M, speedLimitKmh: Int? = null) {
-        if (routeSnapshots[style] == Triple(route, stops, speedLimitKmh)) return
+    fun setRoute(
+        style: Style,
+        route: List<Fix>,
+        stops: List<Stop>,
+        haltRadiusM: Double = HALT_CLUSTER_NEAR_M,
+        speedLimitKmh: Int? = null,
+        roadPaths: Map<String, List<List<Double>>> = emptyMap(),
+    ) {
+        if (routeSnapshots[style] == Triple(route, stops, speedLimitKmh) to roadPaths) return
         // One solid line per stretch the tracker reported through; the breaks between
         // them are the dashed gap connectors.
         val breaks = gapIndices(route)
@@ -633,7 +654,15 @@ object MapLayers {
             }
         }
         source(style, SPEED)?.setGeoJson(FeatureCollection.fromFeatures(runs))
-        val connectors = breaks.map { i ->
+        // Where `GET /road-paths` found the likely road, the gap is drawn faintly along it
+        // (ROAD_GAPS) instead of as a straight dashed connector.
+        val (alongRoad, straight) = breaks.partition { roadPaths.containsKey(gapKey(route[it - 1], route[it])) }
+        val roads = alongRoad.map { i ->
+            val road = roadPaths.getValue(gapKey(route[i - 1], route[i]))
+            Feature.fromGeometry(LineString.fromLngLats(road.map { Point.fromLngLat(it[1], it[0]) }))
+        }
+        source(style, ROAD_GAPS)?.setGeoJson(FeatureCollection.fromFeatures(roads))
+        val connectors = straight.map { i ->
             Feature.fromGeometry(
                 LineString.fromLngLats(
                     listOf(
@@ -665,7 +694,7 @@ object MapLayers {
             emptyList()
         }
         source(style, ENDS)?.setGeoJson(FeatureCollection.fromFeatures(ends))
-        routeSnapshots[style] = Triple(route, stops, speedLimitKmh)
+        routeSnapshots[style] = Triple(route, stops, speedLimitKmh) to roadPaths
     }
 
     /** The top-speed mark, or none when `fix` is null. */

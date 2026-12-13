@@ -7,6 +7,7 @@ import { environment } from '../../environments/environment';
 import { ApiCache } from './api-cache';
 import {
   AddressAnswer,
+  RoadPathAnswer,
   AiStatus,
   AskTurn,
   TopPlace,
@@ -144,6 +145,13 @@ export class ApiService {
   addresses(points: string[]): Observable<AddressAnswer[]> {
     return this.http.get<AddressAnswer[]>(`${this.base}/addresses`, {
       params: new HttpParams().set('points', points.join('|')),
+    });
+  }
+
+  /** GET /road-paths -- the likely road across up to 30 gaps (`from_lat,from_lng,to_lat,to_lng,seconds`), in order. */
+  roadPaths(gaps: string[]): Observable<RoadPathAnswer[]> {
+    return this.http.get<RoadPathAnswer[]>(`${this.base}/road-paths`, {
+      params: new HttpParams().set('gaps', gaps.join('|')),
     });
   }
 

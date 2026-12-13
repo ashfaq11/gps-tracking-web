@@ -1053,6 +1053,14 @@ export interface SavedPlaceInput {
   shared: boolean;
 }
 
+/** GET /road-paths: the likely road across one gap in a route. */
+export interface RoadPathAnswer {
+  /** [lat, lng] from the first position to the second along the road; null: no plausible road, or not yet. */
+  path: [number, number][] | null;
+  /** Not routed yet: ask again shortly. */
+  pending: boolean;
+}
+
 export interface AddressAnswer {
   latitude: number;
   longitude: number;

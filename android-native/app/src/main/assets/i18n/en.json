@@ -634,6 +634,7 @@
  "map.halted": "Halted",
  "map.haltedFor": "Halted for {duration}",
  "map.historyLink": "History →",
+ "map.likelyRoad": "Likely road: no positions were received along here",
  "map.loading": "Loading positions…",
  "map.open": "Open",
  "map.recentre": "Centre on vehicles",

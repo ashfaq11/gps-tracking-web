@@ -374,6 +374,13 @@ class ApiClient(
             ListSerializer(AddressAnswer.serializer()),
         )
 
+    /** The likely road across up to 30 gaps ([gapQuery] each), answers in the same order. */
+    suspend fun roadPaths(gaps: List<String>): List<RoadPathAnswer> =
+        get(
+            url("road-paths") { addQueryParameter("gaps", gaps.joinToString("|")) },
+            ListSerializer(RoadPathAnswer.serializer()),
+        )
+
     /** Which maps the admin switched on (any signed-in account). */
     suspend fun mapSettings(): MapSettings = get(url("map-settings"), MapSettings.serializer())
 
