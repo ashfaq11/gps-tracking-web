@@ -1,8 +1,13 @@
-<section class="card tracker">
+<section class="card tracker" [class.folded]="!open()">
   <div class="card-head">
-    <h2>{{ 'tracker.title' | translate }}</h2>
+    <h2>
+      <button type="button" class="fold" [attr.aria-expanded]="open()" (click)="open.set(!open())">
+        {{ 'tracker.title' | translate }}
+      </button>
+    </h2>
   </div>
 
+  <div class="fold-body" [hidden]="!open()">
   @if (unavailable()) {
     <p class="body faint">{{ 'tracker.unavailable' | translate }}</p>
   } @else {
@@ -55,49 +60,6 @@
         </button>
       </div>
 
-      @if (centerSupported()) {
-        <div class="security">
-          <h3>{{ 'tracker.security.title' | translate }}</h3>
-          @if (!centerKnown()) {
-            <p class="hint faint">{{ 'tracker.security.unknown' | translate }}</p>
-          } @else if (centerNumber(); as masked) {
-            <p class="hint">{{ 'tracker.security.set' | translate: { number: masked } }}</p>
-          } @else {
-            <p class="hint warn">{{ 'tracker.security.none' | translate }}</p>
-          }
-          <label class="field">
-            <span>{{ 'tracker.security.field' | translate }}</span>
-            <input
-              type="tel"
-              name="centerNumber"
-              inputmode="numeric"
-              autocomplete="off"
-              [ngModel]="centerInput()"
-              (ngModelChange)="centerInput.set($event)"
-            />
-          </label>
-          <div class="actions">
-            <button
-              type="button"
-              class="primary"
-              [disabled]="!centerValid() || sending() || !!pending()"
-              (click)="askCenter('set')"
-            >
-              {{ 'tracker.security.setBtn' | translate }}
-            </button>
-            @if (centerNumber()) {
-              <button
-                type="button"
-                [disabled]="sending() || !!pending()"
-                (click)="askCenter('remove')"
-              >
-                {{ 'tracker.security.removeBtn' | translate }}
-              </button>
-            }
-          </div>
-        </div>
-      }
-
       @if (error(); as message) {
         <p class="alert" role="alert">{{ message }}</p>
       }
@@ -120,8 +82,62 @@
       }
     </div>
 
-    <div class="history">
-      <h3>{{ 'engine.history' | translate }}</h3>
+    @if (centerSupported()) {
+      <div class="security sub">
+        <h3>
+          <button type="button" class="fold" [attr.aria-expanded]="securityOpen()" (click)="securityOpen.set(!securityOpen())">
+            {{ 'tracker.security.title' | translate }}
+          </button>
+        </h3>
+        <div class="sub-body" [hidden]="!securityOpen()">
+        @if (!centerKnown()) {
+          <p class="hint faint">{{ 'tracker.security.unknown' | translate }}</p>
+        } @else if (centerNumber(); as masked) {
+          <p class="hint">{{ 'tracker.security.set' | translate: { number: masked } }}</p>
+        } @else {
+          <p class="hint warn">{{ 'tracker.security.none' | translate }}</p>
+        }
+        <label class="field">
+          <span>{{ 'tracker.security.field' | translate }}</span>
+          <input
+            type="tel"
+            name="centerNumber"
+            inputmode="numeric"
+            autocomplete="off"
+            [ngModel]="centerInput()"
+            (ngModelChange)="centerInput.set($event)"
+          />
+        </label>
+        <div class="actions">
+          <button
+            type="button"
+            class="primary"
+            [disabled]="!centerValid() || sending() || !!pending()"
+            (click)="askCenter('set')"
+          >
+            {{ 'tracker.security.setBtn' | translate }}
+          </button>
+          @if (centerNumber()) {
+            <button
+              type="button"
+              [disabled]="sending() || !!pending()"
+              (click)="askCenter('remove')"
+            >
+              {{ 'tracker.security.removeBtn' | translate }}
+            </button>
+          }
+        </div>
+        </div>
+      </div>
+    }
+
+    <div class="history sub">
+      <h3>
+        <button type="button" class="fold" [attr.aria-expanded]="historyOpen()" (click)="historyOpen.set(!historyOpen())">
+          {{ 'engine.history' | translate }}
+        </button>
+      </h3>
+      <div class="sub-body" [hidden]="!historyOpen()">
       @if (commands().length) {
         <ul>
           @for (command of commands(); track command.id) {
@@ -156,8 +172,10 @@
       } @else {
         <p class="faint none">{{ 'tracker.none' | translate }}</p>
       }
+      </div>
     </div>
 
     <app-packet-log [deviceId]="deviceId()" />
   }
+  </div>
 </section>

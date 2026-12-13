@@ -686,7 +686,7 @@ internal fun ExportCsvButton(app: App, kind: String, span: ReportSpan, extra: Ma
 /** Week by week: distance, halts and the mean driving score, with the distance as a bar. */
 @Composable
 private fun TrendView(app: App) {
-    val (report, error) = rememberReport<TrendReport>(ReportSpan(Period.TODAY, null)) { app.api.trend(8) }
+    val (report, error) = rememberReport<TrendReport>(ReportSpan(Period.TODAY, null)) { app.api.trend(4) }
     ErrorText(error)
     if (report == null) {
         if (error == null) SkeletonRows(3)

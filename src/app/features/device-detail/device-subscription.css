@@ -1,17 +1,11 @@
-.subscription-card {
-  margin-top: 16px;
-  padding-bottom: 16px;
+/* No .card-body wrapper: the part under the head is inset, the same
+   as the card's title, so the left edges line up. */
+.subscription-card > .fold-body {
+  padding: 14px var(--card-inset) 16px;
 }
 
-/* Everything under the head, inset to line up with the title -- the card
-   has no .card-body wrapper, so the facts sat flush against its border. */
-.subscription-card > :not(.card-head) {
-  margin-left: 16px;
-  margin-right: 16px;
-}
-
-.subscription-card > .card-head {
-  margin-bottom: 14px;
+.subscription-card > .fold-body > :last-child {
+  margin-bottom: 0;
 }
 
 .facts {

@@ -756,3 +756,17 @@ tr.pinned td:first-child {
     padding-inline: 16px;
   }
 }
+
+/* --- Below the map: one card per section, one 14px gap apart -------------
+   (the gap under the map). Each component used to bring its own margin, or
+   none, so the gaps differed. A component that shows nothing (anti-theft or
+   top places where the server lacks them) holds only comments: :empty. */
+#pane-history,
+app-engine-panel,
+app-tracker-panel,
+app-anti-theft:not(:empty),
+app-device-subscription:not(:empty),
+app-top-places:not(:empty) {
+  display: block;
+  margin-bottom: 14px;
+}

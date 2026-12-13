@@ -60,6 +60,9 @@ export class EnginePanel {
     by: null,
   });
   protected readonly switching = signal(false);
+  /** The section below the head, and its recent commands: closed until asked for. */
+  protected readonly open = signal(false);
+  protected readonly historyOpen = signal(false);
   protected readonly confirming = signal<RelayAction | null>(null);
   protected readonly sending = signal(false);
   /** The admin's own password, asked again for every cut. */
