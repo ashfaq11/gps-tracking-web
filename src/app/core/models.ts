@@ -609,7 +609,7 @@ export interface LocatedPosition {
   gps_fixed: boolean;
 }
 
-/** GET /devices/{id}/locate (admin): the newest WHERE# and what it found. */
+/** GET /devices/{id}/locate: the newest WHERE# and what it found (any account, for its own vehicles). */
 export interface LocateResult {
   device_id: string;
   command: DeviceCommand | null;

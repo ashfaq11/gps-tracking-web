@@ -371,6 +371,7 @@ data class LocatedPosition(
     val latitude: Double,
     val longitude: Double,
     @SerialName("speed_kmh") val speedKmh: Int? = null,
+    @SerialName("course_deg") val courseDeg: Int? = null,
     @SerialName("fixed_at") val fixedAt: String? = null,
     /** False: no GPS fix, its last known position. */
     @SerialName("gps_fixed") val gpsFixed: Boolean = true,

@@ -132,6 +132,8 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                     placeName(app, spot?.latitude, spot?.longitude, spot?.positionMayBeOld() != true)?.let { Muted(it) }
                 }
                 message?.let { Muted(it) }
+                // Where is my vehicle: for every account, near the top. The answer opens on a small map.
+                LocateCard(app, deviceId)
 
                 device?.let { NotReportingCard(app, it) }
                 // Subscription first: the question an owner opens this for.
@@ -274,8 +276,6 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                 }
 
                 if (isAdmin) {
-                    HorizontalDivider()
-                    CollapsibleSection(tr("locate.title", "Where is it now?")) { LocateSection(app, deviceId) }
                     HorizontalDivider()
                     CollapsibleSection(tr("native.engine.title", "Engine cut-off")) { EngineSection(app, deviceId) }
                     HorizontalDivider()
@@ -435,76 +435,6 @@ private fun EngineSection(app: App, deviceId: String) {
     ErrorText(error)
     s.commands.take(5).forEach { c ->
         Muted("${parseTime(c.requestedAt)?.let { formatDateTime(it) } ?: ""} · ${c.action} · ${c.status}${c.reply?.let { " · $it" } ?: ""}")
-    }
-}
-
-/**
- * WHERE#: asks the tracker where it is now. Its answer is a position, which the server saves as a new
- * fix, so the map and history show it too. Admin only, like the other tracker commands.
- */
-@Composable
-private fun LocateSection(app: App, deviceId: String) {
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    var result by remember { mutableStateOf<LocateResult?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var sending by remember { mutableStateOf(false) }
-    // Bumped after a send, so the poll below starts again.
-    var asked by remember { mutableStateOf(0) }
-    LaunchedEffect(deviceId, asked) {
-        // While on its way, look for the answer every 3 s, as long as the API waits (5 minutes).
-        val until = System.currentTimeMillis() + 5 * 60_000
-        do {
-            runCatching { app.api.locateResult(deviceId) }
-                .onSuccess { result = it; error = null }
-                .onFailure { if (asked > 0) error = messageFor(it) }
-            if (result?.waiting != true) break
-            delay(3_000)
-        } while (System.currentTimeMillis() < until)
-    }
-
-    Muted(tr("locate.intro", "Asks the tracker for its position right now (WHERE#). Its answer is saved as a new position, so the map and history show it too."))
-    ButtonRow {
-        Button(enabled = !sending && result?.waiting != true, onClick = {
-            sending = true
-            scope.launch {
-                runCatching { app.api.locate(deviceId) }
-                    .onSuccess { result = LocateResult(command = it); asked++ }
-                    .onFailure { error = messageFor(it) }
-                sending = false
-            }
-        }) { Text(tr("locate.send", "Where")) }
-    }
-    ErrorText(error)
-    val now = result
-    val command = now?.command ?: return
-    val position = now.position
-    when {
-        now.waiting -> Muted(tr("engine.status.${command.status}", command.status))
-        position != null -> {
-            val coords = "%.6f, %.6f".format(Locale.ROOT, position.latitude, position.longitude)
-            val at = parseTime(position.fixedAt ?: command.completedAt ?: command.requestedAt)?.let { formatDateTime(it) } ?: ""
-            Muted("${tr("locate.found", "Tracker answered")} · $at")
-            Text(
-                coords,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clickable {
-                    val uri = Uri.parse("geo:${position.latitude},${position.longitude}?q=${position.latitude},${position.longitude}")
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
-                },
-            )
-            if (!position.gpsFixed) {
-                Text(tr("locate.noFix", "No GPS fix: this is its last known position"), color = MaterialTheme.colorScheme.error)
-            }
-            Muted(tr("locate.saved", "Saved as the latest position"))
-        }
-        command.status == "confirmed" || command.status == "failed" -> {
-            val key = if (command.error == "no_position") "locate.noPosition" else "engine.error.${command.error ?: "tracker_reported_failure"}"
-            ErrorText(tr(key, "The tracker answered without a position"))
-            command.reply?.let { Muted(it) }
-        }
-        else -> Muted(tr("engine.status.${command.status}", command.status))
     }
 }
 

@@ -7,6 +7,7 @@ import { LocateResult } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { LocateMapDialog, googleMapsUrl } from './locate-map-dialog';
 
 /** While WHERE# is on its way, how often to look for the answer, and for how long (the API waits 5 minutes). */
 const POLL_MS = 3_000;
@@ -19,12 +20,13 @@ export function isWaiting(result: LocateResult | null): boolean {
 }
 
 /**
- * Where is it now: sends the tracker WHERE#. Its answer is a position, which the server saves as a
- * new fix, so the map and history show it too. Admin only, like the other tracker commands.
+ * Where is my vehicle: sends the tracker WHERE#. Its answer is a position, which the server saves as a
+ * new fix, so the map and history show it too, and which opens on a small map here (with Open in Google
+ * Maps). Every account may ask its own vehicles; the server limits how often.
  */
 @Component({
   selector: 'app-locate-card',
-  imports: [RelativeTimePipe, TranslatePipe],
+  imports: [LocateMapDialog, RelativeTimePipe, TranslatePipe],
   templateUrl: './locate-card.html',
   styleUrls: ['./engine-panel.css', './locate-card.css'],
 })
@@ -42,6 +44,8 @@ export class LocateCard {
   protected readonly unavailable = signal(false);
   protected readonly coords = formatCoords;
   protected readonly waiting = isWaiting;
+  /** The answer on a small map: opens by itself when it arrives, and again with Show on map. */
+  protected readonly mapOpen = signal(false);
 
   private pollTimer: ReturnType<typeof setTimeout> | undefined;
   private pollUntil = 0;
@@ -54,6 +58,7 @@ export class LocateCard {
         this.stopPolling();
         this.result.set(null);
         this.error.set(null);
+        this.mapOpen.set(false);
         this.load(id, false);
       });
     });
@@ -81,7 +86,13 @@ export class LocateCard {
   }
 
   protected mapsUrl(lat: number, lon: number): string {
-    return `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lon.toFixed(6)}`;
+    return googleMapsUrl(lat, lon);
+  }
+
+  /** When the answer is from: the tracker's own time, else when it arrived. */
+  protected answeredAt(result: LocateResult): string | null {
+    const c = result.command;
+    return result.position?.fixed_at ?? c?.completed_at ?? c?.requested_at ?? null;
   }
 
   private load(id: string, polling: boolean): void {
@@ -101,6 +112,7 @@ export class LocateCard {
           this.pollUntil = 0;
           if (polling && wasWaiting && result.position) {
             this.located.emit();
+            this.mapOpen.set(true);
           }
         }
       },

@@ -82,6 +82,26 @@ describe('LocateCard', () => {
     expect(found?.textContent).toContain('locate.noFix');
   });
 
+  it('offers Show on map once there is an answer, and nothing opens by itself on load', async () => {
+    result = {
+      device_id: 'dev-a',
+      command: command({ status: 'confirmed', completed_at: new Date().toISOString(), reply: 'Lat:N16.3,Lon:E80.4' }),
+      position: { latitude: 16.3, longitude: 80.4, speed_kmh: 0, course_deg: 0, fixed_at: null, gps_fixed: true },
+    };
+    const f = await setup();
+    expect(el(f).querySelector('[data-testid="locate-show"]')).not.toBeNull();
+    expect(el(f).querySelector('[data-testid="locate-map-dialog"]')).toBeNull();
+  });
+
+  it('shows the server\'s reason when asking is refused', async () => {
+    const f = await setup();
+    const api = TestBed.inject(ApiService) as unknown as { locateDevice: () => unknown };
+    api.locateDevice = () => throwError(() => new ApiFailure('You asked this vehicle several times just now.', 429));
+    (el(f).querySelector('[data-testid="locate-send"]') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(el(f).querySelector('[role="alert"]')?.textContent).toContain('several times');
+  });
+
   it('says so when the answer holds no position', async () => {
     result = {
       device_id: 'dev-a',

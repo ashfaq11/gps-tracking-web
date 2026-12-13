@@ -343,6 +343,7 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
    * decides whether the device's own marker carries its label. */
   async function setupWithHistory(history: Fix[], storeHalted: number | null = null) {
     const fakeApi = {
+      locateResult: () => of({ device_id: 'x', command: null, position: null }),
       speedLimits: () => of([]),
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
@@ -653,6 +654,7 @@ describe('DeviceDetail — the device\'s own marker shows halted state', () => {
       received_at: '2026-09-10T10:00:00Z',
     };
     const fakeApi = {
+      locateResult: () => of({ device_id: 'x', command: null, position: null }),
       speedLimits: () => of([]),
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
@@ -717,6 +719,7 @@ describe('DeviceDetail — populates the shared store when opened directly', () 
     // device's real values.
     let refreshCalls = 0;
     const fakeApi = {
+      locateResult: () => of({ device_id: 'x', command: null, position: null }),
       speedLimits: () => of([]),
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
@@ -781,6 +784,7 @@ describe('DeviceDetail — halted stat tile', () => {
       received_at: '2026-09-10T10:00:00Z',
     };
     const fakeApi = {
+      locateResult: () => of({ device_id: 'x', command: null, position: null }),
       speedLimits: () => of([]),
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
@@ -856,6 +860,7 @@ describe('DeviceDetail — halted note in the history table', () => {
 
   async function setupWithHistory(history: Fix[]) {
     const fakeApi = {
+      locateResult: () => of({ device_id: 'x', command: null, position: null }),
       speedLimits: () => of([]),
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
@@ -944,6 +949,7 @@ describe('DeviceDetail — a stop collapses to one row in the history table', ()
 
   async function setupWithHistory(history: Fix[]) {
     const fakeApi = {
+      locateResult: () => of({ device_id: 'x', command: null, position: null }),
       speedLimits: () => of([]),
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
@@ -1027,6 +1033,7 @@ describe('DeviceDetail — pinning a row far from the current position', () => {
     };
     const current: Fix = { ...distant, id: 1, latitude: 12.9721, longitude: 77.5951, speed_kmh: 0 };
     const fakeApi = {
+      locateResult: () => of({ device_id: 'x', command: null, position: null }),
       speedLimits: () => of([]),
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
@@ -1134,6 +1141,7 @@ describe('DeviceDetail — playback over a halt', () => {
 
   async function setup(fixes: Fix[]) {
     const fakeApi = {
+      locateResult: () => of({ device_id: 'x', command: null, position: null }),
       speedLimits: () => of([]),
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
@@ -1308,6 +1316,7 @@ describe('DeviceDetail — trail gaps', () => {
         {
           provide: ApiService,
           useValue: {
+            locateResult: () => of({ device_id: 'x', command: null, position: null }),
             antiTheftIds: () => of({ device_ids: [] as string[] }),
             speedLimits: () => of([]),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
@@ -1459,6 +1468,7 @@ describe('DeviceDetail — the trail is straight lines, not a routed guess', () 
         {
           provide: ApiService,
           useValue: {
+            locateResult: () => of({ device_id: 'x', command: null, position: null }),
             antiTheftIds: () => of({ device_ids: [] as string[] }),
             speedLimits: () => of([]),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),
@@ -1574,6 +1584,7 @@ describe('DeviceDetail — changing the date', () => {
   async function setup() {
     const answers: Array<{ since?: string; reply: Subject<Fix[]> }> = [];
     const fakeApi = {
+      locateResult: () => of({ device_id: 'x', command: null, position: null }),
       speedLimits: () => of([]),
       antiTheftIds: () => of({ device_ids: [] as string[] }),
       ignitionHealth: () => of({ device_id: 'x', status: 'ok' as const }),

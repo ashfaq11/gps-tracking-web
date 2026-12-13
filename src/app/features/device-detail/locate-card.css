@@ -28,3 +28,27 @@
 .warn {
   color: var(--warning, #b45309);
 }
+
+/* Near the top of the vehicle's page, under Directions: a button anyone can find. */
+.locate {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.locate .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.locate-send {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.locate p {
+  margin: 0;
+}

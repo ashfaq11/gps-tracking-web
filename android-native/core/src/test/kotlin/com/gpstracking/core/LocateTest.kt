@@ -19,6 +19,7 @@ class LocateTest {
         val result = json.decodeFromString(LocateResult.serializer(), body)
         assertFalse(result.waiting)
         assertEquals(16.3, result.position?.latitude)
+        assertEquals(0, result.position?.courseDeg)
         assertNull(result.position?.fixedAt)
         assertEquals(false, result.position?.gpsFixed)
     }
