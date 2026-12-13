@@ -7,11 +7,13 @@ import { AuthService } from '../../core/auth.service';
 import { formatRupees, formatShortTimestamp } from '../../core/format';
 import { Order, Product } from '../../core/models';
 import { messageFor } from '../../core/tracking-store';
-import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
 import { OrderStatusBadge, OrderTimeline } from './order-status';
+import { ErrorAlert } from '../../shared/ui/error-alert';
+import { FormFocus } from '../../shared/ui/form-focus';
 
 const PHONE = /^\+?[0-9][0-9 -]{6,18}$/;
 const PINCODE = /^[0-9]{6}$/;
@@ -27,7 +29,7 @@ const MAX_QUANTITY = 10;
  */
 @Component({
   selector: 'app-order-page',
-  imports: [MatFormField, MatLabel, MatInput, FormsModule, RouterLink, TranslatePipe, Loading, OrderStatusBadge, OrderTimeline],
+  imports: [FormFocus, ErrorAlert, MatError, MatFormField, MatLabel, MatInput, FormsModule, RouterLink, TranslatePipe, Loading, OrderStatusBadge, OrderTimeline],
   templateUrl: './order-page.html',
   styleUrl: './order-page.css',
 })
@@ -98,6 +100,11 @@ export class OrderPage {
       },
       error: () => undefined,
     });
+  }
+
+  protected retry(): void {
+    this.loadProducts();
+    this.loadOrders();
   }
 
   protected loadProducts(): void {

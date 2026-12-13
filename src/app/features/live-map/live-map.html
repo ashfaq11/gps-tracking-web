@@ -21,8 +21,8 @@
         class="panel-toggle"
         (click)="panelCollapsed.update((collapsed) => !collapsed)"
         [attr.aria-expanded]="!panelCollapsed()"
-        aria-label="Toggle monitor panel"
-        title="Toggle monitor panel"
+        [attr.aria-label]="'liveMap.toggleMonitor' | translate"
+        [title]="'liveMap.toggleMonitor' | translate"
       >
         <span aria-hidden="true">{{ panelCollapsed() ? '›' : '‹' }}</span>
       </button>
@@ -46,7 +46,7 @@
     </label>
 
     @if (isAdmin()) {
-      <div class="fleet-summary" aria-label="Fleet status summary">
+      <div class="fleet-summary" [attr.aria-label]="'liveMap.fleetSummary' | translate">
         <span class="fleet-count live"><i></i>{{ store.statusCounts().live }}</span>
         <span class="fleet-count idle"><i></i>{{ store.statusCounts().idle }}</span>
         <span class="fleet-count stale"><i></i>{{ store.statusCounts().stale }}</span>
@@ -164,7 +164,7 @@
         <button type="button" class="admin-map-menu-trigger"
           (click)="adminMapMenuOpen.update((open) => !open)"
           [attr.aria-expanded]="adminMapMenuOpen()"
-          aria-haspopup="true" aria-label="Map options" title="Map options">
+          aria-haspopup="true" [attr.aria-label]="'liveMap.mapOptions' | translate" [title]="'liveMap.mapOptions' | translate">
           <span aria-hidden="true">⋮</span>
         </button>
         @if (adminMapMenuOpen()) {
@@ -176,7 +176,7 @@
               <span>{{ showReceivedPoints() ? "Hide received GPS points" : "Show received GPS points" }}</span>
               <span class="admin-map-menu-count">{{ receivedPoints().length }}</span>
             </button>
-            <p class="admin-map-menu-hint">Points received during this map session</p>
+            <p class="admin-map-menu-hint">{{ 'liveMap.sessionPoints' | translate }}</p>
           </div>
         }
       </div>

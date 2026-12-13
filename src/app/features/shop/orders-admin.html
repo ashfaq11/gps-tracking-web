@@ -8,7 +8,7 @@
   </div>
 
   @if (error(); as message) {
-    <p class="alert" role="alert">{{ message }}</p>
+    <app-error-alert [message]="message" (retry)="refresh()" />
   }
 
   <section class="card">
@@ -69,7 +69,7 @@
                 </div>
 
                 @if (draft(); as d) {
-                  <form class="edit" (ngSubmit)="saveOrder(order)">
+                  <form appFormFocus class="edit" (ngSubmit)="saveOrder(order)">
                     <label class="field">
                       {{ 'shop.admin.status' | translate }}
                       <select
@@ -184,7 +184,7 @@
         <span class="count">{{ products().length }}</span>
       </h2>
     </div>
-    <form class="tools add" (ngSubmit)="addProduct()">
+    <form appFormFocus class="tools add" (ngSubmit)="addProduct()">
       <input
         name="newName"
         maxlength="80"

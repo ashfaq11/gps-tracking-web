@@ -680,11 +680,11 @@ export class App {
   protected readonly themeButton = computed(() => {
     switch (this.theme.preference()) {
       case 'light':
-        return { icon: '☀', label: 'Light theme' };
+        return { icon: '☀', label: this.language.t('app.theme.light') };
       case 'dark':
-        return { icon: '☾', label: 'Dark theme' };
+        return { icon: '☾', label: this.language.t('app.theme.dark') };
       default:
-        return { icon: '◐', label: `System theme (${this.theme.resolved()})` };
+        return { icon: '◐', label: this.language.t('app.theme.system', { mode: this.language.t('app.theme.mode.' + this.theme.resolved()) }) };
     }
   });
 

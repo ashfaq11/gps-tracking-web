@@ -13,7 +13,7 @@
     <p class="card note faint">{{ 'trackers.unavailable' | translate }}</p>
   } @else {
     @if (error(); as message) {
-      <p class="alert" role="alert">{{ message }}</p>
+      <app-error-alert [message]="message" (retry)="load()" />
     }
 
     @if (settings(); as current) {
@@ -122,7 +122,7 @@
         </h2>
       </div>
       <div class="tools">
-        <form class="add" (ngSubmit)="addNew()">
+        <form appFormFocus class="add" (ngSubmit)="addNew()">
           <input
             name="newImei"
             inputmode="numeric"

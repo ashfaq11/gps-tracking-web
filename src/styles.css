@@ -3187,3 +3187,20 @@ h3 { font-size: 14px; font-weight: 600; letter-spacing: 0; }
   .page-head { margin-bottom: 12px; }
   .page-head h1 { font-size: 20px; }
 }
+
+/* Saved / failed messages (core/notice.service.ts), on MatSnackBar. */
+.app-notice {
+  --mat-snack-bar-container-shape: 12px;
+  --mat-snack-bar-button-color: var(--accent);
+  margin-bottom: max(16px, calc(env(safe-area-inset-bottom) + 72px)) !important;
+}
+@media (min-width: 900px) {
+  .app-notice {
+    margin-bottom: 24px !important;
+  }
+}
+.app-notice.notice-error {
+  --mat-snack-bar-container-color: var(--danger);
+  --mat-snack-bar-supporting-text-color: #fff;
+  --mat-snack-bar-button-color: #fff;
+}

@@ -28,7 +28,7 @@
   </div>
 
   @if (error(); as message) {
-    <p class="alert" role="alert">{{ message }}</p>
+    <app-error-alert [message]="message" (retry)="load()" />
   }
 
   @if (view(); as data) {
@@ -83,9 +83,9 @@
 
     @if (rows().length) {
       <div class="table-wrap table-scroll">
-        <table mat-table [dataSource]="rows()">
+        <table mat-table [dataSource]="rows()" matSort (matSortChange)="sort.set($event)">
           <ng-container matColumnDef="vehicle">
-            <th mat-header-cell *matHeaderCellDef>{{ 'report.col.vehicle' | translate }}</th>
+            <th mat-header-cell mat-sort-header *matHeaderCellDef>{{ 'report.col.vehicle' | translate }}</th>
             <td mat-cell *matCellDef="let row">
               <a class="vehicle" [routerLink]="['/devices', row.device_id]">
                 <app-marker-preview [icon]="icons.iconFor(row.device_id)" />
@@ -94,11 +94,11 @@
             </td>
           </ng-container>
           <ng-container matColumnDef="owner">
-            <th mat-header-cell *matHeaderCellDef>{{ 'report.col.owner' | translate }}</th>
+            <th mat-header-cell mat-sort-header *matHeaderCellDef>{{ 'report.col.owner' | translate }}</th>
             <td mat-cell *matCellDef="let row" class="faint">{{ row.owner ?? '--' }}</td>
           </ng-container>
           <ng-container matColumnDef="distance">
-            <th mat-header-cell *matHeaderCellDef class="num" data-card>
+            <th mat-header-cell mat-sort-header arrowPosition="before" *matHeaderCellDef class="num" data-card>
               {{ 'report.col.distance' | translate }}
             </th>
             <td mat-cell *matCellDef="let row" class="num">
@@ -112,7 +112,7 @@
             </td>
           </ng-container>
           <ng-container matColumnDef="running">
-            <th mat-header-cell *matHeaderCellDef class="num" data-card>
+            <th mat-header-cell mat-sort-header arrowPosition="before" *matHeaderCellDef class="num" data-card>
               {{ 'report.col.running' | translate }}
             </th>
             <td mat-cell *matCellDef="let row" class="num">
@@ -120,14 +120,14 @@
             </td>
           </ng-container>
           <ng-container matColumnDef="topSpeed">
-            <th mat-header-cell *matHeaderCellDef class="num" data-card>
+            <th mat-header-cell mat-sort-header arrowPosition="before" *matHeaderCellDef class="num" data-card>
               {{ 'report.col.topSpeed' | translate }}
             </th>
             <td mat-cell *matCellDef="let row" class="num">{{ formatSpeed(row.max_speed_kmh) }}</td>
           </ng-container>
           <ng-container matColumnDef="halts">
             <th
-              mat-header-cell data-card
+              mat-header-cell mat-sort-header arrowPosition="before" data-card
               *matHeaderCellDef
               class="num"
               [title]="'report.kpi.haltsHint' | translate: { minutes: data.halt_threshold_minutes }"
@@ -143,7 +143,7 @@
             </td>
           </ng-container>
           <ng-container matColumnDef="halted">
-            <th mat-header-cell *matHeaderCellDef class="num">
+            <th mat-header-cell mat-sort-header arrowPosition="before" *matHeaderCellDef class="num">
               {{ 'report.col.halted' | translate }}
             </th>
             <td mat-cell *matCellDef="let row" class="num">
@@ -151,7 +151,7 @@
             </td>
           </ng-container>
           <ng-container matColumnDef="longest">
-            <th mat-header-cell *matHeaderCellDef class="num">
+            <th mat-header-cell mat-sort-header arrowPosition="before" *matHeaderCellDef class="num">
               {{ 'report.col.longest' | translate }}
             </th>
             <td mat-cell *matCellDef="let row" class="num">
@@ -159,7 +159,7 @@
             </td>
           </ng-container>
           <ng-container matColumnDef="shortStops">
-            <th mat-header-cell *matHeaderCellDef class="num">
+            <th mat-header-cell mat-sort-header arrowPosition="before" *matHeaderCellDef class="num">
               {{ 'report.col.shortStops' | translate }}
             </th>
             <td mat-cell *matCellDef="let row" class="num">
@@ -167,7 +167,7 @@
             </td>
           </ng-container>
           <ng-container matColumnDef="noData">
-            <th mat-header-cell *matHeaderCellDef class="num">
+            <th mat-header-cell mat-sort-header arrowPosition="before" *matHeaderCellDef class="num">
               {{ 'report.col.noData' | translate }}
             </th>
             <td mat-cell *matCellDef="let row" class="num">

@@ -308,7 +308,7 @@
 
 <!-- "Add device" as a Material dialog (the form keeps its own submit, errors and busy state). -->
 <ng-template #addDeviceDialog>
-  <form (ngSubmit)="submitAddDevice()">
+  <form appFormFocus (ngSubmit)="submitAddDevice()">
     <h2 mat-dialog-title id="add-device-title">{{ 'devices.addDevice.title' | translate }}</h2>
     <mat-dialog-content class="add-device-form">
       @if (addDeviceError(); as message) {
@@ -330,6 +330,7 @@
           [ngModel]="addDeviceId()"
           (ngModelChange)="addDeviceId.set(digitsOnly($event))"
         />
+        <mat-error>{{ 'form.required' | translate }}</mat-error>
       </mat-form-field>
 
       <mat-form-field appearance="outline">

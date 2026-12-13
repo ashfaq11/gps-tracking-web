@@ -23,7 +23,7 @@
   </div>
 
   @if (error(); as message) {
-    <p class="alert" role="alert">{{ message }}</p>
+    <app-error-alert [message]="message" (retry)="load()" />
   }
 
   @if (report(); as data) {

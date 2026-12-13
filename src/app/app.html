@@ -57,19 +57,19 @@
         type="button"
         class="shell-icon"
         (click)="theme.next()"
-        [title]="themeButton().label + ' — click to change'"
-        [attr.aria-label]="themeButton().label + ', click to change'"
+        [title]="'app.theme.change' | translate: { theme: themeButton().label }"
+        [attr.aria-label]="'app.theme.change' | translate: { theme: themeButton().label }"
       >
         {{ themeButton().icon }}
       </button>
-      <label class="visually-hidden" for="theme-picker">Color theme</label>
+      <label class="visually-hidden" for="theme-picker">{{ 'app.theme.label' | translate }}</label>
       <select
         id="theme-picker"
         class="accent-picker theme-picker"
         [value]="theme.preset()"
         (change)="theme.setPreset($any($event.target).value)"
-        aria-label="Choose color theme"
-        title="Choose color theme"
+        [attr.aria-label]="'app.theme.choose' | translate"
+        [title]="'app.theme.choose' | translate"
       >
         @for (option of theme.presets; track option.value) {
           <option [value]="option.value">{{ option.label }}</option>
@@ -85,8 +85,8 @@
           [attr.aria-expanded]="profileMenuOpen()"
           aria-haspopup="menu"
           aria-controls="profile-menu"
-          aria-label="Open account menu"
-          title="Account"
+          [attr.aria-label]="'app.account.open' | translate"
+          [title]="'app.account' | translate"
           (click)="profileMenuOpen.update(open => !open)"
         >
           <span class="profile-avatar" aria-hidden="true">{{ profileInitials() }}</span>
@@ -95,10 +95,10 @@
           <button
             type="button"
             class="profile-menu-backdrop"
-            aria-label="Close account menu"
+            [attr.aria-label]="'app.account.close' | translate"
             (click)="profileMenuOpen.set(false)"
           ></button>
-          <section class="profile-menu" id="profile-menu" role="menu" aria-label="Account">
+          <section class="profile-menu" id="profile-menu" role="menu" [attr.aria-label]="'app.account' | translate">
             <div class="profile-menu-identity">
               <span class="profile-avatar profile-avatar-large" aria-hidden="true">{{ profileInitials() }}</span>
               <span class="profile-menu-person">
@@ -153,8 +153,8 @@
       class="nav-collapse-toggle"
       (click)="navCollapsed.update((collapsed) => !collapsed)"
       [attr.aria-expanded]="!navCollapsed()"
-      aria-label="Collapse main menu"
-      title="Collapse main menu"
+      [attr.aria-label]="'app.nav.collapse' | translate"
+      [title]="'app.nav.collapse' | translate"
     >
       <span aria-hidden="true">{{ navCollapsed() ? '›' : '‹' }}</span>
     </button>
@@ -204,8 +204,8 @@
                   type="button"
                   class="submenu-toggle"
                   [attr.aria-expanded]="childrenVisible(item)"
-                  aria-label="Toggle submenu"
-                  title="Toggle submenu"
+                  [attr.aria-label]="'app.nav.toggleSub' | translate"
+                  [title]="'app.nav.toggleSub' | translate"
                   (click)="toggleChildren(item)"
                 >
                   <span aria-hidden="true">{{ childrenVisible(item) ? '⌃' : '⌄' }}</span>
@@ -407,7 +407,7 @@
         [class.geofence-enter]="toast.geofence === 'enter'"
       >
         <span>{{ toast.text }} <small class="faint">{{ toast.time }}</small></span>
-        <button type="button" class="toast-dismiss" (click)="dismissToast(toast.id)" aria-label="Dismiss">
+        <button type="button" class="toast-dismiss" (click)="dismissToast(toast.id)" [attr.aria-label]="'common.dismiss' | translate">
           ✕
         </button>
       </div>

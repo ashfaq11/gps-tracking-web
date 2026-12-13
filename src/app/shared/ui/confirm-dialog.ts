@@ -77,7 +77,9 @@ export class Confirm {
 
   ask(options: {
     titleKey?: string;
-    messageKey: string;
+    /** Give a key, or `message` when the text is already built and translated. */
+    messageKey?: string;
+    message?: string;
     confirmKey: string;
     cancelKey?: string;
     danger?: boolean;
@@ -90,7 +92,7 @@ export class Confirm {
       width: 'min(420px, calc(100vw - 32px))',
       data: {
         title: options.titleKey ? t(options.titleKey) : '',
-        message: t(options.messageKey),
+        message: options.message ?? t(options.messageKey ?? ''),
         confirmLabel: t(options.confirmKey),
         cancelLabel: t(options.cancelKey ?? 'common.cancel'),
         danger: options.danger,

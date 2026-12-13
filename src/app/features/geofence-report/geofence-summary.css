@@ -116,3 +116,11 @@ tr.quiet .fence {
   }
 }
 
+
+/* The header stays in view while the geofences scroll under it (.table-scroll bounds the height). */
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-raised);
+}

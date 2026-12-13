@@ -7,7 +7,7 @@
   </div>
 
   @if (error(); as message) {
-    <p class="alert" role="alert">{{ message }}</p>
+    <app-error-alert [message]="message" (retry)="retry()" />
   }
 
   <section class="card">
@@ -58,7 +58,7 @@
       <div class="card-head">
         <h2>{{ 'shop.delivery' | translate }}</h2>
       </div>
-      <form class="card-body form" (ngSubmit)="place()">
+      <form appFormFocus class="card-body form" (ngSubmit)="place()">
         <div class="quantity-row">
           <span class="label">{{ 'shop.quantity' | translate }}</span>
           <div class="stepper">
@@ -97,6 +97,7 @@
               [ngModel]="contactName()"
               (ngModelChange)="contactName.set($event)"
             />
+            <mat-error>{{ 'form.required' | translate }}</mat-error>
           </mat-form-field>
           <label class="field">
             {{ 'shop.field.phone' | translate }}
@@ -136,6 +137,7 @@
               [ngModel]="city()"
               (ngModelChange)="city.set($event)"
             />
+            <mat-error>{{ 'form.required' | translate }}</mat-error>
           </mat-form-field>
           <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'shop.field.state' | translate }}</mat-label>
