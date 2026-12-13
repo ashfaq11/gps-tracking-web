@@ -1131,8 +1131,8 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
     }
 
     // The unknown stretches themselves. Where the server found the likely
-    // road (road-gaps.ts) it is drawn along that road, in the route's blue
-    // but faint, so it reads as a guess beside what was recorded. Otherwise
+    // road (road-gaps.ts) it is drawn along that road, in the route's solid blue
+    // but thin, so it reads as a guess beside what was recorded. Otherwise
     // dashed, dimmer, and deliberately straight: the one line that claims
     // nothing about which roads were used.
     for (let i = 1; i < routes.length; i++) {
