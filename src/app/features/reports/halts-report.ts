@@ -31,6 +31,7 @@ import { Skeleton } from '../../shared/ui/skeleton';
 import { shiftDate } from '../geofence-report/day-window';
 import { pickableDays, pickedDayWindow } from './report-window';
 import { DayPicker } from '../../shared/ui/day-picker';
+import { ErrorAlert } from '../../shared/ui/error-alert';
 
 const PAGE = 1000;
 const MAX_PAGES = 50;
@@ -129,7 +130,7 @@ export function findHalts(
  */
 @Component({
   selector: 'app-halts-report',
-  imports: [Segmented, DayPicker, Skeleton, TranslatePipe, MapView],
+  imports: [ErrorAlert, Segmented, DayPicker, Skeleton, TranslatePipe, MapView],
   templateUrl: './halts-report.html',
   styleUrl: './halts-report.css',
 })
@@ -205,6 +206,10 @@ export class HaltsReportCard {
     if (day) {
       this.day.set(day);
     }
+  }
+
+  protected retry(): void {
+    this.load(this.deviceId(), this.day());
   }
 
   private load(id: string | null, day: string): void {

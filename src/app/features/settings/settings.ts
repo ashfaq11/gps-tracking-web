@@ -29,16 +29,19 @@ import { digitsOnly, formatTimestamp } from '../../core/format';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { VehicleNotifications } from '../../core/vehicle-notifications.service';
 import { AlertCenter, AlertKind } from '../../core/alert-center.service';
-import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
+import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { DeviceName } from '../../shared/ui/device-name';
 import { DeviceSubscriptionPanel } from '../device-detail/device-subscription';
 import { Loading } from '../../shared/ui/loading';
+import { Confirm } from '../../shared/ui/confirm-dialog';
+import { Notice } from '../../core/notice.service';
+import { FormFocus } from '../../shared/ui/form-focus';
 
 @Component({
   selector: 'app-settings',
-  imports: [MatFormField, MatLabel, MatHint, MatInput, Loading, FormsModule, RouterLink, DeviceName, TranslatePipe,
+  imports: [FormFocus, MatError, MatFormField, MatLabel, MatHint, MatInput, Loading, FormsModule, RouterLink, DeviceName, TranslatePipe,
     MarkerPreview, DeviceSubscriptionPanel,
   ],
   templateUrl: './settings.html',
@@ -47,6 +50,7 @@ import { Loading } from '../../shared/ui/loading';
 export class Settings {
   /** "Show the tour again" (account tab). */
   protected readonly tour = inject(TourService);
+  private readonly notice = inject(Notice);
   protected readonly notifications = inject(VehicleNotifications);
   protected readonly alertSound = inject(AlertSound);
   protected readonly alerts = inject(AlertCenter);
@@ -70,6 +74,7 @@ export class Settings {
   );
   protected readonly store = inject(TrackingStore);
   protected readonly language = inject(Language);
+  private readonly confirm = inject(Confirm);
   protected readonly saver = inject(BatterySaver);
   protected readonly saverModes = ['auto', 'on', 'off'] as const;
   protected readonly names = inject(DeviceNames);
@@ -402,7 +407,8 @@ export class Settings {
           this.savingProfile.set(false);
           this.me.set(user);
           this.auth.applyUser(user);
-          this.profileNotice.set('Saved.');
+          this.profileNotice.set(this.language.t('settings.profile.saved'));
+          this.notice.saved();
         },
         error: (error: unknown) => {
           this.savingProfile.set(false);
@@ -427,11 +433,18 @@ export class Settings {
   protected readonly deleteError = signal<string | null>(null);
 
   /** "Delete my account": the API removes the account and its data; then sign out here too. */
-  protected deleteAccount(): void {
+  protected async deleteAccount(): Promise<void> {
     if (this.deleting() || !this.deletePassword()) {
       return;
     }
-    if (!confirm(this.language.t('settings.delete.areYouSure'))) {
+    const yes = await this.confirm.ask({
+      titleKey: 'settings.delete.title',
+      messageKey: 'settings.delete.areYouSure',
+      confirmKey: 'settings.delete.confirm',
+      danger: true,
+      testId: 'delete-account-confirm',
+    });
+    if (!yes) {
       return;
     }
     this.deleting.set(true);

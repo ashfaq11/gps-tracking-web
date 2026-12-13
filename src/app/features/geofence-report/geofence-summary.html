@@ -32,17 +32,17 @@
   <p class="note faint">{{ 'geo.report.truncated' | translate }}</p>
 }
 
-<div class="table-wrap">
-  <table>
+<div class="table-wrap table-scroll">
+  <table matSort (matSortChange)="sort.set($event)">
     <thead>
       <tr>
-        <th>{{ 'geo.col.geofence' | translate }}</th>
-        <th class="num">{{ 'geo.col.in' | translate }}</th>
-        <th class="num">{{ 'geo.col.out' | translate }}</th>
-        <th>{{ 'geo.col.vehicles' | translate }}</th>
-        <th class="num">{{ 'geo.col.inside' | translate }}</th>
-        <th class="num">{{ 'geo.col.outside' | translate }}</th>
-        <th class="num">{{ 'geo.col.last' | translate }}</th>
+        <th mat-sort-header="name">{{ 'geo.col.geofence' | translate }}</th>
+        <th class="num" mat-sort-header="entries" arrowPosition="before">{{ 'geo.col.in' | translate }}</th>
+        <th class="num" mat-sort-header="exits" arrowPosition="before">{{ 'geo.col.out' | translate }}</th>
+        <th mat-sort-header="vehicles">{{ 'geo.col.vehicles' | translate }}</th>
+        <th class="num" mat-sort-header="inside" arrowPosition="before">{{ 'geo.col.inside' | translate }}</th>
+        <th class="num" mat-sort-header="outside" arrowPosition="before">{{ 'geo.col.outside' | translate }}</th>
+        <th class="num" mat-sort-header="last" arrowPosition="before">{{ 'geo.col.last' | translate }}</th>
       </tr>
     </thead>
     <tbody>

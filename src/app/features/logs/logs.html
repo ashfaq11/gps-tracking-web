@@ -8,7 +8,7 @@
   </div>
 
   @if (error(); as message) {
-    <p class="alert" role="alert">{{ message }}</p>
+    <app-error-alert [message]="message" (retry)="loadFiles()" />
   }
 
   <section class="card level">
@@ -34,7 +34,7 @@
         }
       </select>
       <app-segmented [options]="levelOptions()" [value]="level() ?? 'all'" [label]="'logs.level.title' | translate" (picked)="pickLevelOption($event)" />
-      <form class="search" (ngSubmit)="search()">
+      <form appFormFocus class="search" (ngSubmit)="search()">
         <input
           name="q"
           maxlength="100"

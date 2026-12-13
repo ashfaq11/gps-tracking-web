@@ -1,5 +1,5 @@
 import { MatIconButton } from '@angular/material/button';
-import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
+import { MatError, MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -8,10 +8,11 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { QUICK_LOGIN } from './quick-login-creds';
+import { FormFocus } from '../../shared/ui/form-focus';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule, RouterLink, TranslatePipe, MatFormField, MatLabel, MatInput, MatIconButton, MatSuffix],
+  imports: [FormFocus, FormsModule, RouterLink, TranslatePipe, MatError, MatFormField, MatLabel, MatInput, MatIconButton, MatSuffix],
   templateUrl: './login.html',
   styleUrl: './login.css',
 })

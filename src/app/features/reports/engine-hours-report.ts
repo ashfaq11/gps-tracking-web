@@ -19,6 +19,7 @@ import { Skeleton } from '../../shared/ui/skeleton';
 import { MarkerPreview } from '../../shared/ui/marker-preview';
 import { REPORT_PERIODS, ReportPeriod, clampedRangeEnd, pickableDays, pickedDayWindow, pickedRangeWindow, reportWindow } from './report-window';
 import { DayRangePicker } from '../../shared/ui/day-picker';
+import { ErrorAlert } from '../../shared/ui/error-alert';
 
 /**
  * Engine hours: how long each vehicle's ignition was on, in total and per
@@ -28,7 +29,7 @@ import { DayRangePicker } from '../../shared/ui/day-picker';
  */
 @Component({
   selector: 'app-engine-hours-report',
-  imports: [Segmented, DayRangePicker, Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
+  imports: [ErrorAlert, Segmented, DayRangePicker, Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
   templateUrl: './engine-hours-report.html',
   styleUrl: './engine-hours-report.css',
   host: { '[class.absent]': 'absent()' },
@@ -146,7 +147,7 @@ export class EngineHoursReportCard {
     }
   }
 
-  private load(): void {
+  protected load(): void {
     const period = this.period();
     const day = this.day();
     const now = new Date();

@@ -19,7 +19,7 @@
   </aside>
 
   <section class="form-side">
-    <form class="card login-card" (ngSubmit)="submit()" aria-labelledby="login-title">
+    <form appFormFocus class="card login-card" (ngSubmit)="submit()" aria-labelledby="login-title">
       <div class="mobile-brand"><span class="brand-mark" aria-hidden="true"><span class="dot"></span></span>GPS Tracking</div>
       <div class="form-eyebrow">{{ 'login.welcomeBack' | translate }}</div>
       <h1 id="login-title">{{ 'login.signIn' | translate }}</h1>
@@ -42,6 +42,7 @@
           [ngModel]="username()"
           (ngModelChange)="username.set($event)"
         />
+        <mat-error>{{ 'form.required' | translate }}</mat-error>
       </mat-form-field>
 
       <mat-form-field appearance="outline">
@@ -82,6 +83,7 @@
             </svg>
           }
         </button>
+        <mat-error>{{ 'form.required' | translate }}</mat-error>
       </mat-form-field>
 
       <button type="submit" class="primary submit" [disabled]="submitting() || !username() || !password()">
@@ -120,7 +122,7 @@
 
     <!-- Separate form, deliberately outside the sign-in one: this needs no
          account at all, and nesting it would submit the wrong thing. -->
-    <form class="card track-panel" (ngSubmit)="trackByCode()">
+    <form appFormFocus class="card track-panel" (ngSubmit)="trackByCode()">
       <div class="track-head">
         <span class="track-label">{{ 'login.haveTrackingCode' | translate }}</span>
         <span class="faint track-hint">{{ 'login.trackingCodeHint' | translate }}</span>

@@ -11,6 +11,7 @@ import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { Pagination } from '../../shared/ui/pagination';
+import { Confirm } from '../../shared/ui/confirm-dialog';
 
 type Tab = 'active' | 'archived';
 
@@ -127,6 +128,7 @@ export class ArchiveVehicles {
   private readonly api = inject(ApiService);
   private readonly store = inject(TrackingStore);
   private readonly lang = inject(Language);
+  private readonly confirm = inject(Confirm);
 
   protected readonly tab = signal<Tab>('active');
   protected readonly tabOptions = computed<SegmentedOption[]>(() => [
@@ -228,7 +230,13 @@ export class ArchiveVehicles {
     const ids = [...this.selected()];
     if (!ids.length || this.working()) return;
     const confirmKey = archive ? 'archivemgr.confirmArchive' : 'archivemgr.confirmRestore';
-    if (!window.confirm(this.lang.t(confirmKey, { count: ids.length }))) return;
+    const yes = await this.confirm.ask({
+      messageKey: confirmKey,
+      params: { count: ids.length },
+      confirmKey: archive ? 'archivemgr.archive' : 'archivemgr.restore',
+      testId: 'archive-confirm',
+    });
+    if (!yes) return;
 
     this.working.set(true);
     this.result.set(null);

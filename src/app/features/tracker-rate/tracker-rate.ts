@@ -9,6 +9,7 @@ import { messageFor } from '../../core/tracking-store';
 import { Segmented, SegmentedOption } from '../../shared/ui/segmented';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Skeleton } from '../../shared/ui/skeleton';
+import { Confirm } from '../../shared/ui/confirm-dialog';
 
 type Preset = 'fast' | 'normal' | 'slow' | 'custom';
 
@@ -155,6 +156,7 @@ const POLL_MS = 15_000;
 export class TrackerRate {
   private readonly api = inject(ApiService);
   private readonly lang = inject(Language);
+  private readonly confirm = inject(Confirm);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly presets = [
@@ -269,14 +271,14 @@ export class TrackerRate {
     this.selected.set(next);
   }
 
-  protected apply(): void {
+  protected async apply(): Promise<void> {
     const seconds = this.movingSeconds();
     const ids = [...this.selected()];
     if (seconds === null || !ids.length || this.working()) return;
     const every = formatInterval(seconds);
     let question = this.lang.t('trackerrate.confirm', { count: ids.length, every });
     if (seconds <= PRESET_SECONDS.fast) question += `\n\n${this.lang.t('trackerrate.fastWarning')}`;
-    if (!window.confirm(question)) return;
+    if (!(await this.confirm.ask({ message: question, confirmKey: 'common.confirm', testId: 'tracker-rate-confirm' }))) return;
 
     this.working.set(true);
     this.result.set(null);

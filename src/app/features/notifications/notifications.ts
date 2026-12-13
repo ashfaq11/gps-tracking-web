@@ -18,6 +18,7 @@ import { Skeleton } from '../../shared/ui/skeleton';
 import { shiftDate } from '../geofence-report/day-window';
 import { pickableDays, pickedDayWindow } from '../reports/report-window';
 import { DayPicker } from '../../shared/ui/day-picker';
+import { ErrorAlert } from '../../shared/ui/error-alert';
 
 const PAGE_SIZE = 50;
 const GROUPS: readonly AlertKind[] = ['motion', 'ignition', 'overspeed', 'harsh', 'geofence', 'power'];
@@ -30,7 +31,7 @@ const GROUPS: readonly AlertKind[] = ['motion', 'ignition', 'overspeed', 'harsh'
  */
 @Component({
   selector: 'app-notifications',
-  imports: [DayPicker, Segmented, MatChipListbox, MatChipOption, AlertMapDialog, Skeleton, TranslatePipe],
+  imports: [ErrorAlert, DayPicker, Segmented, MatChipListbox, MatChipOption, AlertMapDialog, Skeleton, TranslatePipe],
   templateUrl: './notifications.html',
   styleUrl: './notifications.css',
 })
