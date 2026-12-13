@@ -714,7 +714,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                     Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = with(density) { panelPx.toDp() } + 40.dp),
                 )
             }
-            if (route.isNotEmpty()) ReplayMarker(vehicleType, { headPos }, { headTurn }, { speedLabel }, live = liveNow, parked = { parkedHere })
+            if (route.isNotEmpty()) ReplayMarker(vehicleType, { headPos }, { headTurn }, { speedLabel }, live = liveNow, parked = { parkedHere }, label = { if (playing) speedLabel else "" })
             if (lastKnown != null) ReplayMarker(vehicleType, { lastKnownPos }, { 0f }, { "" }, parked = { true })
 
 

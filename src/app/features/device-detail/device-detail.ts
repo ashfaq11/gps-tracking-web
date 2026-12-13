@@ -640,8 +640,9 @@ export class DeviceDetail {
         halted,
         haltedMinutes,
         moving,
-        // No km/h caption on this map: a speed over 80 shows in the replay bar instead (overSpeed).
-        speedKmh: null,
+        // The km/h caption rides above the vehicle only while the replay plays;
+        // otherwise none (a speed over 80 also shows in the replay bar: overSpeed).
+        speedKmh: moving && this.playing() ? speedKmh : null,
         // Current location (not mid-replay) on a fresh fix pulses like the
         // replay dot does, even when parked or reporting no course.
         livePulse: replayIndex === null && (status === 'live' || status === 'idle'),
