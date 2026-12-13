@@ -732,6 +732,16 @@ data class FailedLogin(
     @SerialName("last_at") val lastAt: String,
 )
 
+/**
+ * One answer of `GET /road-paths`: the likely road across a gap in a route, [lat, lng] from its
+ * first position to its second; null when no plausible road was found. [pending]: not routed yet, ask again shortly.
+ */
+@Serializable
+data class RoadPathAnswer(
+    val path: List<List<Double>>? = null,
+    val pending: Boolean = false,
+)
+
 /** One answer of `GET /addresses`: "Road, area, city", or null while the spot is not known yet. */
 @Serializable
 data class AddressAnswer(

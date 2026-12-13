@@ -20,6 +20,7 @@ import { Language } from '../../core/language.service';
 import { MapFallback } from '../../core/map-fallback.service';
 import { Theme } from '../../core/theme.service';
 import { haltLabelFontSize } from './halt-label-size';
+import { gapKey } from './road-gaps';
 import { cachedTileLayer } from './cached-tile-layer';
 import { COMPACT_SCALE, effectiveMarkerScale } from './marker-zoom-scale';
 import { Geofence } from '../../core/models';
@@ -34,6 +35,9 @@ import {
   ARROW_SPACING_PX,
   GAP_COLOR,
   GAP_WIDTH,
+  ROAD_GAP_COLOR,
+  ROAD_GAP_OPACITY,
+  ROAD_GAP_WIDTH,
   ROUTE_CASING_COLOR,
   ROUTE_CASING_WIDTH,
   ROUTE_WIDTH,
@@ -1126,12 +1130,27 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       );
     }
 
-    // The unknown stretches themselves: dashed, dimmer, and deliberately
-    // straight. Straight is the honest shape -- it is the one line that
-    // claims nothing about which roads were used.
+    // The unknown stretches themselves. Where the server found the likely
+    // road (road-gaps.ts) it is drawn along that road, in the route's blue
+    // but faint, so it reads as a guess beside what was recorded. Otherwise
+    // dashed, dimmer, and deliberately straight: the one line that claims
+    // nothing about which roads were used.
     for (let i = 1; i < routes.length; i++) {
       const from = routes[i - 1][routes[i - 1].length - 1];
       const to = routes[i][0];
+      const road = track.gapPaths?.get(gapKey(from, to));
+      if (road) {
+        L.polyline(road as [number, number][], {
+          color: ROAD_GAP_COLOR,
+          weight: ROAD_GAP_WIDTH,
+          opacity: ROAD_GAP_OPACITY,
+          lineJoin: 'round',
+          lineCap: 'round',
+        })
+          .bindTooltip(this.language.t('map.likelyRoad'))
+          .addTo(this.trackLayer);
+        continue;
+      }
       L.polyline([from, to], {
         color: GAP_COLOR,
         weight: GAP_WIDTH,

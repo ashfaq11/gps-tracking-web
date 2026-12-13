@@ -47,6 +47,7 @@ import {
 } from '../../core/format';
 import { Clock } from '../../core/clock';
 import { PARKED_RADIUS_M, TripReplay } from './trip-replay';
+import { RoadGapPaths } from './road-gap-paths';
 import { Fix, SpeedLimit } from '../../core/models';
 import { createPoller } from '../../core/polling';
 import { DeviceNames } from '../../core/device-names.service';
@@ -492,9 +493,13 @@ export class DeviceDetail {
   /**
    * The history trail uses every valid, chronologically ordered GPS fix.
    * Playback must show the complete recorded path, including stretches where
-   * the tracker reported infrequently; every consecutive fix is connected.
+   * the tracker reported infrequently; every consecutive fix is connected,
+   * except gaps (lost signal, or a tracker repeating an old spot while it
+   * drives) where the server found the likely road: those are drawn along
+   * that road, faintly, instead of straight across (road-gaps.ts).
    * Data cleaning still removes invalid GPS fixes in `chronological()`.
    */
+  private readonly roadGaps = new RoadGapPaths(this.chronological, (gaps) => this.api.roadPaths(gaps));
   /** Trip replay over `chronological`: the only way to answer "where was it
    * at 3pm" without reading coordinates off a table. */
   protected readonly replay = new TripReplay(this.chronological);
@@ -523,7 +528,8 @@ export class DeviceDetail {
 
   protected readonly track = computed<MapTrack>(() => ({
     points: this.rawTrackPoints(),
-    gaps: [],
+    gaps: this.roadGaps.gaps(),
+    gapPaths: this.roadGaps.paths(),
     speeds: this.chronological().map((fix) => fix.speed_kmh),
     speedLimitKmh: this.speedLimit(),
   }));

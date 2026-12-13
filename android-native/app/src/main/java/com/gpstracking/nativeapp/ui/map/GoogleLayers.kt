@@ -34,6 +34,7 @@ import com.gpstracking.core.Stop
 import com.gpstracking.core.clusterHalts
 import com.gpstracking.core.formatDurationMin
 import com.gpstracking.core.gapIndices
+import com.gpstracking.core.gapKey
 import com.gpstracking.core.haltBadgeText
 import com.gpstracking.core.haltPinCaption
 import java.util.WeakHashMap
@@ -71,6 +72,8 @@ object GoogleLayers {
     /** The route's thin dark outline (slate, 60%), so it reads on light maps and satellite. */
     private const val ROUTE_OUTLINE = 0x990F172A.toInt()
     private const val GAP_GREY = 0xFF64748B.toInt()
+    /** A gap drawn along the likely road: route blue at 45%, so it reads as a guess beside the recorded route. */
+    private const val ROAD_GAP_BLUE = 0x731A73E8
     private const val RING_BLUE = 0xFF4285F4.toInt()
     private const val WHITE = 0xFFFFFFFF.toInt()
 
@@ -83,7 +86,7 @@ object GoogleLayers {
     /** More chevrons than this over the whole route: only those in (and near) view are drawn. */
     private const val MAX_ARROWS = 250
 
-    private data class RouteSnapshot(val route: List<Fix>, val stops: List<Stop>, val radius: Double, val hidden: Int, val speedLimit: Int?)
+    private data class RouteSnapshot(val route: List<Fix>, val stops: List<Stop>, val radius: Double, val hidden: Int, val speedLimit: Int?, val roadPaths: Map<String, List<List<Double>>>)
 
     private class DrawnVehicle(var marker: MapLayers.VehicleMarker, val icon: Marker, var label: Marker?)
 
@@ -326,10 +329,22 @@ object GoogleLayers {
      * stretch. Halts a few metres apart are one badge, as on the MapLibre map. `hidden` (an index into
      * `stops`) is left off -- the halt the replayed vehicle stands in; the badges' tags still index `stops`.
      */
-    /** Draws the route speed-coloured (SpeedBands); [speedLimitKmh] set starts full red above it. */
-    fun setRoute(map: GoogleMap, route: List<Fix>, stops: List<Stop>, haltRadiusM: Double = HALT_CLUSTER_NEAR_M, hidden: Int = -1, speedLimitKmh: Int? = null) {
+    /**
+     * Draws the route speed-coloured (SpeedBands); [speedLimitKmh] set starts full red above it.
+     * [roadPaths] (by [gapKey], from `GET /road-paths`): gaps drawn faintly along the likely road
+     * instead of as a straight dashed connector.
+     */
+    fun setRoute(
+        map: GoogleMap,
+        route: List<Fix>,
+        stops: List<Stop>,
+        haltRadiusM: Double = HALT_CLUSTER_NEAR_M,
+        hidden: Int = -1,
+        speedLimitKmh: Int? = null,
+        roadPaths: Map<String, List<List<Double>>> = emptyMap(),
+    ) {
         val d = drawn[map] ?: return
-        val snapshot = RouteSnapshot(route, stops, haltRadiusM, hidden, speedLimitKmh)
+        val snapshot = RouteSnapshot(route, stops, haltRadiusM, hidden, speedLimitKmh, roadPaths)
         if (d.routeSnapshot == snapshot) return
         d.routeLines.forEach { it.remove() }
         d.ends.forEach { it.remove() }
@@ -358,6 +373,11 @@ object GoogleLayers {
         }
         val dashed: List<PatternItem> = listOf(Dash(9f * density), Gap(9f * density))
         breaks.forEach { i ->
+            val road = roadPaths[gapKey(route[i - 1], route[i])]
+            if (road != null) {
+                lines += map.addPolyline(roundLine(road.map { GLatLng(it[0], it[1]) }, ROAD_GAP_BLUE, 5f * density, 2.5f))
+                return@forEach
+            }
             lines += map.addPolyline(
                 PolylineOptions()
                     .add(GLatLng(route[i - 1].latitude, route[i - 1].longitude), GLatLng(route[i].latitude, route[i].longitude))

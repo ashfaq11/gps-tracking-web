@@ -95,6 +95,13 @@ fun gapIndices(fixes: List<Fix>): List<Int> {
     return gaps
 }
 
+/** One gap's two ends, exactly as drawn: how a map finds the road [RoadPathAnswer] gave for it. */
+fun gapKey(a: Fix, b: Fix): String = "${a.latitude},${a.longitude}>${b.latitude},${b.longitude}"
+
+/** One gap as `GET /road-paths` takes it: `from_lat,from_lng,to_lat,to_lng,seconds`. */
+fun gapQuery(a: Fix, b: Fix): String =
+    "${a.latitude},${a.longitude},${b.latitude},${b.longitude},${Math.round(secondsBetween(a, b))}"
+
 /** Drawing-only limits (see [drawingRoute]); the web's format.ts and the server's `?clean=true` use the same numbers. */
 const val DRAW_MIN_SATELLITES = 5
 const val DRAW_MAX_KMH = 150.0

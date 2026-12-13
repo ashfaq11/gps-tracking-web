@@ -108,6 +108,9 @@ export interface MapTrack {
    * the route.
    */
   gaps?: readonly number[];
+  /** The likely road across a gap, by `gapKey(from, to)` (road-gaps.ts): drawn
+   * fainter along the road instead of the straight dashed connector. */
+  gapPaths?: ReadonlyMap<string, readonly (readonly [number, number])[]>;
   /** Speed at each point, km/h, lined up with `points`. Set, the track is
    * drawn speed-coloured (see speed-bands.ts) instead of in `color`. */
   speeds?: readonly (number | null)[];

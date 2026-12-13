@@ -117,6 +117,9 @@ import com.gpstracking.core.haversineMetres
 import com.gpstracking.core.time
 import com.gpstracking.core.todayIst
 import com.gpstracking.core.drawingRoute
+import com.gpstracking.core.gapIndices
+import com.gpstracking.core.gapKey
+import com.gpstracking.core.gapQuery
 import com.gpstracking.core.DeviceStatus
 import com.gpstracking.core.statusOf
 import com.gpstracking.core.topSpeedIndex
@@ -134,6 +137,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -357,16 +361,45 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
     // before the day loaded gets its P badge once it passes ten minutes instead of never.
     // The overspeed limit: where red starts on the speed-coloured route (and the replay's overspeed events).
     val overspeedLimit by app.alerts.speedLimitKmh.collectAsStateWithLifecycle()
-    LaunchedEffect(style, gMap, route, stops, lowZoom, hiddenHalt, overspeedLimit) {
+    // The likely road across each gap in the drawn route (signal lost, or the tracker repeating an
+    // old spot while it drives), from GET /road-paths: drawn faintly along that road instead of a
+    // straight dashed line. Kept for the day, so the live route's updates only ask about new gaps.
+    var roadPaths by remember(deviceId, day) { mutableStateOf<Map<String, List<List<Double>>>>(emptyMap()) }
+    val noRoad = remember(deviceId, day) { HashSet<String>() }
+    LaunchedEffect(route) {
+        val drawn = drawingRoute(route)
+        val gaps = gapIndices(drawn).map { drawn[it - 1] to drawn[it] }
+        repeat(ROAD_PATH_TRIES) {
+            val wanted = gaps.filter { (a, b) -> gapKey(a, b) !in roadPaths && gapKey(a, b) !in noRoad }
+            if (wanted.isEmpty()) return@LaunchedEffect
+            var waiting = false
+            val found = HashMap(roadPaths)
+            wanted.chunked(ROAD_PATH_BATCH).forEach { batch ->
+                val answers = quietly { app.api.roadPaths(batch.map { (a, b) -> gapQuery(a, b) }) }
+                batch.forEachIndexed { i, (a, b) ->
+                    val answer = answers?.getOrNull(i)
+                    when {
+                        answer == null || answer.pending -> waiting = true
+                        answer.path != null -> found[gapKey(a, b)] = answer.path!!
+                        else -> noRoad += gapKey(a, b)
+                    }
+                }
+            }
+            roadPaths = found
+            if (!waiting) return@LaunchedEffect
+            delay(ROAD_PATH_RETRY_MS)
+        }
+    }
+    LaunchedEffect(style, gMap, route, stops, lowZoom, hiddenHalt, overspeedLimit, roadPaths) {
         if (style == null && gMap == null) return@LaunchedEffect
         val shown = if (hiddenHalt in stops.indices) stops.filterIndexed { i, _ -> i != hiddenHalt } else stops
         // The line skips weak-satellite fixes, impossible jumps and the drift around a
         // halt (drawingRoute); replay, distance and stops keep the full cleaned route.
         val radius = haltClusterRadius(if (lowZoom) 0.0 else HALT_CLUSTER_ZOOM)
-        style?.let { MapLayers.setRoute(it, drawingRoute(route), shown, radius) }
+        style?.let { MapLayers.setRoute(it, drawingRoute(route), shown, radius, roadPaths = roadPaths) }
         // Google's badges keep their indexes into the full day, so a tap opens the right halt
         // even while the one under the car is left off.
-        gMap?.let { GoogleLayers.setRoute(it, drawingRoute(route), stops, radius, hidden = hiddenHalt) }
+        gMap?.let { GoogleLayers.setRoute(it, drawingRoute(route), stops, radius, hidden = hiddenHalt, roadPaths = roadPaths) }
     }
     // Fitting the route is separate from redrawing the halts: merging or splitting the halt badges
     // as the viewer crosses a zoom level must never move the camera (it used to re-fit and zoom out).
@@ -1031,3 +1064,9 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
         }
     }
 }
+
+/** The server routes at most this many gaps per request. */
+private const val ROAD_PATH_BATCH = 30
+/** Gaps still being routed are asked about again after this long, this many rounds at most. */
+private const val ROAD_PATH_RETRY_MS = 3000L
+private const val ROAD_PATH_TRIES = 8

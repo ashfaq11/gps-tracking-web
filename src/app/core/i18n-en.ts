@@ -1721,6 +1721,7 @@ export const EN: Record<string, string> = {
   'deviceName.placeholder': 'Vehicle/Car/Driver name',
   'map.recentre': 'Centre on vehicles',
   'map.halted': 'Halted',
+  'map.likelyRoad': 'Likely road: no positions were received along here',
   'map.haltedFor': 'Halted for {duration}',
   // --- Devices row actions ---
   'devices.col.actions': 'Actions',
