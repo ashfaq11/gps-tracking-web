@@ -257,18 +257,34 @@ tr.pinned td:first-child {
   flex: none;
 }
 
-/* Over 80 km/h: sits in the bar's top padding, so the bar keeps its size. */
-.replay .over-speed {
+/* The red speed key: sits in the bar's top padding, so the bar keeps its size. */
+.replay .red-legend {
   position: absolute;
   bottom: 100%;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.62rem;
   line-height: 1;
   font-weight: 600;
   white-space: nowrap;
-  color: rgb(220 38 38 / 0.7);
+  color: rgb(217 48 37 / 0.75);
+  opacity: 0.8;
   pointer-events: none;
+}
+
+.replay .red-legend .row {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.replay .red-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
 }
 
 .replay .play {

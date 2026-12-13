@@ -141,10 +141,16 @@
       <!-- Nothing to replay until a window's history is loaded. -->
       @if (!isCurrent()) {
         <div class="replay">
-          <!-- The speed, only over 80 km/h: small and red, just above the play button, in the bar's own padding. -->
+          <!-- The speed colours' key, red rows only, when the route has a red stretch: small and
+               see-through, just above the play button, in the bar's own padding. -->
           <span class="play-wrap">
-            @if (overSpeed(); as over) {
-              <span class="over-speed mono">{{ over }}</span>
+            @if (redLegend().length) {
+              <span class="red-legend">
+                {{ 'map.speedLegend' | translate }}
+                @for (row of redLegend(); track row.color) {
+                  <span class="row"><i [style.background]="row.color"></i>{{ row.label }}</span>
+                }
+              </span>
             }
             <button
               type="button"
@@ -248,9 +254,6 @@
         (pointClick)="selectFix($event)"
         (zoomChange)="onMapZoom($event)"
       />
-      @if (chronological().length > 1) {
-        <app-speed-legend [limitKmh]="speedLimit()" />
-      }
 
       <!-- Over the map, above its re-centre button, rather than in a strip of
            its own above it. -->

@@ -56,7 +56,7 @@ import { LiveSocket } from '../../core/live-socket.service';
 import { TrackingStore, messageFor } from '../../core/tracking-store';
 import { environment } from '../../../environments/environment';
 import { MapView } from '../../shared/map/map';
-import { SpeedLegend } from '../../shared/map/speed-legend';
+import { SPEED_BAND_COLORS, speedBand, speedLegend } from '../../shared/map/speed-bands';
 import {
   HALT_CLUSTER_FAR_M,
   HALT_CLUSTER_NEAR_M,
@@ -119,8 +119,6 @@ const DATE_PICKER_MAX_DAYS_BACK = 90;
 /** Under this, a fix within PARKED_RADIUS_M of a stop is parking jitter, not a departure. */
 const PARKED_JITTER_KMH = 5;
 
-/** Above this the replay bar shows the speed (small, red); at or below it nothing. */
-const OVER_SPEED_KMH = 80;
 /**
  * A tracker that goes silent while parked (28212: no ignition wire) leaves a
  * gap of this many minutes or more that starts and ends within
@@ -172,7 +170,6 @@ export type DetailPane = 'map' | 'history' | 'controls' | 'info';
     Loading,
     FormsModule,
     MapView,
-    SpeedLegend,
     RefreshBar,
     RelativeTimePipe,
     DeviceName,
@@ -540,10 +537,15 @@ export class DeviceDetail {
     return this.chronological()[index] ?? this.latest();
   });
 
-  /** The shown fix's speed, only when it is over 80 km/h: the small red note above the play button. */
-  protected readonly overSpeed = computed(() => {
-    const kmh = this.shownFix()?.speed_kmh ?? 0;
-    return kmh > OVER_SPEED_KMH ? formatSpeed(kmh) : null;
+  /**
+   * The speed colours' key, red rows only, shown in the replay bar above the play button --
+   * and only when the day's route has a stretch in a red band (80 km/h and over, or over the
+   * vehicle's own limit). Replaces the key that used to lie on the map.
+   */
+  protected readonly redLegend = computed(() => {
+    const limit = this.speedLimit();
+    const fast = this.chronological().some((f) => speedBand(f.speed_kmh ?? 0, limit) > 0);
+    return fast ? speedLegend(limit).filter((row) => row.color !== SPEED_BAND_COLORS[0]) : [];
   });
 
   /**
@@ -640,8 +642,7 @@ export class DeviceDetail {
         halted,
         haltedMinutes,
         moving,
-        // No km/h caption on this map: a speed over 80 shows in the replay bar instead (overSpeed).
-        speedKmh: null,
+        speedKmh: moving ? speedKmh : null,
         // Current location (not mid-replay) on a fresh fix pulses like the
         // replay dot does, even when parked or reporting no course.
         livePulse: replayIndex === null && (status === 'live' || status === 'idle'),

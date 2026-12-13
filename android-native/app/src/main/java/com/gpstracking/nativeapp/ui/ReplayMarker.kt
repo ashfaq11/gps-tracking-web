@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -23,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -33,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,6 +43,7 @@ import com.gpstracking.nativeapp.ui.map.MapLayers
 import kotlin.math.roundToInt
 
 private val MARKER = 44.dp
+private val LABEL = 20.dp
 private val WIDTH = 120.dp
 
 /**
@@ -48,8 +52,8 @@ private val WIDTH = 120.dp
  * thread, a frame or more late and unevenly -- the stutter. Here each frame
  * only moves and turns two images: `position` (map pixels) and `rotation`
  * are read in the layout and draw phases, so playback never recomposes.
- * `speed` is no longer drawn on the map (a speed over 80 km/h shows in the replay panel);
- * empty means standing still, which turns off the moving rings.
+ * `speed` empty means standing still, which turns off the moving rings.
+ * `label` is the km/h drawn above the vehicle (only while the replay plays), empty for none.
  */
 @Composable
 fun ReplayMarker(
@@ -59,6 +63,7 @@ fun ReplayMarker(
     speed: () -> String,
     live: Boolean = false,
     parked: () -> Boolean = { false },
+    label: () -> String = { "" },
 ) {
     val density = LocalDensity.current
     // Battery saver: no endless animation, the rings stand still.
@@ -77,7 +82,7 @@ fun ReplayMarker(
     val halo = remember(density.density) { MapLayers.replayHalo(density.density).asImageBitmap() }
     val art = painterResource(MapLayers.vehicleArt(vehicleType))
     val half = with(density) { (WIDTH / 2).roundToPx() }
-    val above = with(density) { (MARKER / 2).roundToPx() }
+    val above = with(density) { (LABEL + MARKER / 2).roundToPx() }
     Column(
         Modifier
             .width(WIDTH)
@@ -87,6 +92,17 @@ fun ReplayMarker(
             },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Text(
+            label(),
+            modifier = Modifier.height(LABEL),
+            textAlign = TextAlign.Center,
+            style = TextStyle(
+                color = Color(0xFF14532D),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                shadow = Shadow(Color.White, blurRadius = 6f),
+            ),
+        )
         Box(Modifier.size(MARKER), contentAlignment = Alignment.Center) {
             // Google-style moving look, while a speed is shown: a steady blue
             // ring and a blue pulse blinking outward. Read in the draw phase only.
