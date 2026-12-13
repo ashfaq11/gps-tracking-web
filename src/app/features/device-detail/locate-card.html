@@ -1,60 +1,70 @@
 @if (!unavailable()) {
-  <section class="card locate" data-testid="locate-card">
-    <div class="card-head">
-      <h2>{{ 'locate.title' | translate }}</h2>
-    </div>
-    <div class="body">
-      <p class="hint faint">{{ 'locate.intro' | translate }}</p>
-      <div class="actions">
-        <button
-          type="button"
-          class="primary"
-          data-testid="locate-send"
-          [disabled]="sending() || waiting(result())"
-          (click)="locate()"
-        >
-          {{ 'locate.send' | translate }}
+  <section class="locate" data-testid="locate-card">
+    <div class="actions">
+      <button
+        type="button"
+        class="primary locate-send"
+        data-testid="locate-send"
+        [disabled]="sending() || waiting(result())"
+        (click)="locate()"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" />
+        </svg>
+        {{ 'locate.title' | translate }}
+      </button>
+      @if (!waiting(result()) && result()?.position) {
+        <button type="button" class="ghost" data-testid="locate-show" (click)="mapOpen.set(true)">
+          {{ 'locate.showMap' | translate }}
         </button>
-      </div>
-
-      @if (error(); as message) {
-        <p class="alert" role="alert">{{ message }}</p>
       }
+    </div>
 
-      @if (result()?.command; as command) {
-        @if (waiting(result())) {
-          <p class="progress" aria-live="polite">
-            <span class="spinner" aria-hidden="true"></span>
-            {{ 'engine.status.' + command.status | translate }}
-          </p>
-        } @else if (result()?.position; as p) {
-          <div class="found" aria-live="polite" data-testid="locate-found">
-            <span class="faint"
-              >{{ 'locate.found' | translate }} ·
-              {{ p.fixed_at ?? command.completed_at ?? command.requested_at | relativeTime }}</span
-            >
+    @if (error(); as message) {
+      <p class="alert" role="alert">{{ message }}</p>
+    }
+
+    @if (result()?.command; as command) {
+      @if (waiting(result())) {
+        <p class="progress" aria-live="polite">
+          <span class="spinner" aria-hidden="true"></span>
+          {{ 'locate.asking' | translate }} · {{ 'engine.status.' + command.status | translate }}
+        </p>
+      } @else if (result()?.position; as p) {
+        <div class="found" aria-live="polite" data-testid="locate-found">
+          <span class="faint"
+            >{{ 'locate.found' | translate }} ·
+            {{ answeredAt(result()!) | relativeTime }} ·
             <a [href]="mapsUrl(p.latitude, p.longitude)" target="_blank" rel="noopener noreferrer">{{
               coords(p.latitude, p.longitude)
-            }}</a>
-            @if (!p.gps_fixed) {
-              <span class="hint warn">{{ 'locate.noFix' | translate }}</span>
-            }
-            <span class="hint faint">{{ 'locate.saved' | translate }}</span>
-          </div>
-        } @else if (command.status === 'confirmed' || command.status === 'failed') {
-          <p class="alert" role="alert">
-            {{
-              (command.error === 'no_position' ? 'locate.noPosition' : 'engine.error.' + (command.error ?? 'tracker_reported_failure'))
-                | translate
-            }}
-          </p>
-          @if (command.reply) {
-            <code class="reply">{{ command.reply }}</code>
+            }}</a></span
+          >
+          @if (!p.gps_fixed) {
+            <span class="hint warn">{{ 'locate.noFix' | translate }}</span>
           }
-        } @else {
-          <p class="hint faint">{{ 'engine.status.' + command.status | translate }}</p>
+        </div>
+      } @else if (command.status === 'confirmed' || command.status === 'failed') {
+        <p class="alert" role="alert">
+          {{
+            (command.error === 'no_position' ? 'locate.noPosition' : 'engine.error.' + (command.error ?? 'tracker_reported_failure'))
+              | translate
+          }}
+        </p>
+        @if (command.reply) {
+          <code class="reply">{{ command.reply }}</code>
         }
+      } @else {
+        <p class="hint faint">{{ 'engine.status.' + command.status | translate }}</p>
       }
-    </div>
+    }
   </section>
+
+  @if (mapOpen() && result()?.position; as p) {
+    <app-locate-map-dialog
+      [deviceId]="deviceId()"
+      [position]="p"
+      [at]="answeredAt(result()!)"
+      (closed)="mapOpen.set(false)"
+    />
+  }
 }
