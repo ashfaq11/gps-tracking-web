@@ -58,5 +58,5 @@ export const HALTED_AMBER = '#f59e0b';
  */
 export const TRAIL = {
   dark: { line: '#38bdf8', dot: '#7dd3fc', arrow: '#7dd3fc', outline: '#0b1017' },
-  light: { line: '#0369a1', dot: '#0284c7', arrow: '#0369a1', outline: '#ffffff' },
+  light: { line: '#1a73e8', dot: '#0284c7', arrow: '#0369a1', outline: '#ffffff' },
 } as const;

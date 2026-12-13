@@ -241,14 +241,21 @@ struct NativeHistoryView: View {
                 Section("Route playback · \(fixes.count) positions") {
                     Map(position: $mapPosition) {
                         if fixes.count > 1 {
+                            // A thin dark outline under the speed-coloured runs, as web and Android draw it.
                             MapPolyline(coordinates: fixes.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) })
-                                .stroke(.blue, lineWidth: 4)
+                                .stroke(SpeedBands.outline, style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
+                            ForEach(SpeedBands.runs(fixes)) { run in
+                                MapPolyline(coordinates: run.coordinates)
+                                    .stroke(SpeedBands.colors[run.band], style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+                            }
                         }
                         if let first = fixes.first {
                             Marker("Start", coordinate: CLLocationCoordinate2D(latitude: first.latitude, longitude: first.longitude))
+                                .tint(SpeedBands.startGreen)
                         }
                         if let last = fixes.last {
                             Marker("End", coordinate: CLLocationCoordinate2D(latitude: last.latitude, longitude: last.longitude))
+                                .tint(SpeedBands.endRed)
                         }
                         if fixes.indices.contains(selectedIndex) {
                             let current = fixes[selectedIndex]
@@ -257,6 +264,7 @@ struct NativeHistoryView: View {
                             }
                         }
                     }
+                    .overlay(alignment: .bottomLeading) { if fixes.count > 1 { SpeedLegendView() } }
                     .frame(height: 280)
                     Slider(value: Binding(
                         get: { Double(selectedIndex) },

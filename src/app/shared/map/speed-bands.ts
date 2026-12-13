@@ -1,32 +1,31 @@
 /**
- * Speed-coloured history tracks: the route drawn green, amber, orange or red
- * by how fast the vehicle was going, so speeding stands out at a glance.
+ * Speed-coloured history tracks: the route drawn blue, light red or full red by how
+ * fast the vehicle was going, in Google Maps' traffic colours, so speeding
+ * stands out at a glance.
  *
- * Bands, km/h: green under 40, amber 40-60, orange 60-80, red above 80. When
- * the vehicle's own overspeed limit is known, red starts above that limit
- * instead (and the lower bands stop there).
+ * Bands, km/h: blue under 80, light red 80-100, full red above 100. When the
+ * vehicle's own overspeed limit is known, red starts above that limit instead
+ * (and the lower bands stop there).
  *
  * Consecutive edges in the same band are one run (one line), not one line
  * per fix, and each run is thinned with Douglas-Peucker first: a 500 km day
  * can carry tens of thousands of fixes, most of them on a straight road.
  */
 
-export type SpeedBand = 0 | 1 | 2 | 3;
+export type SpeedBand = 0 | 1 | 2;
 
-/** green, amber, orange, red -- the same order as SpeedBand. */
-export const SPEED_BAND_COLORS: readonly string[] = ['#16a34a', '#eab308', '#f97316', '#dc2626'];
+/** blue, light red, full red -- the same order as SpeedBand. */
+export const SPEED_BAND_COLORS: readonly string[] = ['#1a73e8', '#f28b82', '#d93025'];
 
-export const SPEED_BAND_LIMITS: readonly number[] = [40, 60, 80];
+/** Light red from the first, full red above the second. */
+export const SPEED_BAND_LIMITS: readonly number[] = [80, 100];
 
 /** Douglas-Peucker tolerance, metres: well under a lane's width. */
 export const SIMPLIFY_TOLERANCE_M = 4;
 
 export function speedBand(kmh: number, limitKmh?: number | null): SpeedBand {
-  const redAbove = limitKmh && limitKmh > 0 ? limitKmh : SPEED_BAND_LIMITS[2];
+  const redAbove = limitKmh && limitKmh > 0 ? limitKmh : SPEED_BAND_LIMITS[1];
   if (kmh > redAbove) {
-    return 3;
-  }
-  if (kmh >= SPEED_BAND_LIMITS[1]) {
     return 2;
   }
   return kmh >= SPEED_BAND_LIMITS[0] ? 1 : 0;
@@ -34,16 +33,15 @@ export function speedBand(kmh: number, limitKmh?: number | null): SpeedBand {
 
 /** Legend rows: the band colour and its range, in km/h. */
 export function speedLegend(limitKmh?: number | null): { color: string; label: string }[] {
-  const red = limitKmh && limitKmh > 0 ? limitKmh : SPEED_BAND_LIMITS[2];
-  const [a, b] = SPEED_BAND_LIMITS;
+  const red = limitKmh && limitKmh > 0 ? limitKmh : SPEED_BAND_LIMITS[1];
+  const a = SPEED_BAND_LIMITS[0];
   const rows = [
     { color: SPEED_BAND_COLORS[0], label: `< ${Math.min(a, red)}` },
-    { color: SPEED_BAND_COLORS[1], label: `${a}–${Math.min(b, red)}` },
-    { color: SPEED_BAND_COLORS[2], label: `${b}–${red}` },
-    { color: SPEED_BAND_COLORS[3], label: `> ${red}` },
+    { color: SPEED_BAND_COLORS[1], label: `${a}–${red}` },
+    { color: SPEED_BAND_COLORS[2], label: `> ${red}` },
   ];
-  // A limit under a band's start leaves that band empty: drop it.
-  return rows.filter((_, i) => i === 0 || i === 3 || (i === 1 ? red > a : red > b));
+  // A limit under 80 leaves the light-red band empty: drop it.
+  return rows.filter((_, i) => i !== 1 || red > a);
 }
 
 export interface TrackRun {

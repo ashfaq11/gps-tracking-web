@@ -315,9 +315,11 @@ object MapLayers {
         style.addSource(GeoJsonSource(SPEED, FeatureCollection.fromFeatures(emptyList())))
         style.addSource(GeoJsonSource(ENDS, FeatureCollection.fromFeatures(emptyList())))
         add(
+            // A thin dark outline, so the route reads on light maps and satellite.
             LineLayer("$ROUTE-casing", ROUTE).withProperties(
-                PropertyFactory.lineColor("#FFFFFF"),
-                PropertyFactory.lineWidth(10.5f),
+                PropertyFactory.lineColor("#0F172A"),
+                PropertyFactory.lineOpacity(0.6f),
+                PropertyFactory.lineWidth(8f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             ),
@@ -325,7 +327,7 @@ object MapLayers {
         add(
             LineLayer(ROUTE, SPEED).withProperties(
                 // Each run's band colour (SpeedBands); route blue where the route is drawn plain.
-                PropertyFactory.lineColor(Expression.toColor(Expression.coalesce(Expression.get("color"), Expression.literal("#0369A1")))),
+                PropertyFactory.lineColor(Expression.toColor(Expression.coalesce(Expression.get("color"), Expression.literal("#1A73E8")))),
                 PropertyFactory.lineWidth(6f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
@@ -604,8 +606,8 @@ object MapLayers {
     }
 
     /**
-     * [speedLimitKmh] set draws the route speed-coloured, red above that limit (SpeedBands); null
-     * draws it plain blue. Either way each stretch is thinned, so a 500 km day stays smooth.
+     * Draws the route speed-coloured (SpeedBands: blue, light red, full red); [speedLimitKmh] set
+     * starts full red above that limit. Each stretch is thinned, so a 500 km day stays smooth.
      */
     fun setRoute(style: Style, route: List<Fix>, stops: List<Stop>, haltRadiusM: Double = HALT_CLUSTER_NEAR_M, speedLimitKmh: Int? = null) {
         if (routeSnapshots[style] == Triple(route, stops, speedLimitKmh)) return
@@ -617,7 +619,7 @@ object MapLayers {
         (breaks + route.size).forEach { end ->
             if (end - from >= 2) {
                 val stretch = route.subList(from, end)
-                stretches += if (speedLimitKmh != null) SpeedBands.runs(stretch, speedLimitKmh) else listOf(SpeedBands.Run(SpeedBands.simplify(stretch), -1))
+                stretches += SpeedBands.runs(stretch, speedLimitKmh)
             }
             from = end
         }

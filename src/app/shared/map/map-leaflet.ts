@@ -1103,7 +1103,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
       .filter((runs) => runs.length);
     const routes = runsPerRoute.map(joinRuns);
 
-    // As the app draws it: a white casing under a solid line.
+    // As the app draws it: a thin dark outline under a solid line.
     for (const segment of routes) {
       L.polyline(segment, {
         color: ROUTE_CASING_COLOR,

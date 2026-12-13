@@ -1,21 +1,23 @@
 import { SPEED_BAND_COLORS, joinRuns, simplifyPath, speedBand, speedLegend, speedRuns, trackSegments } from './speed-bands';
 
 describe('speedBand', () => {
-  it('splits at 40, 60 and above 80', () => {
-    expect([0, 39, 40, 59, 60, 80, 81].map((s) => speedBand(s))).toEqual([0, 0, 1, 1, 2, 2, 3]);
+  it('is blue under 80, light red 80-100 and full red above 100', () => {
+    expect([0, 79, 80, 100, 101].map((s) => speedBand(s))).toEqual([0, 0, 1, 1, 2]);
   });
 
   it('starts red above the vehicle limit', () => {
-    expect(speedBand(55, 50)).toBe(3);
-    expect(speedBand(45, 50)).toBe(1);
-    expect(speedBand(90, 100)).toBe(2);
+    expect(speedBand(55, 50)).toBe(2);
+    expect(speedBand(45, 50)).toBe(0);
+    expect(speedBand(85, 90)).toBe(1);
+    expect(speedBand(95, 90)).toBe(2);
   });
 });
 
 describe('speedLegend', () => {
   it('drops bands a low limit leaves empty', () => {
-    expect(speedLegend().map((r) => r.label)).toEqual(['< 40', '40–60', '60–80', '> 80']);
-    expect(speedLegend(50).map((r) => r.label)).toEqual(['< 40', '40–50', '> 50']);
+    expect(speedLegend().map((r) => r.label)).toEqual(['< 80', '80–100', '> 100']);
+    expect(speedLegend(90).map((r) => r.label)).toEqual(['< 80', '80–90', '> 90']);
+    expect(speedLegend(50).map((r) => r.label)).toEqual(['< 50', '> 50']);
   });
 });
 
@@ -23,16 +25,16 @@ describe('speedRuns', () => {
   const line = (n: number) => Array.from({ length: n }, (_, i) => [17, 78 + i * 0.001] as const);
 
   it('groups consecutive edges of one band into one run', () => {
-    const runs = speedRuns(line(6), [10, 10, 10, 90, 90, 90]);
-    // The 10 -> 90 edge averages 50: amber.
-    expect(runs.map((r) => r.color)).toEqual([SPEED_BAND_COLORS[0], SPEED_BAND_COLORS[1], SPEED_BAND_COLORS[3]]);
+    const runs = speedRuns(line(6), [70, 70, 70, 120, 120, 120]);
+    // The 70 -> 120 edge averages 95: light red.
+    expect(runs.map((r) => r.color)).toEqual([SPEED_BAND_COLORS[0], SPEED_BAND_COLORS[1], SPEED_BAND_COLORS[2]]);
     // Runs share their boundary point, so the line stays joined.
     expect(runs[0].points.at(-1)).toEqual(runs[1].points[0]);
     expect(joinRuns(runs).length).toBe(4);
   });
 
   it('keeps the band through unknown speeds and draws plain without speeds', () => {
-    expect(speedRuns(line(4), [90, null, null, null]).map((r) => r.color)).toEqual([SPEED_BAND_COLORS[3]]);
+    expect(speedRuns(line(4), [120, null, null, null]).map((r) => r.color)).toEqual([SPEED_BAND_COLORS[2]]);
     expect(speedRuns(line(4)).map((r) => r.color)).toEqual([null]);
   });
 });

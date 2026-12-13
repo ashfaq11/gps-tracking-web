@@ -18,10 +18,10 @@ export const HISTORY_MARK_SIZE: Record<HistoryMarkName, readonly [number, number
 
 export const HISTORY_MARK_RATIO = 2;
 
-/** The route as the app draws it: a white casing under a solid line. */
-export const ROUTE_WIDTH = 4;
-export const ROUTE_CASING_WIDTH = 7;
-export const ROUTE_CASING_COLOR = '#ffffff';
+/** The route as the app draws it: a thin dark outline under a solid line, so it reads on light maps and satellite. */
+export const ROUTE_WIDTH = 6;
+export const ROUTE_CASING_WIDTH = 8;
+export const ROUTE_CASING_COLOR = 'rgba(15, 23, 42, 0.6)';
 export const GAP_COLOR = '#64748b';
 export const GAP_WIDTH = 3;
 /** Chevrons this far apart along the line, in screen pixels, and only from this (MapLibre) zoom in. */
