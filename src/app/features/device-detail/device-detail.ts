@@ -118,6 +118,9 @@ const DATE_PICKER_MAX_DAYS_BACK = 90;
 
 /** Under this, a fix within PARKED_RADIUS_M of a stop is parking jitter, not a departure. */
 const PARKED_JITTER_KMH = 5;
+
+/** Above this the replay bar shows the speed (small, red); at or below it nothing. */
+const OVER_SPEED_KMH = 80;
 /**
  * A tracker that goes silent while parked (28212: no ignition wire) leaves a
  * gap of this many minutes or more that starts and ends within
@@ -537,6 +540,12 @@ export class DeviceDetail {
     return this.chronological()[index] ?? this.latest();
   });
 
+  /** The shown fix's speed, only when it is over 80 km/h: the small red note above the play button. */
+  protected readonly overSpeed = computed(() => {
+    const kmh = this.shownFix()?.speed_kmh ?? 0;
+    return kmh > OVER_SPEED_KMH ? formatSpeed(kmh) : null;
+  });
+
   /**
    * Exactly where to draw the marker: between two fixes while replaying,
    * on the newest fix otherwise.
@@ -631,7 +640,8 @@ export class DeviceDetail {
         halted,
         haltedMinutes,
         moving,
-        speedKmh: moving ? speedKmh : null,
+        // No km/h caption on this map: a speed over 80 shows in the replay bar instead (overSpeed).
+        speedKmh: null,
         // Current location (not mid-replay) on a fresh fix pulses like the
         // replay dot does, even when parked or reporting no course.
         livePulse: replayIndex === null && (status === 'live' || status === 'idle'),

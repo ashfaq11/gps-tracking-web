@@ -85,8 +85,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.ApiException
 import com.gpstracking.core.DeviceDriving
@@ -488,6 +490,17 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
             fix?.speedKmh?.takeIf { it > 0 }?.let { formatSpeed(it) }.orEmpty()
         }
     }
+    // Over 80 km/h only: the small red speed in the replay panel, above the play button (the map shows none).
+    val overSpeedLabel by remember(replay, liveNow) {
+        derivedStateOf {
+            val fix = if (playing || at < replay.end - 1e-6) {
+                replay.point(at)?.let { route.getOrNull(it.fixIndex) }
+            } else {
+                route.lastOrNull()?.takeIf { liveNow }
+            }
+            fix?.speedKmh?.takeIf { it > 80 }?.let { formatSpeed(it) }.orEmpty()
+        }
+    }
     // The vehicle reads 0 km/h here: it is at a halt, whose P pin lies under the car.
     val parkedHere by remember(replay) {
         derivedStateOf { replay.point(at)?.let { route.getOrNull(it.fixIndex) }?.let { (it.speedKmh ?: 0) == 0 } == true }
@@ -854,6 +867,20 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                             contentAlignment = Alignment.Center,
                         ) {
                             Box(Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)))
+                            // Over 80 km/h: the speed, small and see-through red, centred over the play
+                            // button inside this strip, so the panel keeps its size.
+                            if (overSpeedLabel.isNotEmpty()) {
+                                Text(
+                                    overSpeedLabel,
+                                    modifier = Modifier.align(Alignment.BottomStart).width(mapButtonSize() + 6.dp),
+                                    textAlign = TextAlign.Center,
+                                    color = Color(0xFFDC2626).copy(alpha = 0.7f),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             FilledIconButton(onClick = { playing = !playing }, modifier = Modifier.size(mapButtonSize() + 6.dp)) {
