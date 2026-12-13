@@ -35,7 +35,7 @@
       <div class="col">
         <section class="card week">
           <div class="week-head">
-            <strong>{{ heading() }}</strong>
+            <strong>{{ heading() }} <span class="week-unit faint">· {{ 'native.history.kmPerDay' | translate }}</span></strong>
             <app-day-picker
               [value]="day()"
               [min]="earliest"

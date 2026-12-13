@@ -77,6 +77,11 @@
   margin-bottom: 8px;
 }
 
+.week-unit {
+  font-weight: 500;
+  font-size: 0.85em;
+}
+
 .week-head app-day-picker {
   display: block;
   width: 10.5rem;
