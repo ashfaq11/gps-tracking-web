@@ -94,6 +94,7 @@ describe('DeviceDetail — custom range', () => {
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]),
+      roadPaths: () => of([]),
       history: (_id: string, _limit: number, since?: string, until?: string) => {
         historyCalls.push({ since, until });
         return of(fixes);
@@ -350,7 +351,7 @@ describe('DeviceDetail — every stop along the trail, not just the current one'
       ignitionHealthList: () => of([]),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
-      addresses: () => of([]), history: () => of(history), latest: () => of(history[0] ?? null) };
+      addresses: () => of([]), roadPaths: () => of([]), history: () => of(history), latest: () => of(history[0] ?? null) };
     const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => storeHalted, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
@@ -661,7 +662,7 @@ describe('DeviceDetail — the device\'s own marker shows halted state', () => {
       ignitionHealthList: () => of([]),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
-      addresses: () => of([]), history: () => of([latest]), latest: () => of(latest) };
+      addresses: () => of([]), roadPaths: () => of([]), history: () => of([latest]), latest: () => of(latest) };
     // This is the exact bug reported: the fleet map already derives this
     // from TrackingStore.haltedMinutes, but this page's own marker never
     // called it at all, so it showed no halted state no matter how long a
@@ -726,7 +727,7 @@ describe('DeviceDetail — populates the shared store when opened directly', () 
       ignitionHealthList: () => of([]),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
-      addresses: () => of([]), history: () => of([]), latest: () => of(null) };
+      addresses: () => of([]), roadPaths: () => of([]), history: () => of([]), latest: () => of(null) };
     const fakeStore = {
       devices: signal([]),
       hasLoaded: () => false, // nothing else has loaded the store yet
@@ -791,7 +792,7 @@ describe('DeviceDetail — halted stat tile', () => {
       ignitionHealthList: () => of([]),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
-      addresses: () => of([]), history: () => of([latest]), latest: () => of(latest) };
+      addresses: () => of([]), roadPaths: () => of([]), history: () => of([latest]), latest: () => of(latest) };
     const fakeStore = {
       devices: signal([]),
       hasLoaded: () => true,
@@ -867,7 +868,7 @@ describe('DeviceDetail — halted note in the history table', () => {
       ignitionHealthList: () => of([]),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
-      addresses: () => of([]), history: () => of(history), latest: () => of(history[0] ?? null) };
+      addresses: () => of([]), roadPaths: () => of([]), history: () => of(history), latest: () => of(history[0] ?? null) };
     const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string, params?: Record<string, string | number>) =>
@@ -956,7 +957,7 @@ describe('DeviceDetail — a stop collapses to one row in the history table', ()
       ignitionHealthList: () => of([]),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
-      addresses: () => of([]), history: () => of(history), latest: () => of(history[0] ?? null) };
+      addresses: () => of([]), roadPaths: () => of([]), history: () => of(history), latest: () => of(history[0] ?? null) };
     const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
@@ -1040,7 +1041,7 @@ describe('DeviceDetail — pinning a row far from the current position', () => {
       ignitionHealthList: () => of([]),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
-      addresses: () => of([]), history: () => of([current, distant]), latest: () => of(current) };
+      addresses: () => of([]), roadPaths: () => of([]), history: () => of([current, distant]), latest: () => of(current) };
     const fakeStore = { devices: signal([]), hasLoaded: () => true, refresh: () => {}, refreshIfStale: () => {}, haltedMinutes: () => null, latestFor: () => null };
     const fakeNames = { labelFor: (id: string) => id, hasName: () => false, nameFor: () => null };
     const fakeLanguage = { t: (key: string) => key };
@@ -1148,7 +1149,7 @@ describe('DeviceDetail — playback over a halt', () => {
       ignitionHealthList: () => of([]),
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
-      addresses: () => of([]), history: () => of(fixes), latest: () => of(null) };
+      addresses: () => of([]), roadPaths: () => of([]), history: () => of(fixes), latest: () => of(null) };
     const fakeStore = {
       devices: signal([]),
       hasLoaded: () => true,
@@ -1324,6 +1325,7 @@ describe('DeviceDetail — trail gaps', () => {
             savedPlaces: () => of([]),
             topPlaces: () => of([] as never[]),
       addresses: () => of([]),
+      roadPaths: () => of([]),
             history: () => of([...fixes].reverse()),
             latest: () => of(null),
           },
@@ -1476,6 +1478,7 @@ describe('DeviceDetail — the trail is straight lines, not a routed guess', () 
             savedPlaces: () => of([]),
             topPlaces: () => of([] as never[]),
       addresses: () => of([]),
+      roadPaths: () => of([]),
             history: () => of([...fixes].reverse()),
             latest: () => of(null),
           },
@@ -1592,6 +1595,7 @@ describe('DeviceDetail — changing the date', () => {
       savedPlaces: () => of([]),
       topPlaces: () => of([] as never[]),
       addresses: () => of([]),
+      roadPaths: () => of([]),
       history: (_id: string, _limit: number, since?: string) => {
         const reply = new Subject<Fix[]>();
         answers.push({ since, reply });
