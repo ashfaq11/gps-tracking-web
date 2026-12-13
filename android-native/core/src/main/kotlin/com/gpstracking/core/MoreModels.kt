@@ -365,6 +365,27 @@ data class DeviceCommand(
     val error: String? = null,
 )
 
+/** The position a tracker gave in its answer to WHERE#. */
+@Serializable
+data class LocatedPosition(
+    val latitude: Double,
+    val longitude: Double,
+    @SerialName("speed_kmh") val speedKmh: Int? = null,
+    @SerialName("fixed_at") val fixedAt: String? = null,
+    /** False: no GPS fix, its last known position. */
+    @SerialName("gps_fixed") val gpsFixed: Boolean = true,
+)
+
+/** GET /devices/{id}/locate: the newest WHERE# and, once answered, the position. */
+@Serializable
+data class LocateResult(
+    val command: DeviceCommand? = null,
+    val position: LocatedPosition? = null,
+) {
+    /** Queued for the tracker, or sent and waiting for its answer. */
+    val waiting: Boolean get() = command?.status == "queued" || command?.status == "sent"
+}
+
 @Serializable
 data class RelayState(
     @SerialName("device_id") val deviceId: String,

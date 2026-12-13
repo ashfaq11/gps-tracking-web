@@ -382,6 +382,8 @@
   <div class="pane pane-group" id="pane-controls" role="tabpanel" aria-labelledby="pane-tab-controls" [class.pane-hidden]="shownPane() !== 'controls'">
     <!-- Engine cut-off: admins only, as the API itself requires. -->
     @if (auth.isAdmin()) {
+      <!-- Where is it now: WHERE#, whose answer is saved as a new position. -->
+      <app-locate-card [deviceId]="deviceId()" (located)="onLocated()" />
       <app-engine-panel [deviceId]="deviceId()" [ignition]="deviceRow()?.ignition" [label]="vehicleLabel()" />
       <!-- How often it reports: more positions inside corners is what makes
            the route follow the road. -->

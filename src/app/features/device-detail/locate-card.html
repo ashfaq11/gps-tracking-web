@@ -1,0 +1,60 @@
+@if (!unavailable()) {
+  <section class="card locate" data-testid="locate-card">
+    <div class="card-head">
+      <h2>{{ 'locate.title' | translate }}</h2>
+    </div>
+    <div class="body">
+      <p class="hint faint">{{ 'locate.intro' | translate }}</p>
+      <div class="actions">
+        <button
+          type="button"
+          class="primary"
+          data-testid="locate-send"
+          [disabled]="sending() || waiting(result())"
+          (click)="locate()"
+        >
+          {{ 'locate.send' | translate }}
+        </button>
+      </div>
+
+      @if (error(); as message) {
+        <p class="alert" role="alert">{{ message }}</p>
+      }
+
+      @if (result()?.command; as command) {
+        @if (waiting(result())) {
+          <p class="progress" aria-live="polite">
+            <span class="spinner" aria-hidden="true"></span>
+            {{ 'engine.status.' + command.status | translate }}
+          </p>
+        } @else if (result()?.position; as p) {
+          <div class="found" aria-live="polite" data-testid="locate-found">
+            <span class="faint"
+              >{{ 'locate.found' | translate }} ·
+              {{ p.fixed_at ?? command.completed_at ?? command.requested_at | relativeTime }}</span
+            >
+            <a [href]="mapsUrl(p.latitude, p.longitude)" target="_blank" rel="noopener noreferrer">{{
+              coords(p.latitude, p.longitude)
+            }}</a>
+            @if (!p.gps_fixed) {
+              <span class="hint warn">{{ 'locate.noFix' | translate }}</span>
+            }
+            <span class="hint faint">{{ 'locate.saved' | translate }}</span>
+          </div>
+        } @else if (command.status === 'confirmed' || command.status === 'failed') {
+          <p class="alert" role="alert">
+            {{
+              (command.error === 'no_position' ? 'locate.noPosition' : 'engine.error.' + (command.error ?? 'tracker_reported_failure'))
+                | translate
+            }}
+          </p>
+          @if (command.reply) {
+            <code class="reply">{{ command.reply }}</code>
+          }
+        } @else {
+          <p class="hint faint">{{ 'engine.status.' + command.status | translate }}</p>
+        }
+      }
+    </div>
+  </section>
+}

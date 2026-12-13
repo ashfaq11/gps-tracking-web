@@ -1,0 +1,30 @@
+.hint {
+  margin: 0;
+}
+
+.found {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.875rem;
+}
+
+.found a {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The tracker's own words when they hold no position. */
+.reply {
+  display: block;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised-2);
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.warn {
+  color: var(--warning, #b45309);
+}

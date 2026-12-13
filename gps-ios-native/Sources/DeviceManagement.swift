@@ -43,6 +43,27 @@ struct DeviceCommandInfo: Decodable, Identifiable {
     let error: String?
     enum CodingKeys: String, CodingKey { case id, action, command, status, reply, error; case requestedAt = "requested_at"; case completedAt = "completed_at" }
 }
+/// The position a tracker gave in its answer to WHERE#.
+struct DeviceLocatedPosition: Decodable, Sendable {
+    let latitude: Double
+    let longitude: Double
+    let fixedAt: String?
+    let gpsFixed: Bool
+    enum CodingKeys: String, CodingKey { case latitude, longitude; case fixedAt = "fixed_at"; case gpsFixed = "gps_fixed" }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        latitude = try values.decode(Double.self, forKey: .latitude)
+        longitude = try values.decode(Double.self, forKey: .longitude)
+        fixedAt = try values.decodeIfPresent(String.self, forKey: .fixedAt)
+        gpsFixed = try values.decodeIfPresent(Bool.self, forKey: .gpsFixed) ?? true
+    }
+}
+/// GET /devices/{id}/locate: the newest WHERE# and, once answered, the position.
+struct DeviceLocateResult: Decodable, Sendable {
+    let command: DeviceCommandInfo?
+    let position: DeviceLocatedPosition?
+    var waiting: Bool { command?.status == "queued" || command?.status == "sent" }
+}
 struct DeviceRelayWrite: Encodable { let action: String; let password: String? }
 struct DeviceRelayEnableWrite: Encodable { let enabled: Bool }
 struct DeviceTrackerState: Decodable {
@@ -136,6 +157,7 @@ struct NativeDeviceControlView: View {
     @State private var message: String?
     @State private var busy = false
     @State private var secretCode: String?
+    @State private var locate: DeviceLocateResult?
 
     private var isAdmin: Bool { store.user?.isAdmin == true && !store.isViewingAs }
 
@@ -168,6 +190,28 @@ struct NativeDeviceControlView: View {
                 Section("Share location") {
                     if let secretCode { Text("New share code: \(secretCode)").textSelection(.enabled) }
                     Button("Generate new share code") { Task { await generateCode() } }.disabled(busy)
+                }
+                Section("Where is it now?") {
+                    Button("Where") { Task { await sendWhere() } }.disabled(busy || locate?.waiting == true)
+                    Text("Asks the tracker for its position right now (WHERE#). Its answer is saved as a new position, so the map and history show it too.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    if let locate, let command = locate.command {
+                        if locate.waiting {
+                            HStack { ProgressView(); Text(command.status == "queued" ? "Waiting for the tracker to come online…" : "Sent — waiting for the tracker to answer…") }
+                        } else if let p = locate.position {
+                            let coords = String(format: "%.6f, %.6f", p.latitude, p.longitude)
+                            if let url = URL(string: "https://maps.apple.com/?q=\(p.latitude),\(p.longitude)") {
+                                Link(coords, destination: url).fontWeight(.semibold)
+                            }
+                            Text("Tracker answered · \(p.fixedAt ?? command.completedAt ?? command.requestedAt)").font(.caption).foregroundStyle(.secondary)
+                            if !p.gpsFixed { Text("No GPS fix: this is its last known position").font(.caption).foregroundStyle(.orange) }
+                            Text("Saved as the latest position").font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            Text(command.error == "no_position" ? "The tracker answered without a position" : (command.error ?? command.status.capitalized))
+                                .font(.caption).foregroundStyle(.red)
+                            if let reply = command.reply { Text(reply).font(.caption) }
+                        }
+                    }
                 }
                 Section("Engine cut-off") {
                     Toggle("Enable cut-off controls", isOn: Binding(
@@ -246,6 +290,7 @@ struct NativeDeviceControlView: View {
                 async let rel: DeviceRelayState = store.api.request("devices/\(device.id)/relay", token: token)
                 async let trk: DeviceTrackerState = store.api.request("devices/\(device.id)/tracker", token: token)
                 async let pkt: DevicePacketLog = store.api.request("devices/\(device.id)/packets", token: token)
+                async let loc: DeviceLocateResult? = try? await store.api.request("devices/\(device.id)/locate", token: token)
                 async let ignition: APIValue? = try? await store.api.request("devices/\(device.id)/ignition-health", token: token)
                 async let places: APIValue? = try? await store.api.request("devices/\(device.id)/top-places", token: token, query: [.init(name: "days", value: "7")])
                 subscription = try await sub
@@ -254,6 +299,7 @@ struct NativeDeviceControlView: View {
                 packets = try await pkt
                 ignitionHealth = (await ignition)?["status"]?.display
                 topPlaces = await places
+                locate = await loc
                 subscriptionEnd = subscription?.subscriptionEndDate ?? ""
                 installedAt = subscription?.installedAt ?? ""
                 simExpiry = subscription?.simExpiryDate ?? ""
@@ -342,6 +388,28 @@ struct NativeDeviceControlView: View {
             let _: DeviceCommandInfo = try await run("devices/\(device.id)/tracker/center", method: "POST", body: DeviceTrackerCenterWrite(number: remove ? nil : centerPhone))
             centerPhone = ""; message = remove ? "Tracker SMS center removal queued." : "Tracker SMS center command queued."; await load()
         } catch { message = error.localizedDescription }
+    }
+    /// WHERE#, then looks for the answer every 3 s for as long as the API waits (5 minutes).
+    private func sendWhere() async {
+        busy = true
+        do {
+            let command: DeviceCommandInfo = try await run("devices/\(device.id)/locate", method: "POST", body: DeviceEmptyBody())
+            locate = DeviceLocateResult(command: command, position: nil)
+        } catch { message = error.localizedDescription; busy = false; return }
+        busy = false
+        guard let token = store.vault.read() else { return }
+        let until = Date().addingTimeInterval(300)
+        while Date() < until {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if Task.isCancelled { return }
+            if let result: DeviceLocateResult = try? await store.api.request("devices/\(device.id)/locate", token: token) {
+                locate = result
+                if !result.waiting {
+                    if result.position != nil { await store.refreshFleet() }
+                    return
+                }
+            }
+        }
     }
     private func readTrackerParams() async {
         busy = true; defer { busy = false }
