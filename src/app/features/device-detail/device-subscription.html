@@ -15,7 +15,7 @@
     </div>
 
     @if (error(); as message) {
-      <p class="alert" role="alert">{{ message }}</p>
+      <app-error-alert [message]="message" (retry)="load()" />
     }
 
     @if (loading() && !details()) {
@@ -187,7 +187,7 @@
       <button type="button" class="ghost" (click)="cancel()" [attr.aria-label]="'sub.close' | translate">✕</button>
     </div>
 
-    <form class="card-body form" (ngSubmit)="save()">
+    <form appFormFocus class="card-body form" (ngSubmit)="save()">
       @if (formError(); as message) {
         <p class="alert" role="alert">{{ message }}</p>
       }

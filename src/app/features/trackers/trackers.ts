@@ -15,6 +15,9 @@ import { MAT_TABLE } from '../../shared/ui/mat-table';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
 import { Pagination } from '../../shared/ui/pagination';
+import { ErrorAlert } from '../../shared/ui/error-alert';
+import { Notice } from '../../core/notice.service';
+import { FormFocus } from '../../shared/ui/form-focus';
 
 const IMEI = /^\d{8,20}$/;
 
@@ -33,12 +36,13 @@ const IMEI = /^\d{8,20}$/;
  */
 @Component({
   selector: 'app-trackers',
-  imports: [...MAT_TABLE, Loading, Pagination, Segmented, FormsModule, RelativeTimePipe, TranslatePipe],
+  imports: [FormFocus, ErrorAlert, ...MAT_TABLE, Loading, Pagination, Segmented, FormsModule, RelativeTimePipe, TranslatePipe],
   templateUrl: './trackers.html',
   styleUrl: './trackers.css',
 })
 export class Trackers {
   private readonly api = inject(ApiService);
+  private readonly notice = inject(Notice);
   protected readonly names = inject(DeviceNames);
   private readonly language = inject(Language);
   /** Unknown trackers wait for an admin, or are let in at once. */
@@ -157,10 +161,12 @@ export class Trackers {
       next: (settings) => {
         this.settings.set(settings);
         this.savingSettings.set(false);
+        this.notice.saved();
       },
       error: (error: unknown) => {
         this.savingSettings.set(false);
         this.error.set(messageFor(error));
+        this.notice.failed(messageFor(error));
       },
     });
   }
@@ -172,6 +178,7 @@ export class Trackers {
           this.attempts.update((list) => list.filter((a) => a.device_id !== deviceId));
           this.allowed.update((list) => [tracker, ...list.filter((t) => t.device_id !== deviceId)]);
           this.done(deviceId);
+          this.notice.saved();
         },
         error: (error: unknown) => this.failed(deviceId, error),
       }),
@@ -211,6 +218,7 @@ export class Trackers {
         next: () => {
           this.allowed.update((list) => list.filter((t) => t.device_id !== deviceId));
           this.done(deviceId);
+          this.notice.saved();
         },
         error: (error: unknown) => this.failed(deviceId, error),
       }),
@@ -238,5 +246,6 @@ export class Trackers {
   private failed(deviceId: string, error: unknown): void {
     this.done(deviceId);
     this.error.set(messageFor(error));
+    this.notice.failed(messageFor(error));
   }
 }

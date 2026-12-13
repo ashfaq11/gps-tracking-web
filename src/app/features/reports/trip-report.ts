@@ -20,6 +20,9 @@ import { REPORT_PERIODS, ReportPeriod, clampedRangeEnd, pickableDays, pickedDayW
 import { CsvExportButton } from '../../shared/ui/csv-export-button';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { DayRangePicker } from '../../shared/ui/day-picker';
+import { ErrorAlert } from '../../shared/ui/error-alert';
+import { MatSort, MatSortHeader, Sort } from '@angular/material/sort';
+import { sortRows } from '../../shared/ui/sort-rows';
 
 /** A heavier query than the headline counts, so a fast dashboard poll does
  * not re-run it more often than this; changing the period always does. */
@@ -37,7 +40,7 @@ const MIN_RELOAD_MS = 60_000;
  */
 @Component({
   selector: 'app-trip-report',
-  imports: [...MAT_TABLE, Segmented, DayRangePicker, Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
+  imports: [MatSort, MatSortHeader, ErrorAlert, ...MAT_TABLE, Segmented, DayRangePicker, Skeleton, RouterLink, TranslatePipe, MarkerPreview, CsvExportButton],
   templateUrl: './trip-report.html',
   styleUrl: './trip-report.css',
 })
@@ -142,12 +145,27 @@ export class TripReportCard {
     }
     const owners = new Map(this.store.devices().map((d) => [d.device_id, d.owner_username ?? null]));
     const max = this.maxDistance();
-    return report.devices.map((device) => ({
+    const rows = report.devices.map((device) => ({
       ...device,
       owner: owners.get(device.device_id) ?? null,
       share: max > 0 ? device.distance_km / max : 0,
     }));
+    return sortRows(rows, this.sort(), {
+      vehicle: (r) => this.names.labelFor(r.device_id),
+      owner: (r) => r.owner,
+      distance: (r) => r.distance_km,
+      running: (r) => r.running_minutes,
+      topSpeed: (r) => r.max_speed_kmh,
+      halts: (r) => r.halt_count,
+      halted: (r) => r.halt_minutes,
+      longest: (r) => r.longest_halt_minutes,
+      shortStops: (r) => r.short_stop_minutes,
+      noData: (r) => r.no_data_minutes,
+    });
   });
+
+  /** The column a header click sorted by; none keeps the API's order. */
+  protected readonly sort = signal<Sort | null>(null);
 
   constructor() {
     effect(() => {
@@ -218,7 +236,7 @@ export class TripReportCard {
     }
   }
 
-  private load(): void {
+  protected load(): void {
     const period = this.period();
     const day = this.day();
     const now = new Date();

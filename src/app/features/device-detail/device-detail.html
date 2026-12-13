@@ -180,11 +180,11 @@
           }
         </div>
         <div class="replay-workspace">
-          <nav class="replay-tabs" aria-label="Trip replay views" role="tablist">
-            <button type="button" role="tab" [attr.aria-selected]="replayTab() === 'summary'" [class.active]="replayTab() === 'summary'" (click)="replayTab.set('summary')">Summary</button>
-            <button type="button" role="tab" [attr.aria-selected]="replayTab() === 'timeline'" [class.active]="replayTab() === 'timeline'" (click)="replayTab.set('timeline')">Timeline</button>
+          <nav class="replay-tabs" [attr.aria-label]="'replay.tabs' | translate" role="tablist">
+            <button type="button" role="tab" [attr.aria-selected]="replayTab() === 'summary'" [class.active]="replayTab() === 'summary'" (click)="replayTab.set('summary')">{{ 'replay.tab.summary' | translate }}</button>
+            <button type="button" role="tab" [attr.aria-selected]="replayTab() === 'timeline'" [class.active]="replayTab() === 'timeline'" (click)="replayTab.set('timeline')">{{ 'replay.tab.timeline' | translate }}</button>
             <button type="button" role="tab" [attr.aria-selected]="replayTab() === 'halts'" [class.active]="replayTab() === 'halts'" (click)="replayTab.set('halts')">Halts <span>{{ replayHalts().length }}</span></button>
-            <button type="button" role="tab" [attr.aria-selected]="replayTab() === 'route'" [class.active]="replayTab() === 'route'" (click)="replayTab.set('route')">Route info</button>
+            <button type="button" role="tab" [attr.aria-selected]="replayTab() === 'route'" [class.active]="replayTab() === 'route'" (click)="replayTab.set('route')">{{ 'replay.tab.route' | translate }}</button>
           </nav>
           <div class="replay-tab-content">
             @if (replayTab() === 'timeline') {
@@ -202,7 +202,7 @@
                     <strong>{{ formatTimestamp(fixTime(stop.fixes[0])) }}</strong><span>{{ formatDurationMin(stop.minutes) }}</span>
                   </button>
                 } @empty {
-                  <span class="replay-empty">No halts recorded for this day</span>
+                  <span class="replay-empty">{{ 'replay.noHalts' | translate }}</span>
                 }
               </div>
             } @else if (replayTab() === 'summary') {

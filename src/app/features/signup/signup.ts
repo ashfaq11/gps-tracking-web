@@ -1,4 +1,4 @@
-import { MatFormField, MatLabel, MatHint } from '@angular/material/form-field';
+import { MatError, MatFormField, MatLabel, MatHint } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -9,6 +9,7 @@ import { digitsOnly } from '../../core/format';
 import { Language } from '../../core/language.service';
 import { isStrongPassword } from '../../core/password-rule';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { FormFocus } from '../../shared/ui/form-focus';
 
 /**
  * Self-service onboarding: one form creates the account, claims the tracker
@@ -23,7 +24,7 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
  */
 @Component({
   selector: 'app-signup',
-  imports: [FormsModule, RouterLink, TranslatePipe, MatFormField, MatLabel, MatHint, MatInput],
+  imports: [FormFocus, FormsModule, RouterLink, TranslatePipe, MatError, MatFormField, MatLabel, MatHint, MatInput],
   templateUrl: './signup.html',
   styleUrls: ['../login/login.css', './signup.css'],
 })

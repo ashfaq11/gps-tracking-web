@@ -25,6 +25,7 @@ import {
 } from './report-window';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { DayPicker } from '../../shared/ui/day-picker';
+import { ErrorAlert } from '../../shared/ui/error-alert';
 
 /** Same throttle as the trip report: a fast dashboard poll must not re-run
  * a month of crossings; changing the period always does. */
@@ -44,7 +45,7 @@ const RECENT_CROSSINGS = 8;
  */
 @Component({
   selector: 'app-geofence-report',
-  imports: [Segmented, DayPicker, Skeleton, RouterLink, TranslatePipe, RelativeTimePipe, MarkerPreview, GeofenceSummary],
+  imports: [ErrorAlert, Segmented, DayPicker, Skeleton, RouterLink, TranslatePipe, RelativeTimePipe, MarkerPreview, GeofenceSummary],
   templateUrl: './geofence-report.html',
   styleUrl: './geofence-report.css',
 })
@@ -111,7 +112,7 @@ export class GeofenceReportCard {
     }
   }
 
-  private load(): void {
+  protected load(): void {
     const period = this.period();
     const day = this.day();
     const now = new Date();

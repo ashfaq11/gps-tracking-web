@@ -20,7 +20,7 @@
   </div>
 
   @if (error(); as message) {
-    <p class="alert" role="alert">{{ message }}</p>
+    <app-error-alert [message]="message" (retry)="load()" />
   }
 
   @if (notice(); as message) {
@@ -238,7 +238,7 @@
       </button>
     </div>
 
-    <form (ngSubmit)="save()">
+    <form appFormFocus (ngSubmit)="save()">
       <mat-dialog-content class="form">
         @if (formError(); as message) {
           <p class="alert" role="alert">{{ message }}</p>
@@ -256,6 +256,7 @@
               (ngModelChange)="patchDraft('username', $event)"
             />
             <mat-hint>{{ 'users.field.username.hint' | translate }}</mat-hint>
+            <mat-error>{{ 'form.required' | translate }}</mat-error>
           </mat-form-field>
         }
 

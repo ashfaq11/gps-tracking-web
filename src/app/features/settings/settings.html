@@ -38,7 +38,7 @@
             <app-loading>{{ 'app.loading' | translate }}</app-loading>
           </p>
         }
-        <form (ngSubmit)="saveProfile()">
+        <form appFormFocus (ngSubmit)="saveProfile()">
           <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'users.field.fullName' | translate }}</mat-label>
             <input
@@ -84,7 +84,7 @@
           <p class="alert" role="alert">{{ message }}</p>
         }
 
-        <form (ngSubmit)="changePassword()">
+        <form appFormFocus (ngSubmit)="changePassword()">
           <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'settings.account.currentPassword' | translate }}</mat-label>
             <input
@@ -96,6 +96,7 @@
               [ngModel]="currentPassword()"
               (ngModelChange)="currentPassword.set($event)"
             />
+            <mat-error>{{ 'form.required' | translate }}</mat-error>
           </mat-form-field>
           <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'settings.account.newPassword' | translate }}</mat-label>
@@ -110,6 +111,7 @@
               (ngModelChange)="newPassword.set($event)"
             />
             <mat-hint>{{ 'signup.password.hint' | translate }}</mat-hint>
+            <mat-error>{{ 'form.minLength' | translate: { min: 8 } }}</mat-error>
           </mat-form-field>
           <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'settings.account.confirmPassword' | translate }}</mat-label>
@@ -126,6 +128,7 @@
             @if (passwordMismatch()) {
               <mat-hint class="mismatch-hint">{{ 'signup.passwordMismatch' | translate }}</mat-hint>
             }
+            <mat-error>{{ 'form.required' | translate }}</mat-error>
           </mat-form-field>
           <p class="row-hint">{{ 'settings.account.passwordHint' | translate }}</p>
           <div class="form-actions">
@@ -170,7 +173,7 @@
             @if (deleteError(); as message) {
               <p class="alert" role="alert">{{ message }}</p>
             }
-            <form (ngSubmit)="deleteAccount()">
+            <form appFormFocus (ngSubmit)="deleteAccount()">
               <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'settings.account.currentPassword' | translate }}</mat-label>
                 <input
@@ -182,6 +185,7 @@
                   [ngModel]="deletePassword()"
                   (ngModelChange)="deletePassword.set($event)"
                 />
+                <mat-error>{{ 'form.required' | translate }}</mat-error>
               </mat-form-field>
               <div class="form-actions">
                 <button type="button" [disabled]="deleting()" (click)="deleteOpen.set(false)">
@@ -218,7 +222,7 @@
           </p>
         }
 
-        <form class="row" (ngSubmit)="claimDevice()">
+        <form appFormFocus class="row" (ngSubmit)="claimDevice()">
           <input
             name="claimDeviceId"
             class="device-search"
@@ -730,7 +734,7 @@
         @if (isAdmin()) {
           <div class="map-admin">
             <h3>{{ 'settings.ai.title' | translate }}</h3>
-            <form class="admin-key" (submit)="$event.preventDefault(); saveGeminiKey()">
+            <form appFormFocus class="admin-key" (submit)="$event.preventDefault(); saveGeminiKey()">
               <mat-form-field class="field" appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'settings.ai.key' | translate }}</mat-label>
                 <input

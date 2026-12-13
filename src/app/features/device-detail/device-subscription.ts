@@ -13,6 +13,8 @@ import { messageFor } from '../../core/tracking-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
+import { ErrorAlert } from '../../shared/ui/error-alert';
+import { FormFocus } from '../../shared/ui/form-focus';
 
 /** `datetime-local` <-> ISO, always as IST wall-clock -- the zone every
  * other time on screen is shown in, whatever the browser's own zone. */
@@ -40,7 +42,7 @@ const EMPTY: Draft = { subscriptionEndDate: '', installedAt: '', simExpiryDate: 
  */
 @Component({
   selector: 'app-device-subscription',
-  imports: [Loading, FormsModule, RelativeTimePipe,
+  imports: [FormFocus, ErrorAlert, Loading, FormsModule, RelativeTimePipe,
     TranslatePipe,
   ],
   templateUrl: './device-subscription.html',

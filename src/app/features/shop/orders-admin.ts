@@ -13,6 +13,9 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { Loading } from '../../shared/ui/loading';
 import { Pagination } from '../../shared/ui/pagination';
 import { OrderStatusBadge, OrderTimeline } from './order-status';
+import { ErrorAlert } from '../../shared/ui/error-alert';
+import { Notice } from '../../core/notice.service';
+import { FormFocus } from '../../shared/ui/form-focus';
 
 export const ORDER_STATUSES: OrderStatus[] = [
   'placed',
@@ -49,12 +52,13 @@ export function parseImeis(text: string): string[] {
  */
 @Component({
   selector: 'app-orders-admin',
-  imports: [MatFormField, MatLabel, MatInput, Segmented, FormsModule, TranslatePipe, Loading, Pagination, OrderStatusBadge, OrderTimeline],
+  imports: [FormFocus, ErrorAlert, MatFormField, MatLabel, MatInput, Segmented, FormsModule, TranslatePipe, Loading, Pagination, OrderStatusBadge, OrderTimeline],
   templateUrl: './orders-admin.html',
   styleUrl: './orders-admin.css',
 })
 export class OrdersAdmin {
   private readonly api = inject(ApiService);
+  private readonly notice = inject(Notice);
   private readonly language = inject(Language);
 
   protected readonly rupees = formatRupees;
@@ -212,10 +216,12 @@ export class OrdersAdmin {
           this.newName.set('');
           this.newPrice.set(null);
           this.newDescription.set('');
+          this.notice.saved();
         },
         error: (error: unknown) => {
           this.savingProduct.set(false);
           this.error.set(messageFor(error));
+          this.notice.failed(messageFor(error));
         },
       });
   }
@@ -253,10 +259,12 @@ export class OrdersAdmin {
         this.products.update((list) =>
           list.map((p) => (p.id === updated.id ? updated : p)).sort((a, b) => a.price - b.price),
         );
+        this.notice.saved();
       },
       error: (error: unknown) => {
         this.savingProduct.set(false);
         this.error.set(messageFor(error));
+        this.notice.failed(messageFor(error));
       },
     });
   }
@@ -326,6 +334,7 @@ export class OrdersAdmin {
         this.orders.update((list) => list.map((o) => (o.id === updated.id ? updated : o)));
         this.openOrder.set(null);
         this.draft.set(null);
+        this.notice.saved();
       },
       error: (error: unknown) => {
         this.savingOrder.set(false);
