@@ -251,6 +251,26 @@ tr.pinned td:first-child {
 }
 
 /* Round and filled: the one control this bar is for. */
+.replay .play-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+/* Over 80 km/h: sits in the bar's top padding, so the bar keeps its size. */
+.replay .over-speed {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.62rem;
+  line-height: 1;
+  font-weight: 600;
+  white-space: nowrap;
+  color: rgb(220 38 38 / 0.7);
+  pointer-events: none;
+}
+
 .replay .play {
   width: 44px;
   height: 44px;
