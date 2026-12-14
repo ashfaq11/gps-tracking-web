@@ -38,6 +38,9 @@ import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -111,6 +114,13 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     var statusChip by remember { mutableStateOf<com.gpstracking.core.DeviceStatus?>(null) }
     // The search bar over the map (as on the web): name or device id, spaces and dashes ignored.
     var search by remember { mutableStateOf("") }
+    // Full screen: the map alone (no bars, chips, buttons or cards), with only a back button.
+    var fullScreen by rememberSaveable { mutableStateOf(false) }
+    DisposableEffect(fullScreen) {
+        app.immersive.value = fullScreen
+        onDispose { app.immersive.value = false }
+    }
+    BackHandler(enabled = fullScreen) { fullScreen = false }
     var framed by remember { mutableStateOf(false) }
     // Dragged or zoomed by hand: stop re-framing the fleet until "show all".
     var userMoved by remember { mutableStateOf(false) }
@@ -501,6 +511,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             following = null
             selectedId = null
         }
+        if (!fullScreen) {
         // Top: the status chips with their counts (as on Vehicles).
         val counts = devices.groupingBy { statusOf(it.lastSeen) }.eachCount()
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -555,6 +566,9 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                 ) { Icon(FocusIcon, contentDescription = tr("native.map.focus", "Focus on vehicle"), modifier = Modifier.size(20.dp)) }
             }
             MapLayersButton()
+            GlassButton(onClick = { fullScreen = true }) {
+                Icon(ExpandIcon, contentDescription = tr("native.map.fullScreen", "Full screen"), modifier = Modifier.size(20.dp))
+            }
         }
         // Today's figures only: after midnight yesterday's report is not shown as today.
         val today = last24h?.takeIf { it.isFor(todayIst()) }?.devices.orEmpty().associateBy { it.deviceId }
@@ -705,6 +719,8 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                 }
             }
         }
+        }
+        if (fullScreen) FullScreenBack { fullScreen = false }
     }
 }
 

@@ -50,6 +50,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -269,6 +270,21 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
     }
 
     val immersive by app.immersive.collectAsStateWithLifecycle()
+    // Full screen also hides the status and navigation bars; a swipe from the edge shows them for a moment.
+    val rootView = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(immersive) {
+        val window = rootView.context.findActivity()?.window
+        if (window != null) {
+            val bars = androidx.core.view.WindowCompat.getInsetsController(window, rootView)
+            if (immersive) {
+                bars.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                bars.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            } else {
+                bars.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            }
+        }
+        onDispose { }
+    }
     // Medium and wider screens (tablets, foldables open, phones on their side): the tabs move
     // from the bottom bar to a rail on the left, so the map and lists get the full height.
     val railLayout = LocalConfiguration.current.screenWidthDp >= 600
@@ -328,7 +344,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             )
         },
         bottomBar = {
-            if (isTab && !railLayout) {
+            if (isTab && !railLayout && !immersive) {
                 NavigationBar {
                     TABS.filter { it.route != "history" || user?.hasFeature("history") != false }.forEach { tab ->
                         NavigationBarItem(
@@ -352,7 +368,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
     ) { padding ->
         val open: (String) -> Unit = { nav.navigate("vehicle/$it") }
         Row(Modifier.padding(padding)) {
-        if (isTab && railLayout) {
+        if (isTab && railLayout && !immersive) {
             NavigationRail {
                 TABS.filter { it.route != "history" || user?.hasFeature("history") != false }.forEach { tab ->
                     NavigationRailItem(
@@ -365,6 +381,8 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
             }
         }
         Column(Modifier.weight(1f)) {
+        // Full screen (a map's full-screen button): the map alone, no banners over it.
+        if (!immersive) {
         ViewBanner(app) {
             app.exitView()
             nav.navigate("users")
@@ -374,6 +392,7 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
         UpdateBanner(app)
         AnnouncementBanner(app)
         NotificationsBlockedBanner(app)
+        }
         // On a tablet or a phone on its side, lists and forms stay a readable width in the middle;
         // maps and the vehicle page use the whole screen.
         val widthDp = LocalConfiguration.current.screenWidthDp
@@ -386,7 +405,8 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
                 if (twoPane) {
                     // Wide screens: the list beside the live map.
                     Row(Modifier.fillMaxSize()) {
-                        Box(Modifier.width(380.dp).fillMaxHeight()) { VehiclesScreen(app, open, onReplay = { nav.navigate("vehicle/$it?play=true") }) }
+                        // Full screen on the map: the map alone, so the list steps aside too.
+                        if (!immersive) Box(Modifier.width(380.dp).fillMaxHeight()) { VehiclesScreen(app, open, onReplay = { nav.navigate("vehicle/$it?play=true") }) }
                         Box(Modifier.weight(1f).fillMaxHeight()) { LiveMapScreen(app, open) }
                     }
                 } else {
@@ -475,4 +495,11 @@ private fun enableAlertsByDefault(context: Context, app: App) {
             )
         }
     }
+}
+
+/** The activity behind a composable's context (which can be wrapped). */
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
