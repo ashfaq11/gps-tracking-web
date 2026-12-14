@@ -24,7 +24,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.draw.shadow
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -105,6 +108,8 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     menuFor?.let { id -> VehicleActionsMenu(app, id, onHistory = onOpen) { menuFor = null } }
     // The status chips over the map: only the matching vehicles are drawn and framed.
     var statusChip by remember { mutableStateOf<com.gpstracking.core.DeviceStatus?>(null) }
+    // The search bar over the map (as on the web): name or device id, spaces and dashes ignored.
+    var search by remember { mutableStateOf("") }
     var framed by remember { mutableStateOf(false) }
     // Dragged or zoomed by hand: stop re-framing the fleet until "show all".
     var userMoved by remember { mutableStateOf(false) }
@@ -172,8 +177,10 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     }
     VehiclePulse(style, active = latest.values.any { (it.speedKmh ?: 0) > 0 })
 
+    val needle = searchKey(search)
     val markers = devices.filter { d ->
-        (statusChip == null || statusOf(d.lastSeen) == statusChip)
+        (statusChip == null || statusOf(d.lastSeen) == statusChip) &&
+            (needle.isEmpty() || searchKey(d.label).contains(needle) || searchKey(d.deviceId).contains(needle))
     }.mapNotNull { device ->
         val fix = latest[device.deviceId] ?: return@mapNotNull null
         // A tracker that never had a lock reports 0,0: no place to draw (or fly to).
@@ -487,6 +494,20 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         // Top: the status chips with their counts (as on Vehicles).
         val counts = devices.groupingBy { statusOf(it.lastSeen) }.eachCount()
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MapSearchBar(search) {
+                search = it
+                reframe()
+            }
+            if (needle.isNotEmpty() && markers.isEmpty()) {
+                Text(
+                    tr("map.search.noResults", "No vehicles match your search."),
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             androidx.compose.foundation.lazy.LazyRow(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -512,7 +533,8 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
                 )
             }
         }
-        Column(Modifier.align(Alignment.TopEnd).padding(top = 68.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Below the search bar and the status chips.
+        Column(Modifier.align(Alignment.TopEnd).padding(top = 136.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassButton(
                 onClick = { showAll() },
             ) { Icon(Icons.Default.LocationOn, contentDescription = tr("native.a11y.showAll", "Show all vehicles"), modifier = Modifier.size(20.dp)) }
@@ -685,6 +707,41 @@ private fun MapChip(label: String, dot: androidx.compose.ui.graphics.Color?, sel
         leadingIcon = { if (dot != null) Box(Modifier.size(8.dp).background(dot, RoundedCornerShape(50))) },
         label = { Text(label) },
         colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface),
+    )
+}
+
+/** Name or device id as the search compares it: case, spaces and dashes ignored (as on the web). */
+private fun searchKey(text: String): String = text.lowercase().filter { it != ' ' && it != '-' }
+
+/** The search bar over the map: a rounded field that filters the vehicles drawn and the cards. */
+@Composable
+private fun MapSearchBar(query: String, onChange: (String) -> Unit) {
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val surface = MaterialTheme.colorScheme.surface
+    androidx.compose.material3.TextField(
+        value = query,
+        onValueChange = { onChange(it.take(100)) },
+        placeholder = { Text(tr("map.search", "Search vehicles or device ID"), maxLines = 1) },
+        singleLine = true,
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = if (query.isNotEmpty()) {
+            {
+                androidx.compose.material3.IconButton(onClick = { onChange(""); focus.clearFocus() }) {
+                    Icon(Icons.Default.Close, contentDescription = tr("map.search.clear", "Clear vehicle search"))
+                }
+            }
+        } else null,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { focus.clearFocus() }),
+        shape = RoundedCornerShape(50),
+        colors = androidx.compose.material3.TextFieldDefaults.colors(
+            focusedContainerColor = surface,
+            unfocusedContainerColor = surface,
+            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+            unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+        ),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+            .shadow(4.dp, RoundedCornerShape(50)),
     )
 }
 

@@ -53,7 +53,17 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
     val error by app.fleet.error.collectAsStateWithLifecycle()
     val retryScope = androidx.compose.runtime.rememberCoroutineScope()
     var askAiEnabled by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    LaunchedEffect(Unit) { askAiEnabled = runCatching { app.api.aiStatus().enabled }.getOrDefault(false) }
+    // Asked again when the network comes back until one answer arrives: a failed first ask (opened
+    // offline) used to hide the GPS AI card until the next launch.
+    var askAiKnown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val online by app.network.online.collectAsStateWithLifecycle()
+    LaunchedEffect(online) {
+        if (askAiKnown || !online) return@LaunchedEffect
+        runCatching { app.api.aiStatus().enabled }.onSuccess {
+            askAiEnabled = it
+            askAiKnown = true
+        }
+    }
 
     // The fleet and its today figures: the live map's rule (see FleetRepository.keepFresh) --
     // positions come over the live socket, so the server is asked only when that is down or
