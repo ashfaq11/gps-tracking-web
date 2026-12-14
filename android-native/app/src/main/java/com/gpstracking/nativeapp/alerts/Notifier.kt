@@ -174,8 +174,15 @@ object Notifier {
             .setPriority(if (silent) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
+            // When it happened, not when the phone heard of it (a catch-up after a gap can be late).
+            .setWhen(event.at.toEpochMilli())
+            .setShowWhen(true)
+            // All alerts sit under one group, so a fleet's burst doesn't fill the shade.
+            .setGroup(GROUP_ALERTS)
             // Tapping it opens this vehicle's page (MainActivity turns the extra into the route).
             .setContentIntent(openApp(context, event.deviceId, id))
+        // Only the first alert of a burst sounds; the rest of it arrive quietly.
+        if (!silent && !soundNow()) builder.setSilent(true)
         // An alert that knows where it happened also offers to share that spot.
         val lat = event.latitude
         val lng = event.longitude
@@ -187,6 +194,37 @@ object Notifier {
             )
         }
         NotificationManagerCompat.from(context).notify(id, builder.build())
+        showGroupSummary(context, silent)
+    }
+
+    private const val GROUP_ALERTS = "vehicle-alerts"
+    private const val SUMMARY_ID = 0x5A11E7
+    /** Alerts closer together than this count as one burst: the first one sounds. */
+    private const val BURST_MS = 10_000L
+    private var lastSoundAt = 0L
+
+    @Synchronized
+    private fun soundNow(): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val sound = lastSoundAt == 0L || now - lastSoundAt >= BURST_MS
+        if (sound) lastSoundAt = now
+        return sound
+    }
+
+    /** The group's header; it never sounds itself (the alert under it already did). */
+    private fun showGroupSummary(context: Context, silent: Boolean) {
+        val app = context.applicationContext as App
+        val summary = NotificationCompat.Builder(context, if (silent) CHANNEL_ALERTS_SILENT else CHANNEL_ALERTS)
+            .setSmallIcon(R.drawable.ic_stat_vehicle)
+            .setContentTitle(app.i18n.t("native.alerts.group", "Vehicle alerts"))
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setGroup(GROUP_ALERTS)
+            .setGroupSummary(true)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            .setAutoCancel(true)
+            .setContentIntent(openApp(context, null, SUMMARY_ID, alerts = true))
+            .build()
+        NotificationManagerCompat.from(context).notify(SUMMARY_ID, summary)
     }
 
     /** The system share sheet with a map link for the alert's spot. */

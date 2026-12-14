@@ -54,15 +54,18 @@ fun DriverModeScreen(app: App, deviceId: String, onExit: () -> Unit) {
     }
     // This vehicle in real time; the trip figures refresh at most once a minute.
     // Set again every few seconds: the vehicle page left behind clears the focus when it is disposed.
-    LaunchedEffect(deviceId) {
-        while (true) {
-            app.fleet.setFocus(deviceId)
-            delay(5_000)
+    // Only while the app is in front, so a backgrounded driver screen asks the server nothing
+    // and its timers don't wake the phone.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(deviceId, lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                app.fleet.setFocus(deviceId)
+                delay(5_000)
+            }
         }
     }
     DisposableEffect(deviceId) { onDispose { app.fleet.setFocus(null) } }
-    // Only while the app is in front, so a backgrounded driver screen asks the server nothing.
-    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             while (true) {
@@ -73,10 +76,12 @@ fun DriverModeScreen(app: App, deviceId: String, onExit: () -> Unit) {
     }
     // "Updated 12 s ago" keeps counting.
     var now by remember { mutableStateOf(Instant.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1_000)
-            now = Instant.now()
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                now = Instant.now()
+                delay(1_000)
+            }
         }
     }
 

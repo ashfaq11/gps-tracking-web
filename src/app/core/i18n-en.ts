@@ -40,6 +40,7 @@ export const EN: Record<string, string> = {
   'engineLog.status.expired': 'Expired, never delivered',
   'engineLog.status.superseded': 'Replaced by a newer command',
   'native.alerts.silent': 'Silent alerts',
+  'native.alerts.group': 'Vehicle alerts',
   'native.alerts.silentHint': 'Alerts still appear, but without sound or vibration.',
   'native.update.available': 'New version {version} is available',
   'native.update.action': 'Update',

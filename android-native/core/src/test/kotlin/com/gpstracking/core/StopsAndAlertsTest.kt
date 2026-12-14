@@ -234,7 +234,7 @@ class AlertFeedTest {
     @Test
     fun eachServerKindBelongsToOneSwitch() {
         val all = AlertKind.entries.flatMap { it.serverKinds }
-        assertEquals(9, all.size)
+        assertEquals(17, all.size)
         assertEquals(all.size, all.toSet().size)
         assertEquals(AlertKind.HARSH, AlertKind.of("harsh_acceleration"))
         assertNull(AlertKind.of("something_new"))
