@@ -25,6 +25,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.withContext
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -124,8 +125,12 @@ class AlertService : Service() {
             } catch (e: Exception) {
                 if (signedOut(e, app)) return
             }
-            delay(backoff)
-            backoff = (backoff * 2).coerceAtMost(60_000L)
+            // A network back (or a new one) ends the wait at once: no use waiting out a minute's backoff.
+            if (withTimeoutOrNull(backoff) { app.network.back.first() } != null) {
+                backoff = 2_000L
+            } else {
+                backoff = (backoff * 2).coerceAtMost(60_000L)
+            }
         }
     }
 

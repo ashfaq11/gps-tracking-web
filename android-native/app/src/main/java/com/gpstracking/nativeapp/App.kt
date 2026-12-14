@@ -181,6 +181,17 @@ class App : Application() {
                 }
             },
         )
+
+        // Back online, or moved to another network: reconnect the live feed now rather than after its
+        // backoff, and reload what failed while offline. Only with the app on screen -- in the background
+        // there is no live feed here to reconnect (the alert service has its own).
+        scope.launch {
+            network.back.collect {
+                if (ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+                    fleet.onNetworkBack()
+                }
+            }
+        }
     }
 
     private var presenceJob: Job? = null
