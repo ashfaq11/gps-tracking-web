@@ -30,6 +30,24 @@ class NetworkMonitor(context: Context) {
      */
     val back: SharedFlow<Unit> = backFlow.asSharedFlow()
 
+    @Volatile
+    private var capsOk = state.value
+
+    @Volatile
+    private var blocked = false
+
+    private fun update(network: Network) {
+        val ok = capsOk && !blocked
+        state.value = ok
+        if (!ok) {
+            // Blocked and then let through again is "back" too: its sockets died meanwhile.
+            if (blocked && network == usable) usable = null
+        } else if (network != usable) {
+            usable = network
+            backFlow.tryEmit(Unit)
+        }
+    }
+
     init {
         runCatching {
             manager.registerDefaultNetworkCallback(
@@ -39,16 +57,21 @@ class NetworkMonitor(context: Context) {
                     // capabilities follow at once and say whether it does.
                     override fun onLost(network: Network) {
                         if (network == usable) usable = null
-                        state.value = currentlyOnline()
+                        blocked = false
+                        capsOk = currentlyOnline()
+                        state.value = capsOk
                     }
 
                     override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                        val ok = reachesInternet(caps)
-                        state.value = ok
-                        if (ok && network != usable) {
-                            usable = network
-                            backFlow.tryEmit(Unit)
-                        }
+                        capsOk = reachesInternet(caps)
+                        update(network)
+                    }
+
+                    // Android's battery Doze (and data saver) can block this app's network while it is
+                    // in the background: count that as offline, so the alert service sleeps until it ends.
+                    override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
+                        this@NetworkMonitor.blocked = blocked
+                        update(network)
                     }
                 },
             )

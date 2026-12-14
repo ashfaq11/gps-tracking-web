@@ -27,7 +27,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.takeWhile
-import kotlinx.coroutines.withContext
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import kotlinx.coroutines.withTimeoutOrNull
@@ -83,14 +82,24 @@ class AlertService : Service() {
         launch { watchAlerts(app) }
     }
 
+    /** The app's on-screen state as a flow: read without a hop to the main thread, and waited on without a timer. */
+    private val appState get() = ProcessLifecycleOwner.get().lifecycle.currentStateFlow
+
     /** The app is on screen (started): it has its own live connection then. */
-    private suspend fun appInFront(): Boolean = withContext(Dispatchers.Main) {
-        ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+    private fun appInFront(): Boolean = appState.value.isAtLeast(Lifecycle.State.STARTED)
+
+    /**
+     * No network that reaches the internet (out of coverage, or Android's battery Doze has cut it off):
+     * sleep until one is back rather than retry on a timer, since every retry wakes the phone for nothing.
+     */
+    private suspend fun waitForNetwork(app: App) {
+        if (!app.network.online.value) app.network.online.first { it }
     }
 
     /** The vehicle names the notifications use. */
     private suspend fun pollDevices(app: App) {
         while (scope.isActive) {
+            waitForNetwork(app)
             try {
                 app.api.devices().forEach { labels[it.deviceId] = it.label }
             } catch (e: CancellationException) {
@@ -108,11 +117,13 @@ class AlertService : Service() {
         var backoff = 2_000L
         while (scope.isActive) {
             // With the app on screen it holds its own live connection (FleetRepository):
-            // a second one here only doubled the data and battery use. Wait it out.
+            // a second one here only doubled the data and battery use. Wait until it leaves the
+            // screen (this used to look every 5 s, waking the phone for nothing).
             if (appInFront()) {
-                delay(5_000)
+                appState.first { !it.isAtLeast(Lifecycle.State.STARTED) }
                 continue
             }
+            waitForNetwork(app)
             try {
                 // Nobody is looking at a vehicle: the server sends each one at most every
                 // 30 s, which is plenty to prompt a look at the alerts.
@@ -140,6 +151,7 @@ class AlertService : Service() {
         var quiet = 0
         while (scope.isActive) {
             var found = false
+            waitForNetwork(app)
             try {
                 val before = feed.cursor
                 val fresh = feed.check()
