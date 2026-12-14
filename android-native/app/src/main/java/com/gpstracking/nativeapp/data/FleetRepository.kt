@@ -571,6 +571,19 @@ class FleetRepository(
     }
 
     /**
+     * A network that reaches the internet took over while the app is in front (NetworkMonitor.back).
+     * The live socket on the old network is dead, and the reconnect loop may be waiting out a backoff
+     * of up to a minute: start it again now, and reload the list if it is old or the last load failed
+     * (the screens' own timers would wait up to three minutes).
+     */
+    fun onNetworkBack() {
+        if (session.token == null) return
+        stopLive()
+        startLive()
+        if (errorState.value != null || unreachableState.value || staleOnOpen()) scope.launch { refresh() }
+    }
+
+    /**
      * New alerts while the app is open, for the banner and the unread
      * count: the alert service's looks (AlertFeed) at the server's history,
      * starting afresh each time the app comes to the front -- what happened
