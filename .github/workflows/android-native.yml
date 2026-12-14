@@ -2,7 +2,7 @@ name: Native Android app
 
 # Builds the native Kotlin app in android-native/ when Android app files or the
 # version in package.json change on main, or when manually dispatched. Other
-# web-only changes do not consume Android build minutes. Pull requests are not built.
+# web-only changes do not consume Android build minutes. Pull requests are checked by android-native-pr.yml.
 #
 # Versions: versionName is package.json's version and versionCode is derived
 # from it (major*1000000 + minor*10000 + patch, see app/build.gradle.kts). If a

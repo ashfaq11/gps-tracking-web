@@ -127,7 +127,7 @@ class AlertService : Service() {
             try {
                 // Nobody is looking at a vehicle: the server sends each one at most every
                 // 30 s, which is plenty to prompt a look at the alerts.
-                app.api.live(NO_FOCUS).takeWhile { !appInFront() }.collect {
+                app.backgroundApi.live(NO_FOCUS).takeWhile { !appInFront() }.collect {
                     backoff = 2_000L
                     alertNudge.trySend(Unit)
                 }

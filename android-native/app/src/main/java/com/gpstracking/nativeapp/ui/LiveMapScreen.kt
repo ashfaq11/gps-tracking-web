@@ -65,6 +65,7 @@ import com.gpstracking.nativeapp.data.isFor
 import com.gpstracking.core.statusOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
@@ -169,9 +170,18 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         // The vehicle just tapped: its History for today, ready before the button is.
         app.fleet.prefetchTodayOf(id)
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            var misses = 0
             while (true) {
+                // Offline, asking only fails: wait for the network, then ask at once.
+                if (!app.network.online.value) {
+                    app.network.online.first { it }
+                    misses = 0
+                }
                 app.fleet.refreshLast24h()
-                delay(if (app.fleet.todayReport() == null) 10_000L else 60_000L)
+                val loaded = app.fleet.todayReport() != null
+                misses = if (loaded) 0 else misses + 1
+                // A failed load is tried again after 10 s, then 20, 40, and at most every minute.
+                delay(if (loaded) 60_000L else minOf(60_000L, 10_000L shl (misses - 1).coerceAtMost(3)))
             }
         }
     }

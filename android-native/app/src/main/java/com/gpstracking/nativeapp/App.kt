@@ -47,6 +47,9 @@ class App : Application() {
     lateinit var session: Session
         private set
     lateinit var api: ApiClient
+    /** Same server and cache, but pings the live socket every 2 minutes, not 25 s: the alert
+     *  service holds it all day in the background, where each ping wakes the radio. */
+    lateinit var backgroundApi: ApiClient
         private set
     lateinit var fleet: FleetRepository
         private set
@@ -108,15 +111,17 @@ class App : Application() {
         saver = BatterySaver(this)
         lock = AppLock(this)
         notices = SavedNotice(this)
-        api = ApiClient(
+        val http = ApiClient.defaultHttp().newBuilder()
+            .addInterceptor(notices)
+            // The vehicle list and summary come back with an ETag (private, no-cache): this
+            // cache turns "nothing changed" into a body-less 304 instead of the whole list.
+            .cache(okhttp3.Cache(java.io.File(cacheDir, "http"), 10L * 1024 * 1024))
+            .build()
+        api = ApiClient(BuildConfig.API_BASE_URL, { session.token }, http)
+        backgroundApi = ApiClient(
             BuildConfig.API_BASE_URL,
             { session.token },
-            ApiClient.defaultHttp().newBuilder()
-                .addInterceptor(notices)
-                // The vehicle list and summary come back with an ETag (private, no-cache): this
-                // cache turns "nothing changed" into a body-less 304 instead of the whole list.
-                .cache(okhttp3.Cache(java.io.File(cacheDir, "http"), 10L * 1024 * 1024))
-                .build(),
+            http.newBuilder().pingInterval(2, java.util.concurrent.TimeUnit.MINUTES).build(),
         )
         fleet = FleetRepository(
             api, session, scope, FleetCache(this),
