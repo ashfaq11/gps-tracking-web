@@ -4,6 +4,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -1064,6 +1067,16 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
             }
             }
             if (maximized) FullScreenBack { maximized = false }
+            // Full screen keeps one replay control: a small play/pause at the bottom.
+            if (maximized && route.size >= 2) GlassButton(
+                onClick = { playing = !playing },
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.displayCutout)
+                    .padding(bottom = 20.dp),
+            ) {
+                if (playing) Text("❚❚", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                else Icon(Icons.Default.PlayArrow, contentDescription = tr("native.a11y.play", "Play"), modifier = Modifier.size(24.dp))
+            }
         }
     }
 }
