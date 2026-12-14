@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.Instant
 
@@ -36,19 +37,26 @@ import java.time.Instant
  * list refreshes. The ↻ button asks for a fresh look on demand.
  */
 class FleetWidgetProvider : AppWidgetProvider() {
+    // goAsync keeps the process alive until the look at the server is done; without it
+    // Android may end a cold process as soon as these return, leaving the widget unchanged.
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        FleetWidget.refreshFromServer(context)
+        val pending = goAsync()
+        FleetWidget.refreshFromServer(context) { pending.finish() }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == FleetWidget.ACTION_REFRESH) FleetWidget.refreshFromServer(context)
+        if (intent.action == FleetWidget.ACTION_REFRESH) {
+            val pending = goAsync()
+            FleetWidget.refreshFromServer(context) { pending.finish() }
+        }
     }
 }
 
 object FleetWidget {
     const val ACTION_REFRESH = "com.gpstracking.nativeapp.widget.REFRESH"
     private const val MAX_ROWS = 4
+    internal const val BROADCAST_BUDGET_MS = 9_000L
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val ROWS = listOf(
@@ -67,12 +75,18 @@ object FleetWidget {
     fun isPlaced(context: Context): Boolean = ids(context).isNotEmpty()
 
     /** One look at the server, then redraw. Fails quietly into an "offline" line. */
-    fun refreshFromServer(context: Context) {
+    fun refreshFromServer(context: Context, done: () -> Unit = {}) {
         val app = context.applicationContext as App
-        if (!isPlaced(context)) return
+        if (!isPlaced(context)) { done(); return }
         scope.launch {
-            val devices = if (app.session.token == null) null else runCatching { app.api.devices() }.getOrNull()
-            render(context, devices, signedIn = app.session.token != null)
+            try {
+                // Kept under Android's time for a broadcast; past it, the "offline" line as before.
+                val devices = if (app.session.token == null) null else
+                    withTimeoutOrNull(BROADCAST_BUDGET_MS) { runCatching { app.api.devices() }.getOrNull() }
+                render(context, devices, signedIn = app.session.token != null)
+            } finally {
+                done()
+            }
         }
     }
 

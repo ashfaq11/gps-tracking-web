@@ -25,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.Instant
 
@@ -37,7 +38,8 @@ import java.time.Instant
  */
 class VehicleWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        VehicleWidget.refreshFromServer(context)
+        val pending = goAsync()
+        VehicleWidget.refreshFromServer(context) { pending.finish() }
     }
 
     override fun onDeleted(context: Context, ids: IntArray) {
@@ -46,7 +48,10 @@ class VehicleWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == VehicleWidget.ACTION_REFRESH) VehicleWidget.refreshFromServer(context)
+        if (intent.action == VehicleWidget.ACTION_REFRESH) {
+            val pending = goAsync()
+            VehicleWidget.refreshFromServer(context) { pending.finish() }
+        }
     }
 }
 
@@ -73,14 +78,21 @@ object VehicleWidget {
     fun isPlaced(context: Context): Boolean = ids(context).isNotEmpty()
 
     /** One look at the server for every placed widget, then redraw. Fails quietly into a message. */
-    fun refreshFromServer(context: Context) {
+    fun refreshFromServer(context: Context, done: () -> Unit = {}) {
         val app = context.applicationContext as App
-        if (!isPlaced(context)) return
+        if (!isPlaced(context)) { done(); return }
         scope.launch {
-            val signedIn = app.session.token != null
-            val devices = if (signedIn) runCatching { app.api.devices() }.getOrNull() else null
-            val latest = if (devices != null) runCatching { app.api.latestAll() }.getOrNull() else null
-            render(context, devices, latest, signedIn)
+            try {
+                val signedIn = app.session.token != null
+                // Kept under Android's time for a broadcast; past it, the "offline" line as before.
+                val fresh = if (!signedIn) null else withTimeoutOrNull(FleetWidget.BROADCAST_BUDGET_MS) {
+                    val devices = runCatching { app.api.devices() }.getOrNull()
+                    devices to (if (devices != null) runCatching { app.api.latestAll() }.getOrNull() else null)
+                }
+                render(context, fresh?.first, fresh?.second, signedIn)
+            } finally {
+                done()
+            }
         }
     }
 

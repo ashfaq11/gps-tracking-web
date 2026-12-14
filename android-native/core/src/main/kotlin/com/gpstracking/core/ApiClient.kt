@@ -786,7 +786,27 @@ class ApiClient(
             .readTimeout(30, TimeUnit.SECONDS)
             // Keeps the live socket from being dropped silently by NAT.
             .pingInterval(25, TimeUnit.SECONDS)
+            .addInterceptor(RetryGetOnce)
             .build()
+    }
+}
+
+/**
+ * Asks a GET once more, a second later, when the connection itself failed (a dropped
+ * packet on a weak signal), so a refresh doesn't show an error for one lost request.
+ * Never a write, which could repeat a change, and never the live socket's handshake.
+ */
+internal object RetryGetOnce : okhttp3.Interceptor {
+    override fun intercept(chain: okhttp3.Interceptor.Chain): Response {
+        val request = chain.request()
+        if (request.method != "GET" || request.header("Upgrade") != null) return chain.proceed(request)
+        return try {
+            chain.proceed(request)
+        } catch (e: IOException) {
+            if (chain.call().isCanceled()) throw e
+            try { Thread.sleep(1_000) } catch (_: InterruptedException) { throw e }
+            chain.proceed(request)
+        }
     }
 }
 
