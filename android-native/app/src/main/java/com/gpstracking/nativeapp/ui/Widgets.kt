@@ -28,6 +28,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -393,5 +399,22 @@ fun GlassButton(
                     if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
             ) { content() }
         }
+    }
+}
+
+/** The one control a full-screen map keeps: back to the normal page, clear of a camera cut-out. */
+@Composable
+fun androidx.compose.foundation.layout.BoxScope.FullScreenBack(onExit: () -> Unit) {
+    GlassButton(
+        onClick = onExit,
+        modifier = Modifier.align(Alignment.TopStart)
+            .windowInsetsPadding(WindowInsets.displayCutout)
+            .padding(12.dp),
+    ) {
+        Icon(
+            Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = tr("native.map.exitFullScreen", "Exit full screen"),
+            modifier = Modifier.size(20.dp),
+        )
     }
 }

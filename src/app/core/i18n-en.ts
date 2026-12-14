@@ -1027,6 +1027,8 @@ export const EN: Record<string, string> = {
   'native.map.light': 'Light',
   'native.map.maximize': 'Maximize the map',
   'native.map.restore': 'Restore the page',
+  'native.map.fullScreen': 'Full screen',
+  'native.map.exitFullScreen': 'Exit full screen',
   'native.map.satellite': 'Satellite',
   'native.map.hybrid': 'Satellite with labels',
   'native.map.streets': 'Streets',

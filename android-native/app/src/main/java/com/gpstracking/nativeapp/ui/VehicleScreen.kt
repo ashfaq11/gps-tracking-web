@@ -588,9 +588,9 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
         }
     }
 
-    // Maximized: the map alone, edge to edge -- the app's top bar, the day
-    // picker and the figures out of the way, the map's own buttons and the
-    // replay over it. Back restores.
+    // Full screen: the map alone, edge to edge, the replay still playing on it -- the system
+    // bars, the top row, the map's buttons and the replay panel out of the way, with only a
+    // back button. Back (either) restores.
     var maximized by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(maximized) {
         app.immersive.value = maximized
@@ -736,6 +736,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
             if (lastKnown != null) ReplayMarker(vehicleType, { lastKnownPos }, { 0f }, { "" }, parked = { true })
 
 
+            if (!maximized) {
             // The map's buttons: focus on the vehicle (where the replay is, or where it is now), and maximize.
             val allPointsLabel = tr("native.map.allPoints", "Show all points")
             // The map's buttons, one even column under the top row.
@@ -774,8 +775,8 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                 }
                 GlassButton(onClick = { maximized = !maximized }) {
                     Icon(
-                        if (maximized) CollapseIcon else ExpandIcon,
-                        contentDescription = if (maximized) tr("native.map.restore", "Restore the page") else tr("native.map.maximize", "Maximize the map"),
+                        ExpandIcon,
+                        contentDescription = tr("native.map.fullScreen", "Full screen"),
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -1061,6 +1062,8 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                     }
                 }
             }
+            }
+            if (maximized) FullScreenBack { maximized = false }
         }
     }
 }
