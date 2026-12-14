@@ -40,6 +40,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.repeatOnLifecycle
 import com.gpstracking.core.dayWindow
 import com.gpstracking.core.todayIst
 import java.time.Instant
@@ -306,10 +307,15 @@ fun TrackerSignalIcons(gsmLevel: Int?, batteryLevel: Int?, modifier: Modifier = 
 @Composable
 fun rememberNow(periodMs: Long = 30_000L): Instant {
     var now by remember { mutableStateOf(Instant.now()) }
-    LaunchedEffect(periodMs) {
-        while (true) {
-            delay(periodMs)
+    // Only while the app is in front: in the background nobody reads it, and each tick wakes the phone.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(periodMs, lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             now = Instant.now()
+            while (true) {
+                delay(periodMs)
+                now = Instant.now()
+            }
         }
     }
     return now

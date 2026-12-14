@@ -680,6 +680,7 @@
  "native.alert.stopped": "{vehicle} stopped",
  "native.alerts.blocked": "Alerts can't reach you: notifications are blocked for this app.",
  "native.alerts.blocked.open": "Open settings",
+ "native.alerts.group": "Vehicle alerts",
  "native.alerts.hideSettings": "Hide settings",
  "native.alerts.hint2": "An alert tone for the alerts below — even with the app closed.",
  "native.alerts.keep.autostart": "Auto-start",

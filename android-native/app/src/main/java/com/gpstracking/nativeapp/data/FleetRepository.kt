@@ -91,21 +91,33 @@ class FleetRepository(
     /** 3 while the battery saver is on, else 1: the one multiplier on every refresh delay. */
     private val slowFactor: () -> Int = { 1 },
 ) {
-    // Open on the last saved list (if it is this account's) while the real one loads.
-    private val saved = if (session.token != null) cache?.load(session.user.value?.id) else null
-    private val devicesState = MutableStateFlow<List<Device>>(saved?.devices.orEmpty())
+    private val devicesState = MutableStateFlow<List<Device>>(emptyList())
     /** Each vehicle's real positions of the last 30 minutes, to spot a stale repeat. */
     private val seenPositions = java.util.concurrent.ConcurrentHashMap<String, List<SeenPosition>>()
-    private val latestState = MutableStateFlow<Map<String, Fix>>(saved?.latest.orEmpty())
+    private val latestState = MutableStateFlow<Map<String, Fix>>(emptyMap())
     private val loadingState = MutableStateFlow(false)
     private val errorState = MutableStateFlow<String?>(null)
-    private val loadedAtState = MutableStateFlow<Instant?>(saved?.let { Instant.ofEpochMilli(it.savedAtMillis) })
+    private val loadedAtState = MutableStateFlow<Instant?>(null)
     private val unreachableState = MutableStateFlow(false)
     private val liveState = MutableStateFlow(false)
-    // Today's figures as last saved, if they are today's: shown at once while fresh ones load.
-    private val last24hState = MutableStateFlow(saved?.report?.takeIf { it.isFor(todayIst()) })
+    private val last24hState = MutableStateFlow<TripReport?>(null)
     private var last24hAt: Instant? = null
     private var last24hJob: Deferred<Unit>? = null
+
+    init {
+        // Open on the last saved list (if it is this account's) while the real one loads: read off
+        // the main thread, so the app's start doesn't wait on the disk. Until it arrives the screens
+        // show their first-load spinner, and anything the server answered first is kept.
+        val userId = session.user.value?.id
+        if (session.token != null && cache != null) scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val saved = cache.load(userId) ?: return@launch
+            devicesState.compareAndSet(emptyList(), saved.devices)
+            latestState.update { it.ifEmpty { saved.latest } }
+            loadedAtState.compareAndSet(null, Instant.ofEpochMilli(saved.savedAtMillis))
+            // Today's figures as last saved, if they are today's: shown at once while fresh ones load.
+            last24hState.compareAndSet(null, saved.report?.takeIf { it.isFor(todayIst()) })
+        }
+    }
 
     val devices: StateFlow<List<Device>> = devicesState.asStateFlow()
     val latest: StateFlow<Map<String, Fix>> = latestState.asStateFlow()
