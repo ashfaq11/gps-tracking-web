@@ -77,10 +77,15 @@ export class RoadGapPaths {
       this.asking.add(q);
       this.tries.set(q, (this.tries.get(q) ?? 0) + 1);
     });
-    const request = this.fetch(queries)
+    // An answer can arrive synchronously (a cached or test Observable), before
+    // `request` is assigned, so the subscription is looked up, not captured.
+    let request: Subscription | undefined = undefined;
+    request = this.fetch(queries)
       .pipe(catchError(() => of(null)))
       .subscribe((answers) => {
-        this.requests.delete(request);
+        if (request) {
+          this.requests.delete(request);
+        }
         queries.forEach((q) => this.asking.delete(q));
         let waiting = !answers;
         queries.forEach((q, i) => {
@@ -99,6 +104,8 @@ export class RoadGapPaths {
           }, ROAD_PATH_RETRY_MS);
         }
       });
-    this.requests.add(request);
+    if (!request.closed) {
+      this.requests.add(request);
+    }
   }
 }
