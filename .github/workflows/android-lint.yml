@@ -1,0 +1,37 @@
+name: Android lint
+
+# Android Lint (layout, accessibility, performance, correctness) on the native app, by hand only
+# so it costs no Actions minutes until someone asks. It never fails the run: open the "android-lint-report"
+# artifact (an HTML page) to read the findings.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Android Lint
+        working-directory: android-native
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:lintDebug --no-daemon --stacktrace || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-lint-report
+          path: android-native/app/build/reports/lint-results-debug.html
+          if-no-files-found: warn
