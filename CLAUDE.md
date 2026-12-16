@@ -24,6 +24,8 @@ covers the API, gateway, schema and deploy).
 npx -y node@24 node_modules/@angular/cli/bin/ng.js build
 node android-native/tools/export-i18n.mjs     # after editing any i18n-*.ts
 npx -y npm@11 audit                           # npm 10's audit fix crashes on this lockfile
+npm run lint                                  # eslint: TypeScript and templates (accessibility too)
+npm run lint:css                              # stylelint
 ```
 
 The Android app is not built locally; CI builds it on merge.
@@ -54,3 +56,7 @@ The Android app is not built locally; CI builds it on merge.
 - When a PR is ready, ask with a Merge / Not now button (AskUserQuestion) instead of asking the owner to type "merge".
 - Build the web app to check it compiles. CI runs no tests (to save Actions minutes): run the affected unit tests locally before opening a PR (`npx -y node@24 node_modules/@angular/cli/bin/ng.js test --watch=false`).
 - Use only free services and APIs.
+- Follow standard practice on every build (the owner's standing rule): before opening a PR run `npm run lint`
+  (angular-eslint, templates and accessibility included) and `npm run lint:css` for web changes, keep new code
+  clean under them, and for Android changes run the manual "Android lint" workflow (Actions tab) and read its
+  report. Existing findings are a baseline to shrink, not to ignore; do not add new ones.
