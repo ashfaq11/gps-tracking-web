@@ -37,11 +37,12 @@ fun AntiTheftSection(app: App, deviceId: String) {
     var busy by remember(deviceId) { mutableStateOf(false) }
     var failed by remember(deviceId) { mutableStateOf(false) }
     // Does the tracker's ignition wire look connected? Anything but "ok" warns; an older server counts as ok.
-    var health by remember(deviceId) { mutableStateOf("ok") }
+    // Read from the fleet's list the sheet already loaded (healthy vehicles are absent from it): no request of its own.
+    val problems by app.ignitionHealth.problems.collectAsStateWithLifecycle()
+    val health = problems[deviceId] ?: "ok"
     // The change waiting for a yes: true = turn on despite the warning, false = turn off.
     var pending by remember(deviceId) { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(deviceId) { app.antiTheft.load() }
-    LaunchedEffect(deviceId) { health = app.antiTheft.ignitionHealth(deviceId) }
     if (!available) return
 
     // Read here, in composition: the click handlers below are not composable.

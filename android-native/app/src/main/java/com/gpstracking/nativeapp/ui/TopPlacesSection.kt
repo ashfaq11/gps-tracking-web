@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,10 +42,13 @@ fun TopPlacesSection(app: App, deviceId: String) {
     var days by remember(deviceId) { mutableStateOf(14) }
     var places by remember(deviceId) { mutableStateOf<List<TopPlace>?>(null) }
     var available by remember(deviceId) { mutableStateOf(true) }
+    val user = app.session.user.collectAsStateWithLifecycle().value?.id ?: 0L
     LaunchedEffect(deviceId, days) {
+        val key = "$user|$deviceId|$days"
+        DetailsCache.topPlaces[key]?.takeIf { DetailsCache.fresh(it.first, 10 * 60_000L) }?.let { places = it.second; return@LaunchedEffect }
         places = null
         try {
-            places = app.api.topPlaces(deviceId, days)
+            places = app.api.topPlaces(deviceId, days).also { DetailsCache.topPlaces[key] = android.os.SystemClock.elapsedRealtime() to it }
         } catch (e: CancellationException) {
             throw e
         } catch (e: ApiException) {

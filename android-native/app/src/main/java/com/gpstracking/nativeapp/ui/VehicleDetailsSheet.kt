@@ -93,12 +93,17 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
 
     var name by remember(device?.name) { mutableStateOf(device?.name.orEmpty()) }
     var icon by remember(device?.icon) { mutableStateOf(device?.icon ?: "car") }
-    var subscription by remember { mutableStateOf<DeviceSubscription?>(null) }
+    val cacheKey = "${user?.id ?: 0}|$deviceId"
+    var subscription by remember(deviceId) { mutableStateOf(DetailsCache.subscriptions[cacheKey]?.takeIf { DetailsCache.fresh(it.first) }?.second) }
     var message by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(deviceId) { app.ignitionHealth.load() }
+    // Asked once per vehicle every five minutes; whatever it holds after an edit here is kept (below).
     LaunchedEffect(deviceId) {
-        subscription = runCatching { app.api.subscription(deviceId) }.getOrNull()
+        if (subscription == null) subscription = runCatching { app.api.subscription(deviceId) }.getOrNull()
+    }
+    LaunchedEffect(subscription) {
+        subscription?.let { DetailsCache.subscriptions[cacheKey] = android.os.SystemClock.elapsedRealtime() to it }
     }
 
     // A full page in its own window (back closes it), not a sheet: scrolling a sheet could dismiss it.
@@ -557,4 +562,11 @@ private fun CollapsibleSection(title: String, content: @Composable () -> Unit) {
         Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null)
     }
     if (open) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
+}
+
+/** What the vehicle sheet read lately, per account and vehicle, so reopening it (or the next vehicle) costs no request. */
+internal object DetailsCache {
+    val subscriptions = HashMap<String, Pair<Long, DeviceSubscription>>()
+    val topPlaces = HashMap<String, Pair<Long, List<com.gpstracking.core.TopPlace>>>()
+    fun fresh(at: Long, ttlMs: Long = 5 * 60_000L): Boolean = android.os.SystemClock.elapsedRealtime() - at < ttlMs
 }

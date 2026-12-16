@@ -242,6 +242,8 @@ class App : Application() {
     fun startView(login: com.gpstracking.core.LoginResponse) {
         fleet.clear()
         savedPlaces.clear()
+        ignitionHealth.invalidate()
+        antiTheft.invalidate()
         session.startView(login)
         scope.launch { fleet.refresh() }
     }
@@ -251,6 +253,8 @@ class App : Application() {
         val viewToken = session.token
         fleet.clear()
         savedPlaces.clear()
+        ignitionHealth.invalidate()
+        antiTheft.invalidate()
         session.endView()
         scope.launch {
             api.logout(viewToken)
@@ -286,6 +290,8 @@ class App : Application() {
         savedPlaces.clear()
         support.clear()
         aiStatusAt = 0L
+        ignitionHealth.invalidate()
+        antiTheft.invalidate()
         session.clear()
         // The home-screen widget must not keep showing this account's vehicles.
         com.gpstracking.nativeapp.widget.FleetWidget.render(this, null, signedIn = false)
