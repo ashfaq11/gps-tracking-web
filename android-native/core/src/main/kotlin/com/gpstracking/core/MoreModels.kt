@@ -971,6 +971,10 @@ data class DayTimeline(
     val entries: List<TimelineEntry> = emptyList(),
 )
 
+/** `GET /stats/daily-reports`: each of the last N IST days' trip report (today last), in one request (404 on an older server). */
+@Serializable
+data class DailyReports(val days: List<TripReport> = emptyList())
+
 /** One IST day of fleet distance in [DailyDistance]. */
 @Serializable
 data class DailyDistanceDay(val day: String, @SerialName("distance_km") val distanceKm: Double = 0.0)
