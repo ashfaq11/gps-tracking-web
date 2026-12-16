@@ -142,7 +142,7 @@ export class PacketLog {
     if (!text) {
       return;
     }
-    let ok = false;
+    let ok: boolean;
     try {
       await navigator.clipboard.writeText(text);
       ok = true;
@@ -168,7 +168,7 @@ export class PacketLog {
     box.style.opacity = '0';
     document.body.appendChild(box);
     box.select();
-    let ok = false;
+    let ok: boolean;
     try {
       ok = document.execCommand('copy');
     } catch {

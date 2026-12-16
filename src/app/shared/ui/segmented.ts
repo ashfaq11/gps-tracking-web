@@ -84,7 +84,7 @@ export interface SegmentedOption {
           [attr.title]="option.title ?? null"
         >
           {{ option.label }}
-          @if (option.count != null) {
+          @if ((option.count ?? null) !== null) {
             <span class="n">{{ option.count }}</span>
           }
         </mat-button-toggle>

@@ -19,7 +19,7 @@ import { Language } from '../../core/language.service';
 @Component({
   selector: 'app-ignition-badge',
   template: `
-    @if (ignition() != null) {
+    @if ((ignition() ?? null) !== null) {
       <span
         class="badge"
         [class.status-live]="ignition()"

@@ -87,7 +87,7 @@ export class LiveSocket {
     try {
       socket = new WebSocket(wsUrl(token));
     } catch {
-      this.scheduleReconnect(token);
+      this.scheduleReconnect();
       return;
     }
     this.socket = socket;
@@ -114,7 +114,7 @@ export class LiveSocket {
         return;
       }
       if (!this.closing) {
-        this.scheduleReconnect(token);
+        this.scheduleReconnect();
       }
     };
     // A network error fires 'close' right after in every browser this app
@@ -123,11 +123,11 @@ export class LiveSocket {
     socket.onerror = () => undefined;
   }
 
-  private scheduleReconnect(token: string): void {
+  private scheduleReconnect(): void {
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = setTimeout(() => {
-      // The token this closure captured may belong to an account that has
-      // since signed out or been swapped; re-check the live one.
+      // The token the dropped connection used may belong to an account that has
+      // since signed out or been swapped; use the live one.
       const current = this.auth.token();
       if (current) {
         this.connect(current);

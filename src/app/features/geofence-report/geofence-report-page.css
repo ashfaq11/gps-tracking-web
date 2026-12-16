@@ -115,6 +115,7 @@ input[type='date'] {
 .timeline tbody tr { transition: background-color 120ms ease; }
 .timeline tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 48%, transparent); }
 .timeline button:focus-visible, .timeline a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
 @media (max-width: 600px) {
   .filters { padding: 12px; }
   .day { width: 100%; }

@@ -676,6 +676,7 @@ tr.pinned td:first-child {
 .replay-metrics > div { display: flex; min-width: 0; flex-direction: column; gap: 2px; text-align: center; }
 .replay-metrics strong { overflow: hidden; font-size: 0.82rem; text-overflow: ellipsis; white-space: nowrap; }
 .replay-metrics span,.replay-empty { color: var(--text-muted); font-size: 0.75rem; }
+
 @media (max-width: 520px) {
   .replay-tabs button { padding: 7px 2px; font-size: 0.75rem; }
   .replay-metrics { gap: 4px; }

@@ -186,7 +186,7 @@
 }
 
 @if (editing()) {
-  <div class="drawer-scrim" (click)="cancel()"></div>
+  <div class="drawer-scrim" role="presentation" (click)="cancel()" (keydown.escape)="cancel()"></div>
   <aside class="drawer card" role="dialog" aria-modal="true" aria-labelledby="subscription-drawer-title">
     <div class="card-head">
       <h2 id="subscription-drawer-title">{{ 'sub.drawer.title' | translate }}</h2>

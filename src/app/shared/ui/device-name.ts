@@ -16,7 +16,7 @@ import { DeviceNames } from '../../core/device-names.service';
   imports: [FormsModule, TranslatePipe],
   template: `
     @if (editing()) {
-      <span class="edit" (click)="$event.stopPropagation()">
+      <span class="edit" role="presentation" (click)="$event.stopPropagation()" (keyup)="$event.stopPropagation()">
         <input
           #field
           [ngModel]="draft()"

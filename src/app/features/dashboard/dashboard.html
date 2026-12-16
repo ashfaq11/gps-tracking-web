@@ -268,7 +268,7 @@
               }
             </div>
             <div class="vehicle-foot">
-              @if (entry.device.ignition != null) {
+              @if ((entry.device.ignition ?? null) !== null) {
                 <app-ignition-badge [ignition]="entry.device.ignition" [changedAt]="entry.device.ignition_changed_at" />
               }
               <app-tracker-signal [device]="entry.device" />

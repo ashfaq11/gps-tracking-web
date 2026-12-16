@@ -1377,7 +1377,8 @@ describe('DeviceDetail — trail gaps', () => {
       fix(4, START + 30_000, 13.0065, 77.621, 45),
     ]);
 
-    // The trail is deliberately a straight line through recorded fixes; it does not infer missing stretches.\n    expect(track.gaps).toEqual([]);
+    // The trail is deliberately a straight line through recorded fixes; it does not infer missing stretches.
+    expect(track.gaps).toEqual([]);
   });
 
   it('leaves a parked tracker alone however long it is silent', async () => {
