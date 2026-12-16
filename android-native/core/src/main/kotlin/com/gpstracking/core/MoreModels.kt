@@ -970,3 +970,14 @@ data class DayTimeline(
     @SerialName("max_speed_kmh") val maxSpeedKmh: Int? = null,
     val entries: List<TimelineEntry> = emptyList(),
 )
+
+/** One IST day of fleet distance in [DailyDistance]. */
+@Serializable
+data class DailyDistanceDay(val day: String, @SerialName("distance_km") val distanceKm: Double = 0.0)
+
+/** `GET /stats/daily-distance`: the Dashboard's 7-day chart in one request (404 on an older server). */
+@Serializable
+data class DailyDistance(
+    val days: List<DailyDistanceDay> = emptyList(),
+    @SerialName("previous_km") val previousKm: Double = 0.0,
+)

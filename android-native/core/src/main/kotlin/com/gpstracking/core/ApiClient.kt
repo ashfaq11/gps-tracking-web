@@ -239,6 +239,9 @@ class ApiClient(
     suspend fun trend(weeks: Int = 8): TrendReport =
         get(url("stats/trend") { addQueryParameter("weeks", weeks.toString()) }, TrendReport.serializer())
 
+    suspend fun dailyDistance(days: Int = 7): DailyDistance =
+        get(url("stats/daily-distance") { addQueryParameter("days", days.toString()) }, DailyDistance.serializer())
+
     suspend fun tripReport(since: Instant, until: Instant): TripReport =
         get(url("stats/report") { window(since, until) }, TripReport.serializer())
 
