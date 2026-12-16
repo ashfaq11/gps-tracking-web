@@ -563,6 +563,13 @@ class ApiClient(
     suspend fun setSupportStatus(id: Long, status: String): SupportTicketDetail =
         send("PATCH", "support/tickets/$id", body(SupportStatusIn.serializer(), SupportStatusIn(status)), SupportTicketDetail.serializer())
 
+    /** The support numbers (404 on an older server: treat as none). */
+    suspend fun supportContact(): SupportContact = get(url("support/contact"), SupportContact.serializer())
+
+    /** Admin: replace the support numbers; an empty list removes them. */
+    suspend fun setSupportContact(phones: List<String>): SupportContact =
+        send("PUT", "support/contact", body(SupportContact.serializer(), SupportContact(phones)), SupportContact.serializer())
+
     suspend fun supportUnread(): Int = get(url("support/unread"), SupportUnreadOut.serializer()).unread
 
     /** The account's saved places, plus the ones an admin shared (404 on an older server). */

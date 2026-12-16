@@ -903,6 +903,10 @@ data class SupportStatusIn(val status: String)
 @Serializable
 data class SupportUnreadOut(val unread: Int = 0)
 
+/** The support numbers an admin set (`GET/PUT /support/contact`); empty means the apps hide the call option. */
+@Serializable
+data class SupportContact(val phones: List<String> = emptyList())
+
 /** `GET /map-settings`: the maps an admin switched on. */
 @Serializable
 data class MapSettings(
