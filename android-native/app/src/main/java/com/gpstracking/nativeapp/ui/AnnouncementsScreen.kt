@@ -27,23 +27,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.Announcement
 import com.gpstracking.core.AnnouncementIn
-import com.gpstracking.core.User
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.parseTime
 import com.gpstracking.nativeapp.App
 import java.time.Instant
 import java.time.temporal.ChronoUnit
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import com.gpstracking.nativeapp.ui.vm.AnnouncementsViewModel
 
 private val LEVELS = listOf("info", "warning", "critical")
 
@@ -80,44 +79,22 @@ fun AnnouncementsScreen(app: App) {
     var push by remember { mutableStateOf(false) }
     // "Send to": everyone, or the accounts ticked in the list.
     var chosen by remember { mutableStateOf(false) }
-    var accounts by remember { mutableStateOf<List<User>>(emptyList()) }
-    var accountsError by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var query by remember { mutableStateOf("") }
-    var notices by remember { mutableStateOf<List<Announcement>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var publishing by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var formError by remember { mutableStateOf<String?>(null) }
     var ending by remember { mutableStateOf<Announcement?>(null) }
-    val scope = rememberCoroutineScope()
+    val vm: AnnouncementsViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val accounts = ui.accounts
+    val accountsError = ui.accountsError
+    val notices = ui.notices
+    val loading = ui.loading
+    val publishing = ui.publishing
+    val error = ui.error
+    val formError = ui.formError
 
-    suspend fun load() {
-        loading = true
-        try {
-            notices = app.api.allAnnouncements()
-            error = null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = messageFor(e)
-        } finally {
-            loading = false
-        }
-    }
-    LaunchedEffect(Unit) { load() }
     // The account list is fetched the first time "Chosen accounts" is picked.
     LaunchedEffect(chosen) {
-        if (chosen && accounts.isEmpty()) {
-            try {
-                accounts = app.api.users().filter { it.isActive }.sortedBy { it.username.lowercase() }
-                accountsError = null
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                accountsError = messageFor(e)
-            }
-        }
+        if (chosen) vm.loadAccounts()
     }
 
     ending?.let { notice ->
@@ -128,17 +105,7 @@ fun AnnouncementsScreen(app: App) {
             confirmButton = {
                 TextButton(onClick = {
                     ending = null
-                    scope.launch {
-                        try {
-                            app.api.endAnnouncement(notice.id)
-                            app.announcements.refresh(app.api)
-                            load()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            error = messageFor(e)
-                        }
-                    }
+                    vm.end(notice)
                 }) { Text(tr("announce.end", "End now"), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { ending = null }) { Text(tr("common.cancel", "Cancel")) } },
@@ -214,36 +181,23 @@ fun AnnouncementsScreen(app: App) {
                     enabled = !publishing && title.isNotBlank() && (!chosen || selected.isNotEmpty()),
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
-                        publishing = true
-                        formError = null
-                        scope.launch {
-                            try {
-                                app.api.createAnnouncement(
-                                    AnnouncementIn(
-                                        title = title.trim(),
-                                        body = body.trim(),
-                                        level = level,
-                                        endsAt = Instant.now().plus(days.toLong(), ChronoUnit.DAYS).toString(),
-                                        push = push,
-                                        userIds = if (chosen) selected.toList() else null,
-                                    ),
-                                )
-                                title = ""
-                                body = ""
-                                level = "info"
-                                push = false
-                                chosen = false
-                                selected = emptySet()
-                                query = ""
-                                app.announcements.refresh(app.api)
-                                load()
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                formError = messageFor(e)
-                            } finally {
-                                publishing = false
-                            }
+                        vm.publish(
+                            AnnouncementIn(
+                                title = title.trim(),
+                                body = body.trim(),
+                                level = level,
+                                endsAt = Instant.now().plus(days.toLong(), ChronoUnit.DAYS).toString(),
+                                push = push,
+                                userIds = if (chosen) selected.toList() else null,
+                            ),
+                        ) {
+                            title = ""
+                            body = ""
+                            level = "info"
+                            push = false
+                            chosen = false
+                            selected = emptySet()
+                            query = ""
                         }
                     },
                 ) { Text(tr("announce.publish", "Publish")) }

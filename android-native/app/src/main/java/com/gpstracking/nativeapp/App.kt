@@ -42,6 +42,7 @@ private const val WIDGET_EVERY_MS = 3_000L
  * The app's few long-lived objects, built once. No DI framework: there are
  * five of them, and they are easier to follow written out here.
  */
+@dagger.hilt.android.HiltAndroidApp
 class App : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     lateinit var session: Session

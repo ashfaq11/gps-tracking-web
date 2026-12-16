@@ -18,26 +18,25 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.Forms
 import com.gpstracking.core.Order
 import com.gpstracking.core.OrderCreate
-import com.gpstracking.core.Product
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.parseTime
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.launch
+import com.gpstracking.nativeapp.ui.vm.ShopViewModel
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -50,10 +49,9 @@ fun rupees(amount: Double): String {
 /** Order a tracker (cash on delivery) and follow your orders. */
 @Composable
 fun ShopScreen(app: App) {
-    val scope = rememberCoroutineScope()
-    var products by remember { mutableStateOf<List<Product>?>(null) }
-    var orders by remember { mutableStateOf<List<Order>>(emptyList()) }
-    var selected by remember { mutableStateOf<Product?>(null) }
+    val vm: ShopViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val selected = ui.selected
     var quantity by remember { mutableIntStateOf(1) }
     var contact by remember { mutableStateOf(app.session.user.value?.displayName.orEmpty()) }
     var phone by remember { mutableStateOf(app.session.user.value?.mobile.orEmpty()) }
@@ -62,8 +60,8 @@ fun ShopScreen(app: App) {
     var state by remember { mutableStateOf("") }
     var pincode by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    var placed by remember { mutableStateOf<String?>(null) }
+    val error = ui.error
+    val placed = ui.placed
     // Problems show once "Place order" has been tapped, not while typing.
     var tried by remember { mutableStateOf(false) }
     val problems = mapOf(
@@ -76,24 +74,14 @@ fun ShopScreen(app: App) {
     fun shown(key: String) = if (tried) problems[key] else null
     val fixFields = fixFieldsText()
 
-    suspend fun load() {
-        try {
-            products = app.api.products().filter { it.active }
-            orders = app.api.orders()
-        } catch (e: Exception) {
-            error = messageFor(e)
-        }
-    }
-    LaunchedEffect(Unit) { load() }
-
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Muted(tr("native.shop.tagline", "Delivered to your door. Pay cash on delivery."))
         SectionCard(tr("native.shop.choose", "Choose a tracker")) {
-            val list = products
+            val list = ui.products
             if (list == null) SkeletonRows(3) else if (list.isEmpty()) Muted(tr("native.shop.none", "No trackers on sale right now."))
             list.orEmpty().forEach { p ->
                 Card(
-                    Modifier.fillMaxWidth().clickable { selected = p },
+                    Modifier.fillMaxWidth().clickable { vm.select(p) },
                     colors = CardDefaults.cardColors(
                         containerColor = if (selected?.id == p.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                     ),
@@ -130,37 +118,23 @@ fun ShopScreen(app: App) {
                     onClick = {
                         tried = true
                         if (problems.values.any { it != null }) {
-                            error = fixFields
+                            vm.showError(fixFields)
                             return@Button
                         }
-                        scope.launch {
-                            try {
-                                app.api.placeOrder(
-                                    OrderCreate(product.id, quantity, contact.trim(), phone.trim(), address.trim(), city.trim(), state.trim().ifBlank { null }, pincode, notes.trim().ifBlank { null }),
-                                )
-                                placed = placedText
-                                error = null
-                                selected = null
-                                load()
-                            } catch (e: Exception) {
-                                error = messageFor(e)
-                            }
-                        }
+                        vm.placeOrder(
+                            OrderCreate(product.id, quantity, contact.trim(), phone.trim(), address.trim(), city.trim(), state.trim().ifBlank { null }, pincode, notes.trim().ifBlank { null }),
+                            placedText,
+                        )
                     },
                 ) { Text(tr("native.shop.place", "Place order") + " · " + rupees(product.price * quantity)) }
             }
         }
 
         SectionCard(tr("native.shop.myOrders", "My orders")) {
-            if (orders.isEmpty()) Muted(tr("native.shop.noOrders", "No orders yet."))
-            orders.forEach { order ->
+            if (ui.orders.isEmpty()) Muted(tr("native.shop.noOrders", "No orders yet."))
+            ui.orders.forEach { order ->
                 val cancel: (() -> Unit)? = if (order.status == "placed") {
-                    {
-                        scope.launch {
-                            runCatching { app.api.cancelOrder(order.id) }.onFailure { error = messageFor(it) }
-                            load()
-                        }
-                    }
+                    { vm.cancelOrder(order.id) }
                 } else {
                     null
                 }

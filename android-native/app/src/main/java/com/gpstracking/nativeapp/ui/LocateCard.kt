@@ -21,12 +21,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.maps.GoogleMap
 import com.gpstracking.core.LocateResult
 import com.gpstracking.core.LocatedPosition
@@ -46,8 +47,7 @@ import com.gpstracking.nativeapp.ui.map.GoogleMapView
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
 import com.gpstracking.nativeapp.ui.map.useGoogleMap
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.gpstracking.nativeapp.ui.vm.LocateViewModel
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -64,55 +64,29 @@ private fun LocateResult.answeredAt(): String? = position?.fixedAt ?: command?.c
  */
 @Composable
 fun LocateCard(app: App, deviceId: String) {
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    var result by remember(deviceId) { mutableStateOf<LocateResult?>(null) }
-    var error by remember(deviceId) { mutableStateOf<String?>(null) }
-    var sending by remember { mutableStateOf(false) }
-    var showMap by remember(deviceId) { mutableStateOf(false) }
-    // Bumped after a send, so the poll below starts again.
-    var asked by remember(deviceId) { mutableIntStateOf(0) }
-    LaunchedEffect(deviceId, asked) {
-        // While on its way, look for the answer every 3 s, as long as the API waits (5 minutes).
-        val until = System.currentTimeMillis() + 5 * 60_000
-        var wasWaiting = result?.waiting == true
-        do {
-            runCatching { app.api.locateResult(deviceId) }
-                .onSuccess { r ->
-                    result = r
-                    error = null
-                    // The answer has just come in: show it on the map, and refresh the fleet so the vehicle moves there.
-                    if (wasWaiting && !r.waiting && r.position != null) {
-                        showMap = true
-                        runCatching { app.fleet.refresh() }
-                    }
-                    wasWaiting = r.waiting
-                }
-                .onFailure { if (asked > 0) error = messageFor(it) }
-            if (result?.waiting != true) break
-            delay(3_000)
-        } while (System.currentTimeMillis() < until)
-    }
+    val vm: LocateViewModel = hiltViewModel()
+    vm.bind(deviceId)
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val result = ui.result
+    val error = ui.error
+    val sending = ui.sending
+    val showMap = ui.showMap
+    LaunchedEffect(deviceId, ui.asked) { vm.poll(deviceId) }
+    DisposableEffect(Unit) { onDispose { vm.reset() } }
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val now = result
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(enabled = !sending && now?.waiting != true, onClick = {
-                    sending = true
-                    error = null
-                    scope.launch {
-                        runCatching { app.api.locate(deviceId) }
-                            .onSuccess { result = LocateResult(command = it); asked++ }
-                            .onFailure { error = messageFor(it) }
-                        sending = false
-                    }
+                    vm.send(deviceId)
                 }) {
                     Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text("  " + tr("locate.title", "Where is my vehicle?"))
                 }
                 if (now != null && !now.waiting && now.position != null) {
-                    OutlinedButton(onClick = { showMap = true }) { Text(tr("locate.showMap", "Show on map")) }
+                    OutlinedButton(onClick = { vm.showMap() }) { Text(tr("locate.showMap", "Show on map")) }
                 }
             }
             ErrorText(error)
@@ -147,7 +121,7 @@ fun LocateCard(app: App, deviceId: String) {
         LocatedPlaceDialog(app, deviceId, shown.position!!, shown.answeredAt(), onOpenGoogle = { p ->
             val uri = Uri.parse(mapsLink(p.latitude, p.longitude))
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
-        }) { showMap = false }
+        }) { vm.hideMap() }
     }
 }
 

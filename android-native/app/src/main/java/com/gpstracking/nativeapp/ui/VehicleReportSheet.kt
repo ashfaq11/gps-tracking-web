@@ -17,29 +17,22 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.gpstracking.core.DeviceDriving
-import com.gpstracking.core.DeviceEngineHours
-import com.gpstracking.core.DeviceReport
-import com.gpstracking.core.dayWindow
 import com.gpstracking.core.formatDate
 import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.formatDurationMin
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.vehicleReportText
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import com.gpstracking.nativeapp.ui.vm.VehicleReportViewModel
 import java.time.LocalDate
 
 /**
@@ -51,39 +44,22 @@ import java.time.LocalDate
 @Composable
 fun VehicleReportSheet(app: App, deviceId: String, day: LocalDate, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    var trip by remember { mutableStateOf<DeviceReport?>(null) }
-    var driving by remember { mutableStateOf<DeviceDriving?>(null) }
-    var engine by remember { mutableStateOf<DeviceEngineHours?>(null) }
-    var loaded by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val label = app.fleet.labelFor(deviceId)
+    val vm: VehicleReportViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val trip = ui.trip
+    val driving = ui.driving
+    val engine = ui.engine
+    val loaded = ui.loaded
+    val error = ui.error
+    val label = vm.labelFor(deviceId)
     val dayLabel = formatDate(day)
     // Driving and engine hours only where an admin switched them on for this account.
-    val account = app.session.user.collectAsStateWithLifecycle().value
+    val account = vm.user.collectAsStateWithLifecycle().value
     val canDriving = account?.canUseDriving == true
     val canEngineHours = account?.canUseEngineHours == true
 
-    LaunchedEffect(deviceId, day, canDriving, canEngineHours) {
-        loaded = false
-        error = null
-        try {
-            val window = dayWindow(day)
-            coroutineScope {
-                val t = async { app.api.tripReport(window.since, window.until) }
-                val d = async { if (canDriving) app.api.drivingReport(window.since, window.until, app.alerts.speedLimitKmh.value) else null }
-                // Engine hours is the newest report: a server that predates it must not blank the rest.
-                val e = async { if (canEngineHours) runCatching { app.api.engineHours(window.since, window.until) }.getOrNull() else null }
-                trip = t.await().devices.firstOrNull { it.deviceId == deviceId }
-                driving = d.await()?.devices?.firstOrNull { it.deviceId == deviceId }
-                engine = e.await()?.devices?.firstOrNull { it.deviceId == deviceId }
-            }
-            loaded = true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = messageFor(e)
-        }
-    }
+    LaunchedEffect(deviceId, day, canDriving, canEngineHours) { vm.load(deviceId, day, canDriving, canEngineHours) }
+    DisposableEffect(Unit) { onDispose { vm.reset() } }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(

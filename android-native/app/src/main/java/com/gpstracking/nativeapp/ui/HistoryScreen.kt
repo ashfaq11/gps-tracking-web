@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -70,32 +71,16 @@ import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.time
 import com.gpstracking.core.todayIst
 import com.gpstracking.nativeapp.App
-import com.gpstracking.nativeapp.data.FleetRepository
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import com.gpstracking.nativeapp.ui.vm.HistoryViewModel
+import com.gpstracking.nativeapp.ui.vm.loadDayReports
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/**
- * Every vehicle's trip report for one IST day. A past day never changes: kept for the app's
- * lifetime, per account, so the week strip costs one request (today) after the first visit and
- * switching vehicle costs none.
- */
-private object HistoryDays {
-    val reports = HashMap<String, Map<String, DeviceReport>>()
-}
-
-internal suspend fun dayReports(app: App, day: LocalDate): Map<String, DeviceReport> {
-    val key = "${app.session.user.value?.id ?: 0}|$day"
-    HistoryDays.reports[key]?.takeIf { day != todayIst() }?.let { return it }
-    val w = dayWindow(day)
-    return app.api.tripReport(w.since, w.until).devices.associateBy { it.deviceId }.also { HistoryDays.reports[key] = it }
-}
+internal suspend fun dayReports(app: App, day: LocalDate): Map<String, DeviceReport> =
+    loadDayReports(app.api, app.session, day)
 
 /**
  * History: pick a vehicle (chips) and a day (the week strip, or any day up to 90 days back), see
@@ -115,68 +100,20 @@ fun HistoryScreen(app: App, refreshTick: Int = 0, onOpen: (deviceId: String, day
     val chosen = vehicle?.takeIf { id -> devices.any { it.deviceId == id } } ?: devices.firstOrNull()?.deviceId
 
     // The last 7 days' reports (the week strip) and the picked day's, when it is older.
-    var week by remember { mutableStateOf<Map<LocalDate, Map<String, DeviceReport>>>(emptyMap()) }
-    LaunchedEffect(Unit) {
-        val days = (6 downTo 0).map { today.minusDays(it.toLong()) }
-        week = runCatching {
-            // One request for the whole strip; an older server without it (404) gets one per day.
-            val batch = try {
-                app.api.dailyReports(7).days.takeIf { it.size == 7 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: com.gpstracking.core.ApiException) {
-                if (e.status == 404) null else throw e
-            }
-            if (batch != null) {
-                val user = app.session.user.value?.id ?: 0
-                days.zip(batch).associate { (d, report) ->
-                    val byDevice = report.devices.associateBy { it.deviceId }
-                    HistoryDays.reports["$user|$d"] = byDevice
-                    d to byDevice
-                }
-            } else {
-                coroutineScope { days.map { d -> async { d to dayReports(app, d) } }.awaitAll().toMap() }
-            }
-        }.getOrDefault(emptyMap())
-    }
-    var picked by remember { mutableStateOf<DeviceReport?>(null) }
-    // Refresh re-reads today's figures (a past day never changes; see dayReports).
-    LaunchedEffect(day, chosen, week, refreshTick) {
-        val id = chosen ?: return@LaunchedEffect
-        val cached = week[day].takeUnless { refreshTick > 0 && day == todayIst() }
-        picked = cached?.get(id) ?: runCatching { dayReports(app, day)[id] }.getOrNull()
-    }
+    val vm: HistoryViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val week = ui.week
+    val picked = ui.picked
+    val timeline = ui.timeline
+    val timelineFailed = ui.timelineFailed
+    val view = ui.view
+    val viewFailed = ui.viewFailed
+    LaunchedEffect(Unit) { vm.loadWeek(today) }
+    LaunchedEffect(day, chosen, week, refreshTick) { vm.loadPicked(day, chosen, refreshTick) }
     // The picked day's trips, halts and figures: the server's one calculation (the reports' too).
-    var timeline by remember { mutableStateOf<DayTimeline?>(null) }
-    var timelineFailed by remember { mutableStateOf(false) }
-    LaunchedEffect(day, chosen, refreshTick) {
-        timeline = null
-        timelineFailed = false
-        val id = chosen ?: return@LaunchedEffect
-        val w = dayWindow(day)
-        try {
-            timeline = app.api.dayTimeline(id, w.since, day.plusDays(1).atStartOfDay(com.gpstracking.core.IST).toInstant())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            timelineFailed = true
-        }
-    }
+    LaunchedEffect(day, chosen, refreshTick) { vm.loadTimeline(day, chosen) }
     // The picked day's positions: the route preview.
-    var view by remember { mutableStateOf<FleetRepository.DayView?>(null) }
-    var viewFailed by remember { mutableStateOf(false) }
-    LaunchedEffect(day, chosen, refreshTick) {
-        view = null
-        viewFailed = false
-        val id = chosen ?: return@LaunchedEffect
-        try {
-            view = app.fleet.dayView(id, day)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            viewFailed = true
-        }
-    }
+    LaunchedEffect(day, chosen, refreshTick) { vm.loadView(day, chosen) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),

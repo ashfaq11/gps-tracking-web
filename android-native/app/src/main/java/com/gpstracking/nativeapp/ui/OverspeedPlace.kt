@@ -39,7 +39,11 @@ import com.gpstracking.core.formatDurationMin
 import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.time
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gpstracking.core.ApiClient
 import com.gpstracking.nativeapp.App
+import com.gpstracking.nativeapp.ui.vm.OverspeedViewModel
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
 import com.gpstracking.nativeapp.ui.map.GoogleLayers
@@ -59,11 +63,14 @@ import org.maplibre.android.maps.Style
  */
 class OverspeedPlace(val stretch: List<Fix>, val fastest: Fix)
 
-suspend fun loadOverspeedPlace(app: App, deviceId: String, event: DrivingEvent): OverspeedPlace? {
+suspend fun loadOverspeedPlace(app: App, deviceId: String, event: DrivingEvent): OverspeedPlace? =
+    loadOverspeedPlace(app.api, deviceId, event)
+
+suspend fun loadOverspeedPlace(api: ApiClient, deviceId: String, event: DrivingEvent): OverspeedPlace? {
     val start = parseTime(event.at) ?: return null
     val since = start.minusSeconds(30)
     val until = start.plusSeconds((event.minutes * 60).toLong() + 30)
-    val stretch = app.api.history(deviceId, since, until).byFixTime()
+    val stretch = api.history(deviceId, since, until).byFixTime()
     val fastest = stretch.maxByOrNull { it.speedKmh ?: 0 } ?: return null
     return OverspeedPlace(stretch, fastest)
 }
@@ -96,8 +103,10 @@ suspend fun shareOverspeed(context: Context, app: App, deviceId: String, event: 
 @Composable
 fun OverspeedDialog(app: App, deviceId: String, event: DrivingEvent, limitKmh: Int, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    var place by remember { mutableStateOf<OverspeedPlace?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val vm: OverspeedViewModel = hiltViewModel(key = "overspeed-$deviceId-${event.at}")
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val place = ui.place
+    val error = ui.error
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     val google = useGoogleMap()
@@ -113,16 +122,7 @@ fun OverspeedDialog(app: App, deviceId: String, event: DrivingEvent, limitKmh: I
     val vehicle = app.fleet.labelFor(deviceId)
     val noPositions = tr("native.overspeed.none", "No positions for this stretch.")
 
-    LaunchedEffect(event) {
-        try {
-            place = loadOverspeedPlace(app, deviceId, event)
-            if (place == null) error = noPositions
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = messageFor(e)
-        }
-    }
+    LaunchedEffect(event) { vm.load(deviceId, event, noPositions) }
     val topLabel = place?.fastest?.let { formatSpeed(it.speedKmh) }.orEmpty()
     LaunchedEffect(style, gMap, place) {
         val p = place ?: return@LaunchedEffect

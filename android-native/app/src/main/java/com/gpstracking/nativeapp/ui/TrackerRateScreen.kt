@@ -23,12 +23,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,15 +34,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.gpstracking.core.TrackerIntervalRow
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.parseTime
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.gpstracking.nativeapp.ui.vm.TrackerRateViewModel
 
-/** How often the list is read again while some tracker still has a request waiting. */
-private const val POLL_MS = 15_000L
 private const val MIN_MOVING = 5
 private const val MAX_MOVING = 18_000
 
@@ -74,39 +68,17 @@ private fun formatInterval(seconds: Int): String {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TrackerRateScreen(app: App) {
-    var rows by remember { mutableStateOf<List<TrackerIntervalRow>?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    // How many trackers the last Apply queued; the text is built where it is shown.
-    var queued by remember { mutableStateOf<Int?>(null) }
+    val vm: TrackerRateViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val rows = ui.rows
+    val error = ui.error
+    val queued = ui.queued
+    val selected = ui.selected
+    val working = ui.working
     var query by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var working by remember { mutableStateOf(false) }
     var rate by remember { mutableStateOf(Rate.FAST) }
     var custom by remember { mutableStateOf("60") }
     var confirming by remember { mutableStateOf(false) }
-    // Counts every finished look, so the poll below restarts even when a look failed.
-    var looks by remember { mutableIntStateOf(0) }
-    val scope = rememberCoroutineScope()
-
-    suspend fun load() {
-        error = null
-        try {
-            rows = app.api.trackerIntervals()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = messageFor(e)
-        }
-        looks++
-    }
-    LaunchedEffect(Unit) { load() }
-    // While any tracker has a request waiting, look again; ends by itself when none does or the screen closes.
-    LaunchedEffect(looks) {
-        if (rows?.any { it.pending != null } == true) {
-            delay(POLL_MS)
-            load()
-        }
-    }
 
     val moving: Int? = when (rate) {
         Rate.CUSTOM -> custom.trim().toIntOrNull()?.takeIf { it in MIN_MOVING..MAX_MOVING }
@@ -132,25 +104,7 @@ fun TrackerRateScreen(app: App) {
             confirmButton = {
                 TextButton(onClick = {
                     confirming = false
-                    val ids = selected.toList()
-                    scope.launch {
-                        working = true
-                        queued = null
-                        error = null
-                        try {
-                            val done = app.api.setTrackerIntervals(ids, moving)
-                            selected = emptySet()
-                            queued = done.queued
-                            delay(1500)
-                            load()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            error = messageFor(e)
-                        } finally {
-                            working = false
-                        }
-                    }
+                    vm.apply(moving)
                 }) { Text(tr("trackerrate.apply", "Apply to {count} selected", "count" to selected.size)) }
             },
             dismissButton = { TextButton(onClick = { confirming = false }) { Text(tr("common.cancel", "Cancel")) } },
@@ -225,8 +179,7 @@ fun TrackerRateScreen(app: App) {
                         checked = allShownSelected,
                         enabled = !working,
                         onCheckedChange = { on ->
-                            val ids = shown.map { it.deviceId }
-                            selected = if (on) selected + ids else selected - ids.toSet()
+                            vm.selectAll(shown.map { it.deviceId }, on)
                         },
                     )
                     Text(tr("trackerrate.selectAll", "Select all shown"), modifier = Modifier.weight(1f))
@@ -251,7 +204,7 @@ fun TrackerRateScreen(app: App) {
                         val on = row.deviceId in selected
                         Row(
                             Modifier.fillMaxWidth()
-                                .clickable(enabled = !working) { selected = if (on) selected - row.deviceId else selected + row.deviceId }
+                                .clickable(enabled = !working) { vm.toggle(row.deviceId) }
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

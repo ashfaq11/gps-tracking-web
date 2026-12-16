@@ -22,22 +22,16 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.DailyPositionReport
-import com.gpstracking.core.Device
-import com.gpstracking.core.todayIst
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import com.gpstracking.nativeapp.ui.vm.PositionStorageViewModel
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -47,30 +41,11 @@ import java.util.Locale
  */
 @Composable
 fun PositionStorageScreen(app: App) {
-    var days by remember { mutableStateOf(7) }
-    var report by remember { mutableStateOf<DailyPositionReport?>(null) }
-    var names by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-
-    suspend fun load() {
-        error = null
-        try {
-            val until = todayIst()
-            report = app.api.dailyPositions(until.minusDays(days - 1L), until)
-            // Archived trackers count too, so their names come from both lists (best effort).
-            if (names.isEmpty()) {
-                val all: List<Device> = runCatching { app.api.devices() }.getOrDefault(emptyList()) +
-                    runCatching { app.api.archivedDevices() }.getOrDefault(emptyList())
-                names = all.associate { it.deviceId to it.label }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = messageFor(e)
-        }
-    }
-    LaunchedEffect(days) { report = null; load() }
+    val vm: PositionStorageViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val days = ui.days
+    val names = ui.names
+    val error = ui.error
 
     Column(Modifier.fillMaxSize()) {
         Muted(
@@ -79,13 +54,13 @@ fun PositionStorageScreen(app: App) {
         )
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(7, 30, 92).forEach { d ->
-                FilterChip(selected = days == d, onClick = { days = d }, label = { Text(tr("renew.window", "{days} days", "days" to d)) })
+                FilterChip(selected = days == d, onClick = { vm.setDays(d) }, label = { Text(tr("renew.window", "{days} days", "days" to d)) })
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
-        val data = report
+        val data = ui.report
         if (data == null) {
-            if (error != null) RetryPanel { scope.launch { load() } } else SkeletonRows(5)
+            if (error != null) RetryPanel { vm.load() } else SkeletonRows(5)
             return@Column
         }
         val withData = data.days.count { it.positions > 0 }

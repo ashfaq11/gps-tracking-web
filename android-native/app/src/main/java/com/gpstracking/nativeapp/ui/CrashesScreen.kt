@@ -15,11 +15,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -27,12 +24,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gpstracking.core.CrashGroup
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.parseTime
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import com.gpstracking.nativeapp.ui.vm.CrashesViewModel
 
 /**
  * App crashes (admin): each kind of crash the app sent, newest first, with how often it happened.
@@ -40,31 +37,16 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun CrashesScreen(app: App) {
-    var groups by remember { mutableStateOf<List<CrashGroup>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val vm: CrashesViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val groups = ui.groups
+    val loading = ui.loading
+    val error = ui.error
     var open by rememberSaveable { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-
-    suspend fun load() {
-        loading = true
-        try {
-            groups = app.api.crashReports()
-            error = null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = messageFor(e)
-        } finally {
-            loading = false
-        }
-    }
-
-    LaunchedEffect(Unit) { load() }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            OutlinedButton(onClick = { scope.launch { load() } }, enabled = !loading) {
+            OutlinedButton(onClick = { vm.load() }, enabled = !loading) {
                 Text(tr("geofence.refresh", "Refresh"))
             }
         }

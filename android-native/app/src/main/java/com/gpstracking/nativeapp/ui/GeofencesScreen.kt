@@ -27,7 +27,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.GeoPoint
 import com.gpstracking.core.Geofence
@@ -43,14 +43,14 @@ import com.gpstracking.core.GeofenceEvent
 import com.gpstracking.core.GeofenceIn
 import com.gpstracking.core.todayIst
 import com.gpstracking.nativeapp.App
+import com.gpstracking.nativeapp.ui.vm.GeofenceEditViewModel
+import com.gpstracking.nativeapp.ui.vm.GeofencesViewModel
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
 import com.gpstracking.nativeapp.ui.map.GoogleLayers
 import com.gpstracking.nativeapp.ui.map.GoogleMapView
 import com.gpstracking.nativeapp.ui.map.useGoogleMap
 import com.google.android.gms.maps.GoogleMap
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
@@ -69,46 +69,27 @@ private const val CROSSINGS = 500
  */
 @Composable
 fun GeofencesScreen(app: App, onEdit: (Long?) -> Unit) {
-    var fences by remember { mutableStateOf<List<Geofence>?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var armedDelete by remember { mutableStateOf<Long?>(null) }
+    val vm: GeofencesViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val fences = ui.fences
+    val error = ui.error
+    val armedDelete = ui.armedDelete
     // A read-only account sees the fences and their alerts, but draws nothing.
     val readOnly = app.session.user.value?.isReadOnly == true
-    val scope = rememberCoroutineScope()
 
-    suspend fun load() {
-        try {
-            fences = app.api.geofences()
-            error = null
-        } catch (e: Exception) {
-            error = messageFor(e)
-        }
-    }
-    LaunchedEffect(Unit) { load() }
+    LaunchedEffect(Unit) { vm.open() }
 
     var period by rememberSaveable { mutableStateOf(Period.TODAY) }
     var day by rememberSaveable { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
     val span = ReportSpan(period, day?.let(LocalDate::parse))
     val today = remember { todayIst() }
-    var events by remember { mutableStateOf<List<GeofenceEvent>?>(null) }
-    var eventsError by remember { mutableStateOf<String?>(null) }
-    var shown by remember { mutableIntStateOf(20) }
+    val events = ui.events
+    val eventsError = ui.eventsError
+    val shown = ui.shown
     var opened by remember { mutableStateOf<GeofenceEvent?>(null) }
 
-    LaunchedEffect(span.key) {
-        events = null
-        eventsError = null
-        shown = 20
-        val (since, until) = span.window()
-        try {
-            events = app.api.geofenceEvents(since, until, CROSSINGS)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            eventsError = messageFor(e)
-        }
-    }
+    LaunchedEffect(span.key) { vm.loadEvents(span, CROSSINGS) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionCard(tr("nav.geofences", "Geofences")) {
@@ -128,17 +109,7 @@ fun GeofencesScreen(app: App, onEdit: (Long?) -> Unit) {
                             Muted(fence.deviceIds.joinToString(", ") { app.fleet.labelFor(it) })
                         }
                         if (!readOnly) TextButton(onClick = { onEdit(fence.id) }) { Text(tr("geofence.edit", "Edit")) }
-                        if (!readOnly) TextButton(onClick = {
-                            if (armedDelete == fence.id) {
-                                scope.launch {
-                                    runCatching { app.api.deleteGeofence(fence.id) }.onFailure { error = messageFor(it) }
-                                    armedDelete = null
-                                    load()
-                                }
-                            } else {
-                                armedDelete = fence.id
-                            }
-                        }) {
+                        if (!readOnly) TextButton(onClick = { vm.onDeleteTap(fence.id) }) {
                             Text(
                                 if (armedDelete == fence.id) tr("geofence.confirmDelete", "Tap again to delete") else tr("geofence.delete", "Delete"),
                                 color = MaterialTheme.colorScheme.error,
@@ -159,7 +130,7 @@ fun GeofencesScreen(app: App, onEdit: (Long?) -> Unit) {
                 else -> {
                     Muted(tr("native.geofence.inPeriod", "{count} crossing(s) · {period}", "count" to list.size, "period" to span.label()))
                     CrossingList(app, list.take(shown)) { opened = it }
-                    if (list.size > shown) TextButton(onClick = { shown += 20 }) { Text(tr("geofence.showMore", "Show more")) }
+                    if (list.size > shown) TextButton(onClick = vm::showMore) { Text(tr("geofence.showMore", "Show more")) }
                     if (list.size >= CROSSINGS) {
                         Muted(tr("native.geofence.latestOnly", "Showing the latest {count}. Pick a day to see the rest.", "count" to CROSSINGS))
                     }
@@ -205,16 +176,18 @@ fun GeofenceEditScreen(app: App, fenceId: Long?, onDone: () -> Unit) {
     val chosen = remember { mutableStateListOf<String>() }
     var onExit by remember { mutableStateOf(true) }
     var onEnter by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var saving by remember { mutableStateOf(false) }
+    val vm: GeofenceEditViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val error = ui.error
+    val saving = ui.saving
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     var loaded by remember { mutableStateOf(fenceId == null) }
-    val scope = rememberCoroutineScope()
 
-    LaunchedEffect(fenceId) {
-        if (fenceId == null) return@LaunchedEffect
-        runCatching { app.api.geofences().firstOrNull { it.id == fenceId } }.getOrNull()?.let { f ->
+    LaunchedEffect(fenceId) { vm.load(fenceId) }
+    LaunchedEffect(fenceId, ui.fetched, ui.forId) {
+        if (fenceId == null || !ui.fetched || ui.forId != fenceId) return@LaunchedEffect
+        ui.fence?.let { f ->
             name = f.name
             kind = f.kind
             center = f.center?.let { LatLng(it.lat, it.lng) }
@@ -334,7 +307,6 @@ fun GeofenceEditScreen(app: App, fenceId: Long?, onDone: () -> Unit) {
                 Button(
                     enabled = problems.isEmpty() && !saving,
                     onClick = {
-                        saving = true
                         val body = GeofenceIn(
                             name = name.trim(),
                             kind = kind,
@@ -345,16 +317,7 @@ fun GeofenceEditScreen(app: App, fenceId: Long?, onDone: () -> Unit) {
                             alertOnExit = onExit,
                             alertOnEnter = onEnter,
                         )
-                        scope.launch {
-                            try {
-                                if (fenceId == null) app.api.createGeofence(body) else app.api.updateGeofence(fenceId, body)
-                                onDone()
-                            } catch (e: Exception) {
-                                error = messageFor(e)
-                            } finally {
-                                saving = false
-                            }
-                        }
+                        vm.save(fenceId, body, onDone)
                     },
                 ) { Text(tr("geofence.save", "Save")) }
                 TextButton(onClick = onDone) { Text(tr("geofence.cancel", "Cancel")) }

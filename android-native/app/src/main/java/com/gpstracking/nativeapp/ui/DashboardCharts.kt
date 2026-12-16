@@ -22,9 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,16 +35,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gpstracking.core.DeviceStatus
-import com.gpstracking.core.dayWindow
 import com.gpstracking.core.formatDistanceKm
 import com.gpstracking.core.todayIst
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.nativeapp.App
-import com.gpstracking.core.ApiException
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import java.time.LocalDate
+import com.gpstracking.nativeapp.ui.vm.WeekDistanceViewModel
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -126,76 +119,14 @@ private fun statusNameText(status: DeviceStatus): String = when (status) {
     DeviceStatus.OFFLINE -> UiText.t("status.offline", "Offline")
 }
 
-/**
- * Past days' fleet distance never changes: kept for the app's lifetime, per account, so the
- * chart costs one request (today) after the first visit.
- */
-private object WeekDistanceCache {
-    val days = HashMap<String, Double>()
-    val weeks = HashMap<String, Double>()
-}
-
-private class WeekDistance(val days: List<Pair<LocalDate, Double>>, val previousWeekKm: Double?)
-
-/** Fleet km per IST day for the last 7 days (today last), and the 7 days before them in total. */
-private suspend fun loadWeek(app: App): WeekDistance {
-    // One request for the whole chart; an older server without it (404) gets the per-day requests below.
-    val user = app.session.user.value?.id ?: 0L
-    val batch = try {
-        app.api.dailyDistance(7)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: ApiException) {
-        if (e.status == 404) null else throw e
-    }
-    if (batch != null && batch.days.size == 7) {
-        val days = batch.days.map { java.time.LocalDate.parse(it.day) to it.distanceKm }
-        days.forEach { (d, km) -> if (d != todayIst()) WeekDistanceCache.days["$user|$d"] = km }
-        return WeekDistance(days, batch.previousKm)
-    }
-    return loadWeekByDay(app)
-}
-
-private suspend fun loadWeekByDay(app: App): WeekDistance = coroutineScope {
-    val user = app.session.user.value?.id ?: 0L
-    val today = todayIst()
-    val dates = (6 downTo 0).map { today.minusDays(it.toLong()) }
-    val km = dates.map { day ->
-        async {
-            val key = "$user|$day"
-            // Today's figure is the one the Dashboard's tiles already loaded (at most 50 s old).
-            val shared = if (day == today) app.fleet.todayReport()?.totals?.distanceKm else null
-            shared ?: WeekDistanceCache.days[key]?.takeIf { day != today } ?: run {
-                val w = dayWindow(day)
-                app.api.tripReport(w.since, w.until).totals.distanceKm.also { WeekDistanceCache.days[key] = it }
-            }
-        }
-    }
-    val previous = async {
-        val key = "$user|${today.minusDays(7)}"
-        WeekDistanceCache.weeks[key] ?: runCatching {
-            val since = dayWindow(today.minusDays(13)).since
-            val until = dayWindow(today.minusDays(7)).since
-            app.api.tripReport(since, until).totals.distanceKm
-        }.getOrNull()?.also { WeekDistanceCache.weeks[key] = it }
-    }
-    WeekDistance(dates.zip(km.awaitAll()), previous.await())
-}
-
 /** "Distance, last 7 days": a bar per day, today highlighted, the week's total and change. */
 @Composable
 fun WeekDistanceCard(app: App) {
-    var week by remember { mutableStateOf<WeekDistance?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        try {
-            week = loadWeek(app)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            failed = true
-        }
-    }
+    val vm: WeekDistanceViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.open() }
+    val week = ui.week
+    val failed = ui.failed
     SectionCard(null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("native.dash.week", "Distance, last 7 days"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))

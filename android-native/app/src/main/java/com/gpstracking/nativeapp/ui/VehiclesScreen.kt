@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.gpstracking.core.formatDateTime
@@ -66,7 +67,7 @@ import com.gpstracking.core.signalIsFresh
 import com.gpstracking.core.statusOf
 import com.gpstracking.core.time
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.launch
+import com.gpstracking.nativeapp.ui.vm.VehiclesViewModel
 
 /** A subscription or SIM expiry is shown on the vehicle card once it is this many days away or past. */
 private const val EXPIRY_SHOWN_DAYS = 60L
@@ -74,24 +75,22 @@ private const val EXPIRY_SHOWN_DAYS = 60L
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Unit = onOpen) {
-    val devices by app.fleet.devices.collectAsStateWithLifecycle()
-    val latest by app.fleet.latest.collectAsStateWithLifecycle()
+    val vm: VehiclesViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val devices = ui.devices
+    val latest = ui.latest
     val context = LocalContext.current
     // Ticks every 30 s so times and status dots age on screen.
     val now = rememberNow()
-    val account by app.session.user.collectAsStateWithLifecycle()
+    val account = ui.account
     // A long press on a vehicle: Share location, History, Reports, Vehicle details.
     var menuFor by remember { mutableStateOf<String?>(null) }
     menuFor?.let { id -> VehicleActionsMenu(app, id, onHistory = onOpen) { menuFor = null } }
-    val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
-    val error by app.fleet.error.collectAsStateWithLifecycle()
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val last24h by app.fleet.last24h.collectAsStateWithLifecycle()
-    val armedVehicles by app.antiTheft.armed.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) {
-        app.antiTheft.load()
-        app.ignitionHealth.load()
-    }
+    val loadedAt = ui.loadedAt
+    val error = ui.error
+    val last24h = ui.last24h
+    val armedVehicles = ui.armed
+    LaunchedEffect(Unit) { vm.loadExtras() }
     val day = last24h?.takeIf { it.isFor(todayIst()) }?.devices.orEmpty().associateBy { it.deviceId }
 
     // The live map's rule (see FleetRepository.keepFresh): positions come over the live socket,
@@ -102,10 +101,10 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
     LaunchedEffect(lifecycle) {
         var prefetched = false
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
-            app.fleet.keepFresh {
+            vm.keepFresh {
                 if (!prefetched) {
                     prefetched = true
-                    app.fleet.prefetchToday(devices.map { it.deviceId })
+                    vm.prefetchToday()
                 }
             }
         }
@@ -114,10 +113,10 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
     // Trackers whose battery is very low or whose signal is very weak: a filter appears when there are any.
     var onlyAttention by rememberSaveable { mutableStateOf(false) }
     // A status picked on the Dashboard.
-    val statusFilter by app.fleet.statusFilter.collectAsStateWithLifecycle()
+    val statusFilter = ui.statusFilter
     val attention = devices.count { it.needsAttention() }
     // Pinned vehicles first (the star on a card), the existing order within each group.
-    var pinned by remember(account?.id) { mutableStateOf(app.pins.load(account?.id)) }
+    val pinned = ui.pinned
     val shown = devices.filter {
         (!onlyAttention || it.needsAttention()) &&
             (statusFilter == null || statusOf(it.lastSeen, now) == statusFilter)
@@ -134,14 +133,14 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
             item {
                 androidx.compose.material3.FilterChip(
                     selected = statusFilter == null && !onlyAttention,
-                    onClick = { app.fleet.statusFilter.value = null; onlyAttention = false },
+                    onClick = { vm.setStatusFilter(null); onlyAttention = false },
                     label = { Text(tr("native.filter.all", "All {count}", "count" to devices.size)) },
                 )
             }
             items(DeviceStatus.entries.toList()) { s ->
                 androidx.compose.material3.FilterChip(
                     selected = statusFilter == s,
-                    onClick = { app.fleet.statusFilter.value = if (statusFilter == s) null else s },
+                    onClick = { vm.setStatusFilter(if (statusFilter == s) null else s) },
                     leadingIcon = { StatusDot(s) },
                     label = { Text(statusName(s) + " " + (counts[s] ?: 0)) },
                 )
@@ -160,7 +159,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
         if (loadedAt == null && devices.isEmpty()) {
             // The first load failed: a Retry, not an endless spinner under the error.
             if (error != null) {
-                RetryPanel { scope.launch { app.fleet.refresh() } }
+                RetryPanel { vm.refresh() }
             } else {
                 SkeletonRows(6, shape = SkeletonShape.VEHICLE)
             }
@@ -184,7 +183,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                     tr("devices.empty.noMatch.body", "Nothing matches that filter."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = { onlyAttention = false; app.fleet.statusFilter.value = null }) {
+                TextButton(onClick = { onlyAttention = false; vm.setStatusFilter(null) }) {
                     Text(tr("native.clearFilter", "Clear filter"))
                 }
             }
@@ -231,8 +230,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                             // The star: pins the vehicle to the top of this list.
                             val isPinned = device.deviceId in pinned
                             androidx.compose.material3.IconButton(onClick = {
-                                pinned = if (isPinned) pinned - device.deviceId else pinned + device.deviceId
-                                app.pins.save(account?.id, pinned)
+                                vm.togglePin(device.deviceId)
                             }) {
                                 Icon(
                                     Icons.Default.Star,
@@ -308,7 +306,7 @@ fun VehiclesScreen(app: App, onOpen: (String) -> Unit, onReplay: (String) -> Uni
                         }
                         }
                         // Today on the right: speed over the day as a small line, distance and top speed.
-                        TodayFigures(app, device.deviceId, day[device.deviceId], statusColor(status), now)
+                        TodayFigures(vm::cachedToday, device.deviceId, day[device.deviceId], statusColor(status), now)
                         }
                         // A tracker that sends its signal but no battery (some models never do): say so.
                         if (device.signalIsFresh() && device.gsmLevel != null && device.batteryBars == null) {
@@ -450,9 +448,9 @@ private fun StatusChip(status: DeviceStatus) {
  * memory, nothing downloaded for it), then today's distance and top speed from the trip report.
  */
 @Composable
-private fun TodayFigures(app: App, deviceId: String, day: com.gpstracking.core.DeviceReport?, color: androidx.compose.ui.graphics.Color, now: java.time.Instant) {
+private fun TodayFigures(cachedToday: (String) -> List<com.gpstracking.core.Fix>?, deviceId: String, day: com.gpstracking.core.DeviceReport?, color: androidx.compose.ui.graphics.Color, now: java.time.Instant) {
     val speeds = remember(deviceId, now) {
-        app.fleet.cachedDay(deviceId, com.gpstracking.core.todayIst())?.let { fixes -> sparkline(fixes.map { (it.speedKmh ?: 0).toFloat() }) }
+        cachedToday(deviceId)?.let { fixes -> sparkline(fixes.map { (it.speedKmh ?: 0).toFloat() }) }
     }
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
         if (speeds != null && speeds.any { it > 0f }) {

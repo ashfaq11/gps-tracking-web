@@ -17,7 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -30,8 +30,10 @@ import androidx.compose.ui.unit.dp
 import com.gpstracking.core.FieldProblem
 import com.gpstracking.core.Forms
 import com.gpstracking.core.SignupRequest
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.launch
+import com.gpstracking.nativeapp.ui.vm.SignupViewModel
 
 /** Create an account; a tracker IMEI is optional (no tracker yet -> order one). */
 @Composable
@@ -44,9 +46,12 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
     var password by rememberSaveable { mutableStateOf("") }
     var confirm by rememberSaveable { mutableStateOf("") }
     var accepted by rememberSaveable { mutableStateOf(false) }
-    var busy by rememberSaveable { mutableStateOf(false) }
-    var error by rememberSaveable { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
+    val vm: SignupViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val busy = ui.busy
+    val error = ui.error
+    // A fresh sign-up page starts without the last attempt's message.
+    LaunchedEffect(Unit) { vm.clearError() }
     // Problems show once "Create account" has been tapped, not while typing.
     var tried by rememberSaveable { mutableStateOf(false) }
     val problems = mapOf(
@@ -103,37 +108,26 @@ fun SignupScreen(app: App, onSignIn: () -> Unit) {
             onClick = {
                 tried = true
                 if (problems.values.any { it != null }) {
-                    error = fixFields
+                    vm.showError(fixFields)
                     app.notices.show(fixFields, isError = true)
                     return@Button
                 }
                 if (!accepted) {
-                    error = acceptFirst
+                    vm.showError(acceptFirst)
                     app.notices.show(acceptFirst, isError = true)
                     return@Button
                 }
-                busy = true
-                error = null
-                scope.launch {
-                    try {
-                        val login = app.api.signup(
-                            SignupRequest(
-                                username = username.trim(),
-                                password = password,
-                                fullName = fullName.trim().ifBlank { null },
-                                email = email.trim().ifBlank { null },
-                                mobile = mobile.trim().ifBlank { null },
-                                deviceId = imei.ifBlank { null },
-                                acceptedTerms = true,
-                            ),
-                        )
-                        app.session.save(login)
-                    } catch (e: Exception) {
-                        error = messageFor(e)
-                    } finally {
-                        busy = false
-                    }
-                }
+                vm.signUp(
+                    SignupRequest(
+                        username = username.trim(),
+                        password = password,
+                        fullName = fullName.trim().ifBlank { null },
+                        email = email.trim().ifBlank { null },
+                        mobile = mobile.trim().ifBlank { null },
+                        deviceId = imei.ifBlank { null },
+                        acceptedTerms = true,
+                    ),
+                )
             },
             enabled = !busy,
             shape = RoundedCornerShape(14.dp),

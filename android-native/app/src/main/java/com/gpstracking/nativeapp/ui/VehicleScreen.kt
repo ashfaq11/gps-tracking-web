@@ -93,20 +93,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.gpstracking.core.ApiException
-import com.gpstracking.core.DeviceDriving
-import com.gpstracking.core.DeviceReport
-import com.gpstracking.core.Fix
 import com.gpstracking.core.GLIDE_JUMP_M
 import com.gpstracking.core.GLIDE_MAX_MS
 import com.gpstracking.core.GLIDE_MIN_MS
 import com.gpstracking.core.REPLAY_SPEEDS
 import com.gpstracking.core.Replay
-import com.gpstracking.core.Stop
-import com.gpstracking.core.byFixTime
-import com.gpstracking.core.cleanRoute
 import com.gpstracking.core.dayWindow
-import com.gpstracking.core.findStops
 import com.gpstracking.core.HALT_CLUSTER_ZOOM
 import com.gpstracking.core.formatClock
 import com.gpstracking.core.formatDate
@@ -120,13 +112,12 @@ import com.gpstracking.core.haversineMetres
 import com.gpstracking.core.time
 import com.gpstracking.core.todayIst
 import com.gpstracking.core.drawingRoute
-import com.gpstracking.core.gapIndices
-import com.gpstracking.core.gapKey
-import com.gpstracking.core.gapQuery
 import com.gpstracking.core.DeviceStatus
 import com.gpstracking.core.statusOf
 import com.gpstracking.core.topSpeedIndex
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.gpstracking.nativeapp.App
+import com.gpstracking.nativeapp.ui.vm.VehicleViewModel
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
 import com.gpstracking.core.SpeedBands
@@ -136,12 +127,6 @@ import com.gpstracking.nativeapp.ui.map.GoogleMapView
 import com.gpstracking.nativeapp.ui.map.useGoogleMap
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.LatLng as GLatLng
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -175,12 +160,13 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
     val date = LocalDate.parse(day)
     if (showReport) VehicleReportSheet(app, deviceId, date) { showReport = false }
 
-    var fixes by remember { mutableStateOf<List<Fix>?>(null) }
-    // Mirrors `playing` (declared with the replay below) for the loader.
-    var replayPlaying by remember { mutableStateOf(false) }
-    var route by remember { mutableStateOf<List<Fix>>(emptyList()) }
-    var dayStops by remember { mutableStateOf<List<Stop>>(emptyList()) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val vm: VehicleViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) { onDispose { vm.reset() } }
+    val fixes = ui.fixes
+    val route = ui.route
+    val dayStops = ui.dayStops
+    val error = ui.error
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     // Google's own map, when a Google basemap is picked and can be drawn: the same route, halts,
@@ -200,54 +186,12 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
     // A new day replaces the load in flight (LaunchedEffect cancels it), so
     // an earlier day's answer can never land on top of the one picked.
     // This vehicle in real time; the others come at most every 30 s.
-    LaunchedEffect(deviceId) { app.fleet.setFocus(deviceId) }
-    androidx.compose.runtime.DisposableEffect(deviceId) { onDispose { app.fleet.setFocus(null) } }
+    LaunchedEffect(deviceId) { vm.setFocus(deviceId) }
+    androidx.compose.runtime.DisposableEffect(deviceId) { onDispose { vm.setFocus(null) } }
     LaunchedEffect(deviceId, day) {
-        fixes = null
         selectedStop = null
         clusterStops = emptyList()
-        route = emptyList()
-        dayStops = emptyList()
-        error = null
-        try {
-            // The fixes, the cleaned route and the stops, off the main thread (a busy
-            // tracker sends thousands of fixes a day) -- and already computed when
-            // the day was prefetched or opened before.
-            val view = app.fleet.dayView(deviceId, date)
-            route = view.route
-            dayStops = view.stops
-            fixes = view.fixes
-            // Today: keep following the vehicle. Each new fix from the live
-            // socket joins the day, so the marker stays where the vehicle is
-            // now instead of where it was when the page opened. Held back
-            // while a replay plays, so the replay is not restarted under you.
-            if (date == today) {
-                var pending = emptyList<Fix>()
-                // Real positions only: a raw stale repeat of the halt spot pulled the line back there.
-                app.fleet.livePositions.collect { fix ->
-                    if (fix.deviceId != deviceId) return@collect
-                    pending = pending + fix
-                    if (replayPlaying) return@collect
-                    val current = fixes.orEmpty()
-                    val merged = (current + pending).distinctBy { it.id }
-                    pending = emptyList()
-                    val (c2, s2) = withContext(Dispatchers.Default) {
-                        val ordered = merged.byFixTime()
-                        val w = dayWindow(date)
-                        cleanRoute(ordered) to findStops(ordered, since = w.since, until = w.until)
-                    }
-                    route = c2
-                    dayStops = s2
-                    fixes = merged.byFixTime()
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: ApiException) {
-            error = e.message
-        } catch (e: Exception) {
-            error = offlineMessage()
-        }
+        vm.loadDay(deviceId, date, today)
     }
 
     // A halt still going on runs on to now, every half minute, not to when the day was loaded.
@@ -286,7 +230,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
             playing = true
         }
     }
-    LaunchedEffect(playing) { replayPlaying = playing }
+    LaunchedEffect(playing) { vm.setReplayPlaying(playing) }
     // The glide on to the newest fix: at an even pace over about the time the tracker took to
     // report it (core/MarkerGlide.kt's limits), through every fix in between. Play or a drag of
     // the slider takes over at once.
@@ -348,7 +292,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
     }
 
     // An admin's diagnostic: every fix as a dot, grey where the route filter dropped it.
-    val isAdmin = app.session.user.collectAsStateWithLifecycle().value?.isAdmin == true
+    val isAdmin = vm.user.collectAsStateWithLifecycle().value?.isAdmin == true
     var showAll by rememberSaveable { mutableStateOf(false) }
     val allShown = showAll && isAdmin
     LaunchedEffect(style, gMap, all, route, allShown) {
@@ -363,36 +307,12 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
     // `stops`, not `dayStops`: a halt still going on is measured to now, so one that began minutes
     // before the day loaded gets its P badge once it passes ten minutes instead of never.
     // The overspeed limit: where red starts on the speed-coloured route (and the replay's overspeed events).
-    val overspeedLimit by app.alerts.speedLimitKmh.collectAsStateWithLifecycle()
+    val overspeedLimit by vm.speedLimitKmh.collectAsStateWithLifecycle()
     // The likely road across each gap in the drawn route (signal lost, or the tracker repeating an
     // old spot while it drives), from GET /road-paths: drawn faintly along that road instead of a
     // straight dashed line. Kept for the day, so the live route's updates only ask about new gaps.
-    var roadPaths by remember(deviceId, day) { mutableStateOf<Map<String, List<List<Double>>>>(emptyMap()) }
-    val noRoad = remember(deviceId, day) { HashSet<String>() }
-    LaunchedEffect(route) {
-        val drawn = drawingRoute(route)
-        val gaps = gapIndices(drawn).map { drawn[it - 1] to drawn[it] }
-        repeat(ROAD_PATH_TRIES) {
-            val wanted = gaps.filter { (a, b) -> gapKey(a, b) !in roadPaths && gapKey(a, b) !in noRoad }
-            if (wanted.isEmpty()) return@LaunchedEffect
-            var waiting = false
-            val found = HashMap(roadPaths)
-            wanted.chunked(ROAD_PATH_BATCH).forEach { batch ->
-                val answers = quietly { app.api.roadPaths(batch.map { (a, b) -> gapQuery(a, b) }) }
-                batch.forEachIndexed { i, (a, b) ->
-                    val answer = answers?.getOrNull(i)
-                    when {
-                        answer == null || answer.pending -> waiting = true
-                        answer.path != null -> found[gapKey(a, b)] = answer.path!!
-                        else -> noRoad += gapKey(a, b)
-                    }
-                }
-            }
-            roadPaths = found
-            if (!waiting) return@LaunchedEffect
-            delay(ROAD_PATH_RETRY_MS)
-        }
-    }
+    val roadPaths = ui.roadPaths
+    LaunchedEffect(route) { vm.loadRoadPaths(route) }
     LaunchedEffect(style, gMap, route, stops, lowZoom, hiddenHalt, overspeedLimit, roadPaths) {
         if (style == null && gMap == null) return@LaunchedEffect
         val shown = if (hiddenHalt in stops.indices) stops.filterIndexed { i, _ -> i != hiddenHalt } else stops
@@ -499,9 +419,9 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
         gMap?.let { GoogleLayers.goTo(it, f.latitude, f.longitude, minZoom = 15f, animate = true) }
     }
 
-    val vehicleType = app.fleet.devices.collectAsStateWithLifecycle().value.firstOrNull { it.deviceId == deviceId }?.icon ?: "car"
+    val vehicleType = vm.devices.collectAsStateWithLifecycle().value.firstOrNull { it.deviceId == deviceId }?.icon ?: "car"
     // Today, on a vehicle that is reporting now: the marker blinks even when it is standing still.
-    val liveNow = date == today && app.fleet.devices.collectAsStateWithLifecycle().value
+    val liveNow = date == today && vm.devices.collectAsStateWithLifecycle().value
         .firstOrNull { it.deviceId == deviceId }?.let { statusOf(it.lastSeen) == DeviceStatus.LIVE } == true
     // The replay marker is drawn over the map (ReplayMarker): where it sits
     // on screen and which way it faces, updated here as the replay advances
@@ -596,29 +516,17 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
     // back button. Back (either) restores.
     var maximized by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(maximized) {
-        app.immersive.value = maximized
-        onDispose { app.immersive.value = false }
+        vm.setImmersive(maximized)
+        onDispose { vm.setImmersive(false) }
     }
     BackHandler(enabled = maximized) { maximized = false }
 
     // The server's figures for the day (the Reports page's rules), beside
     // the ones the route gives at once.
-    var tripFigures by remember { mutableStateOf<DeviceReport?>(null) }
-    var drivingFigures by remember { mutableStateOf<DeviceDriving?>(null) }
+    val tripFigures = ui.tripFigures
     // The driving figures only for an account an admin switched the report on for.
-    val canDriving = app.session.user.collectAsStateWithLifecycle().value?.canUseDriving == true
-    LaunchedEffect(deviceId, day, canDriving) {
-        tripFigures = null
-        drivingFigures = null
-        val window = dayWindow(date)
-        coroutineScope {
-            // The day's whole-fleet report is shared with History (a past day is read once for both).
-            val t = async { quietly { dayReports(app, date) } }
-            val d = async { if (canDriving) quietly { app.api.drivingReport(window.since, window.until, app.alerts.speedLimitKmh.value) } else null }
-            tripFigures = t.await()?.get(deviceId)
-            drivingFigures = d.await()?.devices?.firstOrNull { it.deviceId == deviceId }
-        }
-    }
+    val canDriving = vm.user.collectAsStateWithLifecycle().value?.canUseDriving == true
+    LaunchedEffect(deviceId, day, canDriving) { vm.loadFigures(deviceId, date, canDriving) }
     val distanceKm = tripFigures?.distanceKm ?: localKm
     val haltCount = tripFigures?.haltCount ?: localHalts
     val movingMinutes = tripFigures?.runningMinutes ?: remember(route) {
@@ -639,7 +547,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
     var panelPx by remember { mutableIntStateOf(with(density) { 160.dp.roundToPx() }) }
     LaunchedEffect(gMap, panelPx) { gMap?.setPadding(0, topInsetPx, rightInsetPx, panelPx) }
     // A day with no positions: show where the vehicle last reported instead of an empty map.
-    val latestFixes by app.fleet.latest.collectAsStateWithLifecycle()
+    val latestFixes by vm.latest.collectAsStateWithLifecycle()
     val lastKnown = if (fixes != null && all.isEmpty() && error == null) {
         latestFixes[deviceId]?.takeIf { !(it.latitude == 0.0 && it.longitude == 0.0) }
     } else {
@@ -808,7 +716,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                 ) { clusterStops = emptyList() }
             }
             stops.getOrNull(selectedStop ?: -1)?.let { stop ->
-                HaltCard(app.fleet.labelFor(deviceId), stop, Modifier.align(Alignment.TopCenter).padding(top = TOP_ROW_SPACE, end = 48.dp)) { selectedStop = null }
+                HaltCard(vm.labelFor(deviceId), stop, Modifier.align(Alignment.TopCenter).padding(top = TOP_ROW_SPACE, end = 48.dp)) { selectedStop = null }
             }
             when {
                 error != null -> Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(16.dp))
@@ -837,7 +745,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                 }
                 val shownFix = shownIndex?.let { route.getOrNull(it) }
                 val shareTrip: () -> Unit = {
-                                val name = app.fleet.labelFor(deviceId)
+                                val name = vm.labelFor(deviceId)
                                 val lines = mutableListOf<String>()
                                 lines += name + " · Trip replay"
                                 lines += "Date: " + formatDate(date)
@@ -921,7 +829,7 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
-                                        app.fleet.labelFor(deviceId),
+                                        vm.labelFor(deviceId),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
@@ -1081,9 +989,3 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
         }
     }
 }
-
-/** The server routes at most this many gaps per request. */
-private const val ROAD_PATH_BATCH = 30
-/** Gaps still being routed are asked about again after this long, this many rounds at most. */
-private const val ROAD_PATH_RETRY_MS = 3000L
-private const val ROAD_PATH_TRIES = 8

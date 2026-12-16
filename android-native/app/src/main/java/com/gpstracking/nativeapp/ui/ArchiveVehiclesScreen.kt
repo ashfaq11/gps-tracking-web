@@ -24,7 +24,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,9 +33,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gpstracking.core.Device
 import com.gpstracking.core.parseTime
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import com.gpstracking.nativeapp.ui.vm.ArchiveVehiclesViewModel
 
 /**
  * Archive vehicles (admin): tick the vehicles that were sold, returned or retired and hide them from
@@ -46,32 +46,19 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun ArchiveVehiclesScreen(app: App) {
-    // false = the active vehicles (to archive), true = the archived ones (to restore).
-    var showArchived by remember { mutableStateOf(false) }
-    var active by remember { mutableStateOf<List<Device>?>(null) }
-    var archived by remember { mutableStateOf<List<Device>?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var query by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var working by remember { mutableStateOf(false) }
-    var progress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    // (done, failed, first error message) of the last run.
-    var result by remember { mutableStateOf<Triple<Int, Int, String?>?>(null) }
+    val vm: ArchiveVehiclesViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val showArchived = ui.showArchived
+    val active = ui.active
+    val archived = ui.archived
+    val error = ui.error
+    val query = ui.query
+    val selected = ui.selected
+    val working = ui.working
+    val progress = ui.progress
+    val result = ui.result
     var confirming by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    suspend fun load() {
-        error = null
-        try {
-            active = app.api.devices()
-            archived = app.api.archivedDevices()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = messageFor(e)
-        }
-    }
-    LaunchedEffect(Unit) { load() }
+    LaunchedEffect(Unit) { vm.open() }
 
     val archiving = !showArchived
     val list = if (showArchived) archived else active
@@ -98,33 +85,8 @@ fun ArchiveVehiclesScreen(app: App) {
             confirmButton = {
                 TextButton(onClick = {
                     confirming = false
-                    val ids = selected.toList()
                     val archive = archiving
-                    scope.launch {
-                        working = true
-                        result = null
-                        var done = 0
-                        var failed = 0
-                        var firstError: String? = null
-                        for ((i, id) in ids.withIndex()) {
-                            progress = (i + 1) to ids.size
-                            try {
-                                app.api.setDeviceArchived(id, archive)
-                                done++
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                failed++
-                                if (firstError == null) firstError = messageFor(e)
-                            }
-                        }
-                        progress = null
-                        working = false
-                        selected = emptySet()
-                        result = Triple(done, failed, firstError)
-                        load()
-                        app.fleet.refresh()
-                    }
+                    vm.run(archive)
                 }) { Text(if (archiving) tr("archivemgr.archive", "Archive selected") else tr("archivemgr.restore", "Restore selected")) }
             },
             dismissButton = { TextButton(onClick = { confirming = false }) { Text(tr("common.cancel", "Cancel")) } },
@@ -143,19 +105,19 @@ fun ArchiveVehiclesScreen(app: App) {
             FilterChip(
                 selected = !showArchived,
                 enabled = !working,
-                onClick = { showArchived = false; selected = emptySet(); result = null },
+                onClick = { vm.showArchived(false) },
                 label = { Text(tr("archivemgr.tab.active", "Active") + (active?.let { " (${it.size})" } ?: "")) },
             )
             FilterChip(
                 selected = showArchived,
                 enabled = !working,
-                onClick = { showArchived = true; selected = emptySet(); result = null },
+                onClick = { vm.showArchived(true) },
                 label = { Text(tr("archivemgr.tab.archived", "Archived") + (archived?.let { " (${it.size})" } ?: "")) },
             )
         }
         OutlinedTextField(
             value = query,
-            onValueChange = { query = it },
+            onValueChange = vm::setQuery,
             placeholder = { Text(tr("archivemgr.search", "Search by name or id...")) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -192,10 +154,7 @@ fun ArchiveVehiclesScreen(app: App) {
                     Checkbox(
                         checked = allShownSelected,
                         enabled = !working,
-                        onCheckedChange = { on ->
-                            val ids = shown.map { it.deviceId }
-                            selected = if (on) selected + ids else selected - ids.toSet()
-                        },
+                        onCheckedChange = { on -> vm.setAllSelected(shown.map { it.deviceId }, on) },
                     )
                     Text(tr("archivemgr.selectAll", "Select all shown"), modifier = Modifier.weight(1f))
                     Text(
@@ -224,9 +183,7 @@ fun ArchiveVehiclesScreen(app: App) {
                         val on = device.deviceId in selected
                         Row(
                             Modifier.fillMaxWidth()
-                                .clickable(enabled = !working) {
-                                    selected = if (on) selected - device.deviceId else selected + device.deviceId
-                                }
+                                .clickable(enabled = !working) { vm.toggle(device.deviceId) }
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

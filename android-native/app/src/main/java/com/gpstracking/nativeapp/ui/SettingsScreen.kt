@@ -21,9 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -35,14 +33,14 @@ import androidx.compose.material3.Switch
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilterChip
-import androidx.compose.runtime.rememberCoroutineScope
-import com.gpstracking.core.DeviceProfileUpdate
 import com.gpstracking.core.VEHICLE_ICONS
 import com.gpstracking.core.vehicleGlyph
 import com.gpstracking.nativeapp.data.MapEngine
 import com.gpstracking.nativeapp.data.SaverMode
 import com.gpstracking.nativeapp.data.MapStyle
-import kotlinx.coroutines.launch
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.gpstracking.nativeapp.ui.vm.SettingsViewModel
+import com.gpstracking.nativeapp.ui.vm.UpdatesViewModel
 import com.gpstracking.core.LANGUAGES
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.BuildConfig
@@ -55,6 +53,8 @@ fun SettingsScreen(app: App) {
     val user by app.session.user.collectAsStateWithLifecycle()
     val language by app.i18n.language.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val vm: SettingsViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -75,8 +75,7 @@ fun SettingsScreen(app: App) {
         BatterySaverCard(app)
 
         // After a crash: what happened, ready to send to support.
-        var crash by remember { mutableStateOf(app.crashes.read()) }
-        crash?.let { report ->
+        ui.crash?.let { report ->
             SectionCard(tr("native.crash.title", "The app closed unexpectedly")) {
                 Muted(tr("native.crash.hint", "Send this report so the problem can be fixed."))
                 Text(report.lineSequence().take(8).joinToString("\n"), style = MaterialTheme.typography.bodySmall)
@@ -84,10 +83,7 @@ fun SettingsScreen(app: App) {
                     Button(onClick = { shareText(context, "GPS Tracking crash report", report) }) {
                         Text(tr("native.crash.send", "Send report"))
                     }
-                    TextButton(onClick = {
-                        app.crashes.clear()
-                        crash = null
-                    }) { Text(tr("dash.clear", "Clear")) }
+                    TextButton(onClick = vm::clearCrash) { Text(tr("dash.clear", "Clear")) }
                 }
             }
         }
@@ -141,10 +137,11 @@ fun UpdatesScreen(app: App) {
  */
 @Composable
 private fun UpdateCard(app: App) {
-    val scope = rememberCoroutineScope()
-    var checking by remember { mutableStateOf(false) }
-    var outcome by remember { mutableStateOf<UpdateChecker.Outcome?>(null) }
-    val installStatus by app.installer.status.collectAsStateWithLifecycle()
+    val vm: UpdatesViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val checking = ui.checking
+    val outcome = ui.outcome
+    val installStatus = ui.installStatus
     val installBusy = installStatus != UpdateInstaller.State.Idle && installStatus != UpdateInstaller.State.NeedsPermission
     SectionCard(tr("native.update.title", "App updates")) {
         Muted(tr("native.update.current", "Installed version {version}", "version" to BuildConfig.VERSION_NAME))
@@ -159,29 +156,11 @@ private fun UpdateCard(app: App) {
             null -> Unit
         }
         // Opening the page ("Check for updates" in More) starts a check at once, with the spinner on the button.
-        LaunchedEffect(Unit) {
-            if (!installBusy) {
-                checking = true
-                try {
-                    outcome = app.updates.checkNow()
-                } finally {
-                    checking = false
-                }
-            }
-        }
+        LaunchedEffect(Unit) { vm.checkOnOpen() }
         ButtonRow {
             Button(
                 enabled = !checking,
-                onClick = {
-                    checking = true
-                    scope.launch {
-                        try {
-                            outcome = app.updates.checkNow()
-                        } finally {
-                            checking = false
-                        }
-                    }
-                },
+                onClick = vm::check,
             ) {
                 if (checking) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
@@ -192,7 +171,7 @@ private fun UpdateCard(app: App) {
                 }
             }
             if (outcome is UpdateChecker.Outcome.Newer && !installBusy) {
-                Button(onClick = { app.installer.start(app.updates.downloadUrl) }) { Text(tr("native.update.action", "Update")) }
+                Button(onClick = vm::startInstall) { Text(tr("native.update.action", "Update")) }
             }
         }
         if (outcome is UpdateChecker.Outcome.Newer && !installBusy) {
@@ -210,12 +189,12 @@ private fun UpdateCard(app: App) {
 @Composable
 fun VehicleIconsCard(app: App) {
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    var error by remember { mutableStateOf<String?>(null) }
+    val vm: SettingsViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
     if (devices.isEmpty()) return
     SectionCard(tr("native.icons.title", "Vehicle icons")) {
         Muted(tr("native.icons.hint", "How each vehicle looks on the map."))
-        ErrorText(error)
+        ErrorText(ui.iconError)
         devices.forEach { device ->
             val current = device.icon ?: "car"
             Text("${vehicleGlyph(current)}  ${device.label}", fontWeight = FontWeight.Medium)
@@ -223,17 +202,7 @@ fun VehicleIconsCard(app: App) {
                 items(VEHICLE_ICONS) { icon ->
                     FilterChip(
                         selected = icon == current,
-                        onClick = {
-                            scope.launch {
-                                error = try {
-                                    app.api.updateDevice(device.deviceId, DeviceProfileUpdate(icon = icon))
-                                    app.fleet.refresh()
-                                    null
-                                } catch (e: Exception) {
-                                    messageFor(e)
-                                }
-                            }
-                        },
+                        onClick = { vm.setIcon(device.deviceId, icon) },
                         label = { Text("${vehicleGlyph(icon)} ${tr("marker.icon.$icon", icon.replaceFirstChar(Char::uppercase))}") },
                     )
                 }

@@ -15,19 +15,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.gpstracking.core.ApiException
-import com.gpstracking.core.TopPlace
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.formatDurationMin
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.CancellationException
+import com.gpstracking.nativeapp.ui.vm.TopPlacesViewModel
 
 private val PERIODS = listOf(7, 14, 30)
 
@@ -39,26 +35,11 @@ private val PERIODS = listOf(7, 14, 30)
 @Composable
 fun TopPlacesSection(app: App, deviceId: String) {
     val context = LocalContext.current
-    var days by remember(deviceId) { mutableStateOf(14) }
-    var places by remember(deviceId) { mutableStateOf<List<TopPlace>?>(null) }
-    var available by remember(deviceId) { mutableStateOf(true) }
-    val user = app.session.user.collectAsStateWithLifecycle().value?.id ?: 0L
-    LaunchedEffect(deviceId, days) {
-        val key = "$user|$deviceId|$days"
-        DetailsCache.topPlaces[key]?.takeIf { DetailsCache.fresh(it.first, 10 * 60_000L) }?.let { places = it.second; return@LaunchedEffect }
-        places = null
-        try {
-            places = app.api.topPlaces(deviceId, days).also { DetailsCache.topPlaces[key] = android.os.SystemClock.elapsedRealtime() to it }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: ApiException) {
-            if (e.status == 404) available = false
-            places = emptyList()
-        } catch (e: Exception) {
-            places = emptyList()
-        }
-    }
-    if (!available) return
+    val vm: TopPlacesViewModel = hiltViewModel()
+    val state by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(deviceId) { vm.open(deviceId) }
+    val days = state.days
+    if (!state.available) return
 
     HorizontalDivider()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -67,12 +48,12 @@ fun TopPlacesSection(app: App, deviceId: String) {
             PERIODS.forEach { d ->
                 FilterChip(
                     selected = days == d,
-                    onClick = { days = d },
+                    onClick = { vm.setDays(deviceId, d) },
                     label = { Text("$d " + tr("places.days", "days")) },
                 )
             }
         }
-        val rows = places
+        val rows = state.places
         when {
             rows == null -> Muted(tr("places.loading", "Loading..."))
             rows.isEmpty() -> Muted(tr("places.empty", "No halts of 10+ minutes in this period."))

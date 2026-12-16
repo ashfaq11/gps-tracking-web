@@ -54,7 +54,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.gpstracking.core.withLiveTrail
 import com.gpstracking.core.Fix
 import com.gpstracking.core.MarkerGlide
 import com.gpstracking.core.cleanRoute
@@ -66,9 +65,10 @@ import com.gpstracking.nativeapp.data.isFor
 import com.gpstracking.core.statusOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.gpstracking.nativeapp.App
+import com.gpstracking.nativeapp.ui.vm.LiveMapViewModel
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.VehiclePulse
 import com.gpstracking.nativeapp.ui.map.MapLibreView
@@ -95,12 +95,15 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     val context = LocalContext.current
     val padding = with(LocalDensity.current) { 64.dp.roundToPx() }
     val reach = with(LocalDensity.current) { 32.dp.toPx().toDouble() }
-    val devices by app.fleet.devices.collectAsStateWithLifecycle()
-    val latest by app.fleet.latest.collectAsStateWithLifecycle()
-    val saving by app.saver.active.collectAsStateWithLifecycle()
-    val last24h by app.fleet.last24h.collectAsStateWithLifecycle()
-    val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
-    val fleetLoading by app.fleet.loading.collectAsStateWithLifecycle()
+    val vm: LiveMapViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) { onDispose { vm.reset() } }
+    val devices by vm.devices.collectAsStateWithLifecycle()
+    val latest by vm.latest.collectAsStateWithLifecycle()
+    val saving by vm.saving.collectAsStateWithLifecycle()
+    val last24h by vm.last24h.collectAsStateWithLifecycle()
+    val loadedAt by vm.loadedAt.collectAsStateWithLifecycle()
+    val fleetLoading by vm.loading.collectAsStateWithLifecycle()
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     // Not saved: coming back to the map shows every vehicle again.
@@ -113,8 +116,8 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     // Full screen: the map alone (no bars, chips, buttons or cards), with only a back button.
     var fullScreen by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(fullScreen) {
-        app.immersive.value = fullScreen
-        onDispose { app.immersive.value = false }
+        vm.setImmersive(fullScreen)
+        onDispose { vm.setImmersive(false) }
     }
     BackHandler(enabled = fullScreen) { fullScreen = false }
     var framed by remember { mutableStateOf(false) }
@@ -160,12 +163,12 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             // With the socket up, still check the server now and then: a refresh that failed
             // (a network change on resume) used to leave last session's saved positions -- an
             // old halt -- and no figures on screen for as long as the socket stayed connected.
-            app.fleet.keepFresh()
+            vm.keepFresh()
         }
     }
     // The server sends the tapped vehicle in real time and the rest every 30 s.
-    LaunchedEffect(selectedId) { app.fleet.setFocus(selectedId) }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { app.fleet.setFocus(null) } }
+    LaunchedEffect(selectedId) { vm.setFocus(selectedId) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.setFocus(null) } }
     // A tapped vehicle's card shows its last 24 hours; make sure they are recent.
     // Kept current while the card is open (today's distance grows as it drives), and tried again
     // after a failed load instead of showing dashes until the next tap.
@@ -174,22 +177,8 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     LaunchedEffect(selectedId, lifecycle) {
         val id = selectedId ?: return@LaunchedEffect
         // The vehicle just tapped: its History for today, ready before the button is.
-        app.fleet.prefetchTodayOf(id)
-        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
-            var misses = 0
-            while (true) {
-                // Offline, asking only fails: wait for the network, then ask at once.
-                if (!app.network.online.value) {
-                    app.network.online.first { it }
-                    misses = 0
-                }
-                app.fleet.refreshLast24h()
-                val loaded = app.fleet.todayReport() != null
-                misses = if (loaded) 0 else misses + 1
-                // A failed load is tried again after 10 s, then 20, 40, and at most every minute.
-                delay(if (loaded) 60_000L else minOf(60_000L, 10_000L shl (misses - 1).coerceAtMost(3)))
-            }
-        }
+        vm.prefetchToday(id)
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { vm.keepLast24hFresh() }
     }
     VehiclePulse(style, active = latest.values.any { (it.speedKmh ?: 0) > 0 })
 
@@ -321,26 +310,22 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
     // Every vehicle's positions since this screen opened, so a line follows each one that moves --
     // not only the tapped one, and from when the map was opened rather than from the tap. Kept per
     // vehicle and capped; arrivals are appended (a late one is sorted in), duplicates dropped.
-    var trails by remember { mutableStateOf<Map<String, List<Fix>>>(emptyMap()) }
+    val trails = ui.trails
     // withTrail replaces only the changed vehicle's immutable list. Reuse its cleaned
     // geometry for every other vehicle instead of cleaning the whole fleet on each fix.
     val cleanedTrailCache = remember { mutableMapOf<String, Pair<List<Fix>, List<Fix>>>() }
     // The vehicles' shown positions make their trails: every refresh and every live batch (core/LiveTrail.kt).
     // Not the socket's raw fixes: a tracker's stale repeat of its halt spot drew the line back to that old halt.
     // Last session's saved positions (shown until the first refresh) are not where watching began.
-    LaunchedEffect(latest) {
-        val at = app.fleet.loadedAt.value ?: return@LaunchedEffect
-        if (java.time.Duration.between(at, java.time.Instant.now()) > SAVED_POSITIONS_OLD) return@LaunchedEffect
-        trails = withLiveTrail(trails, latest.values, MAX_TRAIL_POINTS)
-    }
+    LaunchedEffect(latest) { vm.onLatest(latest.values) }
     // Every real position the socket sends, late ones from a backlog included, so the line misses none.
-    LaunchedEffect(Unit) { app.fleet.livePositions.collect { fix -> trails = withLiveTrail(trails, listOf(fix), MAX_TRAIL_POINTS) } }
+    LaunchedEffect(Unit) { vm.collectLivePositions() }
     // Close in on a tapped vehicle, then keep it in view as it moves.
     LaunchedEffect(target, map, focusTaps) {
         if (focusTaps == 0) return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
         val id = target ?: return@LaunchedEffect
-        val fix = app.fleet.latest.value[id] ?: return@LaunchedEffect
+        val fix = vm.latest.value[id] ?: return@LaunchedEffect
         if (fix.latitude == 0.0 && fix.longitude == 0.0) return@LaunchedEffect
         // Where the vehicle is drawn (mid-glide), not its newest fix, so the camera lands on it.
         val p = glide.pose(id, now())
@@ -354,7 +339,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
         if (focusTaps == 0) return@LaunchedEffect
         val g = gMap ?: return@LaunchedEffect
         val id = target ?: return@LaunchedEffect
-        val fix = app.fleet.latest.value[id] ?: return@LaunchedEffect
+        val fix = vm.latest.value[id] ?: return@LaunchedEffect
         if (fix.latitude == 0.0 && fix.longitude == 0.0) return@LaunchedEffect
         val p = glide.pose(id, now())
         val lat = p?.lat ?: fix.latitude
@@ -606,8 +591,7 @@ fun LiveMapScreen(app: App, onOpen: (String) -> Unit) {
             var parkedSince by remember(selected.deviceId) { mutableStateOf<String?>(null) }
             LaunchedEffect(selected.deviceId, selected.haltedSince, selected.lastSeen) {
                 if (selected.haltedSince != null || (fix?.speedKmh ?: 0) > 0) { parkedSince = null; return@LaunchedEffect }
-                parkedSince = runCatching { app.fleet.dayView(selected.deviceId, todayIst()) }.getOrNull()
-                    ?.stops?.lastOrNull { it.ongoing }?.from?.toString()
+                parkedSince = vm.ongoingHaltFrom(selected.deviceId)
             }
             var dragged by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
             Card(
@@ -726,12 +710,6 @@ private fun SheetFigure(label: String, value: String, modifier: Modifier) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
-
-/** The most positions kept per vehicle: tens of minutes of driving, still light to redraw. */
-private const val MAX_TRAIL_POINTS = 400
-
-/** Fleet positions loaded longer ago than this (a saved snapshot) do not seed the trails. */
-private val SAVED_POSITIONS_OLD: java.time.Duration = java.time.Duration.ofMinutes(10)
 
 /** With the socket up, the server's positions are still read again once they are this old. */
 

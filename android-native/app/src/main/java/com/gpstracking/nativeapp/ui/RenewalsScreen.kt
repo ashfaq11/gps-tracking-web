@@ -19,15 +19,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gpstracking.core.Device
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import com.gpstracking.nativeapp.ui.vm.RenewalsViewModel
 
 /** One vehicle with the days left on its subscription and on its SIM (negative once past, null if unset). */
 private class Renewal(val device: Device, val subDays: Long?, val simDays: Long?) {
@@ -49,23 +49,13 @@ private fun renewalColor(days: Long?) = when {
  */
 @Composable
 fun RenewalsScreen(app: App) {
-    var devices by remember { mutableStateOf<List<Device>?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var window by remember { mutableStateOf(30) }
+    val vm: RenewalsViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val devices = ui.devices
+    val error = ui.error
+    val window = ui.window
     var details by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-
-    suspend fun load() {
-        error = null
-        try {
-            devices = app.api.devices()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = messageFor(e)
-        }
-    }
-    LaunchedEffect(Unit) { load() }
+    LaunchedEffect(Unit) { vm.open() }
 
     val rows = devices.orEmpty()
         .map { Renewal(it, daysUntil(it.subscriptionEndDate), daysUntil(it.simExpiryDate)) }
@@ -74,7 +64,7 @@ fun RenewalsScreen(app: App) {
     val expired = rows.count { (it.soonest ?: 1L) < 0 }
 
     // Renewing in the sheet changes the dates: look again when it closes.
-    details?.let { id -> VehicleDetailsSheet(app, id) { details = null; scope.launch { load() } } }
+    details?.let { id -> VehicleDetailsSheet(app, id) { details = null; vm.load() } }
 
     Column(Modifier.fillMaxSize()) {
         Muted(
@@ -85,14 +75,14 @@ fun RenewalsScreen(app: App) {
             listOf(7, 30, 60).forEach { days ->
                 FilterChip(
                     selected = window == days,
-                    onClick = { window = days },
+                    onClick = { vm.setWindow(days) },
                     label = { Text(tr("renew.window", "{days} days", "days" to days)) },
                 )
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
         if (devices == null) {
-            if (error != null) RetryPanel { scope.launch { load() } } else SkeletonRows(5)
+            if (error != null) RetryPanel { vm.load() } else SkeletonRows(5)
             return@Column
         }
         Text(

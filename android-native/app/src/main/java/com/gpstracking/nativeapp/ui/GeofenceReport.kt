@@ -37,28 +37,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.gpstracking.core.Geofence
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.GeofenceEvent
-import com.gpstracking.core.GeofenceReport
 import com.gpstracking.core.GeofenceReportRow
 import com.gpstracking.core.IST
 import com.gpstracking.core.formatDate
 import com.gpstracking.core.formatDateTime
-import com.gpstracking.core.headingAround
 import com.gpstracking.core.formatDurationMin
 import com.gpstracking.core.geofenceReportText
 import com.gpstracking.core.parseTime
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.ui.map.MapLayers
+import com.gpstracking.nativeapp.ui.vm.CrossingViewModel
+import com.gpstracking.nativeapp.ui.vm.GeofenceReportViewModel
 import com.gpstracking.nativeapp.ui.map.VehiclePulse
 import com.gpstracking.nativeapp.ui.map.MapLibreView
 import com.gpstracking.nativeapp.ui.map.GoogleLayers
 import com.gpstracking.nativeapp.ui.map.GoogleMapView
 import com.gpstracking.nativeapp.ui.map.useGoogleMap
 import com.google.android.gms.maps.GoogleMap
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
@@ -82,14 +80,11 @@ fun GeofenceReportView(app: App, span: ReportSpan, deviceId: String?) {
     val context = LocalContext.current
     val spanLabel = span.label()
     var opened by remember { mutableStateOf<GeofenceEvent?>(null) }
-    val (data, error) = rememberReport<Pair<GeofenceReport, List<GeofenceEvent>>>(span, deviceId.orEmpty()) {
-        val (since, until) = span.window()
-        coroutineScope {
-            val report = async { app.api.geofenceReport(since, until, deviceId) }
-            val crossings = async { app.api.geofenceEvents(since, until, CROSSINGS, deviceId) }
-            report.await() to crossings.await()
-        }
-    }
+    val vm: GeofenceReportViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val data = ui.data
+    val error = ui.error
+    LaunchedEffect(span.key, deviceId.orEmpty()) { vm.load(span, deviceId, CROSSINGS) }
     ErrorText(error)
     val (report, crossings) = data ?: run {
         if (error == null) Loading()
@@ -221,7 +216,9 @@ private fun crossingText(vehicle: String, verb: String, e: GeofenceEvent): Strin
 @Composable
 internal fun CrossingDialog(app: App, e: GeofenceEvent, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    var fence by remember { mutableStateOf<Geofence?>(null) }
+    val vm: CrossingViewModel = hiltViewModel()
+    val crossing by vm.state.collectAsStateWithLifecycle()
+    val fence = crossing.fence.takeIf { crossing.fenceFor == e.geofenceId }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     VehiclePulse(style)
@@ -238,28 +235,11 @@ internal fun CrossingDialog(app: App, e: GeofenceEvent, onDismiss: () -> Unit) {
     val vehicle = app.fleet.labelFor(e.deviceId)
     val verb = if (e.kind == "enter") tr("geo.entered", "Entered") else tr("geo.left", "Left")
 
-    var bearing by remember { mutableStateOf<Double?>(null) }
+    val bearing = crossing.bearing.takeIf { crossing.bearingFor == e.id }
 
-    // The way it was heading as it crossed: the positions around the crossing.
-    LaunchedEffect(e.id) {
-        val at = parseTime(e.occurredAt) ?: return@LaunchedEffect
-        bearing = try {
-            headingAround(app.api.history(e.deviceId, at.minusSeconds(600), at.plusSeconds(60)), at)
-        } catch (c: CancellationException) {
-            throw c
-        } catch (_: Exception) {
-            null // the vehicle still shows, pointing north
-        }
-    }
-    LaunchedEffect(e.geofenceId) {
-        fence = try {
-            app.api.geofences().firstOrNull { it.id == e.geofenceId }
-        } catch (c: CancellationException) {
-            throw c
-        } catch (_: Exception) {
-            null // the crossing still shows, without the outline
-        }
-    }
+    // The way it was heading as it crossed, and the geofence's outline.
+    LaunchedEffect(e.id) { vm.loadBearing(e) }
+    LaunchedEffect(e.geofenceId) { vm.loadFence(e.geofenceId) }
     LaunchedEffect(style, gMap, fence, bearing) {
         val s = style
         val g = gMap
