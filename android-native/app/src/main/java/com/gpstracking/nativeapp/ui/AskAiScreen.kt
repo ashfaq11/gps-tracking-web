@@ -71,7 +71,7 @@ private val PROMPTS = listOf(
 fun AskAiScreen(app: App) {
     var enabled by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(Unit) {
-        enabled = runCatching { app.api.aiStatus().enabled }.getOrDefault(false)
+        enabled = runCatching { app.aiEnabled() }.getOrDefault(false)
     }
 
     if (enabled == null) {

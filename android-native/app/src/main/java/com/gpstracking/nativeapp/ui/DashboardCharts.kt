@@ -144,7 +144,9 @@ private suspend fun loadWeek(app: App): WeekDistance = coroutineScope {
     val km = dates.map { day ->
         async {
             val key = "$user|$day"
-            WeekDistanceCache.days[key]?.takeIf { day != today } ?: run {
+            // Today's figure is the one the Dashboard's tiles already loaded (at most 50 s old).
+            val shared = if (day == today) app.fleet.todayReport()?.totals?.distanceKm else null
+            shared ?: WeekDistanceCache.days[key]?.takeIf { day != today } ?: run {
                 val w = dayWindow(day)
                 app.api.tripReport(w.since, w.until).totals.distanceKm.also { WeekDistanceCache.days[key] = it }
             }

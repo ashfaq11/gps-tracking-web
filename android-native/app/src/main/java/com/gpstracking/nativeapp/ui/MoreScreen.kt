@@ -35,7 +35,7 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
     LaunchedEffect(Unit) { app.support.refresh() }
     var confirmSignOut by remember { mutableStateOf(false) }
     var askAiEnabled by remember { mutableStateOf(false) }
-    LaunchedEffect(user?.id) { askAiEnabled = runCatching { app.api.aiStatus().enabled }.getOrDefault(false) }
+    LaunchedEffect(user?.id) { askAiEnabled = runCatching { app.aiEnabled() }.getOrDefault(false) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Heading(tr("nav.section.monitor", "Monitor"))
