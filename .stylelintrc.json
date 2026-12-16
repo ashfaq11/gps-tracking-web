@@ -1,5 +1,7 @@
 {
-  "extends": ["stylelint-config-standard"],
+  "extends": [
+    "stylelint-config-standard"
+  ],
   "rules": {
     "selector-class-pattern": null,
     "custom-property-pattern": null,
@@ -9,8 +11,34 @@
     "no-descending-specificity": null,
     "value-keyword-case": null,
     "color-function-notation": null,
+    "color-function-alias-notation": null,
     "alpha-value-notation": null,
+    "media-feature-range-notation": null,
     "shorthand-property-no-redundant-values": null,
-    "rule-empty-line-before": null
+    "rule-empty-line-before": null,
+    "selector-pseudo-element-no-unknown": [
+      true,
+      {
+        "ignorePseudoElements": [
+          "ng-deep"
+        ]
+      }
+    ],
+    "selector-no-invalid": null,
+    "no-duplicate-selectors": [
+      true,
+      {
+        "severity": "warning"
+      }
+    ],
+    "selector-not-notation": null,
+    "length-zero-no-unit": null,
+    "property-no-vendor-prefix": null,
+    "value-no-vendor-prefix": null,
+    "selector-no-vendor-prefix": null,
+    "at-rule-no-vendor-prefix": null,
+    "media-feature-name-no-vendor-prefix": null,
+    "property-no-deprecated": null,
+    "declaration-property-value-keyword-no-deprecated": null
   }
 }

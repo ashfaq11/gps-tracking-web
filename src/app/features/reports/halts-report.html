@@ -48,8 +48,8 @@
 </section>
 
 @if (opened(); as h) {
-  <div class="backdrop" (click)="opened.set(null)">
-    <div class="dialog card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+  <div class="backdrop" role="presentation" (click)="opened.set(null)" (keydown.escape)="opened.set(null)">
+    <div class="dialog card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()" (keyup)="$event.stopPropagation()">
       <h3>{{ names.labelFor(deviceId() ?? '') }} · {{ 'halts.halted' | translate: { duration: formatDurationMin(h.minutes) } }}</h3>
       <div class="dialog-map">
         <app-map [markers]="openedMarkers()" [zoom]="16" />

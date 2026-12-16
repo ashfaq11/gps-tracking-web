@@ -147,6 +147,7 @@
 .message, .details { line-height: 1.55; tab-size: 2; }
 .details { padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--bg-raised-2) 72%, transparent); }
 .pager button { min-height: 38px; }
+
 @media (max-width: 600px) {
   .filters { align-items: stretch; }
   .filters select, .search { width: 100%; flex-basis: 100%; }
@@ -154,4 +155,5 @@
   .entry { padding: 12px; }
   .pager { gap: 8px; }
 }
+
 @media (prefers-reduced-motion: reduce) { .entry { transition: none; } }

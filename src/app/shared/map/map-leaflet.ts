@@ -26,8 +26,8 @@ import { COMPACT_SCALE, effectiveMarkerScale } from './marker-zoom-scale';
 import { Geofence } from '../../core/models';
 import { markerCaption } from './marker-caption';
 import { GlidePlanner, metresBetween } from './marker-glide';
-import { STATUS_COLORS, CURRENT_BLUE, GEOFENCE_COLOR, PIN_RED, SELECTED_ACCENT_FALLBACK, selectedAccentColor, HALTED_AMBER, TRAIL } from './map-colors';
-import { escapeAttr, historyLink, popupFor, shareButton } from './map-popup';
+import { STATUS_COLORS, CURRENT_BLUE, GEOFENCE_COLOR, selectedAccentColor, HALTED_AMBER, TRAIL } from './map-colors';
+import { escapeAttr, popupFor } from './map-popup';
 import { MapMarker, MapPin, MapPoint, MapTrack, MapTrail } from './map.types';
 import { TileEvent, TileFallback, leafletChain, rememberSource, rememberedSource } from './tile-fallback';
 import {
@@ -1262,7 +1262,7 @@ export class MapLeaflet implements AfterViewInit, OnDestroy {
 
     const palette = this.trailColors();
     const points = this.points();
-    points.forEach((point, index) => {
+    points.forEach((point) => {
       // An invisible, generous hit target under each mark. The marks are
       // deliberately small so a dense trail reads as a route rather than a
       // string of beads, and nobody can reliably click a 10px arrow -- so the

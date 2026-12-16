@@ -160,6 +160,7 @@ th.num {
 .kpi .value { letter-spacing: -.025em; }
 .bar { flex: none; }
 .vehicle a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
 @media (max-width: 600px) {
   .kpi { padding: 12px; }
   .kpi .value { font-size: 1.2rem; }

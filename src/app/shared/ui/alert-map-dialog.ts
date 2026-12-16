@@ -29,8 +29,8 @@ export function alertHasPlace(alert: ServerAlert): boolean {
   selector: 'app-alert-map-dialog',
   imports: [MapView, TranslatePipe],
   template: `
-    <div class="backdrop" (click)="closed.emit()" (keydown.escape)="closed.emit()">
-      <div class="dialog card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+    <div class="backdrop" role="presentation" (click)="closed.emit()" (keydown.escape)="closed.emit()">
+      <div class="dialog card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()" (keyup)="$event.stopPropagation()">
         <h3>{{ view().text }}</h3>
         @if (place()) {
           <div class="dialog-map">

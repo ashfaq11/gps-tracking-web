@@ -45,7 +45,7 @@ interface WakeLockSentinelLike {
         </div>
         <div class="figure">
           <span class="label">{{ 'native.driver.top' | translate }}</span>
-          <strong>{{ report()?.max_speed_kmh != null ? report()!.max_speed_kmh + ' km/h' : '--' }}</strong>
+          <strong>{{ (report()?.max_speed_kmh ?? null) !== null ? report()!.max_speed_kmh + ' km/h' : '--' }}</strong>
         </div>
       </div>
       @if (place(); as where) {

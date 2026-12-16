@@ -196,7 +196,7 @@
                   @if (isOffline(entry.device.last_seen)) {
                     <!-- Silent for over a day: its last ignition is old news. -->
                     <span class="faint">{{ 'status.offline' | translate }}</span>
-                  } @else if (entry.device.ignition != null) {
+                  } @else if ((entry.device.ignition ?? null) !== null) {
                     <app-ignition-badge
                       [ignition]="entry.device.ignition"
                       [changedAt]="entry.device.ignition_changed_at"

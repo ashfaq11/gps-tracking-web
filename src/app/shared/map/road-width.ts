@@ -72,7 +72,7 @@ export function widenRoads(map: MlMap): void {
   if (!style || widened.has(style)) {
     return;
   }
-  let layers: ReturnType<MlMap['getStyle']>['layers'] = [];
+  let layers: ReturnType<MlMap['getStyle']>['layers'];
   try {
     layers = map.getStyle()?.layers ?? [];
   } catch {

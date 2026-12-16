@@ -196,6 +196,7 @@
 .new-fab {
   display: none;
 }
+
 @media (max-width: 720px) {
   .inline-new {
     display: none;

@@ -142,10 +142,7 @@
   /* A sheet under the top bar, full width, the way a phone app's own
      notification list opens. */
   .alerts-panel {
-    top: var(--header-h);
-    left: 0;
-    right: 0;
-    bottom: auto;
+    inset: var(--header-h) 0 auto 0;
     width: auto;
     max-height: calc(100dvh - var(--header-h) - 24px);
     border-width: 0 0 1px;

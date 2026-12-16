@@ -1,6 +1,6 @@
 import { MatError, MatFormField, MatLabel, MatHint } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
@@ -29,6 +29,9 @@ import { FormFocus } from '../../shared/ui/form-focus';
   styleUrls: ['../login/login.css', './signup.css'],
 })
 export class Signup {
+  /** The first field takes the cursor once the page is up (the `autofocus` attribute is avoided: it fires out of turn). */
+  private readonly usernameField = viewChild<ElementRef<HTMLInputElement>>('usernameField');
+  private readonly focusFirstField = afterNextRender(() => this.usernameField()?.nativeElement.focus());
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly language = inject(Language);

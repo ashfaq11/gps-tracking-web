@@ -22,13 +22,13 @@ export function googleMapsUrl(lat: number, lng: number): string {
   selector: 'app-locate-map-dialog',
   imports: [MapView, TranslatePipe],
   template: `
-    <div class="backdrop" (click)="closed.emit()">
+    <div class="backdrop" role="presentation" (click)="closed.emit()" (keydown.escape)="closed.emit()">
       <div
         class="dialog card"
         role="dialog"
         aria-modal="true"
         data-testid="locate-map-dialog"
-        (click)="$event.stopPropagation()"
+        (click)="$event.stopPropagation()" (keyup)="$event.stopPropagation()"
       >
         <h3>{{ 'locate.mapTitle' | translate: { name: label() } }}</h3>
         <div class="dialog-map">
