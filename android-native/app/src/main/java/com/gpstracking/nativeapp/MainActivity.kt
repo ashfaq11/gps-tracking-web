@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.flow.MutableStateFlow
 
+@dagger.hilt.android.AndroidEntryPoint
 class MainActivity : FragmentActivity() {
     /** A screen to open, from a tapped notification: a vehicle's page or Notifications. */
     private val openRoute = MutableStateFlow<String?>(null)

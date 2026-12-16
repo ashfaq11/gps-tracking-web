@@ -29,7 +29,10 @@ import com.gpstracking.core.SlowReport
 import com.gpstracking.core.SystemHealth
 import com.gpstracking.core.UsageReport
 import com.gpstracking.core.parseTime
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.nativeapp.App
+import com.gpstracking.nativeapp.ui.vm.SystemHealthViewModel
 import kotlinx.coroutines.CancellationException
 import java.time.Duration
 import java.time.Instant
@@ -41,24 +44,12 @@ private val STALE_BACKUP: Duration = Duration.ofHours(36)
 /** System health (admin): trackers, the newest position, database, backup and errors. */
 @Composable
 fun SystemHealthScreen(app: App) {
-    var health by remember { mutableStateOf<SystemHealth?>(null) }
-    var usage by remember { mutableStateOf<UsageReport?>(null) }
-    var slow by remember { mutableStateOf<SlowReport?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var reloads by remember { mutableIntStateOf(0) }
-    LaunchedEffect(reloads) {
-        error = null
-        try {
-            health = app.api.systemHealth()
-            usage = runCatching { app.api.systemUsage() }.getOrNull()
-            // Nice to have: a failure here must not spoil the rest of the page.
-            slow = runCatching { app.api.systemSlow() }.getOrNull()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = messageFor(e)
-        }
-    }
+    val vm: SystemHealthViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val health = ui.health
+    val usage = ui.usage
+    val slow = ui.slow
+    val error = ui.error
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -179,7 +170,7 @@ fun SystemHealthScreen(app: App) {
                 }
             }
         }
-        OutlinedButton(onClick = { reloads++ }) { Text(tr("geofence.refresh", "Refresh")) }
+        OutlinedButton(onClick = vm::reload) { Text(tr("geofence.refresh", "Refresh")) }
     }
 }
 
