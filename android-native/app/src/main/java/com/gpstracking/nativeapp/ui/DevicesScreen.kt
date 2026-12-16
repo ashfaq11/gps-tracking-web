@@ -24,7 +24,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,11 +33,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.Device
-import com.gpstracking.core.DeviceProfileUpdate
 import com.gpstracking.core.VEHICLE_ICONS
 import com.gpstracking.core.vehicleGlyph
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.launch
+import com.gpstracking.nativeapp.ui.vm.DevicesViewModel
 
 /**
  * Every vehicle on the account in one place: rename it, pick its map icon,
@@ -46,16 +45,13 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun DevicesScreen(app: App, onOpen: (String) -> Unit, onAddVehicle: () -> Unit) {
-    val devices by app.fleet.devices.collectAsStateWithLifecycle()
-    val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
-    val loading by app.fleet.loading.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { if (app.fleet.loadedAt.value == null) app.fleet.refresh() }
+    val vm: DevicesViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val devices = ui.devices
+    val loadedAt = ui.loadedAt
+    val loading = ui.loading
+    LaunchedEffect(Unit) { vm.open() }
     var details by remember { mutableStateOf<String?>(null) }
-    // Each vehicle's overspeed limit, the server's: the same one the web shows.
-    var limits by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
-    LaunchedEffect(Unit) {
-        limits = runCatching { app.api.speedLimits().associate { it.deviceId to it.limitKmh } }.getOrDefault(emptyMap())
-    }
     details?.let { id -> VehicleDetailsSheet(app, id) { details = null } }
 
     LazyColumn(
@@ -76,10 +72,12 @@ fun DevicesScreen(app: App, onOpen: (String) -> Unit, onAddVehicle: () -> Unit) 
         }
         items(devices, key = { it.deviceId }) { device ->
             DeviceEditor(
-                app,
                 device,
-                limit = limits[device.deviceId] ?: 80,
-                onLimit = { limits = limits + (device.deviceId to it) },
+                limit = ui.limits[device.deviceId] ?: 80,
+                message = ui.messages[device.deviceId],
+                saving = device.deviceId in ui.saving,
+                onSetLimit = { l, saved -> vm.setSpeedLimit(device.deviceId, l, saved) },
+                onSave = { name, icon, saved -> vm.save(device.deviceId, name, icon, saved) },
                 onOpen = { onOpen(device.deviceId) },
                 onDetails = { details = device.deviceId },
             )
@@ -88,12 +86,18 @@ fun DevicesScreen(app: App, onOpen: (String) -> Unit, onAddVehicle: () -> Unit) 
 }
 
 @Composable
-private fun DeviceEditor(app: App, device: Device, limit: Int, onLimit: (Int) -> Unit, onOpen: () -> Unit, onDetails: () -> Unit) {
-    val scope = rememberCoroutineScope()
+private fun DeviceEditor(
+    device: Device,
+    limit: Int,
+    message: String?,
+    saving: Boolean,
+    onSetLimit: (Int, String) -> Unit,
+    onSave: (String, String, String) -> Unit,
+    onOpen: () -> Unit,
+    onDetails: () -> Unit,
+) {
     var name by remember(device.name) { mutableStateOf(device.name.orEmpty()) }
     var icon by remember(device.icon) { mutableStateOf(device.icon ?: "car") }
-    var message by remember { mutableStateOf<String?>(null) }
-    var saving by remember { mutableStateOf(false) }
     val changed = name.trim() != device.name.orEmpty() || icon != (device.icon ?: "car")
     val saved = tr("settings.markers.saved", "Saved")
 
@@ -135,17 +139,7 @@ private fun DeviceEditor(app: App, device: Device, limit: Int, onLimit: (Int) ->
                 items((listOf(40, 60, 80, 100, 120) + limit).distinct().sorted()) { l ->
                     FilterChip(
                         selected = limit == l,
-                        onClick = {
-                            scope.launch {
-                                message = try {
-                                    app.api.setSpeedLimit(device.deviceId, l)
-                                    onLimit(l)
-                                    saved
-                                } catch (e: Exception) {
-                                    messageFor(e)
-                                }
-                            }
-                        },
+                        onClick = { onSetLimit(l, saved) },
                         label = { Text("$l") },
                     )
                 }
@@ -154,20 +148,7 @@ private fun DeviceEditor(app: App, device: Device, limit: Int, onLimit: (Int) ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(
                     enabled = changed && !saving,
-                    onClick = {
-                        scope.launch {
-                            saving = true
-                            message = try {
-                                // An empty name goes back to showing the IMEI.
-                                app.api.updateDevice(device.deviceId, DeviceProfileUpdate(name = name.trim(), icon = icon))
-                                app.fleet.refresh()
-                                saved
-                            } catch (e: Exception) {
-                                messageFor(e)
-                            }
-                            saving = false
-                        }
-                    },
+                    onClick = { onSave(name, icon, saved) },
                 ) { Text(tr("geofence.save", "Save")) }
                 OutlinedButton(onClick = onDetails) { Text(tr("native.devices.details", "Details")) }
                 TextButton(onClick = onOpen) { Text(tr("nav.history", "History")) }

@@ -34,7 +34,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,10 +45,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.AlertKind
 import com.gpstracking.core.ServerAlert
-import com.gpstracking.core.dayWindow
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.formatClock
 import com.gpstracking.core.LATE_ALERT_MIN
@@ -60,10 +59,10 @@ import com.gpstracking.core.todayIst
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.alerts.AlertService
 import com.gpstracking.nativeapp.alerts.Notifier
+import com.gpstracking.nativeapp.ui.vm.AlertSettingsViewModel
+import com.gpstracking.nativeapp.ui.vm.AlertsViewModel
 import java.time.Duration
 import java.time.LocalDate
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 /** Speed limits offered by the driving report. (A vehicle's overspeed alert limit is set in Devices.) */
 val SPEED_LIMITS = listOf(60, 80, 100, 120)
@@ -94,9 +93,6 @@ fun alertKinds(app: App): List<AlertKind> {
     }
 }
 
-/** Alerts fetched at a time; "Load more" reads the next page. */
-private const val PAGE_SIZE = 50
-
 /**
  * The notifications screen: the server's alerts history -- every alert, kept
  * 3 months and the same as on the web -- newest first, one day at a time
@@ -119,59 +115,18 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit, refreshTick: Int = 0) {
     val shownDay = LocalDate.parse(day)
     var showSettings by rememberSaveable { mutableStateOf(false) }
 
-    var entries by remember { mutableStateOf<List<ServerAlert>>(emptyList()) }
-    var total by remember { mutableIntStateOf(0) }
-    var page by remember { mutableIntStateOf(1) }
-    var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val vm: AlertsViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val entries = ui.entries
+    val total = ui.total
+    val loading = ui.loading
+    val error = ui.error
     var reload by remember { mutableIntStateOf(0) }
-    // The read mark when the screen opened, so what was unread stays marked.
-    var seenOnOpen by remember { mutableStateOf<Long?>(null) }
-    // Alerts swiped as read on this screen (the server's mark is a high-water line, set on opening).
-    var readHere by remember { mutableStateOf(setOf<Long>()) }
-    val scope = rememberCoroutineScope()
+    val seenOnOpen = ui.seenOnOpen
+    val readHere = ui.readHere
 
-    suspend fun fetch(pageNo: Int): com.gpstracking.core.AlertPage {
-        val window = dayWindow(shownDay)
-        return app.api.alerts(
-            since = window.since,
-            until = window.until,
-            kinds = AlertKind.entries.firstOrNull { it.name == filter }?.serverKinds.orEmpty(),
-            deviceId = vehicle,
-            page = pageNo,
-            size = PAGE_SIZE,
-        )
-    }
-
-    LaunchedEffect(Unit) { seenOnOpen = runCatching { app.api.alertsUnread().seenId }.getOrDefault(0L) }
-    LaunchedEffect(day, filter, vehicle, reload, refreshTick) {
-        loading = true
-        error = null
-        entries = emptyList()
-        page = 1
-        // Today, every kind, every vehicle: the view that is also kept for when there is no connection.
-        val defaultView = filter == null && vehicle == null && day == today.toString()
-        try {
-            val first = fetch(1)
-            entries = first.entries
-            total = first.total
-            if (defaultView) app.fleet.cacheAlerts(first.entries, first.total)
-            // Looking at the newest, unfiltered: that much is read, here and on the web.
-            if (filter == null && vehicle == null) first.entries.firstOrNull()?.let { app.fleet.markAlertsSeen(it.id) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // The server could not be reached (not refused): the last list stays, under the offline banner.
-            val saved = if (defaultView && e !is com.gpstracking.core.ApiException) app.fleet.cachedAlerts() else null
-            if (saved != null) {
-                entries = saved.entries
-                total = saved.total
-            } else {
-                error = messageFor(e)
-            }
-        }
-        loading = false
-    }
+    LaunchedEffect(Unit) { vm.open() }
+    LaunchedEffect(day, filter, vehicle, reload, refreshTick) { vm.load(shownDay, today, filter, vehicle) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
@@ -242,7 +197,7 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit, refreshTick: Int = 0) {
             // Swipe either way to mark it read: the highlight goes, the alert stays (alerts are never deleted).
             val swipe = androidx.compose.material3.rememberSwipeToDismissBoxState(
                 confirmValueChange = { v ->
-                    if (v != androidx.compose.material3.SwipeToDismissBoxValue.Settled) readHere = readHere + e.id
+                    if (v != androidx.compose.material3.SwipeToDismissBoxValue.Settled) vm.markRead(e.id)
                     false
                 },
             )
@@ -284,24 +239,9 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit, refreshTick: Int = 0) {
             }
         if (!loading && entries.size < total) {
             item {
-                var more by remember { mutableStateOf(false) }
                 OutlinedButton(
-                    enabled = !more,
-                    onClick = {
-                        scope.launch {
-                            more = true
-                            try {
-                                val next = fetch(page + 1)
-                                entries = entries + next.entries.filter { n -> entries.none { it.id == n.id } }
-                                page += 1
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                error = messageFor(e)
-                            }
-                            more = false
-                        }
-                    },
+                    enabled = !ui.loadingMore,
+                    onClick = { vm.loadMore(shownDay, filter, vehicle) },
                 ) { Text(tr("notifications.loadMore", "Load more ({shown} of {total})", "shown" to entries.size, "total" to total)) }
             }
         }
@@ -320,12 +260,14 @@ fun AlertsScreen(app: App, onOpen: (String) -> Unit, refreshTick: Int = 0) {
 @Composable
 fun AlertSettingsCard(app: App) {
     val context = LocalContext.current
-    val alertsOn by app.alerts.enabled.collectAsStateWithLifecycle()
-    val kinds by app.alerts.kinds.collectAsStateWithLifecycle()
+    val vm: AlertSettingsViewModel = hiltViewModel()
+    val settings by vm.state.collectAsStateWithLifecycle()
+    val alertsOn = settings.alertsOn
+    val kinds = settings.kinds
     val offered = alertKinds(app)
 
     fun enableAlerts() {
-        app.alerts.set(true)
+        vm.setAlertsOn(true)
         AlertService.start(context)
     }
 
@@ -348,7 +290,7 @@ fun AlertSettingsCard(app: App) {
                     checked = alertsOn,
                     onCheckedChange = { on ->
                         if (!on) {
-                            app.alerts.set(false)
+                            vm.setAlertsOn(false)
                             AlertService.stop(context)
                         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !Notifier.canNotify(context)) {
                             askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -359,13 +301,13 @@ fun AlertSettingsCard(app: App) {
                 )
             }
             if (alertsOn) {
-                val silent by app.alerts.silent.collectAsStateWithLifecycle()
+                val silent = settings.silent
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(tr("native.alerts.silent", "Silent alerts"))
                         Muted(tr("native.alerts.silentHint", "Alerts still appear, but without sound or vibration."))
                     }
-                    Switch(checked = silent, onCheckedChange = { app.alerts.setSilent(it) })
+                    Switch(checked = silent, onCheckedChange = { vm.setSilent(it) })
                 }
             }
             if (alertsOn) KeepAlertsRunningCard()
@@ -384,7 +326,7 @@ fun AlertSettingsCard(app: App) {
                             },
                         )
                     }
-                    Switch(checked = k in kinds, onCheckedChange = { app.alerts.setKind(k, it) })
+                    Switch(checked = k in kinds, onCheckedChange = { vm.setKind(k, it) })
                 }
             }
             var testBlocked by remember { mutableStateOf<Boolean?>(null) }

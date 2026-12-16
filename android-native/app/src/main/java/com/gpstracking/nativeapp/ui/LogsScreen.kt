@@ -30,10 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,18 +42,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.LogEntry
 import com.gpstracking.core.LogFile
-import com.gpstracking.core.LogPage
 import com.gpstracking.core.formatDate
 import com.gpstracking.core.formatDateTimeSeconds
 import com.gpstracking.core.parseTime
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import com.gpstracking.nativeapp.ui.vm.LogsViewModel
 import java.time.LocalDate
 
-private const val PAGE_SIZE = 50
 private val ERROR_RED = Color(0xFFDC2626)
 private val WARNING_AMBER = Color(0xFFB45309)
 
@@ -71,49 +67,21 @@ private val WARNING_AMBER = Color(0xFFB45309)
 @Composable
 fun LogsScreen(app: App) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    var files by remember { mutableStateOf<List<LogFile>?>(null) }
-    var file by rememberSaveable { mutableStateOf<String?>(null) }
-    var level by rememberSaveable { mutableStateOf<String?>(null) }
+    val vm: LogsViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val files = ui.files
+    val file = ui.file
+    val level = ui.level
+    val serverLevel = ui.serverLevel
+    val page = ui.page
+    val error = ui.error
+    val loading = ui.loading
     var query by rememberSaveable { mutableStateOf("") }
-    var applied by rememberSaveable { mutableStateOf("") }
-    var page by rememberSaveable { mutableIntStateOf(1) }
-    var data by remember { mutableStateOf<LogPage?>(null) }
-    var serverLevel by remember { mutableStateOf<String?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var loading by remember { mutableStateOf(false) }
-    var reload by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(reload) {
-        try {
-            val list = app.api.logFiles()
-            files = list
-            // The latest week by default -- and again if the one shown is gone.
-            if (file == null || list.none { it.name == file }) file = list.firstOrNull { !it.packets }?.name ?: list.firstOrNull()?.name
-            serverLevel = app.api.logLevel().level
-            error = null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = messageFor(e)
-        }
-    }
-
-    LaunchedEffect(file, level, applied, page, reload) {
-        val name = file ?: return@LaunchedEffect
-        loading = true
-        try {
-            data = app.api.logEntries(name, page, PAGE_SIZE, level, applied)
-            error = null
-            listState.scrollToItem(0)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = messageFor(e)
-        } finally {
-            loading = false
-        }
+    // Each finished page read starts the list from its top again.
+    LaunchedEffect(ui.loadedCount) {
+        if (ui.loadedCount > 0) listState.scrollToItem(0)
     }
 
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -124,13 +92,7 @@ fun LogsScreen(app: App) {
                     listOf("ERROR" to tr("native.logs.errorsOnly", "Errors only"), "WARNING" to tr("native.logs.withWarnings", "Errors + warnings")).forEach { (value, label) ->
                         FilterChip(
                             selected = serverLevel == value,
-                            onClick = {
-                                scope.launch {
-                                    runCatching { app.api.setLogLevel(value) }
-                                        .onSuccess { serverLevel = it.level }
-                                        .onFailure { error = messageFor(it) }
-                                }
-                            },
+                            onClick = { vm.setServerLevel(value) },
                             label = { Text(label) },
                         )
                     }
@@ -144,16 +106,16 @@ fun LogsScreen(app: App) {
                 VehicleDropdown(
                     current?.let { weekLabel(it) } ?: tr("native.logs.noFiles", "No log files yet"),
                     list.map<LogFile, Pair<String?, String>> { it.name to weekLabel(it) },
-                    onPick = { picked -> file = picked; page = 1 },
+                    onPick = { picked -> vm.pickFile(picked) },
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = { reload++ }) { Icon(Icons.Default.Refresh, contentDescription = tr("native.logs.refresh", "Refresh")) }
+                IconButton(onClick = { vm.refresh() }) { Icon(Icons.Default.Refresh, contentDescription = tr("native.logs.refresh", "Refresh")) }
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(null to tr("native.kind.all", "All"), "ERROR" to tr("native.logs.errors", "Errors"), "WARNING" to tr("native.logs.warnings", "Warnings")).forEach { (value, label) ->
-                    FilterChip(selected = level == value, onClick = { level = value; page = 1 }, label = { Text(label) })
+                    FilterChip(selected = level == value, onClick = { vm.setLevel(value) }, label = { Text(label) })
                 }
             }
         }
@@ -164,17 +126,17 @@ fun LogsScreen(app: App) {
                 label = { Text(tr("native.logs.search", "Search text or request id")) },
                 singleLine = true,
                 trailingIcon = {
-                    IconButton(onClick = { applied = query.trim(); page = 1 }) {
+                    IconButton(onClick = { vm.applySearch(query.trim()) }) {
                         Icon(Icons.Default.Search, contentDescription = tr("native.logs.search", "Search text or request id"))
                     }
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { applied = query.trim(); page = 1 }),
+                keyboardActions = KeyboardActions(onSearch = { vm.applySearch(query.trim()) }),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
         item { ErrorText(error) }
-        val shown = data
+        val shown = ui.data
         when {
             files?.isEmpty() == true -> item { Muted(tr("native.logs.empty", "Nothing logged yet -- no errors so far."), Modifier.padding(vertical = 8.dp)) }
             shown == null -> if (error == null) item { Loading() }
@@ -192,9 +154,9 @@ fun LogsScreen(app: App) {
                 if (shown.pages > 1) {
                     item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedButton(enabled = page > 1 && !loading, onClick = { page-- }) { Text("‹ " + tr("native.logs.newer", "Newer")) }
+                            OutlinedButton(enabled = page > 1 && !loading, onClick = { vm.newer() }) { Text("‹ " + tr("native.logs.newer", "Newer")) }
                             Text(tr("native.logs.page", "Page {page} of {pages}", "page" to shown.page, "pages" to shown.pages))
-                            OutlinedButton(enabled = page < shown.pages && !loading, onClick = { page++ }) { Text(tr("native.logs.older", "Older") + " ›") }
+                            OutlinedButton(enabled = page < shown.pages && !loading, onClick = { vm.older() }) { Text(tr("native.logs.older", "Older") + " ›") }
                         }
                     }
                 }

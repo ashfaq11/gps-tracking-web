@@ -27,12 +27,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.gpstracking.core.DeviceStatus
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.statusOf
 import com.gpstracking.nativeapp.App
+import com.gpstracking.nativeapp.ui.vm.DriverModeViewModel
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.util.Locale
@@ -44,9 +46,11 @@ import java.util.Locale
  */
 @Composable
 fun DriverModeScreen(app: App, deviceId: String, onExit: () -> Unit) {
-    val latest by app.fleet.latest.collectAsStateWithLifecycle()
-    val devices by app.fleet.devices.collectAsStateWithLifecycle()
-    val today by app.fleet.last24h.collectAsStateWithLifecycle()
+    val vm: DriverModeViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val latest = ui.latest
+    val devices = ui.devices
+    val today = ui.today
     val view = LocalView.current
     DisposableEffect(view) {
         view.keepScreenOn = true
@@ -60,16 +64,16 @@ fun DriverModeScreen(app: App, deviceId: String, onExit: () -> Unit) {
     LaunchedEffect(deviceId, lifecycle) {
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             while (true) {
-                app.fleet.setFocus(deviceId)
+                vm.setFocus(deviceId)
                 delay(5_000)
             }
         }
     }
-    DisposableEffect(deviceId) { onDispose { app.fleet.setFocus(null) } }
+    DisposableEffect(deviceId) { onDispose { vm.setFocus(null) } }
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             while (true) {
-                app.fleet.refreshLast24h()
+                vm.refreshLast24h()
                 delay(60_000)
             }
         }

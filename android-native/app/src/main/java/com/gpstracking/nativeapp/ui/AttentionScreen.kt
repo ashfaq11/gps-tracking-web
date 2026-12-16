@@ -17,19 +17,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.gpstracking.core.ApiException
 import com.gpstracking.core.AttentionIssue
 import com.gpstracking.core.TrackerAttention
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import com.gpstracking.nativeapp.ui.vm.AttentionViewModel
 
 /**
  * Trackers needing attention (admin): every tracker with something to fix -- an ignition wire that looks
@@ -37,24 +33,10 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun AttentionScreen(app: App, onOpen: (String) -> Unit) {
-    var rows by remember { mutableStateOf<List<TrackerAttention>?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-
-    suspend fun load() {
-        error = null
-        try {
-            rows = app.api.trackersAttention()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: ApiException) {
-            // An older server without the route: an empty list rather than an error.
-            if (e.status == 404) rows = emptyList() else error = messageFor(e)
-        } catch (e: Exception) {
-            error = messageFor(e)
-        }
-    }
-    LaunchedEffect(Unit) { load() }
+    val vm: AttentionViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val error = ui.error
+    LaunchedEffect(Unit) { vm.open() }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -62,12 +44,12 @@ fun AttentionScreen(app: App, onOpen: (String) -> Unit) {
                 tr("attention.hint", "Trackers with something to fix, so an installer or you can sort them out."),
                 Modifier.weight(1f),
             )
-            TextButton(onClick = { scope.launch { load() } }) { Text(tr("geofence.refresh", "Refresh")) }
+            TextButton(onClick = { vm.load() }) { Text(tr("geofence.refresh", "Refresh")) }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
-        val list = rows
+        val list = ui.rows
         if (list == null) {
-            if (error != null) RetryPanel { scope.launch { load() } } else SkeletonRows(5)
+            if (error != null) RetryPanel { vm.load() } else SkeletonRows(5)
             return@Column
         }
         if (list.isEmpty()) {
@@ -86,7 +68,7 @@ fun AttentionScreen(app: App, onOpen: (String) -> Unit) {
             items(list, key = { it.deviceId }) { row ->
                 Card(Modifier.fillMaxWidth().clickable { onOpen(row.deviceId) }) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(row.name?.takeIf { it.isNotBlank() } ?: app.fleet.labelFor(row.deviceId), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(row.name?.takeIf { it.isNotBlank() } ?: vm.labelFor(row.deviceId), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         row.issues.forEach { issue ->
                             Text(
                                 issueText(issue),

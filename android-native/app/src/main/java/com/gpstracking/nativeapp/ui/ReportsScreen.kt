@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,14 +50,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.Device
 import com.gpstracking.core.DrivingEvent
-import com.gpstracking.core.DrivingReport
-import com.gpstracking.core.EngineHoursReport
 import com.gpstracking.core.ReportTotals
 import com.gpstracking.core.TripReport
-import com.gpstracking.core.TrendReport
 import com.gpstracking.core.dayWindow
 import com.gpstracking.core.fleetReportText
 import com.gpstracking.core.formatDate
@@ -67,6 +66,7 @@ import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.todayIst
 import com.gpstracking.nativeapp.App
+import com.gpstracking.nativeapp.ui.vm.ReportsViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -272,17 +272,14 @@ private fun ReportsSummary(
     val account by app.session.user.collectAsStateWithLifecycle()
     val reportsOn = account?.hasFeature("reports") != false
     val trendOn = account?.hasFeature("trend") != false
-    val (fleet, error) = rememberReport<TripReport?>(span, reportsOn) {
-        if (!reportsOn) return@rememberReport null
-        val (since, until) = span.window()
-        app.api.tripReport(since, until)
-    }
+    val vm: ReportsViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(span.key, reportsOn) { vm.loadSummaryTrips(span, reportsOn) }
     // Engine time is extra: a failure here only blanks its figure.
-    val (engine, _) = rememberReport<EngineHoursReport?>(span, engineHoursOn) {
-        if (!engineHoursOn) return@rememberReport null
-        val (since, until) = span.window()
-        app.api.engineHours(since, until)
-    }
+    LaunchedEffect(span.key, engineHoursOn) { vm.loadSummaryEngine(span, engineHoursOn) }
+    val fleet = ui.summaryTrips.data
+    val error = ui.summaryTrips.error
+    val engine = ui.summaryEngine.data
     val report = fleet?.only(deviceId)
     val engineHours = engine?.devices?.filter { deviceId == null || it.deviceId == deviceId }?.sumOf { it.engineHours }
     ErrorText(error)
@@ -354,33 +351,15 @@ private fun ReportLink(kind: ReportKind, icon: ImageVector, detail: String?, onO
     }
 }
 
-/** Loads `load` for each span; null while loading, error text on failure. */
-@Composable
-internal fun <T> rememberReport(span: ReportSpan, vararg keys: Any, load: suspend () -> T): Pair<T?, String?> {
-    var data by remember { mutableStateOf<T?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(span.key, *keys) {
-        data = null
-        error = null
-        try {
-            data = load()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = messageFor(e)
-        }
-    }
-    return data to error
-}
-
 @Composable
 private fun TripReportView(app: App, span: ReportSpan, deviceId: String?) {
     val context = LocalContext.current
     val spanLabel = span.label()
-    val (fleet, error) = rememberReport<TripReport>(span) {
-        val (since, until) = span.window()
-        app.api.tripReport(since, until)
-    }
+    val vm: ReportsViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(span.key) { vm.loadTrips(span) }
+    val fleet = ui.trips.data
+    val error = ui.trips.error
     ExportCsvButton(app, "report", span, deviceId = deviceId)
     ErrorText(error)
     if (fleet == null) {
@@ -429,10 +408,11 @@ private fun TripReportView(app: App, span: ReportSpan, deviceId: String?) {
 /** Ignition-on time per vehicle, from the ignition log: a vehicle that never moves still counts. */
 @Composable
 private fun EngineHoursView(app: App, span: ReportSpan, deviceId: String?) {
-    val (report, error) = rememberReport<EngineHoursReport>(span) {
-        val (since, until) = span.window()
-        app.api.engineHours(since, until)
-    }
+    val vm: ReportsViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(span.key) { vm.loadEngine(span) }
+    val report = ui.engine.data
+    val error = ui.engine.error
     ExportCsvButton(app, "engine-hours", span, deviceId = deviceId)
     ErrorText(error)
     if (report == null) {
@@ -504,10 +484,11 @@ private fun DrivingView(app: App, span: ReportSpan, deviceId: String?) {
     // What an hour of idling costs, in rupees (0 = not shown); remembered on this phone.
     var idleRate by rememberSaveable { mutableStateOf(prefs.getFloat("idle_rate", 0f).takeIf { it > 0f }?.let { it.toInt().toString() } ?: "") }
     val rate = idleRate.toDoubleOrNull()?.coerceIn(0.0, 100000.0) ?: 0.0
-    val (report, error) = rememberReport<DrivingReport>(span, limit, rate) {
-        val (since, until) = span.window()
-        app.api.drivingReport(since, until, limit, rate)
-    }
+    val vm: ReportsViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(span.key, limit, rate) { vm.loadDriving(span, limit, rate) }
+    val report = ui.driving.data
+    val error = ui.driving.error
     OutlinedTextField(
         value = idleRate,
         onValueChange = { v ->
@@ -623,9 +604,11 @@ private fun TripReport.only(deviceId: String?): TripReport {
 @Composable
 internal fun ExportCsvButton(app: App, kind: String, span: ReportSpan, extra: Map<String, String> = emptyMap(), deviceId: String? = null) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf<String?>(null) }
+    val vm: ReportsViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val busy = ui.exportBusy
+    val failed = ui.exportError
+    DisposableEffect(Unit) { onDispose { vm.cancelExport() } }
     val title = when (kind) {
         "driving" -> tr("driving.title", "Driving")
         "engine-hours" -> tr("enghrs.title", "Engine hours")
@@ -633,43 +616,40 @@ internal fun ExportCsvButton(app: App, kind: String, span: ReportSpan, extra: Ma
     }
     val vehicle = deviceId?.let(app.fleet::labelFor)
     val spanLabel = span.label().let { if (vehicle != null) "$vehicle · $it" else it }
-    fun export(pdf: Boolean) {
-        busy = true
-        failed = null
-        scope.launch {
-            try {
-                val (since, until) = span.window()
-                val bytes = app.api.csv(kind, since, until, if (deviceId != null) extra + ("device_id" to deviceId) else extra)
-                // The real dates, in India time: "Trips_2026-11-20", or "Trips_2026-11-14_to_2026-11-20".
-                // (The span's own key says "today", which names nothing a week later.)
-                val from = since.atZone(com.gpstracking.core.IST).toLocalDate()
-                val to = until.minusSeconds(1).atZone(com.gpstracking.core.IST).toLocalDate()
-                val dates = if (to.isAfter(from)) "${from}_to_$to" else "$from"
-                val base = when (kind) {
-                    "driving" -> "Driving"
-                    "engine-hours" -> "Engine-hours"
-                    else -> "Trips"
-                }
-                // A picked vehicle goes in the name too: "Trips_KA36AB1234_2026-11-20".
-                val who = vehicle?.replace(Regex("[^A-Za-z0-9]+"), "")?.takeIf { it.isNotEmpty() }?.let { "_$it" } ?: ""
-                val name = "${base}${who}_$dates"
-                if (pdf) {
-                    val rows = csvRows(bytes)
-                    // The IMEI in the first column becomes the vehicle's name, as on screen.
-                    val body = rows.drop(1).map { r -> listOf(r.firstOrNull()?.let(app.fleet::labelFor) ?: "") + r.drop(1) }
-                    shareFile(context, "$name.pdf", "application/pdf", buildPdf(title, spanLabel, rows.firstOrNull().orEmpty(), body))
-                } else {
-                    shareFile(context, "$name.csv", "text/csv", bytes)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                failed = messageFor(e)
-            } finally {
-                busy = false
+    // The API's file has arrived: name it and hand it to the share sheet.
+    LaunchedEffect(ui.exported) {
+        val file = ui.exported ?: return@LaunchedEffect
+        try {
+            val bytes = file.bytes
+            // The real dates, in India time: "Trips_2026-11-20", or "Trips_2026-11-14_to_2026-11-20".
+            // (The span's own key says "today", which names nothing a week later.)
+            val from = file.since.atZone(com.gpstracking.core.IST).toLocalDate()
+            val to = file.until.minusSeconds(1).atZone(com.gpstracking.core.IST).toLocalDate()
+            val dates = if (to.isAfter(from)) "${from}_to_$to" else "$from"
+            val base = when (kind) {
+                "driving" -> "Driving"
+                "engine-hours" -> "Engine-hours"
+                else -> "Trips"
             }
+            // A picked vehicle goes in the name too: "Trips_KA36AB1234_2026-11-20".
+            val who = vehicle?.replace(Regex("[^A-Za-z0-9]+"), "")?.takeIf { it.isNotEmpty() }?.let { "_$it" } ?: ""
+            val name = "${base}${who}_$dates"
+            if (file.pdf) {
+                val rows = csvRows(bytes)
+                // The IMEI in the first column becomes the vehicle's name, as on screen.
+                val body = rows.drop(1).map { r -> listOf(r.firstOrNull()?.let(app.fleet::labelFor) ?: "") + r.drop(1) }
+                shareFile(context, "$name.pdf", "application/pdf", buildPdf(title, spanLabel, rows.firstOrNull().orEmpty(), body))
+            } else {
+                shareFile(context, "$name.csv", "text/csv", bytes)
+            }
+            vm.exportDone(null)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            vm.exportDone(messageFor(e))
         }
     }
+    fun export(pdf: Boolean) = vm.export(kind, span, extra, deviceId, pdf)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(enabled = !busy, onClick = { export(false) }) {
             Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -686,7 +666,11 @@ internal fun ExportCsvButton(app: App, kind: String, span: ReportSpan, extra: Ma
 /** Week by week: distance, halts and the mean driving score, with the distance as a bar. */
 @Composable
 private fun TrendView(app: App) {
-    val (report, error) = rememberReport<TrendReport>(ReportSpan(Period.TODAY, null)) { app.api.trend(4) }
+    val vm: ReportsViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.loadTrend() }
+    val report = ui.trend.data
+    val error = ui.trend.error
     ErrorText(error)
     if (report == null) {
         if (error == null) SkeletonRows(3)

@@ -2,8 +2,6 @@
 
 package com.gpstracking.nativeapp.ui
 
-import kotlinx.coroutines.CancellationException
-import com.gpstracking.core.ApiException
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,21 +31,18 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import com.gpstracking.core.AskTurn
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.launch
-
-private data class AiChatMessage(val fromUser: Boolean, val text: String)
+import com.gpstracking.nativeapp.ui.vm.AskAiViewModel
 
 /** The web panel's quick questions (same i18n keys), shown four at a time. */
 private val PROMPTS = listOf(
@@ -69,10 +64,9 @@ private val PROMPTS = listOf(
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AskAiScreen(app: App) {
-    var enabled by remember { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(Unit) {
-        enabled = runCatching { app.aiEnabled() }.getOrDefault(false)
-    }
+    val vm: AskAiViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val enabled = ui.enabled
 
     if (enabled == null) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -97,46 +91,19 @@ fun AskAiScreen(app: App) {
         return
     }
 
-    val messages = remember { mutableStateListOf<AiChatMessage>() }
+    val messages = ui.messages
+    val sending = ui.sending
+    val error = ui.error
     var input by remember { mutableStateOf("") }
-    var sending by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     var promptOffset by remember { mutableStateOf(0) }
-    val failedText = tr("ai.failed", "Could not get an answer. Try again shortly.")
     val context = androidx.compose.ui.platform.LocalContext.current
-    val limitText = tr("native.ai.limit", "GPS AI has reached its free limit for now. Please try again in a little while.")
     val copiedText = tr("native.ai.copied", "Answer copied")
 
-    fun request(question: String, history: List<AiChatMessage>, addUserMessage: Boolean) {
+    fun request(question: String) {
         if (sending || question.isBlank()) return
-        if (addUserMessage) {
-            messages.add(AiChatMessage(true, question))
-            input = ""
-        }
-        sending = true
-        error = null
-        scope.launch {
-            try {
-                val turns = history.takeLast(10).map { AskTurn(if (it.fromUser) "user" else "model", it.text) }
-                val answer = app.api.askAi(question, turns)
-                messages.add(AiChatMessage(false, answer.answer))
-            } catch (failure: CancellationException) {
-                throw failure
-            } catch (failure: Exception) {
-                error = when {
-                    // The free Gemini tier is used up (both models busy or out of quota).
-                    failure is ApiException && failure.status == 503 -> limitText
-                    // Our own per-account / everyone limits: the server's message says how long to wait.
-                    failure is ApiException && failure.status == 429 -> failure.message?.takeIf { it.isNotBlank() } ?: limitText
-                    failure is ApiException -> failure.message?.takeIf { it.isNotBlank() } ?: failedText
-                    else -> failedText
-                }
-            } finally {
-                sending = false
-            }
-        }
+        vm.ask(question)
+        input = ""
     }
 
     LaunchedEffect(messages.size, sending) {
@@ -165,7 +132,7 @@ fun AskAiScreen(app: App) {
                         (0 until 4).map { PROMPTS[(promptOffset + it) % PROMPTS.size] }.forEach { (key, fallback) ->
                             val prompt = tr(key, fallback)
                             SuggestionChip(
-                                onClick = { if (!sending) request(prompt, emptyList(), addUserMessage = true) },
+                                onClick = { if (!sending) request(prompt) },
                                 label = { Text(prompt) },
                             )
                         }
@@ -217,7 +184,7 @@ fun AskAiScreen(app: App) {
             val lastQuestion = messages.lastOrNull()?.takeIf { it.fromUser }?.text
             if (lastQuestion != null) {
                 TextButton(
-                    onClick = { request(lastQuestion, messages.dropLast(1).toList(), addUserMessage = false) },
+                    onClick = vm::retry,
                     enabled = !sending,
                 ) { Text(tr("native.tryAgain", "Try again")) }
             }
@@ -238,13 +205,13 @@ fun AskAiScreen(app: App) {
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = {
                     val question = input.trim()
-                    if (question.isNotEmpty() && !sending) request(question, messages.toList(), addUserMessage = true)
+                    if (question.isNotEmpty() && !sending) request(question)
                 }),
             )
             Button(
                 onClick = {
                     val question = input.trim()
-                    if (question.isNotEmpty() && !sending) request(question, messages.toList(), addUserMessage = true)
+                    if (question.isNotEmpty() && !sending) request(question)
                 },
                 enabled = input.isNotBlank() && !sending,
                 modifier = Modifier.padding(bottom = 4.dp),

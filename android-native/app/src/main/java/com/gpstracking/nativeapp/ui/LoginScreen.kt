@@ -16,7 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -26,18 +26,22 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.gpstracking.core.ApiException
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.launch
+import com.gpstracking.nativeapp.ui.vm.LoginViewModel
 
 @Composable
 fun LoginScreen(app: App, onSignUp: () -> Unit) {
     var username by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var reveal by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
+    val vm: LoginViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val busy = ui.busy
+    val error = ui.error
+    // A fresh sign-in page starts without the last attempt's message.
+    LaunchedEffect(Unit) { vm.clearError() }
     // "Required" under an empty field once Sign in has been tapped.
     var tried by remember { mutableStateOf(false) }
     val requiredText = tr("form.required", "Required")
@@ -47,19 +51,7 @@ fun LoginScreen(app: App, onSignUp: () -> Unit) {
     fun submit() {
         tried = true
         if (busy || username.isBlank() || password.isEmpty()) return
-        busy = true
-        error = null
-        scope.launch {
-            try {
-                app.session.save(app.api.login(username, password))
-            } catch (e: ApiException) {
-                error = if (e.isUnauthorized) UiText.t("native.err.login", "Wrong username or password.") else e.message
-            } catch (e: Exception) {
-                error = offlineMessage()
-            } finally {
-                busy = false
-            }
-        }
+        vm.signIn(username, password)
     }
 
     AuthLayout(

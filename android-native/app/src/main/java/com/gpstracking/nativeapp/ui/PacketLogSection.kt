@@ -17,11 +17,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gpstracking.nativeapp.ui.vm.PacketLogViewModel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,20 +32,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.gpstracking.core.ApiException
 import com.gpstracking.core.PacketEntry
 import com.gpstracking.core.parseTime
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.CancellationException
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private const val PACKET_POLL_MS = 5_000L
-private const val PACKET_KEEP = 200
 private const val CAPTURE_MINUTES = 30
 
 private val IST: ZoneId = ZoneId.of("Asia/Kolkata")
@@ -70,56 +68,23 @@ internal fun packetText(packets: List<PacketEntry>): String =
  */
 @Composable
 fun PacketLogSection(app: App, deviceId: String) {
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    // null until the first answer; false on a server without packet capture.
-    var supported by remember(deviceId) { mutableStateOf<Boolean?>(null) }
-    var capturing by remember(deviceId) { mutableStateOf(false) }
-    var until by remember(deviceId) { mutableStateOf<String?>(null) }
-    var packets by remember(deviceId) { mutableStateOf<List<PacketEntry>>(emptyList()) }
+    val vm: PacketLogViewModel = hiltViewModel()
+    val state by vm.state.collectAsStateWithLifecycle()
+    val supported = state.supported
+    val capturing = state.capturing
+    val until = state.until
+    val packets = state.packets
+    val busy = state.busy
+    val error = state.error
     var showRaw by remember(deviceId) { mutableStateOf(false) }
-    var busy by remember(deviceId) { mutableStateOf(false) }
-    var error by remember(deviceId) { mutableStateOf<String?>(null) }
     var copied by remember(deviceId) { mutableStateOf(false) }
-    // Bumped to look again right away (after a start or a stop).
-    var refresh by remember(deviceId) { mutableStateOf(0) }
 
+    DisposableEffect(deviceId) { onDispose { vm.clear() } }
     // Polls only while the app is in front.
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(deviceId, refresh, lifecycle) {
-        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
-            while (true) {
-                var again = false
-                try {
-                    val newest = packets.maxOfOrNull { it.id } ?: 0L
-                    val answer = app.api.trackerPackets(deviceId, newest)
-                    supported = true
-                    capturing = answer.capturing
-                    until = answer.until
-                    error = null
-                    val known = packets.map { it.id }.toSet()
-                    val fresh = answer.packets.filter { it.id !in known }
-                    if (fresh.isNotEmpty()) packets = (fresh + packets).sortedByDescending { it.id }.take(PACKET_KEEP)
-                    again = answer.capturing
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: ApiException) {
-                    if (e.status == 404 || e.status == 405) {
-                        supported = false
-                    } else {
-                        if (supported == null) supported = true
-                        error = messageFor(e)
-                        again = capturing
-                    }
-                } catch (e: Exception) {
-                    if (supported == null) supported = true
-                    error = messageFor(e)
-                    again = capturing
-                }
-                if (!again) break
-                delay(PACKET_POLL_MS)
-            }
-        }
+    LaunchedEffect(deviceId, state.refresh, lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { vm.poll(deviceId) }
     }
     LaunchedEffect(copied) {
         if (copied) {
@@ -145,23 +110,7 @@ fun PacketLogSection(app: App, deviceId: String) {
 
     if (supported != true) return
 
-    fun act(start: Boolean) {
-        busy = true
-        error = null
-        scope.launch {
-            try {
-                val state = if (start) app.api.startPacketCapture(deviceId, CAPTURE_MINUTES) else app.api.stopPacketCapture(deviceId)
-                capturing = state.capturing
-                until = state.until
-                refresh += 1
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = messageFor(e)
-            }
-            busy = false
-        }
-    }
+    fun act(start: Boolean) = vm.act(deviceId, start)
 
     HorizontalDivider()
     Text(title, fontWeight = FontWeight.SemiBold)

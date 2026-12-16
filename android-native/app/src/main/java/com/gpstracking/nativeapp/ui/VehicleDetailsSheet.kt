@@ -45,7 +45,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,24 +56,21 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.batteryVoltsState
-import com.gpstracking.core.DeviceProfileUpdate
 import com.gpstracking.core.DeviceSubscription
 import com.gpstracking.core.statusOf
 import com.gpstracking.core.positionMayBeOld
-import com.gpstracking.core.DeviceSubscriptionUpdate
-import com.gpstracking.core.RelayState
 import com.gpstracking.core.TRACKER_CENTER
-import com.gpstracking.core.TrackerState
 import com.gpstracking.core.VEHICLE_ICONS
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.signalIsFresh
-import com.gpstracking.core.ApiException
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.BuildConfig
-import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.ZoneOffset
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.gpstracking.nativeapp.ui.vm.EngineViewModel
+import com.gpstracking.nativeapp.ui.vm.TrackerViewModel
+import com.gpstracking.nativeapp.ui.vm.VehicleDetailsState
+import com.gpstracking.nativeapp.ui.vm.VehicleDetailsViewModel
 
 /**
  * Everything about one vehicle that is not its route: name and icon,
@@ -88,23 +84,17 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
     val user by app.session.user.collectAsStateWithLifecycle()
     val device = devices.firstOrNull { it.deviceId == deviceId }
     val isAdmin = user?.isAdmin == true
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val vm: VehicleDetailsViewModel = hiltViewModel()
+    val state by vm.state.collectAsStateWithLifecycle()
+    val subscription = state.subscription
+    val message = state.message
+    val userId = user?.id ?: 0L
 
     var name by remember(device?.name) { mutableStateOf(device?.name.orEmpty()) }
     var icon by remember(device?.icon) { mutableStateOf(device?.icon ?: "car") }
-    val cacheKey = "${user?.id ?: 0}|$deviceId"
-    var subscription by remember(deviceId) { mutableStateOf(DetailsCache.subscriptions[cacheKey]?.takeIf { DetailsCache.fresh(it.first) }?.second) }
-    var message by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(deviceId) { app.ignitionHealth.load() }
-    // Asked once per vehicle every five minutes; whatever it holds after an edit here is kept (below).
-    LaunchedEffect(deviceId) {
-        if (subscription == null) subscription = runCatching { app.api.subscription(deviceId) }.getOrNull()
-    }
-    LaunchedEffect(subscription) {
-        subscription?.let { DetailsCache.subscriptions[cacheKey] = android.os.SystemClock.elapsedRealtime() to it }
-    }
+    // Asked once per vehicle every five minutes; whatever it holds after an edit here is kept (in the view model).
+    LaunchedEffect(deviceId) { vm.load(deviceId, userId) }
 
     // A full page in its own window (back closes it), not a sheet: scrolling a sheet could dismiss it.
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -142,9 +132,9 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
 
                 device?.let { NotReportingCard(app, it) }
                 // Subscription first: the question an owner opens this for.
-                SubscriptionSection(app, deviceId, subscription ?: device?.let {
+                SubscriptionSection(vm, state, deviceId, subscription ?: device?.let {
                     DeviceSubscription(it.deviceId, it.subscriptionEndDate, it.subscriptionStatus ?: "active", it.installedAt, it.simExpiryDate)
-                }, isAdmin) { subscription = it }
+                }, isAdmin)
                 TopPlacesSection(app, deviceId)
                 IgnitionChip(app, deviceId)
                 AntiTheftSection(app, deviceId)
@@ -226,17 +216,7 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                     }
                 }
                 val saved = tr("settings.markers.saved", "Saved")
-                Button(onClick = {
-                    scope.launch {
-                        message = try {
-                            app.api.updateDevice(deviceId, DeviceProfileUpdate(name = name.trim(), icon = icon))
-                            app.fleet.refresh()
-                            saved
-                        } catch (e: Exception) {
-                            messageFor(e)
-                        }
-                    }
-                }) { Text(tr("geofence.save", "Save")) }
+                Button(onClick = { vm.saveProfile(deviceId, name.trim(), icon, saved) }) { Text(tr("geofence.save", "Save")) }
                 }
 
                 HorizontalDivider()
@@ -269,20 +249,14 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                     var custom by remember { mutableStateOf("") }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(custom, { custom = it.trim() }, label = { Text(tr("native.share.custom", "Custom code")) }, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedButton(onClick = {
-                            scope.launch {
-                                runCatching { app.api.setSecretCode(deviceId, custom.ifBlank { null }) }
-                                    .onSuccess { r -> subscription = subscription?.copy(secretCode = r.secretCode) ?: runCatching { app.api.subscription(deviceId) }.getOrNull() }
-                                    .onFailure { message = messageFor(it) }
-                            }
-                        }) { Text(if (custom.isBlank()) tr("native.share.generate", "Generate") else tr("native.share.set", "Set")) }
+                        OutlinedButton(onClick = { vm.setSecretCode(deviceId, custom) }) { Text(if (custom.isBlank()) tr("native.share.generate", "Generate") else tr("native.share.set", "Set")) }
                     }
                 }
                 }
 
                 if (isAdmin) {
                     HorizontalDivider()
-                    CollapsibleSection(tr("native.engine.title", "Engine cut-off")) { EngineSection(app, deviceId) }
+                    CollapsibleSection(tr("native.engine.title", "Engine cut-off")) { EngineSection(deviceId) }
                     HorizontalDivider()
                     CollapsibleSection(tr("native.tracker.title", "Tracker reporting")) { TrackerSection(app, deviceId) }
                 }
@@ -295,8 +269,7 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun SubscriptionSection(app: App, deviceId: String, sub: DeviceSubscription?, isAdmin: Boolean, onChange: (DeviceSubscription) -> Unit) {
-    val scope = rememberCoroutineScope()
+private fun SubscriptionSection(vm: VehicleDetailsViewModel, state: VehicleDetailsState, deviceId: String, sub: DeviceSubscription?, isAdmin: Boolean) {
     Text(tr("native.subscription.title", "Subscription"), fontWeight = FontWeight.SemiBold)
     if (sub == null) {
         Loading()
@@ -330,83 +303,48 @@ private fun SubscriptionSection(app: App, deviceId: String, sub: DeviceSubscript
     )
     if (isAdmin) {
         var end by remember(sub) { mutableStateOf(sub.subscriptionEndDate?.take(10).orEmpty()) }
-        var error by remember { mutableStateOf<String?>(null) }
         OutlinedTextField(end, { end = it.trim() }, label = { Text(tr("native.subscription.endLabel", "Expires on (YYYY-MM-DD, empty = 1 year)")) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), modifier = Modifier.fillMaxWidth())
-        ErrorText(error)
-        OutlinedButton(onClick = {
-            scope.launch {
-                try {
-                    val iso = end.takeIf { it.isNotBlank() }?.let { LocalDate.parse(it).atStartOfDay().toInstant(ZoneOffset.UTC).toString() }
-                    onChange(app.api.putSubscription(deviceId, DeviceSubscriptionUpdate(subscriptionEndDate = iso)))
-                    error = null
-                } catch (e: Exception) {
-                    error = messageFor(e)
-                }
-            }
-        }) { Text(tr("native.subscription.renew", "Save subscription")) }
+        ErrorText(state.subscriptionError)
+        OutlinedButton(onClick = { vm.saveEndDate(deviceId, end) }) { Text(tr("native.subscription.renew", "Save subscription")) }
 
         // Installed and SIM expiry: plain dates, saved without renewing anything.
         var installed by remember(sub) { mutableStateOf(sub.installedAt?.take(10).orEmpty()) }
         var sim by remember(sub) { mutableStateOf(sub.simExpiryDate?.take(10).orEmpty()) }
-        var datesError by remember { mutableStateOf<String?>(null) }
         val badDate = tr("native.subscription.badDate", "Dates are YYYY-MM-DD, e.g. 2027-03-31.")
         OutlinedTextField(installed, { installed = it.trim() }, label = { Text(tr("native.subscription.installedLabel", "Installed on (YYYY-MM-DD)")) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), modifier = Modifier.fillMaxWidth())
         OutlinedTextField(sim, { sim = it.trim() }, label = { Text(tr("native.subscription.simLabel", "SIM expires on (YYYY-MM-DD)")) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), modifier = Modifier.fillMaxWidth())
-        ErrorText(datesError)
-        OutlinedButton(onClick = {
-            scope.launch {
-                datesError = try {
-                    // Checked up front, so a typo never half-saves.
-                    listOf(installed, sim).filter { it.isNotBlank() }.forEach { LocalDate.parse(it) }
-                    onChange(app.api.setDeviceDates(deviceId, sub, installed.ifBlank { null }, sim.ifBlank { null }))
-                    app.fleet.refresh()
-                    null
-                } catch (e: java.time.format.DateTimeParseException) {
-                    badDate
-                } catch (e: Exception) {
-                    messageFor(e)
-                }
-            }
-        }) { Text(tr("native.subscription.saveDates", "Save dates")) }
+        ErrorText(state.datesError)
+        OutlinedButton(onClick = { vm.saveDates(deviceId, sub, installed, sim, badDate) }) { Text(tr("native.subscription.saveDates", "Save dates")) }
     }
 }
 
 @Composable
-private fun EngineSection(app: App, deviceId: String) {
-    val scope = rememberCoroutineScope()
-    var state by remember { mutableStateOf<RelayState?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var confirm by remember { mutableStateOf<String?>(null) }
-    // A cut asks for the admin's own password, every time.
-    var password by remember { mutableStateOf("") }
+private fun EngineSection(deviceId: String) {
+    val vm: EngineViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
     val passwordNeeded = tr("engine.passwordNeeded", "Enter your password to cut the engine.")
-    suspend fun load() {
-        state = runCatching { app.api.relay(deviceId) }.onFailure { error = messageFor(it) }.getOrNull()
-    }
-    LaunchedEffect(deviceId) { load() }
+    LaunchedEffect(deviceId) { vm.load(deviceId) }
 
-    val s = state ?: run {
-        ErrorText(error)
+    val s = ui.relay ?: run {
+        ErrorText(ui.error)
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(tr("native.engine.enabled", "Allow engine cut-off for this vehicle"), Modifier.weight(1f))
-        Switch(checked = s.enabled, onCheckedChange = { on ->
-            scope.launch { runCatching { app.api.setRelayEnabled(deviceId, on) }.onSuccess { state = it }.onFailure { error = messageFor(it) } }
-        })
+        Switch(checked = s.enabled, onCheckedChange = { on -> vm.setEnabled(deviceId, on) })
     }
     Muted(tr("native.engine.safety", "A cut only goes out while the ignition is off, and a command expires after 5 minutes."))
     ButtonRow {
-        Button(enabled = s.enabled, onClick = { password = ""; error = null; confirm = "cut" }) { Text(tr("native.engine.cut", "Immobilize")) }
-        OutlinedButton(onClick = { confirm = "restore" }) { Text(tr("native.engine.restore", "Restore")) }
+        Button(enabled = s.enabled, onClick = { vm.askCut() }) { Text(tr("native.engine.cut", "Immobilize")) }
+        OutlinedButton(onClick = { vm.askRestore() }) { Text(tr("native.engine.restore", "Restore")) }
     }
-    confirm?.let { action ->
+    ui.confirm?.let { action ->
         if (action == "cut") {
             OutlinedTextField(
-                password, { password = it },
+                ui.password, { vm.setPassword(it) },
                 label = { Text(tr("engine.password", "Your password")) },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
@@ -416,28 +354,11 @@ private fun EngineSection(app: App, deviceId: String) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (action == "cut") tr("native.engine.confirmCut", "Stop this engine from starting?") else tr("native.engine.confirmRestore", "Let this engine start again?"), Modifier.weight(1f))
-            TextButton(onClick = {
-                if (action == "cut" && password.isEmpty()) {
-                    error = passwordNeeded
-                    return@TextButton
-                }
-                val typed = password
-                scope.launch {
-                    val sent = runCatching { app.api.sendRelay(deviceId, action, typed.takeIf { action == "cut" }) }
-                    // A wrong password leaves the prompt open to try again; anything else closes it.
-                    val wrongPassword = action == "cut" && (sent.exceptionOrNull() as? ApiException)?.status == 403
-                    sent.onFailure { error = messageFor(it) }.onSuccess { error = null }
-                    if (!wrongPassword) {
-                        confirm = null
-                        password = ""
-                    }
-                    load()
-                }
-            }) { Text(tr("native.confirm", "Confirm")) }
-            TextButton(onClick = { confirm = null }) { Text(tr("geofence.cancel", "Cancel")) }
+            TextButton(onClick = { vm.confirm(deviceId, action, passwordNeeded) }) { Text(tr("native.confirm", "Confirm")) }
+            TextButton(onClick = { vm.cancelConfirm() }) { Text(tr("geofence.cancel", "Cancel")) }
         }
     }
-    ErrorText(error)
+    ErrorText(ui.error)
     s.commands.take(5).forEach { c ->
         Muted("${parseTime(c.requestedAt)?.let { formatDateTime(it) } ?: ""} · ${c.action} · ${c.status}${c.reply?.let { " · $it" } ?: ""}")
     }
@@ -445,18 +366,14 @@ private fun EngineSection(app: App, deviceId: String) {
 
 @Composable
 private fun TrackerSection(app: App, deviceId: String) {
-    val scope = rememberCoroutineScope()
-    var state by remember { mutableStateOf<TrackerState?>(null) }
+    val vm: TrackerViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
     var moving by remember { mutableStateOf("10") }
     var parked by remember { mutableStateOf("3600") }
-    var error by remember { mutableStateOf<String?>(null) }
     var center by remember { mutableStateOf("") }
     // null: nothing asked; true: set the typed number; false: remove it.
     var confirmCenter by remember { mutableStateOf<Boolean?>(null) }
-    suspend fun load() {
-        state = runCatching { app.api.tracker(deviceId) }.onFailure { error = messageFor(it) }.getOrNull()
-    }
-    LaunchedEffect(deviceId) { load() }
+    LaunchedEffect(deviceId) { vm.load(deviceId) }
 
     Muted(tr("native.tracker.hint", "How often the tracker sends its position, in seconds."))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -466,21 +383,11 @@ private fun TrackerSection(app: App, deviceId: String) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
     }
     ButtonRow {
-        Button(onClick = {
-            scope.launch {
-                runCatching { app.api.setTrackerInterval(deviceId, moving.toIntOrNull() ?: 10, parked.toIntOrNull() ?: 3600) }.onFailure { error = messageFor(it) }
-                load()
-            }
-        }) { Text(tr("native.tracker.send", "Send to tracker")) }
-        OutlinedButton(onClick = {
-            scope.launch {
-                runCatching { app.api.readTrackerParams(deviceId) }.onFailure { error = messageFor(it) }
-                load()
-            }
-        }) { Text(tr("native.tracker.read", "Read settings")) }
+        Button(onClick = { vm.sendInterval(deviceId, moving.toIntOrNull() ?: 10, parked.toIntOrNull() ?: 3600) }) { Text(tr("native.tracker.send", "Send to tracker")) }
+        OutlinedButton(onClick = { vm.readSettings(deviceId) }) { Text(tr("native.tracker.read", "Read settings")) }
     }
-    ErrorText(error)
-    val tracker = state
+    ErrorText(ui.error)
+    val tracker = ui.tracker
     val centerKnown = tracker?.centerKnown
     if (tracker != null && centerKnown != null) {
         Text(tr("tracker.security.title", "Tracker security"), fontWeight = FontWeight.SemiBold)
@@ -525,16 +432,13 @@ private fun TrackerSection(app: App, deviceId: String) {
                     val number = if (asking) center else null
                     confirmCenter = null
                     center = ""
-                    scope.launch {
-                        runCatching { app.api.setTrackerCenter(deviceId, number) }.onFailure { error = messageFor(it) }
-                        load()
-                    }
+                    vm.setCenter(deviceId, number)
                 }) { Text(confirmLabel) }
             },
             dismissButton = { TextButton(onClick = { confirmCenter = null }) { Text(cancelLabel) } },
         )
     }
-    state?.commands?.take(5)?.forEach { c ->
+    ui.tracker?.commands?.take(5)?.forEach { c ->
         Muted("${parseTime(c.requestedAt)?.let { formatDateTime(it) } ?: ""} · ${maskCenter(c.command)} · ${c.status}${c.reply?.let { " · ${maskCenter(it)}" } ?: ""}")
     }
     PacketLogSection(app, deviceId)

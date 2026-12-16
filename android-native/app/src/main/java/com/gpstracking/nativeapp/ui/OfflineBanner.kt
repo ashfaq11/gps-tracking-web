@@ -15,9 +15,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.core.formatClock
 import com.gpstracking.nativeapp.App
+import com.gpstracking.nativeapp.ui.vm.OfflineBannerViewModel
 
 /**
  * "No connection" strip under the top bar, shown while the phone has no
@@ -26,11 +28,10 @@ import com.gpstracking.nativeapp.App
  */
 @Composable
 fun OfflineBanner(app: App, modifier: Modifier = Modifier) {
-    val online by app.network.online.collectAsStateWithLifecycle()
-    val unreachable by app.fleet.unreachable.collectAsStateWithLifecycle()
-    val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
-    val signedIn by app.session.user.collectAsStateWithLifecycle()
-    if (signedIn == null || (online && !unreachable)) return
+    val vm: OfflineBannerViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val loadedAt = ui.loadedAt
+    if (!ui.signedIn || (ui.online && !ui.unreachable)) return
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.errorContainer) {
         Row(
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

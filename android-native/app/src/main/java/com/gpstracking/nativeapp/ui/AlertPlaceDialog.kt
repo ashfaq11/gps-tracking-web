@@ -30,14 +30,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.gpstracking.core.Geofence
 import com.gpstracking.core.ServerAlert
-import com.gpstracking.core.fixNear
 import com.gpstracking.core.formatDateTime
-import com.gpstracking.core.headingAround
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.toEvent
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.nativeapp.App
+import com.gpstracking.nativeapp.ui.vm.AlertPlaceViewModel
 import com.gpstracking.nativeapp.alerts.Notifier
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.VehiclePulse
@@ -46,7 +46,6 @@ import com.gpstracking.nativeapp.ui.map.GoogleLayers
 import com.gpstracking.nativeapp.ui.map.GoogleMapView
 import com.gpstracking.nativeapp.ui.map.useGoogleMap
 import com.google.android.gms.maps.GoogleMap
-import kotlinx.coroutines.CancellationException
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -67,7 +66,9 @@ fun AlertPlaceDialog(app: App, alert: ServerAlert, onOpenVehicle: (String) -> Un
     val vehicle = app.fleet.labelFor(alert.deviceId)
     val (title, text) = alert.toEvent()?.let { Notifier.describe(context, it, vehicle) } ?: (alert.kind to "")
     val whenText = parseTime(alert.occurredAt)?.let { formatDateTime(it) }.orEmpty()
-    var fence by remember { mutableStateOf<Geofence?>(null) }
+    val vm: AlertPlaceViewModel = hiltViewModel(key = "alert-${alert.id}")
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val fence = ui.fence
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     val google = useGoogleMap()
@@ -80,42 +81,17 @@ fun AlertPlaceDialog(app: App, alert: ServerAlert, onOpenVehicle: (String) -> Un
             gMap = null
         }
     }
-    var bearing by remember { mutableStateOf<Double?>(null) }
-    var found by remember { mutableStateOf<LatLng?>(null) }
-    var looked by remember { mutableStateOf(false) }
+    val bearing = ui.bearing
+    val found = ui.found
+    val looked = ui.looked
     VehiclePulse(style)
     // Where it happened: the alert's own position, or failing that (an ignition switch) the nearest fix in time.
     val own = alert.latitude?.let { la -> alert.longitude?.let { lo -> LatLng(la, lo) } }
     val place = own ?: found
 
     // An alert carries no heading, and an ignition switch no position: read the positions around it.
-    LaunchedEffect(alert.id) {
-        val at = parseTime(alert.occurredAt)
-        if (at == null) {
-            looked = true
-            return@LaunchedEffect
-        }
-        try {
-            val fixes = app.api.history(alert.deviceId, at.minusSeconds(600), at.plusSeconds(60))
-            bearing = headingAround(fixes, at)
-            if (own == null) found = fixNear(fixes, at)?.let { LatLng(it.latitude, it.longitude) }
-        } catch (c: CancellationException) {
-            throw c
-        } catch (_: Exception) {
-            // the vehicle still shows where it is known, pointing north
-        }
-        looked = true
-    }
-    LaunchedEffect(alert.geofenceId) {
-        val id = alert.geofenceId ?: return@LaunchedEffect
-        fence = try {
-            app.api.geofences().firstOrNull { it.id == id }
-        } catch (c: CancellationException) {
-            throw c
-        } catch (_: Exception) {
-            null // the spot still shows, without the outline
-        }
-    }
+    LaunchedEffect(alert.id) { vm.loadAround(alert) }
+    LaunchedEffect(alert.geofenceId) { vm.loadFence(alert.geofenceId) }
     LaunchedEffect(style, gMap, fence, bearing, place) {
         val here = place ?: return@LaunchedEffect
         val ring = fence?.let { f ->

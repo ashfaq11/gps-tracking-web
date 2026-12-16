@@ -22,13 +22,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.gpstracking.core.todayIst
@@ -40,30 +40,20 @@ import com.gpstracking.core.formatSpeed
 import com.gpstracking.core.parseTime
 import com.gpstracking.core.statusOf
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.launch
+import com.gpstracking.nativeapp.ui.vm.DashboardViewModel
 
 /** The first screen: the fleet at a glance and the last 24 hours. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit, onOrder: () -> Unit, onAskAi: () -> Unit, onStatus: (DeviceStatus) -> Unit = {}) {
-    val devices by app.fleet.devices.collectAsStateWithLifecycle()
-    val latest by app.fleet.latest.collectAsStateWithLifecycle()
-    val loadedAt by app.fleet.loadedAt.collectAsStateWithLifecycle()
-    val report by app.fleet.last24h.collectAsStateWithLifecycle()
-    val error by app.fleet.error.collectAsStateWithLifecycle()
-    val retryScope = androidx.compose.runtime.rememberCoroutineScope()
-    var askAiEnabled by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    // Asked again when the network comes back until one answer arrives: a failed first ask (opened
-    // offline) used to hide the GPS AI card until the next launch.
-    var askAiKnown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    val online by app.network.online.collectAsStateWithLifecycle()
-    LaunchedEffect(online) {
-        if (askAiKnown || !online) return@LaunchedEffect
-        runCatching { app.aiEnabled() }.onSuccess {
-            askAiEnabled = it
-            askAiKnown = true
-        }
-    }
+    val vm: DashboardViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val devices = ui.devices
+    val latest = ui.latest
+    val loadedAt = ui.loadedAt
+    val report = ui.report
+    val error = ui.error
+    LaunchedEffect(ui.online) { vm.checkAskAi() }
 
     // The fleet and its today figures: the live map's rule (see FleetRepository.keepFresh) --
     // positions come over the live socket, so the server is asked only when that is down or
@@ -73,10 +63,10 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
     LaunchedEffect(lifecycle) {
         var prefetched = false
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
-            app.fleet.keepFresh {
+            vm.keepFresh {
                 if (!prefetched) {
                     prefetched = true
-                    app.fleet.prefetchToday(devices.map { it.deviceId }.take(1))
+                    vm.prefetchToday()
                 }
             }
         }
@@ -89,13 +79,13 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        app.session.user.value?.let {
+        ui.user?.let {
             Text(tr("native.welcome", "Welcome, {name}", "name" to it.displayName), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         }
 
         if (loadedAt == null && devices.isEmpty()) {
             // A failed first load: say so with a Retry instead of zero counts that look real.
-            if (error != null) RetryPanel { retryScope.launch { app.fleet.refresh() } } else SkeletonRows(shape = SkeletonShape.TILES, modifier = Modifier.padding(horizontal = 0.dp))
+            if (error != null) RetryPanel { vm.refresh() } else SkeletonRows(shape = SkeletonShape.TILES, modifier = Modifier.padding(horizontal = 0.dp))
             return@Column
         }
         // A later refresh failed: the figures below are the last good ones.
@@ -127,7 +117,7 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
                                 formatSpeed(top),
                                 // Which vehicle it was: the question a fleet owner asks next.
                                 report?.takeIf { it.isFor(todayIst()) }?.devices?.filter { it.maxSpeedKmh != null }?.maxByOrNull { it.maxSpeedKmh!! }
-                                    ?.let { app.fleet.labelFor(it.deviceId) },
+                                    ?.let { vm.labelFor(it.deviceId) },
                             )
                         },
                     ),
@@ -164,7 +154,7 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
                 }
             }
         }
-        if (askAiEnabled) SectionCard(tr("native.ai.title", "GPS AI")) {
+        if (ui.askAiEnabled) SectionCard(tr("native.ai.title", "GPS AI")) {
             Muted(tr("native.ai.dashboardHint", "Ask questions about your fleet and vehicle activity."))
             TextButton(onClick = onAskAi) { Text(tr("native.ai.open", "Open GPS AI →")) }
         }

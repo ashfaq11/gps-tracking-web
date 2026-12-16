@@ -24,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,37 +31,41 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.gpstracking.core.AllowedTracker
 import com.gpstracking.core.Forms
-import com.gpstracking.core.LoginAttempt
-import com.gpstracking.core.Order
 import com.gpstracking.core.OrderUpdate
 import com.gpstracking.core.Product
 import com.gpstracking.core.ProductIn
-import com.gpstracking.core.TrackerSettings
 import com.gpstracking.core.User
 import com.gpstracking.core.UserCreate
 import com.gpstracking.core.UserUpdate
 import com.gpstracking.core.parseTime
 import com.gpstracking.nativeapp.App
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import com.gpstracking.nativeapp.ui.vm.OrdersAdminViewModel
+import com.gpstracking.nativeapp.ui.vm.TrackersViewModel
+import com.gpstracking.nativeapp.ui.vm.UsersViewModel
 
 /** Administrators: accounts, roles, vehicle access, switching an account off. */
 @Composable
 fun UsersScreen(app: App, onViewing: () -> Unit = {}) {
-    val scope = rememberCoroutineScope()
-    val devices by app.fleet.devices.collectAsStateWithLifecycle()
-    var users by remember { mutableStateOf<List<User>?>(null) }
+    val vm: UsersViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val devices = ui.devices
+    val users = ui.users
+    val error = ui.error
     var editing by remember { mutableStateOf<User?>(null) }
     var creating by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
 
-    suspend fun load() {
-        users = runCatching { app.api.users() }.onFailure { error = messageFor(it) }.getOrNull() ?: users
+    // A form opening, or switching to another account, starts without the last refusal.
+    LaunchedEffect(creating, editing) { vm.resetForm() }
+    // A save went through: close the form.
+    LaunchedEffect(ui.savedCount) {
+        if (ui.savedCount > 0) {
+            creating = false
+            editing = null
+        }
     }
-    LaunchedEffect(Unit) { load() }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Button(onClick = { creating = true; editing = null }) { Text("+ " + tr("native.users.new", "New user")) }
@@ -72,18 +75,15 @@ fun UsersScreen(app: App, onViewing: () -> Unit = {}) {
                 app,
                 user = editing,
                 deviceIds = devices.map { it.deviceId to it.label },
+                saving = ui.saving,
+                saveError = ui.saveError,
+                onCreate = vm::createUser,
+                onUpdate = vm::updateUser,
                 onCancel = { creating = false; editing = null },
-                onSaved = {
-                    creating = false
-                    editing = null
-                    error = null
-                    scope.launch { load() }
-                },
             )
         }
-        val list = users
-        if (list == null) SkeletonRows()
-        list.orEmpty().forEach { u ->
+        if (users == null) SkeletonRows()
+        users.orEmpty().forEach { u ->
             SectionCard(null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -104,16 +104,7 @@ fun UsersScreen(app: App, onViewing: () -> Unit = {}) {
                     }
                     if (u.isActive && !u.isAdmin) {
                         // Support: see the app as this account sees it, read-only, for 30 minutes.
-                        TextButton(onClick = {
-                            scope.launch {
-                                runCatching { app.api.viewAs(u.id) }
-                                    .onSuccess {
-                                        app.startView(it)
-                                        onViewing()
-                                    }
-                                    .onFailure { error = messageFor(it) }
-                            }
-                        }) { Text(tr("viewas.button", "View as")) }
+                        TextButton(onClick = { vm.viewAs(u.id, onViewing) }) { Text(tr("viewas.button", "View as")) }
                     }
                     TextButton(onClick = { editing = u; creating = false }) { Text(tr("geofence.edit", "Edit")) }
                 }
@@ -133,12 +124,12 @@ private fun UserForm(
     app: App,
     user: User?,
     deviceIds: List<Pair<String, String>>,
+    saving: Boolean,
+    saveError: String?,
+    onCreate: (UserCreate) -> Unit,
+    onUpdate: (Long, UserUpdate) -> Unit,
     onCancel: () -> Unit,
-    onSaved: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    var saving by remember(user) { mutableStateOf(false) }
-    var saveError by remember(user) { mutableStateOf<String?>(null) }
     val fixFields = fixFieldsText()
     var username by remember(user) { mutableStateOf(user?.username.orEmpty()) }
     var fullName by remember(user) { mutableStateOf(user?.fullName.orEmpty()) }
@@ -262,41 +253,28 @@ private fun UserForm(
                         return@Button
                     }
                     val role = if (admin) "admin" else if (readOnly) "viewer" else "user"
-                    saving = true
-                    saveError = null
-                    scope.launch {
-                        try {
-                            if (user == null) {
-                                app.api.createUser(
-                                    UserCreate(username.trim(), password, fullName.trim().ifBlank { null }, email.trim().ifBlank { null }, mobile.trim().ifBlank { null }, role, chosen.toList(), geofenceEnabled = geofences, drivingEnabled = driving, engineHoursEnabled = engineHours, haltsEnabled = halts, disabledFeatures = disabledFeatures),
-                                )
-                            } else {
-                                app.api.updateUser(
-                                    user.id,
-                                    UserUpdate(
-                                        fullName = fullName.trim(),
-                                        email = email.trim().ifBlank { null },
-                                        mobile = mobile.trim().ifBlank { null },
-                                        role = role,
-                                        isActive = active,
-                                        devices = chosen.toList(),
-                                        password = password.ifBlank { null },
-                                        geofenceEnabled = geofences,
-                                        drivingEnabled = driving,
-                                        engineHoursEnabled = engineHours,
-                                        haltsEnabled = halts,
-                                        disabledFeatures = disabledFeatures,
-                                    ),
-                                )
-                            }
-                            onSaved()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            saveError = messageFor(e)
-                        } finally {
-                            saving = false
-                        }
+                    if (user == null) {
+                        onCreate(
+                            UserCreate(username.trim(), password, fullName.trim().ifBlank { null }, email.trim().ifBlank { null }, mobile.trim().ifBlank { null }, role, chosen.toList(), geofenceEnabled = geofences, drivingEnabled = driving, engineHoursEnabled = engineHours, haltsEnabled = halts, disabledFeatures = disabledFeatures),
+                        )
+                    } else {
+                        onUpdate(
+                            user.id,
+                            UserUpdate(
+                                fullName = fullName.trim(),
+                                email = email.trim().ifBlank { null },
+                                mobile = mobile.trim().ifBlank { null },
+                                role = role,
+                                isActive = active,
+                                devices = chosen.toList(),
+                                password = password.ifBlank { null },
+                                geofenceEnabled = geofences,
+                                drivingEnabled = driving,
+                                engineHoursEnabled = engineHours,
+                                haltsEnabled = halts,
+                                disabledFeatures = disabledFeatures,
+                            ),
+                        )
                     }
                 },
             ) { Text(if (saving) tr("native.saving", "Saving…") else tr("geofence.save", "Save")) }
@@ -319,31 +297,16 @@ private fun TrackerName(imei: String, name: String?) {
 /** Administrators: which trackers may connect, and new ones waiting. */
 @Composable
 fun TrackersScreen(app: App) {
-    val scope = rememberCoroutineScope()
-    var allowed by remember { mutableStateOf<List<AllowedTracker>?>(null) }
-    var waiting by remember { mutableStateOf<List<LoginAttempt>>(emptyList()) }
-    var settings by remember { mutableStateOf<TrackerSettings?>(null) }
+    val vm: TrackersViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val allowed = ui.allowed
+    val waiting = ui.waiting
+    val settings = ui.settings
+    val error = ui.error
     var imei by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
     // Names the vehicles were given (Devices), so a tracker reads as its vehicle.
-    val names = app.fleet.devices.collectAsStateWithLifecycle().value
+    val names = ui.devices
         .mapNotNull { d -> d.name?.takeIf { it.isNotBlank() }?.let { d.deviceId to it } }.toMap()
-
-    suspend fun load() {
-        try {
-            allowed = app.api.allowedTrackers()
-            waiting = app.api.loginAttempts()
-            settings = app.api.trackerSettings()
-            error = null
-        } catch (e: Exception) {
-            error = messageFor(e)
-        }
-    }
-    LaunchedEffect(Unit) { load() }
-    fun act(block: suspend () -> Unit) = scope.launch {
-        runCatching { block() }.onFailure { error = messageFor(it) }
-        load()
-    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ErrorText(error)
@@ -354,7 +317,7 @@ fun TrackersScreen(app: App) {
                         Text(tr("native.trackers.auto", "Auto-approve new trackers"), fontWeight = FontWeight.SemiBold)
                         Muted(tr("native.trackers.autoHint", "When on, any tracker that connects is accepted straight away."))
                     }
-                    Switch(checked = s.autoApprove, onCheckedChange = { on -> act { app.api.setTrackerSettings(on) } })
+                    Switch(checked = s.autoApprove, onCheckedChange = { on -> vm.setAutoApprove(on) })
                 }
             }
         }
@@ -367,26 +330,25 @@ fun TrackersScreen(app: App) {
                         TrackerName(a.deviceId, names[a.deviceId])
                         Muted("${a.attempts} tries · ${agoText(parseTime(a.lastSeen))}")
                     }
-                    TextButton(onClick = { act { app.api.allowTracker(a.deviceId) } }) { Text(tr("native.trackers.approve", "Approve")) }
-                    TextButton(onClick = { act { app.api.dismissAttempt(a.deviceId) } }) { Text(tr("native.trackers.dismiss", "Dismiss")) }
+                    TextButton(onClick = { vm.allow(a.deviceId) }) { Text(tr("native.trackers.approve", "Approve")) }
+                    TextButton(onClick = { vm.dismiss(a.deviceId) }) { Text(tr("native.trackers.dismiss", "Dismiss")) }
                 }
             }
         }
         SectionCard(tr("native.trackers.allowed", "Approved trackers")) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field(tr("settings.addDevice.placeholder", "Device IMEI"), imei, KeyboardType.Number, modifier = Modifier.weight(1f)) { imei = it.filter(Char::isDigit) }
-                OutlinedButton(enabled = imei.length >= 10, onClick = { act { app.api.allowTracker(imei); imei = "" } }) { Text(tr("native.trackers.add", "Add")) }
+                OutlinedButton(enabled = imei.length >= 10, onClick = { vm.add(imei) { imei = "" } }) { Text(tr("native.trackers.add", "Add")) }
             }
-            val list = allowed
-            if (list == null) SkeletonRows()
-            list.orEmpty().forEach { t ->
+            if (allowed == null) SkeletonRows()
+            allowed.orEmpty().forEach { t ->
                 HorizontalDivider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         TrackerName(t.deviceId, names[t.deviceId])
                         Muted(listOfNotNull(t.source, t.addedBy, agoText(parseTime(t.addedAt))).joinToString(" · "))
                     }
-                    TextButton(onClick = { act { app.api.removeTracker(t.deviceId) } }) { Text(tr("geofence.delete", "Remove"), color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { vm.remove(t.deviceId) }) { Text(tr("geofence.delete", "Remove"), color = MaterialTheme.colorScheme.error) }
                 }
             }
         }
@@ -398,22 +360,12 @@ private val NEXT_STATUS = mapOf("placed" to listOf("confirmed", "cancelled"), "c
 /** Administrators: customers' orders, and the trackers on sale. */
 @Composable
 fun OrdersAdminScreen(app: App) {
-    val scope = rememberCoroutineScope()
-    var orders by remember { mutableStateOf<List<Order>?>(null) }
-    var products by remember { mutableStateOf<List<Product>>(emptyList()) }
+    val vm: OrdersAdminViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val orders = ui.orders
+    val products = ui.products
+    val error = ui.error
     var filter by remember { mutableStateOf("open") }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    suspend fun load() {
-        try {
-            orders = app.api.orders()
-            products = app.api.products()
-            error = null
-        } catch (e: Exception) {
-            error = messageFor(e)
-        }
-    }
-    LaunchedEffect(Unit) { load() }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ErrorText(error)
@@ -423,9 +375,8 @@ fun OrdersAdminScreen(app: App) {
             }
         }
         SectionCard(tr("nav.orders", "Orders")) {
-            val list = orders
-            if (list == null) SkeletonRows()
-            list.orEmpty().filter {
+            if (orders == null) SkeletonRows()
+            orders.orEmpty().filter {
                 when (filter) {
                     "all" -> true
                     "open" -> it.status in setOf("placed", "confirmed", "shipped")
@@ -444,20 +395,15 @@ fun OrdersAdminScreen(app: App) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             next.forEach { status ->
                                 OutlinedButton(onClick = {
-                                    scope.launch {
-                                        runCatching {
-                                            app.api.updateOrder(
-                                                order.id,
-                                                OrderUpdate(
-                                                    status = status,
-                                                    note = note.ifBlank { null },
-                                                    tracking = tracking.ifBlank { null },
-                                                    deviceIds = imeis.split(',', ' ').map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { null },
-                                                ),
-                                            )
-                                        }.onFailure { error = messageFor(it) }
-                                        load()
-                                    }
+                                    vm.updateOrder(
+                                        order.id,
+                                        OrderUpdate(
+                                            status = status,
+                                            note = note.ifBlank { null },
+                                            tracking = tracking.ifBlank { null },
+                                            deviceIds = imeis.split(',', ' ').map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { null },
+                                        ),
+                                    )
                                 }) { Text(statusLabel(status)) }
                             }
                         }
@@ -465,12 +411,7 @@ fun OrdersAdminScreen(app: App) {
                 }
             }
         }
-        ProductsSection(products) { id, body ->
-            scope.launch {
-                runCatching { if (id == null) app.api.createProduct(body) else app.api.updateProduct(id, body) }.onFailure { error = messageFor(it) }
-                load()
-            }
-        }
+        ProductsSection(products) { id, body -> vm.saveProduct(id, body) }
     }
 }
 

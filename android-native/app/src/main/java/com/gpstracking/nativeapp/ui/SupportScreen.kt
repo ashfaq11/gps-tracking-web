@@ -30,7 +30,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,18 +40,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
 import android.net.Uri
-import com.gpstracking.core.ApiException
 import com.gpstracking.core.Forms
 import com.gpstracking.core.SupportMessage
-import com.gpstracking.core.SupportTicket
-import com.gpstracking.core.SupportTicketDetail
-import com.gpstracking.core.SupportTicketIn
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.parseTime
 import com.gpstracking.nativeapp.App
-import com.gpstracking.nativeapp.BuildConfig
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.gpstracking.nativeapp.ui.vm.SupportThreadViewModel
+import com.gpstracking.nativeapp.ui.vm.SupportViewModel
 
 /**
  * Support: write to the operator from inside the app and read the answers in a thread. A customer sees their
@@ -61,41 +56,16 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun SupportScreen(app: App, onOpen: (Long) -> Unit) {
-    val user by app.session.user.collectAsStateWithLifecycle()
-    val isAdmin = user?.isAdmin == true
-    var tickets by remember { mutableStateOf<List<SupportTicket>?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var unavailable by remember { mutableStateOf(false) }
-    var filter by remember { mutableStateOf<String?>(null) }
+    val vm: SupportViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val isAdmin = ui.isAdmin
+    val unavailable = ui.unavailable
+    val filter = ui.filter
+    val phones = ui.phones
+    val error = ui.error
     var creating by remember { mutableStateOf(false) }
-    var phones by remember { mutableStateOf<List<String>>(emptyList()) }
     var editingPhones by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    // No numbers set (or an older server): nothing to show to a customer.
-    LaunchedEffect(Unit) {
-        phones = try { app.api.supportContact().phones } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
-    }
-
-    suspend fun load() {
-        error = null
-        try {
-            tickets = app.api.supportTickets(filter)
-            app.support.refresh()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: ApiException) {
-            if (e.status == 404) {
-                unavailable = true
-                tickets = emptyList()
-            } else {
-                error = messageFor(e)
-            }
-        } catch (e: Exception) {
-            error = messageFor(e)
-        }
-    }
-    LaunchedEffect(filter) { load() }
 
     val allLabel = tr("support.all", "All")
     val openLabel = tr("support.status.open", "Open")
@@ -123,15 +93,15 @@ fun SupportScreen(app: App, onOpen: (Long) -> Unit) {
             }
         }
         Row(Modifier.padding(horizontal = 8.dp)) {
-            TextButton(onClick = { filter = null }) { Text(allLabel, fontWeight = if (filter == null) FontWeight.Bold else FontWeight.Normal) }
-            TextButton(onClick = { filter = "open" }) { Text(openLabel, fontWeight = if (filter == "open") FontWeight.Bold else FontWeight.Normal) }
-            TextButton(onClick = { filter = "closed" }) { Text(closedLabel, fontWeight = if (filter == "closed") FontWeight.Bold else FontWeight.Normal) }
-            TextButton(onClick = { scope.launch { load() } }) { Text(tr("geofence.refresh", "Refresh")) }
+            TextButton(onClick = { vm.setFilter(null) }) { Text(allLabel, fontWeight = if (filter == null) FontWeight.Bold else FontWeight.Normal) }
+            TextButton(onClick = { vm.setFilter("open") }) { Text(openLabel, fontWeight = if (filter == "open") FontWeight.Bold else FontWeight.Normal) }
+            TextButton(onClick = { vm.setFilter("closed") }) { Text(closedLabel, fontWeight = if (filter == "closed") FontWeight.Bold else FontWeight.Normal) }
+            TextButton(onClick = vm::refresh) { Text(tr("geofence.refresh", "Refresh")) }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
-        val list = tickets
+        val list = ui.tickets
         if (list == null) {
-            if (error != null) RetryPanel { scope.launch { load() } } else SkeletonRows(5)
+            if (error != null) RetryPanel { vm.refresh() } else SkeletonRows(5)
             return@Column
         }
         if (unavailable) {
@@ -174,14 +144,21 @@ fun SupportScreen(app: App, onOpen: (Long) -> Unit) {
     }
 
     if (editingPhones) {
-        SupportPhonesDialog(app, phones, onDismiss = { editingPhones = false }) { saved ->
-            phones = saved
+        SupportPhonesDialog(vm, phones, onDismiss = {
+            vm.resetDialog()
+            editingPhones = false
+        }) {
+            vm.resetDialog()
             editingPhones = false
         }
     }
 
     if (creating) {
-        NewTicketDialog(app, onDismiss = { creating = false }) { id ->
+        NewTicketDialog(app, vm, onDismiss = {
+            vm.resetDialog()
+            creating = false
+        }) { id ->
+            vm.resetDialog()
             creating = false
             onOpen(id)
         }
@@ -190,11 +167,11 @@ fun SupportScreen(app: App, onOpen: (Long) -> Unit) {
 
 /** Admin: the numbers customers can call from Support, one per line (up to 5). Saving none hides the option. */
 @Composable
-private fun SupportPhonesDialog(app: App, current: List<String>, onDismiss: () -> Unit, onSaved: (List<String>) -> Unit) {
-    val scope = rememberCoroutineScope()
+private fun SupportPhonesDialog(vm: SupportViewModel, current: List<String>, onDismiss: () -> Unit, onSaved: (List<String>) -> Unit) {
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val busy = ui.dialogBusy
+    val failed = ui.dialogError
     var text by remember { mutableStateOf(current.joinToString("\n")) }
-    var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf<String?>(null) }
     val numbers = text.split('\n', ',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
     val invalid = numbers.size > 5 || numbers.any { Forms.mobile(it) != null }
     AlertDialog(
@@ -220,22 +197,7 @@ private fun SupportPhonesDialog(app: App, current: List<String>, onDismiss: () -
         confirmButton = {
             TextButton(
                 enabled = !busy && !invalid,
-                onClick = {
-                    busy = true
-                    failed = null
-                    scope.launch {
-                        try {
-                            val saved = app.api.setSupportContact(numbers)
-                            busy = false
-                            onSaved(saved.phones)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            busy = false
-                            failed = messageFor(e)
-                        }
-                    }
-                },
+                onClick = { vm.savePhones(numbers, onSaved) },
             ) { Text(tr("common.save", "Save")) }
         },
         dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(tr("common.cancel", "Cancel")) } },
@@ -243,15 +205,15 @@ private fun SupportPhonesDialog(app: App, current: List<String>, onDismiss: () -
 }
 
 @Composable
-private fun NewTicketDialog(app: App, onDismiss: () -> Unit, onCreated: (Long) -> Unit) {
-    val scope = rememberCoroutineScope()
+private fun NewTicketDialog(app: App, vm: SupportViewModel, onDismiss: () -> Unit, onCreated: (Long) -> Unit) {
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val busy = ui.dialogBusy
+    val failed = ui.dialogError
     val devices by app.fleet.devices.collectAsStateWithLifecycle()
     var subject by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var deviceId by remember { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf<String?>(null) }
     val noVehicle = tr("support.vehicle.none", "Not about a vehicle")
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
@@ -288,22 +250,7 @@ private fun NewTicketDialog(app: App, onDismiss: () -> Unit, onCreated: (Long) -
         confirmButton = {
             TextButton(
                 enabled = !busy && subject.isNotBlank() && message.isNotBlank(),
-                onClick = {
-                    busy = true
-                    failed = null
-                    scope.launch {
-                        try {
-                            val t = app.api.openSupportTicket(SupportTicketIn(subject.trim(), message.trim(), deviceId, BuildConfig.VERSION_NAME))
-                            busy = false
-                            onCreated(t.id)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            busy = false
-                            failed = messageFor(e)
-                        }
-                    }
-                },
+                onClick = { vm.openTicket(subject, message, deviceId, onCreated) },
             ) { Text(tr("support.send", "Send")) }
         },
         dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(tr("common.cancel", "Cancel")) } },
@@ -313,26 +260,13 @@ private fun NewTicketDialog(app: App, onDismiss: () -> Unit, onCreated: (Long) -
 /** One ticket's thread: bubbles, a reply box, and Close / Reopen. Reading it clears the unread mark. */
 @Composable
 fun SupportThreadScreen(app: App, id: Long) {
-    val user by app.session.user.collectAsStateWithLifecycle()
-    val isAdmin = user?.isAdmin == true
-    var thread by remember { mutableStateOf<SupportTicketDetail?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val vm: SupportThreadViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val isAdmin = ui.isAdmin
+    val error = ui.error
+    val busy = ui.busy
     var reply by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    suspend fun load() {
-        error = null
-        try {
-            thread = app.api.supportTicket(id)
-            app.support.refresh() // reading clears the mark
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = messageFor(e)
-        }
-    }
-    LaunchedEffect(id) { load() }
+    LaunchedEffect(id) { vm.load(id) }
 
     val staffLabel = tr("support.staff", "Support")
     val openLabel = tr("support.status.open", "Open")
@@ -341,9 +275,9 @@ fun SupportThreadScreen(app: App, id: Long) {
 
     Column(Modifier.fillMaxSize()) {
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
-        val t = thread
+        val t = ui.thread
         if (t == null) {
-            if (error != null) RetryPanel { scope.launch { load() } } else SkeletonRows(4)
+            if (error != null) RetryPanel { vm.retry() } else SkeletonRows(4)
             return@Column
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -356,22 +290,9 @@ fun SupportThreadScreen(app: App, id: Long) {
                         (t.appVersion?.let { " · $it" } ?: ""),
                 )
             }
-            val toggleTo = if (t.status == "open") "closed" else "open"
             TextButton(
                 enabled = !busy,
-                onClick = {
-                    busy = true
-                    scope.launch {
-                        try {
-                            thread = app.api.setSupportStatus(id, toggleTo)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            error = messageFor(e)
-                        }
-                        busy = false
-                    }
-                },
+                onClick = vm::toggleStatus,
             ) { Text(if (t.status == "open") tr("support.close", "Close ticket") else tr("support.reopen", "Reopen")) }
         }
         LazyColumn(
@@ -392,20 +313,7 @@ fun SupportThreadScreen(app: App, id: Long) {
             Button(
                 enabled = !busy && reply.isNotBlank(),
                 onClick = {
-                    val text = reply.trim()
-                    busy = true
-                    scope.launch {
-                        try {
-                            app.api.replySupport(id, text)
-                            reply = ""
-                            load()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            error = messageFor(e)
-                        }
-                        busy = false
-                    }
+                    vm.reply(reply.trim()) { reply = "" }
                 },
             ) { Text(tr("support.send", "Send")) }
         }

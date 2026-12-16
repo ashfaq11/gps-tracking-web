@@ -22,20 +22,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.nativeapp.App
 import com.gpstracking.nativeapp.BuildConfig
+import com.gpstracking.nativeapp.ui.vm.MoreViewModel
 
 /** More menu grouped to match the web navigation without changing the bottom navigation. */
 @Composable
 fun MoreScreen(app: App, onOpen: (String) -> Unit) {
-    val user by app.session.user.collectAsStateWithLifecycle()
-    val unread by app.fleet.unreadAlerts.collectAsStateWithLifecycle()
-    val supportUnread by app.support.unread.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { app.support.refresh() }
+    val vm: MoreViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val user = ui.user
+    val unread = ui.unreadAlerts
+    val supportUnread = ui.supportUnread
+    val askAiEnabled = ui.askAiEnabled
+    LaunchedEffect(Unit) { vm.refreshSupport() }
     var confirmSignOut by remember { mutableStateOf(false) }
-    var askAiEnabled by remember { mutableStateOf(false) }
-    LaunchedEffect(user?.id) { askAiEnabled = runCatching { app.aiEnabled() }.getOrDefault(false) }
+    LaunchedEffect(user?.id) { vm.refreshAskAi() }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Heading(tr("nav.section.monitor", "Monitor"))
@@ -81,7 +85,7 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
             tr("nav.support", "Support"),
             if (supportUnread > 0) tr("support.unreadCount", "{count} unread", "count" to supportUnread) else tr("nav.support.hint", "Write to us about a problem or a question"),
         ) { onOpen("support") }
-        Item(tr("nav.tour", "App tour"), tr("nav.tour.hint", "A short walk through the app")) { app.tour.show() }
+        Item(tr("nav.tour", "App tour"), tr("nav.tour.hint", "A short walk through the app")) { vm.showTour() }
         Item(
             tr("nav.updates", "Check for updates"),
             tr("native.update.current", "Installed version {version}", "version" to BuildConfig.VERSION_NAME),
@@ -108,7 +112,7 @@ fun MoreScreen(app: App, onOpen: (String) -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     confirmSignOut = false
-                    app.signOut()
+                    vm.signOut()
                 }) { Text(tr("nav.signOut", "Sign out"), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(tr("common.cancel", "Cancel")) } },

@@ -42,25 +42,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.gpstracking.core.Fix
 import com.gpstracking.core.Stop
-import com.gpstracking.core.dayWindow
 import com.gpstracking.core.headingAround
-import com.gpstracking.core.findStops
 import com.gpstracking.core.formatClock
 import com.gpstracking.core.formatDateTime
 import com.gpstracking.core.formatDurationMin
 import com.gpstracking.core.time
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gpstracking.nativeapp.App
+import com.gpstracking.nativeapp.ui.vm.HaltsViewModel
 import com.gpstracking.nativeapp.ui.map.MapLayers
 import com.gpstracking.nativeapp.ui.map.MapLibreView
 import com.gpstracking.nativeapp.ui.map.GoogleLayers
 import com.gpstracking.nativeapp.ui.map.GoogleMapView
 import com.gpstracking.nativeapp.ui.map.useGoogleMap
 import com.gpstracking.nativeapp.ui.map.VehiclePulse
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.Style
@@ -73,28 +70,16 @@ import java.time.LocalDate
  */
 @Composable
 fun HaltsReportView(app: App, deviceId: String?, day: LocalDate, modifier: Modifier = Modifier) {
-    var stops by remember { mutableStateOf<List<Stop>?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val vm: HaltsViewModel = hiltViewModel()
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val stops = ui.stops
+    val error = ui.error
+    val dayFixes = ui.dayFixes
     var opened by remember { mutableStateOf<Stop?>(null) }
-    var dayFixes by remember { mutableStateOf<List<Fix>>(emptyList()) }
 
     LaunchedEffect(deviceId, day) {
-        stops = null
-        error = null
         opened = null
-        val id = deviceId ?: return@LaunchedEffect
-        try {
-            val loaded = app.fleet.day(id, day)
-            dayFixes = loaded
-            stops = withContext(Dispatchers.Default) {
-                val w = dayWindow(day)
-                findStops(loaded, since = w.since, until = w.until)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = messageFor(e)
-        }
+        vm.load(deviceId, day)
     }
 
     val halts = stops.orEmpty().filter { it.isHalt }
