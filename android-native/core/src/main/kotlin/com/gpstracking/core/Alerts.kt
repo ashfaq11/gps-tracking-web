@@ -116,7 +116,7 @@ const val MAX_ALERT_CATCH_UP = 3
  * minutes after the vehicle last moved -- the look should find it soon after.
  */
 const val ALERT_GAP_MS = 15_000L
-const val ALERT_POLL_MS = 30_000L
+const val ALERT_POLL_MS = 60_000L
 
 /**
  * How long to wait for a live fix before looking anyway, given how many looks in

@@ -15,9 +15,22 @@ class IgnitionHealthState(private val api: ApiClient) {
     private val problemsState = MutableStateFlow<Map<String, String>>(emptyMap())
     val problems: StateFlow<Map<String, String>> = problemsState.asStateFlow()
 
-    suspend fun load() {
+    private var loadedAt = 0L
+
+    /** Forget what was read, so the next [load] asks again (sign-out, or switching to another account's view). */
+    fun invalidate() {
+        loadedAt = 0L
+        problemsState.value = emptyMap()
+    }
+
+    /** Reads the list, but at most once every five minutes unless [force]: every vehicle sheet asks for it. */
+    suspend fun load(force: Boolean = false) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!force && loadedAt != 0L && now - loadedAt < 5 * 60_000L) return
+        // A failure is not remembered: the next ask tries again.
+        loadedAt = 0L
         problemsState.value = try {
-            api.ignitionProblems().associate { it.deviceId to it.status }
+            api.ignitionProblems().associate { it.deviceId to it.status }.also { loadedAt = now }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

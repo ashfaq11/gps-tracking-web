@@ -59,7 +59,7 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
     val online by app.network.online.collectAsStateWithLifecycle()
     LaunchedEffect(online) {
         if (askAiKnown || !online) return@LaunchedEffect
-        runCatching { app.api.aiStatus().enabled }.onSuccess {
+        runCatching { app.aiEnabled() }.onSuccess {
             askAiEnabled = it
             askAiKnown = true
         }
@@ -76,7 +76,7 @@ fun DashboardScreen(app: App, onOpen: (String) -> Unit, onAllReports: () -> Unit
             app.fleet.keepFresh {
                 if (!prefetched) {
                     prefetched = true
-                    app.fleet.prefetchToday(devices.map { it.deviceId })
+                    app.fleet.prefetchToday(devices.map { it.deviceId }.take(1))
                 }
             }
         }

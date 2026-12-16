@@ -17,24 +17,28 @@ class AntiTheftState(private val api: ApiClient) {
     val armed: StateFlow<Set<String>> = armedState.asStateFlow()
     val available: StateFlow<Boolean> = availableState.asStateFlow()
 
-    suspend fun load() {
+    private var loadedAt = 0L
+
+    /** Forget what was read, so the next [load] asks again (sign-out, or switching to another account's view). */
+    fun invalidate() {
+        loadedAt = 0L
+        armedState.value = emptySet()
+    }
+
+    /** Reads the list, at most once every five minutes unless [force]; the switch in [set] keeps it current. */
+    suspend fun load(force: Boolean = false) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!force && loadedAt != 0L && now - loadedAt < 5 * 60_000L) return
+        loadedAt = 0L
         try {
             armedState.value = api.antiTheftIds().toSet()
             availableState.value = true
+            loadedAt = now
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             availableState.value = false
         }
-    }
-
-    /** Whether the vehicle's ignition wire looks connected; "ok" when the server cannot say (an older one). */
-    suspend fun ignitionHealth(deviceId: String): String = try {
-        api.ignitionHealth(deviceId)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        "ok"
     }
 
     /** True when the server accepted the change. */

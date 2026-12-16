@@ -28,23 +28,6 @@
       </button>
     </div>
 
-    <label class="fleet-search">
-      <span class="sr-only">{{ 'map.search' | translate }}</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 4 4"></path></svg>
-      <input
-        #searchBox
-        type="search"
-        aria-keyshortcuts="/"
-        [value]="search()"
-        (input)="search.set($any($event.target).value)"
-        [placeholder]="'map.search' | translate"
-        [attr.aria-label]="'map.search' | translate"
-      />
-      @if (search()) {
-        <button type="button" class="search-clear" (click)="search.set('')" [attr.aria-label]="'map.search.clear' | translate">×</button>
-      }
-    </label>
-
     @if (isAdmin()) {
       <div class="fleet-summary" [attr.aria-label]="'liveMap.fleetSummary' | translate">
         <span class="fleet-count live"><i></i>{{ store.statusCounts().live }}</span>
@@ -79,9 +62,7 @@
         </li>
       } @empty {
         <li class="empty muted">
-          @if (search().trim()) {
-            {{ 'map.search.noResults' | translate }}
-          } @else if (store.hasLoaded()) {
+          @if (store.hasLoaded()) {
             {{ 'map.empty' | translate }}
           } @else {
             <app-loading>{{ 'map.loading' | translate }}</app-loading>
@@ -98,22 +79,9 @@
   </aside>
 
   <div class="map">
-    <!-- Phones and tablets: search and status chips float over the map (the panel is hidden there). -->
+    <!-- Phones and tablets: the status chips float over the map (the panel is hidden there). -->
     <div class="m-top">
       <div class="m-search-row">
-        <label class="m-search">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 4 4"></path></svg>
-          <input
-            type="search"
-            [value]="search()"
-            (input)="search.set($any($event.target).value)"
-            [placeholder]="'map.search' | translate"
-            [attr.aria-label]="'map.search' | translate"
-          />
-          @if (search()) {
-            <button type="button" class="search-clear" (click)="search.set('')" [attr.aria-label]="'map.search.clear' | translate">×</button>
-          }
-        </label>
         <app-refresh-bar
           class="m-refresh"
           [compact]="true"
@@ -270,9 +238,7 @@
           </li>
         } @empty {
           <li class="m-card m-card-empty">
-            @if (search().trim()) {
-              {{ 'map.search.noResults' | translate }}
-            } @else if (store.hasLoaded()) {
+            @if (store.hasLoaded()) {
               {{ 'map.empty' | translate }}
             } @else {
               <app-loading>{{ 'map.loading' | translate }}</app-loading>

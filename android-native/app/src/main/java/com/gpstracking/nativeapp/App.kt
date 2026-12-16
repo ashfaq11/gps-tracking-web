@@ -242,6 +242,8 @@ class App : Application() {
     fun startView(login: com.gpstracking.core.LoginResponse) {
         fleet.clear()
         savedPlaces.clear()
+        ignitionHealth.invalidate()
+        antiTheft.invalidate()
         session.startView(login)
         scope.launch { fleet.refresh() }
     }
@@ -251,11 +253,32 @@ class App : Application() {
         val viewToken = session.token
         fleet.clear()
         savedPlaces.clear()
+        ignitionHealth.invalidate()
+        antiTheft.invalidate()
         session.endView()
         scope.launch {
             api.logout(viewToken)
             fleet.refresh()
         }
+    }
+
+    private var aiStatusAt = 0L
+    private var aiStatusUser: Long? = null
+    private var aiStatusValue = false
+
+    /**
+     * Whether Ask AI is on, asked of the server at most once every ten minutes per account: the Dashboard,
+     * More and Ask AI screens all need it, and it hardly ever changes. A failure throws and is not kept.
+     */
+    suspend fun aiEnabled(): Boolean {
+        val user = session.user.value?.id
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (aiStatusAt != 0L && aiStatusUser == user && now - aiStatusAt < 10 * 60_000L) return aiStatusValue
+        val enabled = api.aiStatus().enabled
+        aiStatusValue = enabled
+        aiStatusUser = user
+        aiStatusAt = now
+        return enabled
     }
 
     fun signOut() {
@@ -266,6 +289,9 @@ class App : Application() {
         fleet.clear()
         savedPlaces.clear()
         support.clear()
+        aiStatusAt = 0L
+        ignitionHealth.invalidate()
+        antiTheft.invalidate()
         session.clear()
         // The home-screen widget must not keep showing this account's vehicles.
         com.gpstracking.nativeapp.widget.FleetWidget.render(this, null, signedIn = false)

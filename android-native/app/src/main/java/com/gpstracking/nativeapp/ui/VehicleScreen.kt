@@ -612,9 +612,10 @@ fun VehicleScreen(app: App, deviceId: String, initialDay: LocalDate?, autoplay: 
         drivingFigures = null
         val window = dayWindow(date)
         coroutineScope {
-            val t = async { quietly { app.api.tripReport(window.since, window.until) } }
+            // The day's whole-fleet report is shared with History (a past day is read once for both).
+            val t = async { quietly { dayReports(app, date) } }
             val d = async { if (canDriving) quietly { app.api.drivingReport(window.since, window.until, app.alerts.speedLimitKmh.value) } else null }
-            tripFigures = t.await()?.devices?.firstOrNull { it.deviceId == deviceId }
+            tripFigures = t.await()?.get(deviceId)
             drivingFigures = d.await()?.devices?.firstOrNull { it.deviceId == deviceId }
         }
     }

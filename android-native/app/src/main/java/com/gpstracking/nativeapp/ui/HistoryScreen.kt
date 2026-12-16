@@ -90,7 +90,7 @@ private object HistoryDays {
     val reports = HashMap<String, Map<String, DeviceReport>>()
 }
 
-private suspend fun dayReports(app: App, day: LocalDate): Map<String, DeviceReport> {
+internal suspend fun dayReports(app: App, day: LocalDate): Map<String, DeviceReport> {
     val key = "${app.session.user.value?.id ?: 0}|$day"
     HistoryDays.reports[key]?.takeIf { day != todayIst() }?.let { return it }
     val w = dayWindow(day)
@@ -119,7 +119,24 @@ fun HistoryScreen(app: App, refreshTick: Int = 0, onOpen: (deviceId: String, day
     LaunchedEffect(Unit) {
         val days = (6 downTo 0).map { today.minusDays(it.toLong()) }
         week = runCatching {
-            coroutineScope { days.map { d -> async { d to dayReports(app, d) } }.awaitAll().toMap() }
+            // One request for the whole strip; an older server without it (404) gets one per day.
+            val batch = try {
+                app.api.dailyReports(7).days.takeIf { it.size == 7 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: com.gpstracking.core.ApiException) {
+                if (e.status == 404) null else throw e
+            }
+            if (batch != null) {
+                val user = app.session.user.value?.id ?: 0
+                days.zip(batch).associate { (d, report) ->
+                    val byDevice = report.devices.associateBy { it.deviceId }
+                    HistoryDays.reports["$user|$d"] = byDevice
+                    d to byDevice
+                }
+            } else {
+                coroutineScope { days.map { d -> async { d to dayReports(app, d) } }.awaitAll().toMap() }
+            }
         }.getOrDefault(emptyMap())
     }
     var picked by remember { mutableStateOf<DeviceReport?>(null) }

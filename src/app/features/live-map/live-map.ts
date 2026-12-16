@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ApiService } from '../../core/api.service';
@@ -29,7 +29,6 @@ import { IgnitionBadge } from '../../shared/ui/ignition-badge';
 import { Loading } from '../../shared/ui/loading';
 import { AskAi } from '../../shared/ui/ask-ai';
 import { AiStore } from '../../core/ai-store';
-import { focusSearchOnSlash } from '../../shared/slash-focus';
 
 /** The most positions kept per vehicle for its live line. */
 const MAX_TRAIL_FIXES = 600;
@@ -83,8 +82,6 @@ export class LiveMap {
   protected readonly ai = inject(AiStore);
 
   protected readonly selected = signal<string | null>(null);
-  /** Client-side fleet search; it never triggers another API request. */
-  protected readonly search = signal('');
   /**
    * Phones and tablets: the status chips over the map (admins, who see statuses). It narrows
    * the cards and the markers alike; "all" is every vehicle.
@@ -119,13 +116,7 @@ export class LiveMap {
   protected directionsUrl(fix: Fix): string {
     return `https://www.google.com/maps/dir/?api=1&destination=${fix.latitude.toFixed(6)},${fix.longitude.toFixed(6)}`;
   }
-  protected readonly visibleEntries = computed(() => {
-    const query = this.search();
-    const entries = this.filtered();
-    if (!query.trim()) return entries;
-    // Same rule as the Devices list: name, id or owner, spaces and dashes ignored.
-    return entries.filter(({ device }) => this.names.matches(device.device_id, query));
-  });
+  protected readonly visibleEntries = computed(() => this.filtered());
   protected readonly follow = signal(false);
   /** Admin-only diagnostics: individual received fixes stay hidden until requested. */
   protected readonly adminMapMenuOpen = signal(false);
@@ -251,11 +242,8 @@ export class LiveMap {
     true,
   );
 
-  private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('searchBox');
-
   constructor() {
     this.store.refreshIfStale();
-    focusSearchOnSlash(() => this.searchBox()?.nativeElement);
     const live = inject(LiveSocket);
     // The tapped vehicle in real time, the rest every 30 s; back to every fix on leaving.
     effect(() => live.setFocus(this.selected()));
