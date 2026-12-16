@@ -34,11 +34,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.content.Intent
+import android.net.Uri
 import com.gpstracking.core.ApiException
+import com.gpstracking.core.Forms
 import com.gpstracking.core.SupportMessage
 import com.gpstracking.core.SupportTicket
 import com.gpstracking.core.SupportTicketDetail
@@ -64,7 +68,14 @@ fun SupportScreen(app: App, onOpen: (Long) -> Unit) {
     var unavailable by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf<String?>(null) }
     var creating by remember { mutableStateOf(false) }
+    var phones by remember { mutableStateOf<List<String>>(emptyList()) }
+    var editingPhones by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    // No numbers set (or an older server): nothing to show to a customer.
+    LaunchedEffect(Unit) {
+        phones = try { app.api.supportContact().phones } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+    }
 
     suspend fun load() {
         error = null
@@ -97,6 +108,19 @@ fun SupportScreen(app: App, onOpen: (Long) -> Unit) {
                 Modifier.weight(1f),
             )
             if (!unavailable) Button(onClick = { creating = true }) { Text(tr("support.new", "New ticket")) }
+        }
+        if (phones.isNotEmpty() || isAdmin) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                phones.forEach { n ->
+                    OutlinedButton(
+                        onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n)))) },
+                        modifier = Modifier.padding(end = 6.dp),
+                    ) { Text(tr("support.call", "Call {number}", "number" to n), maxLines = 1) }
+                }
+                if (isAdmin) TextButton(onClick = { editingPhones = true }) {
+                    Text(tr(if (phones.isEmpty()) "support.phones.add" else "support.phones.edit", if (phones.isEmpty()) "Add support number" else "Edit numbers"))
+                }
+            }
         }
         Row(Modifier.padding(horizontal = 8.dp)) {
             TextButton(onClick = { filter = null }) { Text(allLabel, fontWeight = if (filter == null) FontWeight.Bold else FontWeight.Normal) }
@@ -149,12 +173,73 @@ fun SupportScreen(app: App, onOpen: (Long) -> Unit) {
         }
     }
 
+    if (editingPhones) {
+        SupportPhonesDialog(app, phones, onDismiss = { editingPhones = false }) { saved ->
+            phones = saved
+            editingPhones = false
+        }
+    }
+
     if (creating) {
         NewTicketDialog(app, onDismiss = { creating = false }) { id ->
             creating = false
             onOpen(id)
         }
     }
+}
+
+/** Admin: the numbers customers can call from Support, one per line (up to 5). Saving none hides the option. */
+@Composable
+private fun SupportPhonesDialog(app: App, current: List<String>, onDismiss: () -> Unit, onSaved: (List<String>) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var text by remember { mutableStateOf(current.joinToString("\n")) }
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf<String?>(null) }
+    val numbers = text.split('\n', ',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    val invalid = numbers.size > 5 || numbers.any { Forms.mobile(it) != null }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(tr("support.phones.title", "Support numbers")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.take(200) },
+                    minLines = 2,
+                    maxLines = 5,
+                    isError = invalid,
+                    label = { Text(tr("support.phones.label", "Phone numbers, one per line")) },
+                )
+                Muted(
+                    if (invalid) tr("support.phones.invalid", "Enter valid numbers, at most 5.")
+                    else tr("support.phones.hint", "Customers see a Call button for each. Leave empty to hide it."),
+                )
+                failed?.let { ErrorText(it) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy && !invalid,
+                onClick = {
+                    busy = true
+                    failed = null
+                    scope.launch {
+                        try {
+                            val saved = app.api.setSupportContact(numbers)
+                            busy = false
+                            onSaved(saved.phones)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            busy = false
+                            failed = messageFor(e)
+                        }
+                    }
+                },
+            ) { Text(tr("common.save", "Save")) }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(tr("common.cancel", "Cancel")) } },
+    )
 }
 
 @Composable
