@@ -216,9 +216,13 @@ export class ApiService {
     return this.http.get<EngineAuditPage>(`${this.base}/audit/engine`, { params });
   }
 
-  /** Week-on-week distance, halts and driving score. */
-  trend(weeks = 8): Observable<TrendReport> {
-    return this.http.get<TrendReport>(`${this.base}/stats/trend`, { params: new HttpParams().set('weeks', weeks) });
+  /** Week-on-week distance, halts and driving score, optionally scoped to one vehicle. */
+  trend(weeks = 8, deviceId?: string | null): Observable<TrendReport> {
+    let params = new HttpParams().set('weeks', weeks);
+    if (deviceId) {
+      params = params.set('device_id', deviceId);
+    }
+    return this.http.get<TrendReport>(`${this.base}/stats/trend`, { params });
   }
 
   /** A report as a CSV file (the same figures, scoping and limits as the report itself). */
