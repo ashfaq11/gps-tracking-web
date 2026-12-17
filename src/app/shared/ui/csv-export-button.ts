@@ -14,12 +14,15 @@ import { TranslatePipe } from '../pipes/translate.pipe';
   selector: 'app-csv-export-button',
   imports: [TranslatePipe],
   template: `
-    <button type="button" class="csv-export" [disabled]="busy() || !since()" (click)="download()">
+    <button type="button" class="csv-export" [disabled]="busy() || !since()" [attr.aria-busy]="busy()" (click)="download()">
       {{ 'report.exportCsv' | translate }}
     </button>
-    <button type="button" class="csv-export" [disabled]="busy() || !since()" (click)="download(true)">
+    <button type="button" class="csv-export" [disabled]="busy() || !since()" [attr.aria-busy]="busy()" (click)="download(true)">
       {{ 'report.exportPdf' | translate }}
     </button>
+    @if (busy()) {
+      <span class="csv-progress" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span> Preparing export…</span>
+    }
     @if (failed()) {
       <span class="csv-failed" role="alert">{{ 'report.exportFailed' | translate }}</span>
     }
@@ -44,6 +47,23 @@ import { TranslatePipe } from '../pipes/translate.pipe';
       opacity: 0.5;
       cursor: default;
     }
+    .csv-progress {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--muted, #64748b);
+    }
+    .spinner {
+      width: 13px;
+      height: 13px;
+      border: 2px solid var(--accent-soft, #dbeafe);
+      border-top-color: var(--accent, #2563eb);
+      border-radius: 50%;
+      animation: csv-spin 0.75s linear infinite;
+    }
+    @keyframes csv-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
     .csv-failed {
       font-size: 0.8rem;
       color: var(--danger, #b91c1c);
