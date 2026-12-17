@@ -1,6 +1,7 @@
 package com.gpstracking.nativeapp.ui.vm
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.gpstracking.core.ApiException
 import com.gpstracking.core.DeviceDriving
 import com.gpstracking.core.DeviceReport
@@ -20,6 +21,8 @@ import com.gpstracking.nativeapp.ui.offlineMessage
 import com.gpstracking.nativeapp.ui.quietly
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -54,6 +57,8 @@ class VehicleViewModel @Inject constructor(private val app: App) : ViewModel() {
     @Volatile
     private var replayPlaying = false
     private val noRoad = HashSet<String>()
+    /** Today's live feed must outlive the initial load, but stop when this vehicle screen leaves. */
+    private var livePositionsJob: Job? = null
 
     /** Bumped when a day is (re)loaded, so a road-path answer for the old day is dropped. */
     private var generation = 0
@@ -70,7 +75,13 @@ class VehicleViewModel @Inject constructor(private val app: App) : ViewModel() {
     }
 
     /** This vehicle in real time; the others come at most every 30 s. */
-    fun setFocus(deviceId: String?) = app.fleet.setFocus(deviceId)
+    fun setFocus(deviceId: String?) {
+        app.fleet.setFocus(deviceId)
+        if (deviceId == null) {
+            livePositionsJob?.cancel()
+            livePositionsJob = null
+        }
+    }
 
     /** Full screen hides the system bars. */
     fun setImmersive(on: Boolean) {
@@ -79,6 +90,8 @@ class VehicleViewModel @Inject constructor(private val app: App) : ViewModel() {
 
     /** The page left the screen: the next one starts empty. */
     fun reset() {
+        livePositionsJob?.cancel()
+        livePositionsJob = null
         _state.value = VehicleState()
         noRoad.clear()
         generation++
@@ -89,43 +102,50 @@ class VehicleViewModel @Inject constructor(private val app: App) : ViewModel() {
      * Runs in the caller's coroutine, so a new day replaces the load in flight.
      */
     suspend fun loadDay(deviceId: String, date: LocalDate, today: LocalDate) {
+        livePositionsJob?.cancel()
+        livePositionsJob = null
         _state.update { it.copy(fixes = null, route = emptyList(), dayStops = emptyList(), error = null, roadPaths = emptyMap()) }
         noRoad.clear()
-        generation++
+        val loadGeneration = ++generation
         try {
             // The fixes, the cleaned route and the stops, off the main thread (a busy
             // tracker sends thousands of fixes a day) -- and already computed when
             // the day was prefetched or opened before.
             val view = app.fleet.dayView(deviceId, date)
+            if (generation != loadGeneration) return
             _state.update { it.copy(route = view.route, dayStops = view.stops, fixes = view.fixes) }
-            // Today: keep following the vehicle. Each new fix from the live
-            // socket joins the day, so the marker stays where the vehicle is
-            // now instead of where it was when the page opened. Held back
-            // while a replay plays, so the replay is not restarted under you.
+
+            // The initial history is now loaded. Follow today's live positions in a
+            // separate ViewModel job so this function returns and the replay loader
+            // can disappear instead of waiting forever for the socket flow to finish.
+            // The screen cancels this job through setFocus(null) when it is left.
             if (date == today) {
-                var pending = emptyList<Fix>()
-                // Real positions only: a raw stale repeat of the halt spot pulled the line back there.
-                app.fleet.livePositions.collect { fix ->
-                    if (fix.deviceId != deviceId) return@collect
-                    pending = pending + fix
-                    if (replayPlaying) return@collect
-                    val current = _state.value.fixes.orEmpty()
-                    val merged = (current + pending).distinctBy { it.id }
-                    pending = emptyList()
-                    val (c2, s2) = withContext(Dispatchers.Default) {
-                        val ordered = merged.byFixTime()
-                        val w = dayWindow(date)
-                        cleanRoute(ordered) to findStops(ordered, since = w.since, until = w.until)
+                livePositionsJob = viewModelScope.launch {
+                    var pending = emptyList<Fix>()
+                    // Real positions only: a raw stale repeat of the halt spot pulled the line back there.
+                    app.fleet.livePositions.collect { fix ->
+                        if (generation != loadGeneration || fix.deviceId != deviceId) return@collect
+                        pending = pending + fix
+                        if (replayPlaying) return@collect
+                        val current = _state.value.fixes.orEmpty()
+                        val merged = (current + pending).distinctBy { it.id }
+                        pending = emptyList()
+                        val (c2, s2) = withContext(Dispatchers.Default) {
+                            val ordered = merged.byFixTime()
+                            val w = dayWindow(date)
+                            cleanRoute(ordered) to findStops(ordered, since = w.since, until = w.until)
+                        }
+                        if (generation != loadGeneration) return@collect
+                        _state.update { it.copy(route = c2, dayStops = s2, fixes = merged.byFixTime()) }
                     }
-                    _state.update { it.copy(route = c2, dayStops = s2, fixes = merged.byFixTime()) }
                 }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: ApiException) {
-            _state.update { it.copy(error = e.message) }
+            if (generation == loadGeneration) _state.update { it.copy(error = e.message) }
         } catch (e: Exception) {
-            _state.update { it.copy(error = offlineMessage()) }
+            if (generation == loadGeneration) _state.update { it.copy(error = offlineMessage()) }
         }
     }
 
