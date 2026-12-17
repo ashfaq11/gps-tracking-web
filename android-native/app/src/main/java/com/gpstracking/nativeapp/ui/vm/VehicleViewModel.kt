@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -111,8 +112,24 @@ class VehicleViewModel @Inject constructor(private val app: App) : ViewModel() {
             // The fixes, the cleaned route and the stops, off the main thread (a busy
             // tracker sends thousands of fixes a day) -- and already computed when
             // the day was prefetched or opened before.
-            val view = app.fleet.dayView(deviceId, date)
+            // A slow or stalled history request must never leave the map's loading
+            // indicator running forever. The API has per-request timeouts, but a day
+            // can involve many paged requests; bound the complete day load as well.
+            val view = withTimeoutOrNull(DAY_VIEW_LOAD_TIMEOUT_MS) {
+                app.fleet.dayView(deviceId, date)
+            }
             if (generation != loadGeneration) return
+            if (view == null) {
+                _state.update {
+                    it.copy(
+                        fixes = emptyList(),
+                        route = emptyList(),
+                        dayStops = emptyList(),
+                        error = "History is taking too long to load. Check your connection and retry.",
+                    )
+                }
+                return
+            }
             _state.update { it.copy(route = view.route, dayStops = view.stops, fixes = view.fixes) }
 
             // The initial history is now loaded. Follow today's live positions in a
@@ -197,6 +214,9 @@ class VehicleViewModel @Inject constructor(private val app: App) : ViewModel() {
         }
     }
 }
+
+/** Maximum time allowed for one vehicle/day history request and route preparation. */
+private const val DAY_VIEW_LOAD_TIMEOUT_MS = 90_000L
 
 /** The server routes at most this many gaps per request. */
 private const val ROAD_PATH_BATCH = 30

@@ -208,12 +208,16 @@ fun MapLibreView(
     val mapView = remember { MapView(context).apply { onCreate(null) } }
     val ready by rememberUpdatedState(onReady)
     var styleReady by remember { mutableStateOf(false) }
+    // If every configured source fails before its style loads, stop showing an
+    // endless spinner and expose an unavailable state instead.
+    var styleFailed by remember(sources) { mutableStateOf(false) }
     val density = LocalDensity.current
     val styleReadyNow by rememberUpdatedState(styleReady)
     val report: (TileEvent) -> Unit = { event ->
         val next = fallback.report(event, System.currentTimeMillis())
         val index = if (next == null) -1 else sources.indexOfFirst { it.id == next }
         if (index >= 0) {
+            styleFailed = false
             rememberSource(store, ids.first(), next!!, System.currentTimeMillis())
             activeIndex = index
             Toast.makeText(
@@ -221,6 +225,10 @@ fun MapLibreView(
                 app.i18n.t("map.fallback.notice", "Map source unavailable. Switched to {name}.", "name" to sources[index].label),
                 Toast.LENGTH_LONG,
             ).show()
+        } else if (!styleReadyNow) {
+            // No remaining source can render this map. Do not leave the loading
+            // mark spinning forever when the configured provider is unavailable.
+            styleFailed = true
         }
     }
     val reportNow by rememberUpdatedState(report)
@@ -270,6 +278,7 @@ fun MapLibreView(
 
     LaunchedEffect(styleUrl) {
         styleReady = false
+        styleFailed = false
         mapView.getMapAsync { map ->
             // Two fingers turn the map; the compass (shown only while it is
             // turned) is the way back to north. Tilting stays off: a flat map
@@ -289,6 +298,7 @@ fun MapLibreView(
             val builder = if (leaflet) Style.Builder().fromJson(styleUrl) else Style.Builder().fromUri(styleUrl)
             map.setStyle(builder) { style ->
                 if (!leaflet) widenRoads(style)
+                styleFailed = false
                 styleReady = true
                 ready(map, style)
             }
@@ -297,8 +307,22 @@ fun MapLibreView(
 
     Box(modifier) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
-        if (loading || !styleReady) {
+        if (loading || (!styleReady && !styleFailed)) {
             AppLoadingMark(Modifier.align(Alignment.Center))
+        } else if (styleFailed) {
+            Surface(
+                modifier = Modifier.align(Alignment.Center).padding(16.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                shadowElevation = 3.dp,
+            ) {
+                Text(
+                    tr("map.unavailable", "Map unavailable. Check your connection or choose another map source."),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
         if (stylePicker) StylePicker(
             mapStyle, allowed,
