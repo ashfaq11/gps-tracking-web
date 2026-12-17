@@ -101,7 +101,7 @@ export class TrendReportCard {
     effect(() => {
       this.vehicle.picked();
       if (untracked(() => this.open())) {
-        this.load();
+        untracked(() => this.load());
       }
     });
   }
