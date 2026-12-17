@@ -350,6 +350,8 @@ export class DeviceDetail {
   protected readonly dayLocal = signal(toDateInput(new Date()));
   /** The history fetch in flight, cancelled when a newer one starts. */
   private historyRequest?: Subscription;
+  /** Identifies the active history request so an older completion cannot clear a newer loader. */
+  private historyLoadId = 0;
   protected readonly todayLocal = toDateInput(new Date());
   protected readonly earliestDayLocal = shiftDate(this.todayLocal, -DATE_PICKER_MAX_DAYS_BACK);
   protected readonly isCustom = computed(() => this.window().hours === -1);
@@ -1290,9 +1292,11 @@ export class DeviceDetail {
     // an earlier day's answer arrive last and overwrite the day on screen
     // (or clear the loading state while the right day was still coming),
     // which read as "changed the date and it didn't load".
+    const requestId = ++this.historyLoadId;
     this.historyRequest?.unsubscribe();
     this.historyRequest = this.fetchAllHistory(deviceId, since, until).subscribe({
       next: (fixes) => {
+        if (requestId !== this.historyLoadId) return;
         this.history.set(fixes);
         // A pin from the previous window may not exist in this one.
         if (!fixes.some((fix) => fix.id === this.selectedFixId())) {
@@ -1319,8 +1323,14 @@ export class DeviceDetail {
         this.finish();
       },
       error: (error: unknown) => {
+        if (requestId !== this.historyLoadId) return;
         this.error.set(messageFor(error));
         this.loading.set(false);
+      },
+      // Defensive completion path: even an observable that completes without
+      // emitting a history page must release the replay/history loader.
+      complete: () => {
+        if (requestId === this.historyLoadId && this.loading()) this.finish();
       },
     });
   }
