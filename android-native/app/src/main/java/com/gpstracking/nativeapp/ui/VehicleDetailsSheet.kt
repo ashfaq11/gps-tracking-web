@@ -207,6 +207,12 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                 }
                 HorizontalDivider()
 
+                // Admin: engine cut-off up front and open, as on the web, not buried below.
+                if (isAdmin) {
+                    CollapsibleSection(tr("native.engine.title", "Engine cut-off"), initiallyOpen = true) { EngineSection(deviceId) }
+                    HorizontalDivider()
+                }
+
                 // Name and icon.
                 CollapsibleSection(tr("settings.deviceNames.title", "Vehicle names & icons")) {
                 Field(tr("settings.vehicle.nameHint", "Vehicle number or name"), name) { name = it }
@@ -255,8 +261,6 @@ fun VehicleDetailsSheet(app: App, deviceId: String, onDismiss: () -> Unit) {
                 }
 
                 if (isAdmin) {
-                    HorizontalDivider()
-                    CollapsibleSection(tr("native.engine.title", "Engine cut-off")) { EngineSection(deviceId) }
                     HorizontalDivider()
                     CollapsibleSection(tr("native.tracker.title", "Tracker reporting")) { TrackerSection(app, deviceId) }
                 }
@@ -455,8 +459,8 @@ private fun maskCenter(text: String): String =
  * scan, and a closed section does not load anything (engine and tracker state are fetched on open).
  */
 @Composable
-private fun CollapsibleSection(title: String, content: @Composable () -> Unit) {
-    var open by remember { mutableStateOf(false) }
+private fun CollapsibleSection(title: String, initiallyOpen: Boolean = false, content: @Composable () -> Unit) {
+    var open by remember { mutableStateOf(initiallyOpen) }
     Row(
         Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
