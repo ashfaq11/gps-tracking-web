@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -111,7 +112,8 @@ fun AskAiScreen(app: App) {
         if (last > 0) listState.animateScrollToItem(last - 1)
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+    // imePadding: edge-to-edge (target 35) ignores adjustResize, so lift the input above the keyboard ourselves.
+    Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(tr("ai.title", "GPS AI Assistant"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(
             tr("ai.hint", "Ask GPS AI about your trips, vehicles, distance and driving activity."),
