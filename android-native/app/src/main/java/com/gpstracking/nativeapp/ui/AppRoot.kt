@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.widthIn
@@ -367,7 +369,8 @@ fun AppRoot(app: App, openRoute: StateFlow<String?>, onRouteOpened: () -> Unit) 
         },
     ) { padding ->
         val open: (String) -> Unit = { nav.navigate("vehicle/$it") }
-        Row(Modifier.padding(padding)) {
+        // Edge-to-edge ignores adjustResize: lift every screen above the keyboard (the bars' height is already in `padding`).
+        Row(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
         if (isTab && railLayout && !immersive) {
             NavigationRail {
                 TABS.filter { it.route != "history" || user?.hasFeature("history") != false }.forEach { tab ->
