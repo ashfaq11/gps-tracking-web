@@ -86,7 +86,7 @@ const BASEMAPS = [
     url: `${ESRI}/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
     labels: `${ESRI}/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}`,
     attribution: `${ESRI_ATTRIBUTION}, HERE, Garmin, &copy; OpenStreetMap contributors`,
-    maxZoom: 19,
+    maxZoom: 16,
     /**
      * Canvas has no tiles past 16 -- it answers 200 with a "Map data not yet
      * available" placeholder. Capping the native zoom makes Leaflet upscale
@@ -102,7 +102,7 @@ const BASEMAPS = [
     url: `${ESRI}/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
     labels: `${ESRI}/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`,
     attribution: `${ESRI_ATTRIBUTION}, HERE, Garmin, &copy; OpenStreetMap contributors`,
-    maxZoom: 19,
+    maxZoom: 16,
     maxNativeZoom: 16,
     // Kept as the dark-theme default: raw OSM tiles are drawn for a light
     // background, and a bright white basemap under a dark app chrome is
@@ -130,7 +130,7 @@ const BASEMAPS = [
     url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`,
     labels: null,
     attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
-    maxZoom: 19,
+    maxZoom: 17,
     /**
      * Past the imagery an area has, Esri answers 200 with a "Map data not
      * yet available" placeholder -- around many Indian towns that starts
@@ -145,7 +145,7 @@ const BASEMAPS = [
     url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
     labels: null,
     attribution: '&copy; OpenStreetMap contributors, SRTM &copy; OpenTopoMap',
-    maxZoom: 19,
+    maxZoom: 17,
     maxNativeZoom: 17,
     theme: null,
   },

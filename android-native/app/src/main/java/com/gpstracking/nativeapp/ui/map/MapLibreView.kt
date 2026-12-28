@@ -165,6 +165,9 @@ private fun rasterStyle(tiles: String, maxZoom: Int, attribution: String, labels
     return """{"version":8,"glyphs":"$OFM_FONTS","sources":{$sources},"layers":[$layers]}"""
 }
 
+/** Past this a vector map only gets bigger, not clearer. */
+private const val MAX_VECTOR_ZOOM = 19.0
+
 private const val OFM_FONTS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf"
 
 
@@ -295,6 +298,12 @@ fun MapLibreView(
             // credited on the map itself instead, as Leaflet does (below).
             map.uiSettings.isLogoEnabled = !leaflet
             map.uiSettings.isAttributionEnabled = !leaflet
+            // No zooming past where the tiles stop (a raster style says where; vector maps stay sharp to 19):
+            // beyond it the map is only enlarged, soft or blank.
+            map.setMaxZoomPreference(
+                if (leaflet) Regex(""""maxzoom":(\d+)""").find(styleUrl)?.groupValues?.get(1)?.toDouble() ?: MAX_VECTOR_ZOOM
+                else MAX_VECTOR_ZOOM,
+            )
             val builder = if (leaflet) Style.Builder().fromJson(styleUrl) else Style.Builder().fromUri(styleUrl)
             map.setStyle(builder) { style ->
                 if (!leaflet) widenRoads(style)
