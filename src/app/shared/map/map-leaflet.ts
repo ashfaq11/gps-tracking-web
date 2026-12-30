@@ -77,6 +77,9 @@ const GEOFENCE_STYLE = {
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
 const ESRI_ATTRIBUTION = 'Tiles &copy; Esri';
 
+/** The closest the map zooms: street level, where roads and buildings read well. Every basemap stops here or sooner. */
+const MAX_ZOOM = 17;
+
 /** The basemap every map opens on, light theme or dark. */
 const DEFAULT_BASEMAP = 'Streets';
 
@@ -115,7 +118,7 @@ const BASEMAPS = [
     url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     labels: null,
     attribution: '&copy; OpenStreetMap contributors',
-    maxZoom: 19,
+    maxZoom: MAX_ZOOM,
     maxNativeZoom: 19,
     // The light-theme default -- real place/road labels, reads like Google
     // Maps. Raw tile.openstreetmap.org: OSM's usage policy disallows
@@ -172,7 +175,7 @@ const AVAILABLE_BASEMAPS: {
           url: environment.mapTile.url,
           labels: null,
           attribution: environment.mapTile.attribution,
-          maxZoom: 20,
+          maxZoom: MAX_ZOOM,
           maxNativeZoom: 20,
           theme: null,
         },

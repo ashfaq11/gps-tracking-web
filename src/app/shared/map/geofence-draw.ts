@@ -170,7 +170,7 @@ export class GeofenceDraw implements AfterViewInit, OnDestroy {
     this.L = L;
 
     const map = L.map(this.canvas().nativeElement, { zoomSnap: 0.25 }).setView([20.6, 78.9], 5);
-    cachedTileLayer(L, STREETS.url, { maxZoom: 19, attribution: STREETS.attribution }).addTo(map);
+    cachedTileLayer(L, STREETS.url, { maxZoom: 17, maxNativeZoom: 19, attribution: STREETS.attribution }).addTo(map);
     this.map = map;
     this.otherLayer = L.layerGroup().addTo(map);
     this.vehicleLayer = L.layerGroup().addTo(map);
