@@ -576,8 +576,8 @@ export class MapMaplibre implements AfterViewInit, OnDestroy {
       style: style.style as string | StyleSpecification,
       center: [77.59, 12.97],
       zoom: this.zoom(),
-      // No zooming past where the street data is useful (Leaflet's 19 is MapLibre's 18): beyond it only blur.
-      maxZoom: 18,
+      // Street level and no closer (Leaflet's 17 is MapLibre's 16), as on the other maps.
+      maxZoom: 16,
       // The map can be turned (right-drag or two fingers); the compass in
       // NavigationControl below is the way back to north.
       attributionControl: { compact: true },
