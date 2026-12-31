@@ -165,8 +165,8 @@ private fun rasterStyle(tiles: String, maxZoom: Int, attribution: String, labels
     return """{"version":8,"glyphs":"$OFM_FONTS","sources":{$sources},"layers":[$layers]}"""
 }
 
-/** The closest the map zooms: street level. The web maps stop at the same place. */
-private const val MAX_ZOOM = 17.0
+/** The closest the map zooms: street level, roads and junctions clear, nothing blurred. The web maps stop at the same place. Google maps use it too. */
+internal const val MAX_ZOOM = 17.0
 
 private const val OFM_FONTS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf"
 

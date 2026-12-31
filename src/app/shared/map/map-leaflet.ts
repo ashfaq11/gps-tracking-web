@@ -77,7 +77,7 @@ const GEOFENCE_STYLE = {
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
 const ESRI_ATTRIBUTION = 'Tiles &copy; Esri';
 
-/** The closest the map zooms: street level, where roads and buildings read well. Every basemap stops here or sooner. */
+/** The closest the map zooms: street level, roads and junctions clear, nothing blown up. Every basemap stops here or sooner. */
 const MAX_ZOOM = 17;
 
 /** The basemap every map opens on, light theme or dark. */
