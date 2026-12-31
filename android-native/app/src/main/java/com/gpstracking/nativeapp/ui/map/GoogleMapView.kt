@@ -139,6 +139,8 @@ fun GoogleMapView(
         mapView.getMapAsync { m ->
             GoogleLayers.attach(m, mapView, context)
             m.uiSettings.isCompassEnabled = true
+            // The same closest zoom as the other maps: roads clear, never blown up.
+            m.setMaxZoomPreference(MAX_ZOOM.toFloat())
             m.uiSettings.isRotateGesturesEnabled = true
             m.uiSettings.isTiltGesturesEnabled = false
             m.uiSettings.isZoomControlsEnabled = false
